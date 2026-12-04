@@ -143,13 +143,16 @@ OptimizationMethod = Literal[
 - "trust-krylov": Trust-region Krylov method, uses gradients and Hessian-vector products.
 """
 
-NutsSampler = Literal["pymc", "nutpie", "numpyro", "blackjax"]
+NutsSampler = Literal["pymc", "nutpie", "numpyro"]
 """Backend samplers for NUTS inference.
 
 - "pymc": Default PyMC sampler.
 - "nutpie": Fast Rust-based sampler.
-- "numpyro": JAX-based sampler from NumPyro.
-- "blackjax": JAX-based sampler from BlackJAX.
+- "numpyro": JAX-based sampler from NumPyro (the GPU-capable option).
+
+``"blackjax"`` is deliberately not supported: PyMC 6.4's blackjax wrapper is
+incompatible with blackjax>=1.5, and the backend was slower than nutpie in the
+device benchmark. See ``fixed_case_studies/DEVICE_BENCHMARK.md``.
 """
 
 FreqStr = Literal[

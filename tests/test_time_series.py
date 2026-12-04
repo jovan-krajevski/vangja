@@ -572,8 +572,23 @@ class TestFitSeedsAndSamplerDispatch:
         kwargs = mock_sample.call_args.kwargs
         assert "step" not in kwargs
         assert kwargs["nuts_sampler"] == "nutpie"
-        assert kwargs["nuts_sampler_kwargs"] == {"target_accept": 0.9}
+        assert kwargs["nuts"] == {"target_accept": 0.9}
+        assert "nuts_sampler_kwargs" not in kwargs
         assert kwargs["random_seed"] == 7
+
+    def test_unsupported_sampler_is_rejected_clearly(self, small_data):
+        model = FlatTrend()
+        with pytest.raises(ValueError, match="blackjax"):
+            model.fit(
+                small_data,
+                method="nuts",
+                samples=10,
+                tune=10,
+                chains=1,
+                cores=1,
+                nuts_sampler="blackjax",
+                progressbar=False,
+            )
 
     def test_metropolis_uses_explicit_step_and_seed(self, small_data):
         with patch(
@@ -645,7 +660,7 @@ class TestFitSeedsAndSamplerDispatch:
                 cores=1,
                 progressbar=False,
             )
-        assert mock_sample.call_args.kwargs["nuts_sampler_kwargs"] is None
+        assert "nuts" not in mock_sample.call_args.kwargs
 
 
 class TestIncludeSourceInTarget:

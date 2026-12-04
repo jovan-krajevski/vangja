@@ -22,6 +22,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { appendRecord } from "../ledger/store.ts";
 import { handleHpcRequeue, handleHpcSubmit } from "../hpc/handlers.ts";
+import { handleLocalCancel, handleLocalFetch, handleLocalResume, handleLocalSubmit } from "../local/handlers.ts";
 import { emptyUsage, parseStreamLine, type DispatchUsage } from "../dispatch/lib.ts";
 import { readJsonlFile, removeFileBestEffort, writeJsonAtomic } from "../../lib/io.ts";
 import { VangjaLoopError } from "../../lib/errors.ts";
@@ -487,9 +488,10 @@ export function effectApplied(action: Action, currentState: string): boolean {
 		case "spawn":
 			return true;
 		case "hpc":
+		case "local":
 			// The effect lands in the experiment ledger, not in LOOP_STATE; a
-			// completed key is a no-op and the submit marker/adoption path covers a
-			// crash between the effect and the event.
+			// completed key is a no-op and the submit marker covers a crash between
+			// the effect and the event.
 			return true;
 		default:
 			return true;
@@ -540,6 +542,8 @@ export async function executeAction(options: ExecuteOptions): Promise<ExecutionR
 			return executeBlock(context, action, actor);
 		case "hpc":
 			return executeHpc(context, action, actor);
+		case "local":
+			return executeLocal(context, action, actor);
 		default:
 			throw new VangjaLoopError("STATE_INVALID", `executeAction cannot handle kind "${(action as Action).kind}"`);
 	}

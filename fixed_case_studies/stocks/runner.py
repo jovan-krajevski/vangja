@@ -31,7 +31,7 @@ from fixed_case_studies.stocks.config import (
     StockConfig,
 )
 
-RESULTS_ROOT = Path(__file__).resolve().parent / "results"
+RESULTS_ROOT = common.results_dir(Path(__file__).resolve().parent / "results")
 TICKERS_PATH = Path(__file__).resolve().parent / "data" / "tickers"
 CT_PATH = Path(__file__).resolve().parent / "data" / "sp500_constituents"
 
@@ -307,6 +307,7 @@ def run_cell(
     if (out_dir / f"manifest_{tag}.json").exists():
         units_path = out_dir / f"units_{tag}.csv"
         if units_path.exists():
+            common.progress_tick(tag, cached=True)
             return pd.read_csv(units_path)
 
     smp_train, smp_test, stocks_train, stocks_test, availability = load_origin_data(
@@ -356,8 +357,10 @@ def run_cell(
                 ),
             },
         )
+        common.progress_tick(tag)
         return unit_df
     except Exception as err:  # failed fit -> recorded, unit excluded
+        common.progress_tick(tag, last_error=type(err).__name__)
         common.record_failure(
             out_dir,
             study="stocks",

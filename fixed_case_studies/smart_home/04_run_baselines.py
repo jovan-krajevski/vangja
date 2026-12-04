@@ -85,9 +85,27 @@ def baseline_specs() -> list[tuple[str, str, object]]:
     ]
 
 
+def _require_statsmodels() -> None:
+    try:
+        import statsmodels  # noqa: F401
+    except ImportError as err:  # pragma: no cover - environment error
+        raise SystemExit(
+            "statsmodels is required for the classical baselines; run "
+            "`uv sync --extra reproducibility` and retry."
+        ) from err
+
+
 def main() -> None:
+    _require_statsmodels()
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--seed", type=int, default=common.BASE_SEED)
+    ap.add_argument("--force", action="store_true", help="ignore cached baseline bundles")
+    ap.add_argument(
+        "--splits",
+        nargs="*",
+        default=None,
+        help="split labels to run (default: primary + rolling origins)",
+    )
     ap.add_argument(
         "--progressbar", action="store_true", help="unused; kept for CLI parity"
     )
@@ -111,6 +129,8 @@ def main() -> None:
         for r in cfg.ROLLING_ORIGINS
     ]
 
+    if args.splits:
+        splits = [s for s in splits if s["label"] in set(args.splits)]
     specs = baseline_specs()
     out_dir = RESULTS_ROOT / "baselines"
     all_units = []
@@ -131,6 +151,7 @@ def main() -> None:
             study="smart_home",
             out_dir=out_dir,
             seed=seed,
+            force=args.force,
         )
         all_units.append(unit_df)
         med = unit_df.groupby("config")["rel_mae"].median()

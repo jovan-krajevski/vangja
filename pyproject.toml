@@ -14,15 +14,17 @@ classifiers = [
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
- "pymc[nutpie]~=6.2",
- "scikit-learn~=1.9.0",
- "pymc-extras~=0.14.0",
- "blackjax~=1.6.2",
- # numba is a transitive dependency (via preliz); 0.63.0b1 crashes on import
- # with numpy>=2.0 (np.trapz) and <=0.66 crash with numpy>=2.5 (np.row_stack).
- # pytensor caps numba at <=0.66, so pin numba>=0.66 and numpy<2.5.
- "numba>=0.66.0",
- "numpy>=2.0,<2.5",
+ "pymc[nutpie]~=6.4",
+ "scikit-learn~=1.9",
+ "pymc-extras~=0.17",
+ # jax is required by the MAP path (pymc-extras find_MAP with the JAX
+ # gradient backend); it is CPU-only unless the `gpu` extra is installed.
+ "jax>=0.5",
+ # numba is a transitive dependency (via preliz). 0.63.0b1 crashes on import
+ # with numpy>=2.0 (np.trapz); numba 0.68.1 caps numpy at <2.6 and pytensor
+ # 3.3 caps numba at <=0.68.1. Keep the triple in this window.
+ "numba>=0.68.0",
+ "numpy>=2.0,<2.6",
 ]
 
 [project.urls]
@@ -40,6 +42,14 @@ datasets = [
 test = [
     "pytest>=9.1.1",
     "pytest-cov>=7.1.0",
+]
+gpu = [
+    # JAX CUDA plugin for GPU compilation (MAP) and the numpyro NUTS backend.
+    # Linux/x86-64 only; the CPU install stays the default dependency set.
+    # Benchmark first: on a GTX 1650 (4 GB) every Vangja fit was faster on CPU;
+    # see fixed_case_studies/DEVICE_BENCHMARK.md.
+    "jax[cuda12]>=0.5",
+    "numpyro>=0.19",
 ]
 docs = [
     "sphinx>=9.1.0",

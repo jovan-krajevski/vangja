@@ -17,6 +17,7 @@ import { executeAction, type ExecutionResult } from "./execute.ts";
 import { approveGate, listGates, rejectGate, runCommand, hpcGate, type HpcGateResult } from "./gates.ts";
 import { currentBranch } from "./git.ts";
 import { loadLedgerView } from "./ledgers.ts";
+import { localStatus, readLocalJob } from "../local/runner.ts";
 import {
 	findUnfinishedExperiment,
 	nextAction,
@@ -54,6 +55,7 @@ export function loadLoopOptions(context: RunContext): LoopOptions {
 		hpcError,
 		maxPolls,
 		maxAttempts,
+		compute: project.compute ?? { pollSeconds: 120, noProgressMinutes: 30, wallClockHours: 24, device: "cpu" },
 	};
 }
 
@@ -65,9 +67,24 @@ export interface StepDeps {
 
 /** Compute the next action and perform it (exactly one). */
 export async function commandStep(deps: StepDeps): Promise<ExecutionResult> {
-	const options = deps.options ?? loadLoopOptions(deps.context);
+	let options = deps.options ?? loadLoopOptions(deps.context);
 	const state = loadLoopState(deps.context.root).state;
 	const ledgers: LedgerView = loadLedgerView(deps.context.root);
+	// In HPC-disabled mode the state machine consumes the watchdog verdict for the
+	// active experiment. This is the loop's periodic progress check: a job whose
+	// progress and CPU time have both stopped is cancelled and resumed, not
+	// waited on forever.
+	if (options.hpcEnabled === false) {
+		const experiment = findUnfinishedExperiment(ledgers.experiments);
+		if (experiment) {
+			const job = readLocalJob(deps.context.root, experiment.id);
+			options = {
+				...options,
+				localJobExists: job !== null,
+				localStatus: job ? localStatus(deps.context.root, experiment.id) : null,
+			};
+		}
+	}
 	const action = nextAction(state, ledgers, options);
 	return executeAction({ context: deps.context, action, options, timeoutMs: deps.timeoutMs });
 }
@@ -92,6 +109,11 @@ export async function commandStart(deps: StartDeps): Promise<StartResult> {
 		steps.push({ action: result.action, result });
 		deps.onStep?.(`[${i + 1}] ${result.action.kind} ${result.action.state} — ${result.message}`);
 		if (result.skipped === "no-action") {
+			const wait = result.action.kind === "none" ? result.action.wait_seconds : undefined;
+			if (wait && wait > 0) {
+				await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+				continue;
+			}
 			stopped = `no action: ${result.action.summary}`;
 			break;
 		}

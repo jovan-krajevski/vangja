@@ -178,6 +178,7 @@ data/
 # Fixed case-study outputs (reproducible artifacts, not sources)
 fixed_case_studies/**/results/
 fixed_case_studies/**/results_hyperparams/
+fixed_case_studies/**/results_*/
 fixed_case_studies/**/data/
 
 # paper/ is DELIBERATELY untracked until the manuscript is published: human
@@ -199,6 +200,10 @@ paper/
 .pi/audit/calibration/20*/
 .pi/audit/calibration/latest/
 .pi/audit/calibration/test-*/
+
+# Read-only audit archive and the preparation brief (never committed)
+Vangja-project/
+instructions.md
 
 # Paper and container artifacts
 # (no !paper/** re-inclusions: they cannot take effect while paper/ is ignored)

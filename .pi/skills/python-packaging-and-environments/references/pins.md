@@ -11,7 +11,7 @@ relax a pin to make a local install succeed; find the interaction that breaks.
 | Python | `>=3.12` | uses modern typing syntax; the container builds 3.13 |
 | PyMC | `pymc[nutpie]~=6.2` | PyMC 6 line; nutpie is the NUTS backend used by the fixed case studies. Every reported NUTS fit must state this version (`fit_info` records it) |
 | PyMC extras | `pymc-extras~=0.14.0` | `pmx.find_MAP` (JAX backend) is the default `mapx` method; the transfer MVN prior uses its DataTree helpers |
-| BlackJAX | `blackjax~=1.6.2` | alternative NUTS backend; keep aligned with pymc-extras |
+| JAX / NumPyro | `jax>=0.5`, `numpyro>=0.19` (gpu extra) | JAX is required by the MAP path; NumPyro is the only working GPU NUTS backend after blackjax was removed |
 | scikit-learn | `scikit-learn~=1.9.0` | preprocessing/metrics used by the package and case studies |
 | numba | `>=0.66.0` | transitive via preliz. `0.63.0b1` crashes on import with `numpy>=2.0` (`np.trapz` removed); `<=0.66` crashes with `numpy>=2.5` (`np.row_stack` removed); pytensor caps numba at `<=0.66` |
 | numpy | `>=2.0,<2.5` | the other half of the numba triangle. The `windows`/`numba` combination is the reason the upper bound exists; do not widen it without re-running the numba dispatch import |
@@ -37,7 +37,7 @@ add `--extra reproducibility` for baseline scripts.
 - **pytensor 3** removed `pt.constant`/`pt.as_tensor_variable`; use
   `pt.tensor.as_tensor`.
 - **`fit_info`** records `{vangja,pymc,arviz,numpy,pandas,pytensor}_version`;
-  use `freeze_report.py` for `jax`, `numba`, `pymc-extras`, `blackjax` and the
+  use `freeze_report.py` for `jax`, `numba`, `pymc-extras`, `numpyro` and the
   lock/container hashes that the manifest needs.
 - **Container** (`case_studies/singularity.def`): base
   `continuumio/miniconda3:v25.11.1` (pinned by tag), conda env `pymc_env`

@@ -119,11 +119,15 @@ def main() -> None:
     primary = units[
         (units["origin"] == "primary") & (units["config"].isin(["main", "no_transfer"]))
     ]
-    per_app = primary.pivot_table(
-        index="series", columns="config", values="rel_mae"
-    ).reset_index()
-    per_app["transfer_wins"] = per_app["main"] < per_app["no_transfer"]
-    per_app.to_csv(out_dir / "per_appliance.csv", index=False)
+    if {"main", "no_transfer"}.issubset(set(primary["config"])):
+        per_app = primary.pivot_table(
+            index="series", columns="config", values="rel_mae"
+        ).reset_index()
+        per_app["transfer_wins"] = per_app["main"] < per_app["no_transfer"]
+        per_app.to_csv(out_dir / "per_appliance.csv", index=False)
+    else:
+        per_app = pd.DataFrame(columns=["series", "main", "no_transfer", "transfer_wins"])
+        print("  (no_transfer missing; per-appliance comparison skipped)")
 
     paired, summary = common.paired_transfer_comparison(
         units, "main", "no_transfer", stage_filter=None

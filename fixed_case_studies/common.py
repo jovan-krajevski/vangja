@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -50,6 +51,108 @@ FINALIST_SEEDS = (42, 20240816, 7)  # repeated-seed robustness for finalists
 
 # Series names that are context, never targets (PROTOCOL.md §7).
 CONTEXT_SERIES = {"source", "^GSPC"}
+
+
+# ---------------------------------------------------------------------------
+# Live progress (local runner watchdog)
+# ---------------------------------------------------------------------------
+
+
+def results_dir(default: Path) -> Path:
+    """Results directory for the active profile.
+
+    Smoke runs write to ``<dir>_smoke`` so their numbers can never be
+    mistaken for the frozen study; the profile is set by
+    ``run_pipeline.py`` (``VANGJA_PROFILE``).
+    """
+    if os.environ.get("VANGJA_PROFILE", "full") == "smoke":
+        return default.with_name(default.name + "_smoke")
+    return default
+
+
+def progress_path() -> Path | None:
+    """The progress file for this stage, when the local runner set one.
+
+    The local experiment runner exports ``VANGJA_PROGRESS_FILE`` and
+    ``VANGJA_PROGRESS_TOTAL`` for every stage.  Long fits call
+    :func:`progress_tick` after each completed unit so the loop can tell the
+    difference between a slow cell and a stuck sampler.
+    """
+    raw = os.environ.get("VANGJA_PROGRESS_FILE", "").strip()
+    return Path(raw) if raw else None
+
+
+def _write_progress(payload: dict) -> None:
+    path = progress_path()
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, indent=2, default=str, sort_keys=True)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+
+
+def progress_start(stage: str, total: int, **extra) -> None:
+    """Create the progress file for a stage (completed = 0)."""
+    _write_progress(
+        {
+            "status": "running",
+            "stage": stage,
+            "completed": 0,
+            "total": int(total),
+            "updated_at": datetime.now().isoformat(),
+            "started_at": datetime.now().isoformat(),
+            **extra,
+        }
+    )
+
+
+def progress_tick(unit: str, **extra) -> int:
+    """Advance the completed-unit counter and stamp ``updated_at``.
+
+    Returns the number of completed units (0 when no progress file is set).
+    The watchdog uses the timestamp to detect a stalled fit: no tick and no
+    CPU activity for longer than the configured window.
+    """
+    path = progress_path()
+    if path is None:
+        return 0
+    try:
+        payload = load_json(path)
+    except Exception:
+        payload = {"stage": os.environ.get("VANGJA_STAGE", "unknown"), "total": 0}
+    payload["completed"] = int(payload.get("completed", 0)) + 1
+    payload["total"] = int(os.environ.get("VANGJA_PROGRESS_TOTAL", payload.get("total", 0)) or 0)
+    payload["last_unit"] = unit
+    payload["updated_at"] = datetime.now().isoformat()
+    if extra:
+        payload.update(extra)
+    _write_progress(payload)
+    return payload["completed"]
+
+
+def progress_finish(status: str = "finished", **extra) -> None:
+    """Mark the stage finished (or failed) in the progress file."""
+    path = progress_path()
+    if path is None:
+        return
+    try:
+        payload = load_json(path)
+    except Exception:
+        payload = {"completed": 0, "total": 0}
+    payload.update(
+        {
+            "status": status,
+            "updated_at": datetime.now().isoformat(),
+            "finished_at": datetime.now().isoformat(),
+            **extra,
+        }
+    )
+    _write_progress(payload)
+
 
 
 # ---------------------------------------------------------------------------

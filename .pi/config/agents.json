@@ -21,7 +21,8 @@
         "hpc",
         "verify",
         "task",
-        "paper"
+        "paper",
+        "local"
       ],
       "skills": [
         "reproducible-experiments",
@@ -44,8 +45,19 @@
       "name": "collector",
       "file": ".pi/agents/collector.md",
       "role": "collector",
-      "tools": ["read", "bash", "hpc", "ledger", "verify"],
-      "skills": ["hpc-slurm-and-checkpointing", "data-provenance", "research-memory-and-handoff"],
+      "tools": [
+        "read",
+        "bash",
+        "hpc",
+        "ledger",
+        "verify",
+        "local"
+      ],
+      "skills": [
+        "hpc-slurm-and-checkpointing",
+        "data-provenance",
+        "research-memory-and-handoff"
+      ],
       "effort": "medium",
       "maxParallel": 1,
       "model": "opencode-go/deepseek-v4.1-flash"
@@ -54,7 +66,16 @@
       "name": "supervisor",
       "file": ".pi/agents/supervisor.md",
       "role": "supervisor",
-      "tools": ["read", "bash", "dispatch", "verify", "ledger", "rubric", "task", "merge"],
+      "tools": [
+        "read",
+        "bash",
+        "dispatch",
+        "verify",
+        "ledger",
+        "rubric",
+        "task",
+        "merge"
+      ],
       "skills": [
         "scientific-audit-and-adversarial-review",
         "scientific-integrity-and-anti-gaming",
@@ -72,7 +93,17 @@
       "name": "audit_finder",
       "file": ".pi/agents/audit_finder.md",
       "role": "audit_finder",
-      "tools": ["read", "bash", "grep", "find", "ls", "verify", "ledger", "auditkit", "dispatch"],
+      "tools": [
+        "read",
+        "bash",
+        "grep",
+        "find",
+        "ls",
+        "verify",
+        "ledger",
+        "auditkit",
+        "dispatch"
+      ],
       "skills": [
         "scientific-audit-and-adversarial-review",
         "scientific-integrity-and-anti-gaming",
@@ -90,7 +121,13 @@
       "name": "audit_verifier",
       "file": ".pi/agents/audit_verifier.md",
       "role": "audit_verifier",
-      "tools": ["read", "bash", "verify", "ledger", "auditkit"],
+      "tools": [
+        "read",
+        "bash",
+        "verify",
+        "ledger",
+        "auditkit"
+      ],
       "skills": [
         "scientific-audit-and-adversarial-review",
         "reproducible-experiments",
@@ -105,7 +142,13 @@
       "name": "audit_synthesizer",
       "file": ".pi/agents/audit_synthesizer.md",
       "role": "audit_synthesizer",
-      "tools": ["read", "ledger", "rubric", "auditkit", "dispatch"],
+      "tools": [
+        "read",
+        "ledger",
+        "rubric",
+        "auditkit",
+        "dispatch"
+      ],
       "skills": [
         "scientific-audit-and-adversarial-review",
         "venue-norms-and-reviewing",
@@ -120,7 +163,13 @@
       "name": "audit_adjudicator",
       "file": ".pi/agents/audit_adjudicator.md",
       "role": "audit_adjudicator",
-      "tools": ["read", "ledger", "rubric", "auditkit", "verify"],
+      "tools": [
+        "read",
+        "ledger",
+        "rubric",
+        "auditkit",
+        "verify"
+      ],
       "skills": [
         "scientific-audit-and-adversarial-review",
         "venue-norms-and-reviewing",
@@ -135,8 +184,16 @@
       "name": "scout",
       "file": ".pi/agents/scout.md",
       "role": "scout",
-      "tools": ["read", "grep", "find", "ls"],
-      "skills": ["vangja-codebase", "research-memory-and-handoff"],
+      "tools": [
+        "read",
+        "grep",
+        "find",
+        "ls"
+      ],
+      "skills": [
+        "vangja-codebase",
+        "research-memory-and-handoff"
+      ],
       "effort": "small",
       "maxParallel": 4,
       "model": "opencode-go/deepseek-v4.1-flash"
@@ -145,8 +202,16 @@
       "name": "planner",
       "file": ".pi/agents/planner.md",
       "role": "planner",
-      "tools": ["read", "grep", "find", "ls"],
-      "skills": ["research-memory-and-handoff", "experiment-protocol-design"],
+      "tools": [
+        "read",
+        "grep",
+        "find",
+        "ls"
+      ],
+      "skills": [
+        "research-memory-and-handoff",
+        "experiment-protocol-design"
+      ],
       "effort": "medium",
       "maxParallel": 2,
       "model": "opencode-go/deepseek-v4.1-flash"
@@ -155,7 +220,13 @@
       "name": "methodologist",
       "file": ".pi/agents/methodologist.md",
       "role": "methodologist",
-      "tools": ["read", "grep", "find", "ls", "verify"],
+      "tools": [
+        "read",
+        "grep",
+        "find",
+        "ls",
+        "verify"
+      ],
       "skills": [
         "bayesian-workflow",
         "forecasting-evaluation",
@@ -170,7 +241,16 @@
       "name": "experimenter",
       "file": ".pi/agents/experimenter.md",
       "role": "experimenter",
-      "tools": ["read", "bash", "edit", "write", "dispatch", "verify", "hpc"],
+      "tools": [
+        "read",
+        "bash",
+        "edit",
+        "write",
+        "dispatch",
+        "verify",
+        "hpc",
+        "local"
+      ],
       "skills": [
         "reproducible-experiments",
         "hpc-slurm-and-checkpointing",
@@ -187,7 +267,13 @@
       "name": "repro_engineer",
       "file": ".pi/agents/repro_engineer.md",
       "role": "repro_engineer",
-      "tools": ["read", "bash", "edit", "write", "verify"],
+      "tools": [
+        "read",
+        "bash",
+        "edit",
+        "write",
+        "verify"
+      ],
       "skills": [
         "reproducible-experiments",
         "python-packaging-and-environments",
@@ -202,7 +288,12 @@
       "name": "literature_scout",
       "file": ".pi/agents/literature_scout.md",
       "role": "literature_scout",
-      "tools": ["read", "bash", "source_check", "fetch_content"],
+      "tools": [
+        "read",
+        "bash",
+        "source_check",
+        "fetch_content"
+      ],
       "skills": [
         "literature-review-and-verification",
         "scientific-writing-latex",
@@ -216,7 +307,14 @@
       "name": "paper_writer",
       "file": ".pi/agents/paper_writer.md",
       "role": "paper_writer",
-      "tools": ["read", "write", "edit", "grep", "find", "paper"],
+      "tools": [
+        "read",
+        "write",
+        "edit",
+        "grep",
+        "find",
+        "paper"
+      ],
       "skills": [
         "scientific-writing-latex",
         "literature-review-and-verification",
@@ -231,7 +329,14 @@
       "name": "critic",
       "file": ".pi/agents/critic.md",
       "role": "critic",
-      "tools": ["read", "grep", "find", "ls", "bash", "verify"],
+      "tools": [
+        "read",
+        "grep",
+        "find",
+        "ls",
+        "bash",
+        "verify"
+      ],
       "skills": [
         "scientific-integrity-and-anti-gaming",
         "scientific-audit-and-adversarial-review",
@@ -245,8 +350,18 @@
       "name": "meta_review",
       "file": ".pi/agents/meta_review.md",
       "role": "meta_review",
-      "tools": ["read", "grep", "find", "ls", "ledger", "auditkit"],
-      "skills": ["scientific-audit-and-adversarial-review", "research-memory-and-handoff"],
+      "tools": [
+        "read",
+        "grep",
+        "find",
+        "ls",
+        "ledger",
+        "auditkit"
+      ],
+      "skills": [
+        "scientific-audit-and-adversarial-review",
+        "research-memory-and-handoff"
+      ],
       "effort": "medium",
       "maxParallel": 1,
       "model": "opencode-go/deepseek-v4.1-flash"

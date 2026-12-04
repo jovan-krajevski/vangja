@@ -21,7 +21,7 @@ recorded fingerprint is not reproducible, however good the code is.
    `pip install` at job time; `uv sync --frozen --no-dev` inside the job.
 4. **Record the fingerprint.** Every manifest should carry the
    `freeze_report.py` block: python, pymc, pytensor, arviz, numpy, numba,
-   jax (plus pandas/scikit-learn/pymc-extras/blackjax when present),
+   jax (plus pandas/scikit-learn/pymc-extras/numpyro when present),
    `uv.lock` SHA-256, container SHA-256.
 5. **Docs stay buildable.** `cd docs && make html` uses the `docs` extra; a
    dependency change must keep the doc build green locally before it lands.

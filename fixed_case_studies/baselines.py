@@ -386,6 +386,7 @@ def run_baselines_origin(
     out_dir: Path,
     seed: int = common.BASE_SEED,
     exclude_series: set[str] | None = None,
+    force: bool = False,
 ) -> pd.DataFrame:
     """Evaluate all baselines for one origin and record the artifact bundle.
 
@@ -397,7 +398,8 @@ def run_baselines_origin(
     tag = f"baselines__{origin}__seed{seed}".replace("/", "_")
     manifest_path = out_dir / f"manifest_{tag}.json"
     units_path = out_dir / f"units_{tag}.csv"
-    if manifest_path.exists() and units_path.exists():
+    if not force and manifest_path.exists() and units_path.exists():
+        common.progress_tick(tag, cached=True)
         return pd.read_csv(units_path)
 
     unit_df, forecasts_df, elapsed = evaluate_baselines(
@@ -435,4 +437,5 @@ def run_baselines_origin(
             },
         },
     )
+    common.progress_tick(tag)
     return unit_df

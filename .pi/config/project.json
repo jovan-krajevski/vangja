@@ -1,13 +1,19 @@
 {
   "schema": "pi-project/1",
   "repoRoot": ".",
-  "baseBranch": "@current",
-  "venue": "Journal of Forecasting",
+  "baseBranch": "vangja_loop_20261018",
+  "venue": "Journal of Forecasting (methods paper); Journal of Statistical Software (software paper)",
   "requireHumanMerge": true,
   "dryRun": false,
   "sandboxPath": ".pi/state/sandbox",
   "sessionDir": ".pi/state/sessions",
   "artifactDir": ".pi/artifacts",
   "stateDir": ".pi/state",
-  "worktreeDir": ".pi/state/worktrees"
+  "worktreeDir": ".pi/state/worktrees",
+  "compute": {
+    "pollSeconds": 120,
+    "noProgressMinutes": 30,
+    "wallClockHours": 24,
+    "device": "cpu"
+  }
 }

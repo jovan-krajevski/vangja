@@ -64,6 +64,15 @@ export interface ProjectConfig {
 	artifactDir: string;
 	stateDir: string;
 	worktreeDir: string;
+	/** Local compute watchdog settings (`.pi/config/project.json` → compute). */
+	compute?: ComputeConfig;
+}
+
+export interface ComputeConfig {
+	pollSeconds: number;
+	noProgressMinutes: number;
+	wallClockHours: number;
+	device: "cpu" | "gpu";
 }
 
 export interface HpcConfig {
@@ -219,6 +228,15 @@ export function parseProjectConfig(raw: unknown, file: string): ProjectConfig {
 		stateDir: requireString(file, obj, "stateDir"),
 		worktreeDir: requireString(file, obj, "worktreeDir"),
 	};
+	if (isPlainObject(obj.compute)) {
+		const compute = obj.compute as Record<string, unknown>;
+		config.compute = {
+			pollSeconds: requireNumber(file, compute, "pollSeconds", 120),
+			noProgressMinutes: requireNumber(file, compute, "noProgressMinutes", 30),
+			wallClockHours: requireNumber(file, compute, "wallClockHours", 24),
+			device: requireString(file, compute, "device") === "gpu" ? "gpu" : "cpu",
+		};
+	}
 	return config;
 }
 

@@ -48,6 +48,7 @@ def main() -> None:
 
     hashes = common.record_sidecars(data_dir)
     print(f"\nWrote {len(hashes)} files with SHA-256 sidecars.")
+    common.progress_tick("fetch")
 
 
 if __name__ == "__main__":

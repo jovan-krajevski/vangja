@@ -33,6 +33,12 @@ from fixed_case_studies.smart_home.runner import RESULTS_ROOT, run_cell, seed_fo
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--configs", nargs="*", default=None)
+    ap.add_argument(
+        "--splits",
+        nargs="*",
+        default=None,
+        help="split labels to run (default: primary + rolling origins)",
+    )
     ap.add_argument("--progressbar", action="store_true")
     args = ap.parse_args()
 
@@ -55,6 +61,8 @@ def main() -> None:
         for r in ROLLING_ORIGINS
     ]
 
+    if args.splits:
+        splits = [s for s in splits if s["label"] in set(args.splits)]
     for oi, split in enumerate(splits):
         for ci, name in enumerate(configs):
             cell_cfg = cfg.CONFIGS[name]

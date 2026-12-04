@@ -22,6 +22,7 @@ import { ACTIVE_EXPERIMENT_STATUSES, projectLatest } from "../../lib/records.ts"
 import type { BudgetConfig } from "../../lib/config.ts";
 import type { LoopState, LoopStateName } from "../../lib/state.ts";
 import { decideRetry, isTerminalExperimentStatus, type RetryDecision } from "../hpc/retry.ts";
+import type { LocalStatus } from "../local/runner.ts";
 import { budgetViolationReason, budgetViolations, resumeCommand, type BudgetSnapshot } from "./budget.ts";
 import { auditAgentForPhase } from "./audit.ts";
 
@@ -170,6 +171,12 @@ export interface LoopOptions {
 	maxPolls?: number;
 	/** Requeue cap (`.pi/config/hpc.json` maxAttemptsPerExperiment). */
 	maxAttempts?: number;
+	/** Snapshot of the local job for the active experiment (HPC-disabled mode). */
+	localStatus?: LocalStatus | null;
+	/** True when a local job record exists (even if the process already ended). */
+	localJobExists?: boolean;
+	/** Local watchdog settings from project.json → compute. */
+	compute?: { pollSeconds: number; noProgressMinutes: number; wallClockHours: number; device: string };
 }
 
 // ---------------------------------------------------------------------------
@@ -185,6 +192,7 @@ export type ActionKind =
 	| "pause"
 	| "block"
 	| "hpc"
+	| "local"
 	| "none"
 	| "done";
 
@@ -276,11 +284,22 @@ export interface HpcAction extends ActionBase {
 	memoryGb?: number;
 }
 
+export interface LocalAction extends ActionBase {
+	kind: "local";
+	op: "submit" | "fetch" | "cancel" | "resume";
+	experiment_id: string;
+	reason: string;
+	/** Status the experiment takes after a cancel (watchdog: interrupted_clean/timed_out). */
+	next_status?: string;
+}
+
 export interface NoneAction extends ActionBase {
 	kind: "none";
 	reason: string;
 	/** True when the loop is waiting on a human gate. */
 	waiting_on_gate?: string;
+	/** Keep `--forever` alive by sleeping this long before the next step. */
+	wait_seconds?: number;
 }
 
 export interface DoneAction extends ActionBase {
@@ -297,6 +316,7 @@ export type Action =
 	| PauseAction
 	| BlockAction
 	| HpcAction
+	| LocalAction
 	| NoneAction
 	| DoneAction;
 
@@ -551,8 +571,14 @@ function bookkeep(
 	};
 }
 
-function none(state: LoopState, reason: string, waitingOnGate?: string): NoneAction {
-	return { ...baseAction(state, "none", `none:${state.state}:${waitingOnGate ?? reason.slice(0, 40)}`, reason), kind: "none", reason, waiting_on_gate: waitingOnGate };
+function none(state: LoopState, reason: string, waitingOnGate?: string, waitSeconds?: number): NoneAction {
+	return {
+		...baseAction(state, "none", `none:${state.state}:${waitingOnGate ?? reason.slice(0, 40)}`, reason),
+		kind: "none",
+		reason,
+		waiting_on_gate: waitingOnGate,
+		wait_seconds: waitSeconds,
+	};
 }
 
 function pause(state: LoopState, reason: string): PauseAction {
@@ -584,6 +610,120 @@ function hpc(
 		reason,
 		memoryGb,
 	};
+}
+
+function local(
+	state: LoopState,
+	op: "submit" | "fetch" | "cancel" | "resume",
+	experimentId: string,
+	reason: string,
+	nextStatus?: string,
+): LocalAction {
+	return {
+		...baseAction(state, "local", `local:${op}:${experimentId}:a${state.attempt}`, `local ${op} ${experimentId}: ${reason}`),
+		kind: "local",
+		op,
+		experiment_id: experimentId,
+		reason,
+		next_status: nextStatus,
+	};
+}
+
+/**
+ * The HPC-disabled branch of WAITING_HPC: the conductor drives a detached local
+ * process. The watchdog verdict comes from `options.localStatus` (computed from
+ * the progress file and CPU time), so a stuck sampler is detected without an
+ * LLM session. No new state: WAITING_HPC means "an experiment is active".
+ */
+function localNext(
+	state: LoopState,
+	experiment: ExperimentView,
+	_ledgers: LedgerView,
+	options: LoopOptions,
+): Action {
+	const poll = options.compute?.pollSeconds ?? 120;
+	const maxAttempts = options.maxAttempts ?? 6;
+	const status = options.localStatus ?? null;
+
+	// A stopped attempt is resumed (or given up on) before any new process.
+	if (["interrupted_clean", "timed_out", "failed", "collection-failed", "requeue_requested"].includes(experiment.status)) {
+		if (experiment.attempt >= maxAttempts) {
+			return block(
+				state,
+				`experiment ${experiment.id} stopped (${experiment.status}) and used ${experiment.attempt}/${maxAttempts} attempts`,
+				"decide whether to fix the runner, raise maxAttempts, or abandon the experiment",
+			);
+		}
+		return local(state, "resume", experiment.id, `previous attempt ended ${experiment.status}; resume from the checkpoint`);
+	}
+
+	if (!options.localJobExists) {
+		return local(state, "submit", experiment.id, "no local process exists for this attempt yet");
+	}
+	if (status === null) {
+		return block(
+			state,
+			`local job record for ${experiment.id} exists but its status is unreadable`,
+			"inspect .pi/state/local/" + experiment.id + " and fix the job record or cancel the experiment",
+		);
+	}
+
+	switch (status.state) {
+		case "running":
+			return none(
+				state,
+				`local ${experiment.id} running (pid ${status.pid}, ${status.completed ?? 0}/${status.total ?? "?"} units, ` +
+					`last progress ${status.progress_age_minutes?.toFixed(1) ?? "?"} min ago)`,
+				undefined,
+				poll,
+			);
+		case "finished":
+			if (status.exit_code === 0 || status.exit_code === null) {
+				return local(state, "fetch", experiment.id, "the process exited successfully; verify and hash the outputs");
+			}
+			return bookkeep(
+				state,
+				"WAITING_HPC",
+				[
+					{
+						type: "experiment_status",
+						experiment_id: experiment.id,
+						status: "failed",
+						evidence: `local process exited with code ${status.exit_code}`,
+					},
+				],
+				`local ${experiment.id} failed with exit code ${status.exit_code}; the next step decides the retry`,
+				experiment.id,
+			);
+		case "stalled": {
+			if (experiment.attempt >= maxAttempts) {
+				return block(
+					state,
+					`experiment ${experiment.id} stalled (${status.reason}) and used ${experiment.attempt}/${maxAttempts} attempts`,
+					"decide whether to fix the runner or abandon the experiment; the process is still alive",
+				);
+			}
+			const timedOut = /wall-clock/.test(status.reason);
+			return local(
+				state,
+				"cancel",
+				experiment.id,
+				`watchdog: ${status.reason}`,
+				timedOut ? "timed_out" : "interrupted_clean",
+			);
+		}
+		case "failed":
+		default: {
+			if (experiment.attempt >= maxAttempts) {
+				return block(
+					state,
+					`experiment ${experiment.id} failed (${status.reason}) and used ${experiment.attempt}/${maxAttempts} attempts`,
+					"inspect the log and decide whether to fix the runner or abandon the experiment",
+				);
+			}
+			return local(state, "resume", experiment.id, `local process ended: ${status.reason}`);
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -990,28 +1130,27 @@ export const RULES: Rule[] = [
 						experiment.id,
 					);
 				}
-				// HPC disabled: skip WAITING_HPC entirely (plan/06 §1) and run the same
-				// command locally with the same checkpoint contract (plan/06 §7).
-				if (!hpcDisabledRecorded(ledgers.events, experiment.id)) {
-					return bookkeep(
-						state,
-						"WORK",
-						[
-							{ type: "hpc_disabled", experiment_id: experiment.id, reason: "host is empty; the HPC path is disabled" },
-							{ type: "local_fallback", experiment_id: experiment.id, reason: "no HPC host" },
-						],
-						`HPC is disabled; experiment ${experiment.id} runs locally with the same checkpoint contract`,
-						experiment.id,
-						{ experiment_id: experiment.id },
-					);
-				}
-				return spawn(
+				// HPC disabled: the conductor starts the same command as a detached
+				// local process with the same checkpoint contract (plan/06 §7). The
+				// local watchdog, not an LLM session, owns the polling.
+				const firstLocal = !hpcDisabledRecorded(ledgers.events, experiment.id);
+				return bookkeep(
 					state,
-					`work-local:${task.id}:${state.attempt + 1}`,
-					"phd_candidate",
-					`run ${experiment.id} locally (attempt ${state.attempt + 1})`,
-					localFallbackBrief(experiment, task),
-					[`.pi/state/tasks/${task.id}.md`, ".pi/state/EXPERIMENTS.md"],
+					"WAITING_HPC",
+					[
+						...(firstLocal
+							? [
+									{ type: "hpc_disabled" as const, experiment_id: experiment.id, reason: "host is empty; the HPC path is disabled" },
+									{ type: "local_fallback" as const, experiment_id: experiment.id, reason: "no HPC host" },
+								]
+							: []),
+						{ type: "set_experiment", experiment_id: experiment.id, attempt: experiment.attempt },
+					],
+					firstLocal
+						? `HPC is disabled; experiment ${experiment.id} starts locally under the conductor's watchdog`
+						: `experiment ${experiment.id} is unfinished; check the local job`,
+					experiment.id,
+					{ experiment_id: experiment.id },
 				);
 			}
 			return spawn(
@@ -1046,13 +1185,7 @@ export const RULES: Rule[] = [
 				);
 			}
 			if (options.hpcEnabled === false) {
-				return bookkeep(
-					state,
-					"WORK",
-					[{ type: "set_experiment", experiment_id: null, attempt: 0 }],
-					"HPC is disabled; the experiment runs locally from WORK (plan/06 §7)",
-					state.task_id ?? "loop",
-				);
+				return localNext(state, experiment, ledgers, options);
 			}
 			// First submission of a queued record: the conductor submits (the collector
 			// only polls). hpc_submit is gate-checked and idempotent by attempt.

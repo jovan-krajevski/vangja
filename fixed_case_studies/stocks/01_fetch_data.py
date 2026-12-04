@@ -109,6 +109,7 @@ def main() -> None:
         print(
             f"  universe={len(universe)} available={availability['n_available_train_and_test']}"
         )
+        common.progress_tick(origin, universe=len(universe))
 
     avail_df = pd.DataFrame(availability_rows)
     avail_path = Path(__file__).resolve().parent / "data" / "availability.csv"

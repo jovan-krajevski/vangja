@@ -17,6 +17,7 @@ CombinedTimeSeries
     Base class for combined time series models.
 """
 
+import os
 from pathlib import Path
 
 import arviz as az
@@ -399,6 +400,19 @@ class TimeSeriesModel:
 
         self._process_data(data, scaler, scale_mode, t_scale_params)
 
+        supported_samplers = ("pymc", "nutpie", "numpyro")
+        if nuts_sampler not in supported_samplers:
+            raise ValueError(
+                f"Unsupported nuts_sampler {nuts_sampler!r}; choose one of "
+                f"{supported_samplers}. The 'blackjax' backend is not supported: "
+                "PyMC 6.4's blackjax wrapper is incompatible with blackjax>=1.5 "
+                "(the progress_bar module became a context manager), and on the "
+                "reference hardware it was slower than nutpie anyway. Use "
+                "'nutpie' on CPU or 'numpyro' for a GPU run."
+            )
+        if target_accept is not None and not (0 < target_accept < 1):
+            raise ValueError("target_accept must be in (0, 1)")
+
         self.random_seed = random_seed
         self.target_accept = target_accept
         self.fit_info: dict = {
@@ -478,6 +492,11 @@ class TimeSeriesModel:
 
         with self.model:
             if self.method == "mapx":
+                # Vangja models are small enough that JAX's per-op GPU latency
+                # dominates: benchmarked MAP is ~2-3x faster on CPU than on a
+                # GTX 1650 (fixed_case_studies/DEVICE_BENCHMARK.md). Default to
+                # CPU unless the caller explicitly asks for another platform.
+                os.environ.setdefault("JAX_PLATFORMS", "cpu")
                 map_result = pmx.find_MAP(
                     method=optimization_method,
                     use_grad=True,
@@ -532,19 +551,19 @@ class TimeSeriesModel:
                     # Use the backend NUTS sampler; never pass an explicit
                     # step alongside nuts_sampler (the step silently overrides
                     # the advertised backend).
-                    nuts_sampler_kwargs = None
+                    sample_kwargs = {}
                     if target_accept is not None:
-                        nuts_sampler_kwargs = {"target_accept": target_accept}
+                        sample_kwargs["nuts"] = {"target_accept": target_accept}
                     self.trace = pm.sample(
                         self.samples,
                         tune=tune,
                         chains=chains,
                         cores=cores,
                         nuts_sampler=nuts_sampler,
-                        nuts_sampler_kwargs=nuts_sampler_kwargs,
                         initvals=initval_dict,
                         random_seed=random_seed,
                         progressbar=progressbar,
+                        **sample_kwargs,
                     )
                 else:
                     step = (

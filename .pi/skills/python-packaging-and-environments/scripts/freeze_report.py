@@ -3,7 +3,7 @@
 
 Records the Python implementation/version, the versions of the packages that
 decide numerical behaviour (pymc, pytensor, arviz, numpy, numba, jax,
-pymc-extras, blackjax, pandas, scikit-learn, vangja), plus SHA-256 of
+pymc-extras, numpyro, pandas, scikit-learn, vangja), plus SHA-256 of
 uv.lock and of a container image when one is given. It reads
 ``importlib.metadata`` only (no package imports, no network), so it is safe to
 run inside a job and from a bare interpreter.
@@ -38,7 +38,7 @@ PACKAGES = [
     "jax",
     "jaxlib",
     "pymc-extras",
-    "blackjax",
+    "numpyro",
     "pandas",
     "scikit-learn",
     "scipy",

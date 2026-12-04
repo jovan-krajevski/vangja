@@ -43,6 +43,10 @@ export type Capability =
 	| "pr_open"
 	| "experiment_queue"
 	| "experiment_update"
+	| "local_submit"
+	| "local_cancel"
+	| "local_requeue"
+	| "local_read"
 	| "rubric_score"
 	| "auditkit_write"
 	| "dispatch"
@@ -76,6 +80,11 @@ export const ROLE_MATRIX: Record<Capability, LoopRole[]> = {
 	pr_open: ["phd_candidate", "conductor"],
 	experiment_queue: ["phd_candidate", "conductor"],
 	experiment_update: ["collector", "conductor"],
+	// Local compute: the conductor starts/stops jobs; agents can read progress.
+	local_submit: ["phd_candidate", "experimenter", "conductor"],
+	local_cancel: ["supervisor", "conductor"],
+	local_requeue: ["collector", "conductor"],
+	local_read: [...LOOP_ROLES],
 	rubric_score: ["supervisor", ...AUDIT_ROLES, "conductor"],
 	auditkit_write: ["supervisor", ...AUDIT_ROLES, "conductor"],
 	dispatch: ["phd_candidate", "supervisor", ...AUDIT_ROLES],
@@ -102,6 +111,13 @@ export const TOOL_CAPABILITIES: Record<string, Capability> = {
 	pr_open: "pr_open",
 	experiment_queue: "experiment_queue",
 	experiment_update: "experiment_update",
+	local_submit: "local_submit",
+	local_cancel: "local_cancel",
+	local_requeue: "local_requeue",
+	local_status: "local_read",
+	local_tail: "local_read",
+	local_fetch: "local_read",
+	local_resume: "local_requeue",
 	rubric_score: "rubric_score",
 	auditkit_write: "auditkit_write",
 	dispatch: "dispatch",

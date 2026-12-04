@@ -89,7 +89,7 @@ test("the collector records one hpc-disabled event and exits cleanly", async (t)
 	assert.deepEqual(cluster.readCalls(), []);
 });
 
-test("the loop skips WAITING_HPC and runs the experiment locally (plan/06 §7)", async (t) => {
+test("the loop routes a disabled-HPC experiment to the local watchdog (plan/06 §7)", async (t) => {
 	const sandbox = createHpcSandbox("hpc-disabled-loop");
 	const cluster = setUpCluster(sandbox.root, "cluster", { hpcEnabled: false });
 	t.after(() => {
@@ -126,26 +126,27 @@ test("the loop skips WAITING_HPC and runs the experiment locally (plan/06 §7)",
 	await executeAction({ context, action: boot, options });
 	handleStateSet({ state: "WORK", task_id: "T-001" }, { root, role: "conductor", actor: "test" });
 
-	// First step: bookkeeping — record hpc-disabled + mark the experiment local.
+	// First step: bookkeeping — record hpc-disabled, mark the experiment local,
+	// and enter WAITING_HPC so the conductor (not an LLM session) owns the poll.
 	const first = nextAction(loadLoopState(root).state, loadLedgerView(root), options);
 	assert.equal(first.kind, "bookkeep");
-	assert.notEqual(first.kind === "bookkeep" ? first.to : "", "WAITING_HPC");
+	assert.equal(first.kind === "bookkeep" ? first.to : "", "WAITING_HPC");
 	const firstResult = await executeAction({ context, action: first, options });
 	assert.equal(firstResult.performed, true, firstResult.message);
-	assert.equal(loadLoopState(root).state.state, "WORK");
+	assert.equal(loadLoopState(root).state.state, "WAITING_HPC");
 	const event = loadLedgerView(root).events.find((entry) => entry.hpc_disabled === true);
 	assert.ok(event, "hpc-disabled event recorded");
 	const record = loadLedgerView(root).experiments.find((entry) => entry.id === "E-0001");
 	assert.equal(record?.status, "running");
 	assert.equal(record?.resourcesKind, "local");
 
-	// Second step: the local run is handed to phd_candidate, still not WAITING_HPC.
+	// Second step: the conductor starts the detached local process. No job
+	// record exists yet, so the action is `local submit`, not an agent spawn.
 	const second = nextAction(loadLoopState(root).state, loadLedgerView(root), options);
-	assert.equal(second.kind, "spawn");
-	if (second.kind === "spawn") {
-		assert.equal(second.agent, "phd_candidate");
-		assert.match(second.key, /^work-local:/);
-		assert.match(second.brief, /local fallback/i);
+	assert.equal(second.kind, "local");
+	if (second.kind === "local") {
+		assert.equal(second.op, "submit");
+		assert.equal(second.experiment_id, "E-0001");
 	}
 	// Nothing was sent to the cluster.
 	assert.deepEqual(cluster.readCalls(), []);

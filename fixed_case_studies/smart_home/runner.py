@@ -21,7 +21,7 @@ from fixed_case_studies.smart_home.config import (
     train_test_for_split,
 )
 
-RESULTS_ROOT = Path(__file__).resolve().parent / "results"
+RESULTS_ROOT = common.results_dir(Path(__file__).resolve().parent / "results")
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
@@ -184,6 +184,9 @@ def run_cell(
     if (out_dir / f"manifest_{tag}.json").exists():
         units_path = out_dir / f"units_{tag}.csv"
         if units_path.exists():
+            # A resumed run still counts the cached cell so that, when the
+            # stage ends, completed == total.
+            common.progress_tick(tag, cached=True)
             return pd.read_csv(units_path)
 
     train, test, temp_train = train_test_for_split(split["train_end"])
@@ -231,8 +234,10 @@ def run_cell(
                 "horizon": horizon,
             },
         )
+        common.progress_tick(tag)
         return unit_df
     except Exception as err:
+        common.progress_tick(tag, last_error=type(err).__name__)
         common.record_failure(
             out_dir,
             study="smart_home",
