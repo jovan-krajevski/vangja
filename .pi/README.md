@@ -22,6 +22,8 @@ implementation.
 | `extensions/ledger/` | append-only ledger tools + derived `*.md` views | yes |
 | `extensions/dispatch/` | isolated worker sessions (`dispatch_agent`, `dispatch_parallel` ≤4, `dispatch_chain`); provenance in `extensions/README.md` | yes |
 | `extensions/orchestrator/` | conductor: state machine, CLI, gates, git/PR pipeline, budget, sandbox, `merge_pr`, AUDIT/DECIDE wiring | yes |
+| `extensions/local/` | local compute: submit a detached experiment, watchdog status (progress + CPU), tail, cancel, fetch/manifest, resume | yes |
+| `extensions/paper/` | manuscript build + claims registry (`paper_build`, `claims_add`, `claims_check`, `paper_diff_summary`) | yes |
 | `extensions/verify/` | S6 deterministic verification: tests, artifact hashes, reproduction with numeric diff, traceability, guards, `run_gates` | yes |
 | `extensions/rubric/` | S6 rubric trees: load/validate/autofill/score/render | yes |
 | `extensions/auditkit/` | S6 finding schema, dedupe register, report assembly, grade/decision, seeded canary, calibration scorer | yes |
