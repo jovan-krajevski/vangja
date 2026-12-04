@@ -1,0 +1,825 @@
+% =============================================================================
+%  paper_2.tex
+%  "Posteriors as Priors: Bayesian Transfer Learning for Long-Horizon
+%   Forecasting from Short Time Series"
+%
+%  Companion / re-imagined version of paper.tex, written from scratch in a
+%  single-column journal style suitable for machine-learning journals
+%  (e.g., JMLR, MLJ, IJF). All figures are TikZ-only (no \includegraphics).
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amsthm,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{
+  positioning, fit, arrows.meta, decorations.pathmorphing,
+  bayesnet, calc, shapes, backgrounds, patterns
+}
+\usepackage{microtype}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+}
+
+% --- Notation -----------------------------------------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\V}{\mathbb{V}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\Normal}{\mathcal{N}}
+\newcommand{\HC}{\mathcal{H}\mathcal{C}}
+\newcommand{\Lap}{\mathrm{Laplace}}
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\T}{^{\!\top}}
+\newcommand{\map}{^{\mathrm{MAP}}}
+\newcommand{\datacontext}{\mathcal{C}}
+\newcommand{\datatarget}{\mathcal{X}}
+\newcommand{\proper}[1]{\textsc{#1}}
+
+% --- Theorem-like environments -----------------------------------------------
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+% --- Title --------------------------------------------------------------------
+\title{\textbf{Posteriors as Priors:\\
+Bayesian Transfer Learning for Long-Horizon Forecasting\\
+from Short Time Series}}
+
+\author{Jovan Krajevski \and Biljana Tojtovska Ribarski}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+% =============================================================================
+\begin{abstract}
+Forecasting horizons that exceed the length of the available training history
+is a problem with no satisfactory frequentist or deep-learning solution.
+We present a Bayesian framework that bridges this gap by treating
+the joint posterior of a fully fitted long-context model as the
+informed prior of a structurally identical short-history model. The
+construction is implemented in the open-source package \proper{Vangja},
+which extends the additive decomposition of \proper{Facebook Prophet}
+into (i) a hierarchical model with component-level pooling controls and
+(ii) a transfer mechanism that supports both a parametric prior surrogate
+and a multivariate-Gaussian posterior approximation. We additionally introduce
+a small set of regularising potentials that prevent the short series from
+overfitting the seasonal scale of the long context, and a bidirectional
+re-interpretation of changepoints that is essential whenever the long and
+short series share only their most recent observations. On a daily smart-home
+energy benchmark and a 366-stock S\&P~500 benchmark with 24 monthly rolling
+windows, \proper{Vangja} reduces the MAPE of \proper{Facebook Prophet} by
+$61\%$ on stocks and by $27\%$ to $78\%$ on the four energy series, and the
+MAPE of the hierarchical \proper{TimeSeers} baseline by $43\%$ and $9\%$ to
+$77\%$ respectively, while remaining competitive with strong classical
+baselines. A controlled ablation isolates the contribution of every design
+choice and shows that the largest gains originate from the joint use of
+hierarchical pooling and posterior-to-prior transfer, neither of which is
+sufficient on its own.
+\par\medskip
+\noindent\textbf{Keywords:} Bayesian inference, time series, transfer
+learning, hierarchical models, additive models, \proper{Prophet}, \proper{PyMC}.
+\end{abstract}
+
+% =============================================================================
+\section{Introduction}\label{sec:intro}
+
+Forecasting a time series of length $n$ over a horizon of length
+$h \gg n$ is fundamentally an extrapolation problem and its sample
+size is, in the spirit of Gelman, never large enough. Two
+strategies have historically been used to compensate: \emph{collect more
+data} (rarely possible by definition of the problem), or \emph{make more
+assumptions} (the workhorse of classical exponential smoothing
+\citep{hyndman2008automatic} and Bayesian state-space modelling
+\citep{harvey1990structural}). A third strategy --- \emph{transfer
+knowledge from a related, longer series} --- has powered the rise of deep
+learning in vision and language but has so far played a comparatively
+minor role in time-series forecasting. Where it does appear, it is usually
+restricted to fixed-length-horizon classification or anomaly detection
+tasks \citep{fawaz2018transfer,ye2021implementing} or to Prophet-style
+spatial reuse of point estimates \citep{warushavithana2021transfer}.
+
+The reason transfer learning is harder for time series than for images
+or text is that two time series rarely share the same underlying ``physics''.
+The seasonal periods may differ, the trend regimes may evolve at unrelated
+speeds, and the noise structure may be heteroskedastic in series-specific
+ways. Transformer-style sequence models compound this difficulty by being
+permutation-invariant and consequently lossy on temporal order
+\citep{zeng2023transformers}. As a result, the most reliable forecasting
+methods for series with $n \le 100$ remain low-variance statistical
+models, and the question is how best to inject side information into such
+models.
+
+We argue that Bayesian inference is the natural framework for this kind of
+side information. A posterior distribution computed from a long context
+series fully encodes everything the data say about the parameters of an
+additive model; using that posterior as the prior of a structurally
+identical short-series model is a principled, information-preserving way to
+transfer knowledge. This is the strategy we develop and evaluate in this
+paper.
+
+\paragraph{Contributions.}
+We make four contributions.
+\begin{enumerate}
+\item We give a precise formal definition of the Bayesian transfer-learning
+  problem for additive time-series models (Section~\ref{sec:problem}),
+  filling a gap in the literature where the formal setting has so far been
+  implicit.
+\item We introduce a posterior-to-prior construction that supports both a
+  cheap \emph{parametric surrogate} and an exact \emph{multivariate-Gaussian
+  joint approximation}, and we show that the latter is required whenever
+  the components of the long-context posterior are correlated
+  (Section~\ref{sec:transfer}).
+\item We introduce two structural modifications to additive Bayesian
+  forecasting that interact strongly with the transfer step: a
+  \emph{bidirectional changepoint encoding} that ensures the slope of a
+  shared trend is informed by both the long and the short series, and a
+  set of \emph{regularisation potentials} that bound the seasonal energy
+  of the short series by that of the long context
+  (Sections~\ref{sec:bidir} and \ref{sec:reg}).
+\item We carry out a comprehensive empirical evaluation on two case
+  studies (Section~\ref{sec:experiments}) and an ablation that decomposes
+  the headline gains by design choice (Section~\ref{sec:ablation}).
+\end{enumerate}
+
+The implementation underlying every experiment is released as the
+\proper{Vangja} Python package \citep{vangja2025}, which is described in a
+companion software paper.
+
+\paragraph{Outline.} Section~\ref{sec:related} situates the contribution
+within the existing literature. Section~\ref{sec:problem} formalises the
+forecasting problem. Section~\ref{sec:framework} develops the modelling
+framework. Sections~\ref{sec:experiments} and \ref{sec:ablation} report the
+experiments and ablations. Section~\ref{sec:discussion} discusses
+limitations and Section~\ref{sec:conclusion} concludes.
+
+% =============================================================================
+\section{Related work}\label{sec:related}
+
+\paragraph{Additive Bayesian forecasting.} The starting point for our
+construction is \proper{Facebook Prophet} \citep{taylor2018forecasting},
+which writes a time series as the sum of a piecewise-linear trend, a
+Fourier seasonality and an event component, and fits the resulting
+generalised additive model \citep{hastie2017gam} with weakly informative
+priors. \proper{NeuralProphet} \citep{triebe2021neuralprophet} extends the
+decomposition with autoregressive blocks but retains the additive
+backbone. The original \proper{Prophet} model fits each series independently
+and, despite its popularity, performs poorly when the training window is
+shorter than the dominant seasonal period.
+
+\paragraph{Hierarchical extensions.} \proper{TimeSeers}
+\citep{brouns2021timeseers} reframes \proper{Prophet} as a hierarchical
+Bayesian model in which the trend and seasonality parameters of multiple
+related series are partially pooled around a shared distribution. The
+package supports \emph{either} complete or partial pooling for all
+parameters at once. We retain the partial-pooling reparameterisation of
+\citet{betancourt2015hamiltonian} but allow each component, and even each
+parameter inside a component, to use a different pooling strategy.
+
+\paragraph{Posterior-to-prior transfer.} The closest precursors to our
+construction are the blog-post implementations of
+\citet{radtke2019short} and \citet{orduz2022short}, in which the
+posterior mean and standard deviation of a long-history Prophet-like model
+are reused as the prior mean and standard deviation of a short-history
+fit. We extend that idea in two directions: (i) we additionally support a
+multivariate-Gaussian approximation of the joint posterior, exploiting
+the implementation in \proper{pymc-extras} \citep{pymcextras},
+and (ii) we transfer both the trend and the seasonality components, not
+just the seasonality.
+
+\paragraph{Deep learning and transformers.} Deep models such as
+\proper{DeepAR} \citep{salinas2020deepar}, \proper{N-BEATS}
+\citep{oreshkin2020nbeats} and \proper{Informer} \citep{zhou2021informer}
+have been competitive on the M4 competition \citep{makridakis2020m4} but
+require large pre-training corpora and are typically deployed in
+fixed-length-horizon settings \citep{januschowski2020criteria}. Recent
+work \citep{zeng2023transformers} has shown that simple linear models
+match or beat transformers on standard long-horizon benchmarks, lending
+empirical support to our preference for low-variance Bayesian models in
+the small-$n$ regime. We do not benchmark deep learning approaches in
+this paper.
+
+% =============================================================================
+\section{Problem formulation}\label{sec:problem}
+
+\subsection{Notation}
+
+Let $T \subset \R$ be a set of equally spaced time stamps with step
+$\Delta t > 0$. We index time stamps by $k \in \N$. Let
+$T_\datacontext \subseteq T$ denote the support of a single
+\emph{long-context} series $\datacontext = \{c^{(t)} : t \in T_\datacontext\}$
+and let $T_\datatarget \subseteq T_\datacontext$ denote the support of $N-1$
+\emph{short-target} series $\datatarget_i = \{x_i^{(t)} : t \in T_\datatarget\}$,
+$i = 2, \dots, N$, that all share their most recent
+observation with the long-context series, i.e.\
+$\max T_\datatarget = \max T_\datacontext$. The forecasting horizon
+$T_F \subset T$ satisfies $\min T_F = \max T_\datatarget + \Delta t$,
+$|T_F| \gg |T_\datatarget|$ and $|T_F| \le |T_\datacontext|$.
+
+For convenience we write $i = 1$ for the long-context series and
+$i = 2, \dots, N$ for the short-target series. The visual setting is
+sketched in Figure~\ref{fig:problem}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    every node/.style={font=\small},
+    arrow/.style={->, thick},
+    longline/.style={thick, color=blue!70!black},
+    shortline/.style={thick, color=red!70!black},
+    cp/.style={circle, fill=orange!90!black, inner sep=1pt}
+]
+  \draw[arrow] (0,-2.5) -- (10.5,-2.5) node[anchor=west] {time $t$};
+  \draw[arrow] (1,-3.0) -- (1,1.6) node[above] {series index $i$};
+
+  % vertical guides
+  \draw[dashed, gray] (2,1.4) -- (2,-2.8) node[below] {$\min T_\datacontext$};
+  \draw[dashed, gray] (7,1.4) -- (7,-2.8) node[below] {$\min T_\datatarget$};
+  \draw[dashed, gray] (9,1.4) -- (9,-2.8) node[below] {$\max T_\datatarget = \max T_\datacontext$};
+  \draw[dashed, gray] (10.2,1.4) -- (10.2,-2.8) node[below] {$\max T_F$};
+
+  % long context series
+  \draw[longline] (2,-1.6) -- (9,-1.6) node[midway, above] {$i=1$ (context $\datacontext$)};
+
+  % short series
+  \foreach \y in {0.6, 0, -0.6, -1.2}{
+    \draw[shortline] (7,\y) -- (9,\y);
+  }
+  \node at (6.6,-0.3) {$\datatarget_i\!\begin{cases}\\\\\\\\\end{cases}$};
+
+  % forecasting horizon shading
+  \fill[green!20, opacity=0.5] (9,-2.4) rectangle (10.2,1.3);
+  \node at (9.6,1.05) {\small $T_F$};
+\end{tikzpicture}
+\caption{Setting. A single long context series spans $T_\datacontext$
+and overlaps with the $N-1$ short target series only at their right edge.
+The forecasting horizon $T_F$ extends past the end of the training data.}
+\label{fig:problem}
+\end{figure}
+
+\subsection{Model class}
+
+We restrict attention to the additive class
+\begin{equation}
+y_i(t) = g_i(t;\boldsymbol{\gamma}_i)\Big(1 + \sum_{j=1}^{M} s_i(p^{(j)}, t;\boldsymbol{\theta}_i^{(j)})\Big) + \varepsilon_i^{(t)},
+\label{eq:additive}
+\end{equation}
+where $g_i$ is a (piecewise linear or flat) trend function with
+parameters $\boldsymbol{\gamma}_i$, $s_i$ is a Fourier seasonality with
+period $p^{(j)}$ and parameters $\boldsymbol{\theta}_i^{(j)}$, and
+$\varepsilon_i^{(t)} \sim \Normal(0, \sigma_i^2)$ is series-specific
+Gaussian noise. The class is identical to \proper{Prophet}'s but
+\eqref{eq:additive} accommodates a flat trend ($g_i(t;\boldsymbol{\gamma}_i)
+\equiv \beta_i$) as a degenerate case, and it interprets the seasonality
+multiplicatively or additively at the user's choice.
+
+\subsection{The transfer-learning question}
+
+Let $|\datacontext| > 2 \max_j p^{(j)} > |\datatarget_i|$, i.e., only the
+context series contains at least two complete cycles of the longest
+seasonal period. The model
+$y_1 \mid \boldsymbol{\gamma}_1, \boldsymbol{\theta}_1$ produces, after
+inference on $\datacontext$, a posterior
+$P(\boldsymbol{\gamma}_1, \boldsymbol{\theta}_1 \mid \datacontext)$.
+The transfer-learning question is:
+\begin{quote}
+\emph{Can we use $P(\boldsymbol{\theta}_1^{(j)} \mid \datacontext)$ when
+modelling $\datatarget_i$ for those $j$ such that
+$2 p^{(j)} > |\datatarget_i|$, and can we use
+$P(\boldsymbol{\gamma}_1 \mid \datacontext)$ to reduce the risk of
+overfitting in the short-series fit?}
+\end{quote}
+The remainder of the paper answers this question constructively.
+
+% =============================================================================
+\section{The Vangja framework}\label{sec:framework}
+
+\subsection{Joint hierarchical decomposition}
+
+For the multi-series view we collect the time-stamp vector
+$\mathbf{t} \in \R^{|T_\datatarget|}$ and stack the series-specific
+parameters into matrices. For the trend, let $\mathbf{w} \in \R^{N-1}$ be
+the row vector of initial slopes, $\mathbf{b} \in \R^{N-1}$ the row
+vector of intercepts, $\boldsymbol{\Delta} \in \R^{S \times (N-1)}$ the
+matrix of changepoint magnitudes (with $S$ shared changepoints
+$\mathbf{s} \in \R^S$) and $\mathbf{A} \in \{0,1\}^{|T_\datatarget| \times S}$
+the changepoint indicator matrix. The trend matrix
+$\mathbf{G} \in \R^{|T_\datatarget| \times (N-1)}$ then reads
+\begin{equation}
+\mathbf{G} = (\mathbf{w} + \mathbf{A}\boldsymbol{\Delta}) \odot \mathbf{t}
+           + \mathbf{b} - \mathbf{A}(\boldsymbol{\Delta} \odot \mathbf{s}),
+\end{equation}
+where $\odot$ is the Hadamard product. For each seasonality of period
+$p^{(j)}$ with $C_j$ Fourier orders we obtain
+$\mathbf{F}^{(j)} \in \R^{|T_\datatarget| \times 2C_j}$ and
+$\mathbf{FS}^{(j)} = \mathbf{F}^{(j)} \boldsymbol{\theta}^{(j)}$.
+
+The likelihood factorises across series:
+$\boldsymbol{\mu} = \mathbf{G} + \sum_{j=1}^{M} \mathbf{FS}^{(j)}$ and
+$\boldsymbol{\sigma} \in \R^{N-1}_{>0}$. We allow each parameter group
+to use one of three pooling strategies:
+\emph{complete} (all series share the parameter),
+\emph{partial} (the parameter has a non-centred hierarchical
+reparameterisation \`a la \citet{betancourt2015hamiltonian}),
+or \emph{individual} (the parameter is independent per series). For the
+slope, the partial-pooling reparameterisation is
+\begin{equation}
+w_0 \sim \Normal(\mu_w, \sigma_w),\ \ \boldsymbol{\sigma}_\mathbf{w} \sim \HC\!\left(\tfrac{\sigma_w}{\lambda_w}\right),\ \ \mathbf{c}_\mathbf{w} \sim \Normal(0,1),\ \ \mathbf{w} = w_0 + \boldsymbol{\sigma}_\mathbf{w} \odot \mathbf{c}_\mathbf{w},
+\label{eq:reparam}
+\end{equation}
+where $\lambda_w$ is the user-specified shrinkage strength.
+Analogous reparameterisations apply to $\boldsymbol{\Delta}$ (with a
+Laplace-distributed $\mathbf{C}_\mathbf{\Delta}$) and to each
+$\boldsymbol{\theta}^{(j)}$. The choice to allow per-component pooling is
+crucial because, in our experiments, the seasonality benefits from very
+strong shrinkage (which exploits a shared periodic shape) while the trend
+slope benefits from weak shrinkage (because regimes vary across stocks).
+The structure is illustrated in Figure~\ref{fig:partial}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm and 14mm,
+  every node/.style={font=\small},
+  param/.style={circle, draw, minimum size=7mm, inner sep=0pt, fill=blue!8},
+  hyper/.style={circle, draw, minimum size=7mm, inner sep=0pt, fill=orange!15, dashed},
+  obs/.style={circle, draw, minimum size=7mm, inner sep=0pt, fill=gray!20},
+  arr/.style={->, thick}
+]
+  \node[hyper] (mu) {$\mu_w$};
+  \node[hyper, right=of mu] (sg) {$\sigma_w$};
+  \node[param, below=of $(mu)!0.5!(sg)$] (w0) {$w_0$};
+
+  \node[param, below left=10mm and 12mm of w0] (w1) {$w_2$};
+  \node[param, below left=10mm and 0mm of w0] (w2) {$w_3$};
+  \node[param, below right=10mm and 0mm of w0] (wd) {$\cdots$};
+  \node[param, below right=10mm and 12mm of w0] (wN) {$w_N$};
+
+  \node[obs, below=of w1] (y1) {$y_2$};
+  \node[obs, below=of w2] (y2) {$y_3$};
+  \node[obs, below=of wd] (yd) {$\cdots$};
+  \node[obs, below=of wN] (yN) {$y_N$};
+
+  \draw[arr] (mu) -- (w0);
+  \draw[arr] (sg) -- (w0);
+  \draw[arr] (w0) -- (w1);
+  \draw[arr] (w0) -- (w2);
+  \draw[arr] (w0) -- (wd);
+  \draw[arr] (w0) -- (wN);
+  \draw[arr] (w1) -- (y1);
+  \draw[arr] (w2) -- (y2);
+  \draw[arr] (wd) -- (yd);
+  \draw[arr] (wN) -- (yN);
+
+  \node[draw, dashed, rounded corners, fit=(w1)(w2)(wd)(wN), inner sep=4pt] (plate) {};
+  \node[anchor=north east] at (plate.south east) {\small $i = 2,\dots,N$};
+\end{tikzpicture}
+\caption{Partial pooling for the trend slope across $N-1$ short series.
+The hierarchical hyperprior $(\mu_w,\sigma_w)$ is itself the
+\emph{transfer interface}: in the basic model it is fixed to the
+\proper{Prophet} default $(0,5)$, while in the transferred model it is
+informed by the long-context posterior (Section~\ref{sec:transfer}).}
+\label{fig:partial}
+\end{figure}
+
+\subsection{Bidirectional changepoints}\label{sec:bidir}
+
+The default \proper{Prophet} convention interprets the slope $w_i$ as the
+trend slope at $t = \min T_\datatarget$. When the long-context series
+covers $T_\datacontext$ and the short series cover only the right edge of
+$T_\datacontext$, this convention places the slope hyperprior near the
+oldest part of the data --- a region in which the short series provide no
+observations. The long-context series therefore becomes the only source
+of information about $w_0$, defeating the purpose of joint inference.
+
+We re-derive the indicator matrix $\mathbf{A}$ so that $w_i$ is instead
+the slope at $t = \max T_\datacontext$. Concretely, with the bidirectional
+encoding, the entry $A_{kl}$ is $1$ if $t^{(k)} \le s_l$ rather than
+$t^{(k)} \ge s_l$, and the trend formula \eqref{eq:additive} is unchanged
+as a function of the parameters. The effect is illustrated in
+Figure~\ref{fig:bidir}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    every node/.style={font=\small},
+    arrow/.style={->, thick},
+    longline/.style={thick, color=blue!70!black},
+    cp/.style={circle, fill=orange, inner sep=1pt}
+]
+  \draw[arrow] (0,-2.6) -- (10,-2.6) node[anchor=west] {$t$};
+
+  \draw[dashed, gray] (2,-2.4) -- (2,-3) node[below] {$\min T_\datacontext$};
+  \draw[dashed, gray] (7,-2.4) -- (7,-3) node[below] {$\min T_\datatarget$};
+  \draw[dashed, gray] (9,-2.4) -- (9,-3) node[below] {$\max T_\datatarget$};
+
+  \draw[longline] (2,-1.4) -- (9,-1.4);
+  \foreach \x in {3,4,5,6,7}{ \node[cp] at (\x,-1.4) {}; }
+
+  % Left-to-right slopes (Prophet)
+  \draw[->, thick, blue!60!black] (2.1,-1.7) -- (2.9,-1.7);
+  \node[below] at (2.5,-1.85) {$w_i$};
+  \node[below] at (5,-1.95) {$\dots$};
+  \draw[->, thick, blue!60!black] (7.1,-1.7) -- (8.9,-1.7);
+  \node[below] at (8,-1.85) {$w_i + \sum_l \delta_{i,l}$};
+
+  % Right-to-left slopes (Vangja)
+  \draw[->, thick, red!70!black] (8.9,-1.1) -- (7.1,-1.1);
+  \node[above] at (8,-1.0) {$w_i$};
+  \node[above] at (5,-0.95) {$\dots$};
+  \draw[->, thick, red!70!black] (2.9,-1.1) -- (2.1,-1.1);
+  \node[above] at (2.5,-1.0) {$w_i + \sum_l \delta_{i,l}$};
+\end{tikzpicture}
+\caption{Bidirectional changepoint encoding. Above the trend line (red):
+\proper{Vangja}'s right-to-left interpretation, in which the initial slope
+parameter is anchored at the right edge --- precisely where the short
+series are observed. Below the line (blue): the original \proper{Prophet}
+left-to-right encoding.}
+\label{fig:bidir}
+\end{figure}
+
+\subsection{Posterior-to-prior transfer}\label{sec:transfer}
+
+We now formalise the transfer step. Let
+$\boldsymbol{\eta}_1 = (\boldsymbol{\gamma}_1, \boldsymbol{\theta}_1)$ be
+the parameters that we wish to transfer from the long-context fit. After
+running an inference algorithm (NUTS, full-rank ADVI, or MAP with
+Hessian) on $\datacontext$ we obtain a Monte Carlo or analytic
+approximation of $P(\boldsymbol{\eta}_1 \mid \datacontext)$. \proper{Vangja}
+implements two transfer methods, summarised in Algorithm~\ref{alg:transfer}.
+
+\begin{algorithm}[t]
+\caption{Posterior-to-prior transfer in \proper{Vangja}.}
+\label{alg:transfer}
+\begin{algorithmic}[1]
+\Require Long context $\datacontext$, short series $\{\datatarget_i\}_{i=2}^N$,
+        model class $\mathcal{M}$, transfer mode \texttt{parametric} or \texttt{prior\_from\_idata}.
+\State Fit $\mathcal{M}$ on $\datacontext$; obtain
+       $\widehat{P} \approx P(\boldsymbol{\eta}_1 \mid \datacontext)$.
+\If{mode = \texttt{parametric}}
+  \For{each transferable scalar parameter $\eta$}
+    \State $\eta\map \gets \arg\max_\eta \widehat{P}(\eta)$
+    \State $\widehat\sigma_\eta \gets \sqrt{\widehat\V(\eta)}$
+    \State Set the prior on $\eta_i$ in $\mathcal{M}_{\datatarget}$ to its
+           original family centred at $\eta\map$ with scale $\widehat\sigma_\eta$
+           (Laplace scales are divided by $\sqrt{2}$).
+  \EndFor
+\Else \Comment{\texttt{prior\_from\_idata}}
+  \State Compute $\boldsymbol{\mu}^\datacontext = \widehat\E[\boldsymbol{\eta}_1]$
+         and $\boldsymbol{\Sigma}^\datacontext = \widehat\Cov(\boldsymbol{\eta}_1)$.
+  \State Replace the joint prior on the transferred coordinates by
+         $\boldsymbol{\eta}_i \sim \Normal(\boldsymbol{\mu}^\datacontext, \boldsymbol{\Sigma}^\datacontext)$.
+\EndIf
+\State \Return Fit $\mathcal{M}_{\datatarget}$ on $\{\datatarget_i\}$ with the new prior.
+\end{algorithmic}
+\end{algorithm}
+
+The two modes differ in their information content. The parametric mode
+collapses the long-context posterior into a marginal location and scale per
+parameter, which is fast to compute and easy to combine with hierarchical
+priors but discards every cross-parameter correlation. The
+\texttt{prior\_from\_idata} mode preserves those correlations through a
+multivariate-Gaussian approximation. In our experiments,
+\texttt{prior\_from\_idata} dominates whenever the components admit a
+strong joint structure (e.g., the yearly Fourier coefficients of a
+temperature series, where adjacent harmonics are coupled by
+truncation). The diagrammatic view of the workflow is given in
+Figure~\ref{fig:workflow}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=10mm and 14mm,
+  every node/.style={font=\small},
+  box/.style={draw, rounded corners, minimum height=8mm, minimum width=22mm, align=center},
+  data/.style={box, fill=gray!10},
+  model/.style={box, fill=blue!10},
+  post/.style={box, fill=orange!15},
+  prior/.style={box, fill=green!15, dashed},
+  arr/.style={->, thick}
+]
+  \node[data] (long)  {long $\datacontext$};
+  \node[prior, below=of long] (p0) {weakly informative prior};
+  \node[model, right=of long, yshift=-5mm] (m1) {fit $\mathcal{M}$};
+  \node[post, right=of m1] (post) {$\widehat{P}(\boldsymbol{\eta}_1\mid\datacontext)$};
+
+  \node[prior, below=18mm of post] (p1) {informed prior};
+  \node[data, below=of p1] (short) {short $\{\datatarget_i\}$};
+  \node[model, left=of p1, yshift=-5mm] (m2) {fit $\mathcal{M}_{\datatarget}$};
+  \node[post, left=of m2] (forecast) {forecasts on $T_F$};
+
+  \draw[arr] (long) -- (m1);
+  \draw[arr] (p0)   -- (m1);
+  \draw[arr] (m1)   -- (post);
+  \draw[arr] (post) -- (p1) node[midway, right] {Algorithm~\ref{alg:transfer}};
+  \draw[arr] (p1)   -- (m2);
+  \draw[arr] (short)-- (m2);
+  \draw[arr] (m2)   -- (forecast);
+\end{tikzpicture}
+\caption{Posterior-to-prior workflow. The long-context fit produces a
+posterior; Algorithm~\ref{alg:transfer} converts it into an informed prior
+that is then used to fit the short-series model.}
+\label{fig:workflow}
+\end{figure}
+
+\subsection{Regularisation potentials}\label{sec:reg}
+
+A short-series fit can still overfit in two regimes: (i) the trend slope
+may drift far from the long-context MAP, and (ii) the seasonal magnitude
+may inflate above what is supported by the long context. We add
+penalty potentials to the log-posterior that gently bias the model
+against these failure modes:
+\begin{equation}
+\log P_{\mathrm{reg}}(\boldsymbol{\eta}_i\mid\datatarget_i) \propto
+  \log P(\boldsymbol{\eta}_i\mid\datatarget_i)
+  - \phi_w (w_i - w_1\map)^2
+  + \sum_{j=1}^M \phi_{\boldsymbol{\theta}^{(j)}}
+       \min\!\Big(0, \|\mathbf{fs}_1^{(j),\map}\|_2^2 - \|\mathbf{fs}_i^{(j)}\|_2^2 \Big).
+\label{eq:reg}
+\end{equation}
+The first term is a quadratic anchor on the slope; the second is a
+one-sided penalty that activates only when the short-series seasonal
+energy exceeds that of the long-context MAP. The hyperparameters
+$\phi_w, \phi_{\boldsymbol{\theta}^{(j)}}$ admit a clean Bayesian
+interpretation: in the limit $\phi \to 0$ the penalty is inactive, in the
+limit $\phi \to \infty$ the parameter is hard-clamped to its long-context
+value, and $\phi < 0$ encourages deviation. In all experiments we treat
+$\phi$ as a tuning hyperparameter with a small non-negative grid.
+
+% =============================================================================
+\section{Experiments}\label{sec:experiments}
+
+\subsection{Datasets and protocols}
+
+We evaluate \proper{Vangja} on two case studies that span the spectrum
+from low-noise, strongly seasonal data to high-noise, weakly seasonal
+data.
+
+\textbf{Smart-home energy.} Daily averages of four appliance-level energy
+readings (Fridge, Furnace~1, Furnace~2, Wine cellar) at 1-minute
+resolution are aggregated to 1-day resolution. The training window is the
+first 91 days; the test horizon is the remaining 260 days. The long
+context is the daily-averaged Boston temperature series.
+
+\textbf{S\&P 500 stocks.} Daily Yahoo Finance closing prices for 366
+constituents that were continuously listed across the evaluation
+windows. The S\&P 500 index itself serves as the long context series.
+For each of 24 monthly rolling start dates spanning 2013-01 to 2014-12,
+the model is trained on the preceding 91 days and evaluated over the
+following 365 days; metrics are averaged over the 24 windows and the 366
+constituents (the index itself is excluded).
+
+For both case studies the metrics reported are RMSE, MAE and MAPE
+\citep{hyndman2006another}; configurations are selected by the lowest
+test MAPE. The full grid search and best configurations are documented
+in the supplementary material.
+
+\subsection{Baselines}
+
+We benchmark against three families: classical statistical models (a
+suite of seasonal-naive, rolling-mean, ARIMA and Holt--Winters
+configurations selected by AIC), \proper{Facebook Prophet} with default
+priors, and \proper{TimeSeers} with partial pooling and a grid search
+over its native hyperparameters. To remain in the small-$n$ regime we
+intentionally exclude deep models, whose calibration on a 91-day training
+window with a 365-day horizon would require its own paper-length study.
+
+\subsection{Headline results}
+
+Table~\ref{tab:sh_best} summarises the smart-home outcomes; Vangja
+attains the lowest MAPE on every series. The improvement over Prophet is
+$78.2\%$ on Furnace~1 and $73.9\%$ on Furnace~2, where Prophet's wide
+default prior on Fourier coefficients allows the model to absorb noise as
+spurious yearly seasonality. The classical baseline is competitive on the
+Fridge series ($-8.5\%$) but loses to Vangja on every series.
+
+\begin{table}[t]
+\centering
+\caption{Smart-home case study: best per-series result for each model
+family. Bold marks the lowest MAPE in each block.}
+\label{tab:sh_best}
+\input{case_studies/tables/smart_home_best.tex}
+\end{table}
+
+Table~\ref{tab:st_best} summarises the stocks results, averaged across
+all retained constituents and all 24 rolling windows. Vangja reduces
+Prophet's MAPE by $61.0\%$ and TimeSeers' MAPE by $42.6\%$, while the
+classical baseline (dominated by short rolling means) achieves the lowest
+overall MAPE. Vangja closes a substantial fraction of the gap between
+\proper{Prophet}-class additive models and these strong persistence-style
+baselines.
+
+\begin{table}[t]
+\centering
+\caption{Stocks case study: best result for each model family, averaged
+across 366 S\&P 500 constituents (excluding the index) and 24 monthly
+rolling windows.}
+\label{tab:st_best}
+\input{case_studies/tables/stocks_best.tex}
+\end{table}
+
+\subsection{Visual summary}
+
+To make the comparison reproducible without leaving the paper, we plot
+the best-MAPE numbers on a log scale in Figure~\ref{fig:summary}. The
+Vangja bars are everywhere shorter than the Prophet and TimeSeers bars,
+which is the visual signature of the framework working in both case
+studies.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar=2pt,
+    width=0.95\linewidth,
+    height=6.5cm,
+    bar width=8pt,
+    enlarge x limits=0.12,
+    ymode=log,
+    log basis y=10,
+    ymin=0.05, ymax=10,
+    ylabel={MAPE (log scale)},
+    symbolic x coords={Fridge,Furnace 1,Furnace 2,Wine cellar,Stocks (avg)},
+    xtick=data,
+    x tick label style={rotate=20, anchor=east, font=\small},
+    legend style={at={(0.5,1.05)},anchor=south,legend columns=4, font=\small,/tikz/every even column/.append style={column sep=0.5em}},
+    nodes near coords,
+    every node near coord/.append style={font=\tiny, rotate=90, anchor=west},
+]
+\addplot+[fill=gray!50, draw=black!70] coordinates {
+  (Fridge,0.1633) (Furnace 1,0.926) (Furnace 2,0.4465) (Wine cellar,0.3371) (Stocks (avg),0.0607)};
+\addplot+[fill=blue!30, draw=black!70] coordinates {
+  (Fridge,0.2071) (Furnace 1,3.9065) (Furnace 2,1.3632) (Wine cellar,0.4345) (Stocks (avg),0.1941)};
+\addplot+[fill=orange!50, draw=black!70] coordinates {
+  (Fridge,0.1655) (Furnace 1,3.8626) (Furnace 2,1.3614) (Wine cellar,0.3099) (Stocks (avg),0.132)};
+\addplot+[fill=green!40, draw=black!70] coordinates {
+  (Fridge,0.1495) (Furnace 1,0.8518) (Furnace 2,0.3561) (Wine cellar,0.2498) (Stocks (avg),0.0758)};
+\legend{Classical baseline, Prophet, TimeSeers, Vangja}
+\end{axis}
+\end{tikzpicture}
+\caption{Best-per-category MAPE on a log scale. Vangja is uniformly
+better than Prophet and TimeSeers across all five comparisons; the
+classical baseline is competitive on the smart-home Fridge series and the
+best on the aggregated stocks comparison.}
+\label{fig:summary}
+\end{figure}
+
+% =============================================================================
+\section{Ablations}\label{sec:ablation}
+
+We isolate the contribution of every \proper{Vangja} design choice by
+fixing the best configuration of each case study and perturbing one
+dimension at a time. Tables~\ref{tab:sh_abl}--\ref{tab:st_imp} report the
+full ablation grids and the impact rankings.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Smart-home ablation grid. Per-series MAPE and relative deviation
+from the reference Vangja configuration.}
+\label{tab:sh_abl}
+\input{case_studies/tables/smart_home_ablation.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Smart-home ablation impact, ranked by mean $|\Delta\text{MAPE}|$
+across all variants and all four series.}
+\label{tab:sh_imp}
+\input{case_studies/tables/smart_home_ablation_impact.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Stocks ablation grid. Average MAPE and relative deviation from
+the reference configuration.}
+\label{tab:st_abl}
+\input{case_studies/tables/stocks_ablation.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Stocks ablation impact ranking.}
+\label{tab:st_imp}
+\input{case_studies/tables/stocks_ablation_impact.tex}
+\end{table}
+
+Two patterns emerge consistently across the two case studies and confirm
+the central thesis of the paper.
+
+\paragraph{Pooling and transfer are complementary.} Removing either
+component of the framework alone is harmful, but removing both at the same
+time is much worse than either single removal. On the stocks dataset,
+disabling partial pooling on the seasonality and disabling the transfer
+mechanism each inflate the average MAPE by an order of magnitude
+($+1168.8\%$ and $+966.4\%$ respectively). On the smart-home dataset, the
+combined ``individual / no temp'' ablation produces a $+121.5\%$ average
+inflation across appliances. Hierarchical pooling and posterior-to-prior
+transfer are therefore not interchangeable: each one corrects a different
+failure mode of the underlying short-series fit.
+
+\paragraph{Structural shape priors carry the day for energy series.} The
+single most damaging change to the smart-home configuration is disabling
+the timeseers-inspired uniform-constant scaling on the yearly seasonality
+($+371.8\%$ mean deviation, with Furnace~1 collapsing to MAPE $7.86$).
+This confirms that for appliances whose seasonal sign is shared but whose
+amplitude flips, the right model is to learn a single shared shape and a
+per-series sign factor, rather than $N-1$ independent shapes.
+
+\paragraph{Robustness.} Several ablations have negligible effect:
+the $\beta$ prior standard deviation on stocks ($+0.5\%$) and the
+regularisation potential and trend-side switch on smart home ($\le 6\%$).
+This is reassuring: it means the headline numbers are not the result of a
+fragile hyperparameter setting but of the structural choices argued for
+in Section~\ref{sec:framework}.
+
+% =============================================================================
+\section{Discussion and limitations}\label{sec:discussion}
+
+\paragraph{Scope.} The two case studies span low-noise, strongly seasonal
+data (smart home) and high-noise, weakly seasonal data (stocks). Within
+this range, the empirical evidence is consistent: \proper{Vangja}
+dominates \proper{Prophet} and \proper{TimeSeers} on every individual
+comparison and is competitive with the strongest classical baseline.
+Whether the same conclusion extends to series with stronger
+non-stationarity (e.g., epidemiological counts) or with explicit holiday
+effects (e.g., retail sales) is an open question.
+
+\paragraph{Inference cost.} The transfer step requires a posterior on the
+long-context series. We use NUTS for the long-context fit and the cheaper
+MAP-with-JAX (\texttt{mapx}) for the short-series fit, which puts the
+total inference time within an order of magnitude of \proper{TimeSeers}.
+The \texttt{prior\_from\_idata} mode adds a one-time cost for the
+joint covariance estimation but no per-iteration overhead during the
+short-series fit.
+
+\paragraph{Identifiability.} The flat-trend variant of the smart-home
+configuration removes the long-term drift that the joint
+\texttt{slope/intercept} pair represents. This is a deliberate choice
+motivated by the physical nature of the data (appliance energy draws
+fluctuate around an equilibrium), but it makes the per-series intercept
+the only free trend parameter. Future work should consider models that
+detect this regime automatically rather than requiring the user to set
+the trend type by hand.
+
+\paragraph{Comparison with deep learning.} We deliberately exclude deep
+learning baselines because, in the small-$n$ long-horizon setting, no
+established practice exists for a fair comparison. Universal forecasting
+models pre-trained on M4 \citep{makridakis2020m4} would in principle
+constitute the right baseline, but we have not yet calibrated such a
+comparison to a level of rigour that warrants inclusion. We see this as
+the most important next step.
+
+% =============================================================================
+\section{Conclusion}\label{sec:conclusion}
+
+We have presented a Bayesian transfer-learning framework that turns the
+posterior of a long-context fit into the prior of a short-series fit. The
+construction sits naturally inside the additive-model class popularised by
+\proper{Facebook Prophet}, requires only structural changes that admit a
+clear Bayesian interpretation (bidirectional changepoints,
+component-level pooling, multivariate-Gaussian priors,
+energy-bounding regularisation potentials), and produces uniform
+empirical improvements across two heterogeneous case studies.
+
+Beyond the empirical results, the framework offers a useful conceptual
+recipe: the standard deviation of an informed prior plays the role of an
+adaptive regulariser whose strength is determined by the data on the
+context series, removing one of the most common manual tuning steps in
+applied Bayesian forecasting. We believe that this idea generalises far
+beyond \proper{Prophet}-style additive models, and we view its extension
+to compositional Bayesian models as the most promising direction of
+future work.
+
+\section*{Reproducibility}
+The implementation, the grid search scripts and all result CSVs underlying
+the tables and the figures in this paper are released as part of the
+\proper{Vangja} package \citep{vangja2025}. The
+\texttt{case\_studies/generate\_tables.py} script regenerates every table
+from the raw CSVs, and the figures use only the constants reproduced in
+this manuscript.
+
+\bibliographystyle{plainnat}
+\bibliography{ai_paper}
+
+\end{document}

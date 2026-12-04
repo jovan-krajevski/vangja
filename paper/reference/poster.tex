@@ -1,0 +1,529 @@
+% =============================================================================
+%  poster.tex  --  Academic poster for the Cambridge Ellis Unit Summer School
+%  on Probabilistic Machine Learning 2026.
+%
+%  Subject: Vangja -- Bayesian transfer learning for short time series.
+%  Theme:   "Vangja" = Baba Vanga, the blind Balkan prophetess; a Bayesian
+%           answer to Facebook *Prophet*.  Deep-indigo + gold "oracle" palette.
+%
+%  Build:   pdflatex poster.tex   (run twice)
+%  Figures: all hand-drawn in TikZ / pgfplots; only the logo is a bitmap.
+% =============================================================================
+\documentclass[25pt, a0paper, portrait]{tikzposter}
+
+% --- Fonts -------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[defaultfam,tabular,lining]{montserrat} % modern geometric sans
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+
+% --- Graphics / tables / icons ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{fontawesome5}
+\usepackage{qrcode}
+\usepackage{tcolorbox}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{positioning, fit, arrows.meta, calc, shadows,
+                decorations.pathreplacing, decorations.pathmorphing,
+                shapes.geometric, shapes.misc, backgrounds}
+
+\graphicspath{{./}}
+\newlength{\titletw}
+
+% =============================================================================
+%  COLOUR PALETTE  --  "oracle": deep indigo night + gold + violet
+% =============================================================================
+\definecolor{indigodeep}{HTML}{140F2B}
+\definecolor{indigomid}{HTML}{231A48}
+\definecolor{indigolight}{HTML}{372A6B}
+\definecolor{royalpurple}{HTML}{6C2E92}
+\definecolor{violetpop}{HTML}{9B5DE5}
+\definecolor{accentgold}{HTML}{F4B41A}
+\definecolor{goldsoft}{HTML}{FFD877}
+\definecolor{cream}{HTML}{FBF8F1}
+\definecolor{ink}{HTML}{241B3A}
+\definecolor{muted}{HTML}{7A7290}
+\definecolor{ctxblue}{HTML}{2C7BA0}
+\definecolor{shortmag}{HTML}{C9357D}
+\definecolor{cporange}{HTML}{E8833A}
+\definecolor{prophetgray}{HTML}{BBB4CC}
+
+% =============================================================================
+%  TIKZPOSTER STYLE  --  colours, background, blocks, title
+% =============================================================================
+\definecolorstyle{vangjastyle}{}{
+  \colorlet{backgroundcolor}{indigomid}
+  \colorlet{framecolor}{cream}
+  \colorlet{titlefgcolor}{cream}
+  \colorlet{titlebgcolor}{indigomid}
+  \colorlet{blocktitlebgcolor}{cream}
+  \colorlet{blocktitlefgcolor}{royalpurple}
+  \colorlet{blockbodybgcolor}{cream}
+  \colorlet{blockbodyfgcolor}{ink}
+  \colorlet{innerblocktitlebgcolor}{accentgold}
+  \colorlet{innerblocktitlefgcolor}{ink}
+  \colorlet{innerblockbodybgcolor}{cream}
+  \colorlet{innerblockbodyfgcolor}{ink}
+  \colorlet{notefgcolor}{ink}
+  \colorlet{notebgcolor}{goldsoft}
+  \colorlet{notefrcolor}{accentgold}
+}
+\usecolorstyle{vangjastyle}
+
+% --- Night-sky background with a subtle gold/white starfield -----------------
+\definebackgroundstyle{vangjabg}{
+  \begin{scope}
+    \shade[top color=indigodeep, bottom color=indigomid]
+      (bottomleft) rectangle (topright);
+    \pgfmathsetseed{2026}
+    % small white stars
+    \foreach \i in {1,...,120}{
+      \pgfmathsetmacro{\rx}{rnd}\pgfmathsetmacro{\ry}{rnd}
+      \pgfmathsetmacro{\rr}{0.015+rnd*0.07}\pgfmathsetmacro{\ro}{0.08+rnd*0.32}
+      \fill[white, opacity=\ro]
+        ([xshift=\rx\paperwidth, yshift=\ry\paperheight]bottomleft) circle (\rr cm);
+    }
+    % a few brighter gold stars
+    \foreach \i in {1,...,26}{
+      \pgfmathsetmacro{\rx}{rnd}\pgfmathsetmacro{\ry}{rnd}
+      \pgfmathsetmacro{\rr}{0.05+rnd*0.07}\pgfmathsetmacro{\ro}{0.25+rnd*0.45}
+      \fill[goldsoft, opacity=\ro]
+        ([xshift=\rx\paperwidth, yshift=\ry\paperheight]bottomleft) circle (\rr cm);
+    }
+  \end{scope}
+}
+\usebackgroundstyle{vangjabg}
+
+% Remove the default tikzposter corner watermark
+\tikzposterlatexaffectionproofoff
+
+% --- Modern "card" block: white rounded card, drop shadow, gold underline ----
+\defineblockstyle{vcard}{
+  titlewidthscale=1, bodywidthscale=1, titleleft,
+  titleoffsetx=0pt, titleoffsety=0pt, bodyoffsetx=0pt, bodyoffsety=0pt,
+  bodyverticalshift=0pt, roundedcorners=26, linewidth=0pt,
+  titleinnersep=10mm, bodyinnersep=11mm
+}{
+  \begin{scope}[rounded corners=\blockroundedcorners,
+      drop shadow={shadow xshift=0.22cm, shadow yshift=-0.28cm,
+                   opacity=0.45, fill=indigodeep}]
+    \ifBlockHasTitle
+      \fill[blockbodybgcolor] (blockbody.south west) rectangle (blocktitle.north east);
+    \else
+      \fill[blockbodybgcolor] (blockbody.south west) rectangle (blockbody.north east);
+    \fi
+  \end{scope}
+  \ifBlockHasTitle
+    \draw[accentgold, line width=2.6mm, line cap=round]
+      ([xshift=13mm, yshift=4mm]blocktitle.south west) --
+      ([xshift=110mm, yshift=4mm]blocktitle.south west);
+  \fi
+}
+
+% --- Hero "card" with a glowing gold frame (for the key idea) ----------------
+\defineblockstyle{vcardhero}{
+  titlewidthscale=1, bodywidthscale=1, titleleft,
+  titleoffsetx=0pt, titleoffsety=0pt, bodyoffsetx=0pt, bodyoffsety=0pt,
+  bodyverticalshift=0pt, roundedcorners=26, linewidth=0pt,
+  titleinnersep=10mm, bodyinnersep=11mm
+}{
+  \begin{scope}[rounded corners=\blockroundedcorners,
+      drop shadow={shadow xshift=0.22cm, shadow yshift=-0.28cm,
+                   opacity=0.5, fill=indigodeep}]
+    \ifBlockHasTitle
+      \fill[blockbodybgcolor] (blockbody.south west) rectangle (blocktitle.north east);
+      \draw[accentgold, line width=6pt]
+        (blockbody.south west) rectangle (blocktitle.north east);
+    \else
+      \fill[blockbodybgcolor] (blockbody.south west) rectangle (blockbody.north east);
+      \draw[accentgold, line width=6pt]
+        (blockbody.south west) rectangle (blockbody.north east);
+    \fi
+  \end{scope}
+  \ifBlockHasTitle
+    \draw[accentgold, line width=2.6mm, line cap=round]
+      ([xshift=13mm, yshift=4mm]blocktitle.south west) --
+      ([xshift=110mm, yshift=4mm]blocktitle.south west);
+  \fi
+}
+
+% --- Full-width "band" block: purple gradient, for the hero numbers ----------
+\defineblockstyle{vband}{
+  titlewidthscale=1, bodywidthscale=1, titleleft,
+  titleoffsetx=0pt, titleoffsety=0pt, bodyoffsetx=0pt, bodyoffsety=0pt,
+  bodyverticalshift=0pt, roundedcorners=26, linewidth=0pt,
+  titleinnersep=0mm, bodyinnersep=10mm
+}{
+  \begin{scope}[rounded corners=\blockroundedcorners,
+      drop shadow={shadow xshift=0.2cm, shadow yshift=-0.26cm,
+                   opacity=0.5, fill=indigodeep}]
+    \shade[left color=royalpurple, right color=indigolight]
+      (blockbody.south west) rectangle (blockbody.north east);
+    \draw[accentgold, line width=3pt]
+      (blockbody.south west) rectangle (blockbody.north east);
+  \end{scope}
+}
+
+\useblockstyle{vcard}
+\usetitlestyle{Empty}
+
+% --- Transparent block style for the title (content sits on the night sky) ---
+\defineblockstyle{vtitle}{
+  titlewidthscale=1, bodywidthscale=1, titleleft,
+  titleoffsetx=0pt, titleoffsety=0pt, bodyoffsetx=0pt, bodyoffsety=0pt,
+  bodyverticalshift=0pt, roundedcorners=0, linewidth=0pt,
+  titleinnersep=0mm, bodyinnersep=6mm
+}{}
+
+% =============================================================================
+%  HELPER MACROS
+% =============================================================================
+% Big bold purple block heading (size-locked, independent of defaults)
+\newcommand{\bsec}[1]{{\fontsize{40}{46}\selectfont\bfseries\color{royalpurple}#1}}
+% Muted italic figure caption
+\newcommand{\fcap}[1]{\par\vspace{2.5mm}{\fontsize{24}{28}\selectfont\itshape\color{muted}#1}\par}
+% Small numbered badge
+\newcommand{\nbadge}[1]{\tikz[baseline=-0.9ex]\node[circle, fill=royalpurple,
+  text=cream, font=\bfseries, inner sep=2.6pt, minimum size=9mm]{#1};}
+% A small gaussian bell glyph in a given colour
+\newcommand{\bellcurve}[1]{\tikz[x=1cm,y=1cm,baseline=-1mm]{
+  \fill[#1!18] plot[domain=-2:2,samples=30] ({\x*0.42},{0.95*exp(-\x*\x)}) -- (0.84,0) -- (-0.84,0) -- cycle;
+  \draw[#1, line width=1.6pt] plot[domain=-2:2,samples=30] ({\x*0.42},{0.95*exp(-\x*\x)});}}
+
+% =============================================================================
+%  TITLE
+% =============================================================================
+\settitle{}
+
+% --- Tighten vertical/column spacing so everything fits one A0 page ----------
+\makeatletter
+\setlength{\TP@blockverticalspace}{18mm}
+\setlength{\TP@colspace}{22mm}
+\makeatother
+
+% =============================================================================
+\begin{document}
+\maketitle
+
+% -----------------------------------------------------------------------------
+%  TITLE  (transparent full-width block: medallion + wordmark)
+% -----------------------------------------------------------------------------
+{\useblockstyle{vtitle}
+\block{}{%
+\setlength{\titletw}{\linewidth}%
+\centering
+\begin{tabular}{@{}c@{\hspace{2.4cm}}l@{}}
+\begin{tikzpicture}
+  \node[inner sep=0pt] (med) {\includegraphics[width=12cm]{vangja_medallion}};
+  \draw[accentgold, line width=8pt] (med.center) circle (5.93cm);
+  \draw[goldsoft, line width=2.5pt, dash pattern=on 2pt off 10pt]
+    (med.center) circle (6.58cm);
+\end{tikzpicture}
+&
+\begin{minipage}[c]{\dimexpr\titletw-15.5cm\relax}
+    \vspace{-13cm}
+  \raggedright
+  {\color{accentgold}\fontsize{124}{124}\selectfont\bfseries VANGJA}\\[1mm]
+  {\color{cream}\fontsize{46}{54}\selectfont\bfseries Long Horizons from Short Histories}\\[3.5mm]
+  {\color{goldsoft}\rule{\linewidth}{3pt}}\\[3mm]
+  {\color{cream}\fontsize{33}{41}\selectfont Bayesian transfer learning for forecasting short time series}\\[3.5mm]
+  {\color{cream}\fontsize{32}{40}\selectfont \textbf{Jovan Krajevski}\;\;\textcolor{accentgold}{\textbullet}\;\;\textbf{Biljana Tojtovska Ribarski}}\\[1.5mm]
+  {\color{violetpop!60!cream}\fontsize{25}{31}\selectfont Faculty of Computer Science \& Engineering, Ss.\ Cyril and Methodius University, Skopje}
+\end{minipage}
+\end{tabular}
+}}
+
+\useblockstyle{vcard}
+
+% -----------------------------------------------------------------------------
+%  HERO NUMBERS  (full-width band)
+% -----------------------------------------------------------------------------
+{\useblockstyle{vband}
+\block{}{%
+\vspace{1mm}\centering
+\resizebox{0.98\linewidth}{!}{%
+\begin{tikzpicture}
+  \node[align=center, text width=24cm] (a) at (0,0)
+    {{\color{accentgold}\fontsize{84}{84}\selectfont\bfseries $-$78\%}\\[5pt]
+     {\color{cream}\fontsize{28}{35}\selectfont error vs.\ \textbf{Facebook Prophet}}\\[1mm]
+     {\color{goldsoft}\fontsize{22}{28}\selectfont\itshape Furnace 1, smart home}};
+  \node[align=center, text width=24cm] (b) at (30,0)
+    {{\color{accentgold}\fontsize{84}{84}\selectfont\bfseries $-$43\%}\\[5pt]
+     {\color{cream}\fontsize{28}{35}\selectfont error vs.\ \textbf{TimeSeers}}\\[1mm]
+     {\color{goldsoft}\fontsize{22}{28}\selectfont\itshape S\&P 500, averaged}};
+  \node[align=center, text width=24cm] (c) at (60,0)
+    {{\color{accentgold}\fontsize{84}{84}\selectfont\bfseries 4$\times$}\\[5pt]
+     {\color{cream}\fontsize{28}{35}\selectfont forecast horizon vs.\ history}\\[1mm]
+     {\color{goldsoft}\fontsize{22}{28}\selectfont\itshape 91 $\to$ 365 days}};
+  \draw[accentgold, line width=2.5pt] (15,-3.7)--(15,3.7);
+  \draw[accentgold, line width=2.5pt] (45,-3.7)--(45,3.7);
+\end{tikzpicture}}\par\vspace{1mm}
+}}
+\useblockstyle{vcard}
+
+% -----------------------------------------------------------------------------
+\begin{columns}
+
+% ============================ LEFT COLUMN ====================================
+\column{0.5}
+\block{\bsec{When $n$ is never large enough}}{%
+\fontsize{29}{40}\selectfont
+Classical and deep-learning forecasters crave \emph{long} histories.\\ 
+We are handed the opposite: a \textbf{short} series, and asked to predict a horizon \textbf{four times longer} than \emph{all} the data we have.
+\smallskip
+
+\textbf{The setup.} One \textcolor{ctxblue}{\textbf{long context}} series
+(NYC temperature, the S\&P~500 index) shares hidden structure with many
+\textcolor{shortmag}{\textbf{short}} series (bike sales, individual stocks).
+Borrow strength from the long one to forecast the short ones.
+\smallskip
+
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+      tsline/.style={very thick},
+      label/.style={font=\tiny},
+      axis/.style={->, thick},
+      scale=1, transform shape
+      ]
+
+      \draw[axis] (0,-2.4) -- (10,-2.4) node[anchor=west, label] {\(t\)};
+      \draw[axis] (1,-3) -- (1,1.8) node[above, label] {\(i\)};
+    
+      % Mark the common endpoint
+      \draw[dashed] (9,1) -- (9,-3) node[below, label] {\(max(T_C)\)};
+      \draw[dashed] (7,1) -- (7,-3) node[below, label] {\(min(T_X)\)};
+      \draw[dashed] (2,1) -- (2,-3) node[below, label] {\(min(T_C)\)};
+    
+      % Long context time series
+      \draw[tsline, ctxblue] (2,-1.8) -- (9,-1.8);
+      \node[left, label] at (1.8,-1.8) {\(C\)};
+    
+      % Short time series (3 months), aligned at the end
+      \foreach \y in {0.6, 0, -0.6, -1.2} {
+        \draw[tsline, shortmag] (7,\y) -- (9,\y);
+      }
+    
+      \node[left, label] at (7.3,-0.3) {\(X_i\begin{cases}\\\\\\\\\end{cases}\)};
+    \end{tikzpicture}
+    }
+\end{center}
+\fcap{Predict the \textcolor{shortmag}{short} series far past its data, guided by one \textcolor{ctxblue}{long} context series.}
+\medskip
+
+{\fontsize{27}{34}\selectfont\color{royalpurple}\faBolt~~\textbf{Why not a transformer?}}
+{\fontsize{27}{34}\selectfont On a 91-day window with a 365-day horizon, simple
+linear models beat transformers by 20--50\%. We go fully Bayesian instead.}
+}
+
+\block{\bsec{Three twists on \textsc{Prophet}}}{%
+\fontsize{29}{40}\selectfont
+{\color{royalpurple}\faArrowsAltH}~~\textbf{Bidirectional changepoints.}\;
+Anchor the trend slope at the \emph{end} of the short series --- where the data
+actually live --- not at a past point you never observed.
+\medskip
+
+{\color{royalpurple}\faLayerGroup}~~\textbf{Pooling, per component.}\;
+Pick \emph{complete} / \emph{partial} / \emph{individual} pooling for \emph{each}
+parameter --- not the all-or-nothing choice of earlier hierarchical models.
+\medskip
+
+{\color{royalpurple}\faLock}~~\textbf{Regularised transfer.}\;
+Tuning potentials keep the short fit faithful to the long one and stop
+seasonality from exploding on tiny samples.
+}
+
+% ============================ RIGHT COLUMN ===================================
+\column{0.5}
+
+{\useblockstyle{vcardhero}
+\block{\bsec{The trick: a posterior \emph{becomes} a prior}}{%
+\fontsize{27}{36}\selectfont
+Fit the long context \emph{once}. Carry its \textbf{posterior} into the
+\textbf{prior} of a structurally identical short-series model. No priors
+re-tuned by hand --- the data does it.
+\smallskip
+\vspace{1cm}
+
+\begin{center}
+\resizebox{0.98\linewidth}{!}{%
+
+\begin{tikzpicture}[
+      node distance=0.4cm and 1cm,
+      box/.style={draw=royalpurple, rounded corners, thick, minimum width=3.6cm, minimum height=0.8cm, align=center, font=\tiny, line width=1pt, fill=royalpurple!8, text=ink},
+      arrow/.style={very thick, -{Latex[length=2.5mm]}, accentgold},
+      scale=1, transform shape
+    ]
+    
+    % Top-left: context and context priors
+    \node[box, draw=ctxblue, fill=ctxblue!12] (context) {\textbf{long series}};
+    \node[box, below=of context] (contextpriors) {prior};
+    
+    % Right of context/context priors: model (first one)
+    \node[box, right=of contextpriors, yshift=0.6cm] (model1) {model};
+    
+    % Arrows into first model
+    \draw[arrow] (context) -- (model1);
+    \draw[arrow] (contextpriors) -- (model1);
+    
+    % Right of model1: posterior
+    \node[box, right=of model1] (posterior1) {posterior};
+    
+    \draw[arrow] (model1) -- (posterior1);
+    
+    % Below posterior1: short priors
+    \node[box, below=1.4cm of posterior1] (shortpriors) {\emph{informed} prior};
+    \draw[arrow] (posterior1) -- (shortpriors);
+    
+    % Below short priors: short
+    \node[box, below=of shortpriors, draw=shortmag, fill=shortmag!12] (short) {\textbf{short series}};
+    
+    % Left of short priors and short: model2
+    \node[box, left=of shortpriors, yshift=-0.6cm] (model2) {model};
+    
+    % Arrows into second model
+    \draw[arrow] (shortpriors) -- (model2);
+    \draw[arrow] (short) -- (model2);
+    
+    % Left of model2: second posterior
+    \node[box, left=of model2] (posterior2) {posterior};
+    
+    \draw[arrow] (model2) -- (posterior2);
+    
+    \end{tikzpicture}
+
+}
+\end{center}
+\smallskip
+\vspace{1cm}
+
+\begin{center}
+{\fontsize{35}{49}\selectfont\boldmath$
+  \underbrace{P(w_1 \mid C)}_{\text{long-context posterior}}\;\Longrightarrow\;
+  w_i \sim \mathcal{N}\!\big(w_1^{\mathrm{MAP}},\,\sigma_{w_1\mid C}\big)
+$}
+\end{center}
+\skip
+\vspace{1cm}
+
+{\fontsize{25}{33}\selectfont
+\textbf{Two transfer modes:}\\
+\nbadge{1}\, keep the prior family (mean \& sd per parameter)\\
+\nbadge{2}\, a multivariate Gaussian over the joint posterior that
+\emph{preserves correlations}.}
+}}
+\useblockstyle{vcard}
+
+\block{\bsec{Does it actually work?}}{%
+\fontsize{28}{38}\selectfont
+Lowest error on \emph{every} smart-home appliance --- a clean win over both
+\textsc{Prophet} and the hierarchical \textsc{TimeSeers}.
+\medskip
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=16pt,
+  width=0.9\linewidth, height=10cm,
+  enlarge x limits={abs=1.3}, ymin=0, ymax=116,
+  xmax={[normalized]3.5},
+  axis lines=left,
+  ytick={0,50,100},
+  ymajorgrids=true, grid style={muted!30, dashed},
+  ylabel={MAPE (\% of \textsc{Prophet})},
+  ylabel style={color=ink, font=\large, yshift=3mm},
+  symbolic x coords={Fridge, Furnace 1, Furnace 2, Wine},
+  xtick=data,
+  x tick label style={xhsift=28pt, font=\large, color=ink},
+  xtick style={
+    xshift=40pt
+},
+xticklabel style={
+    /pgfplots/anchor=north,
+    /pgfplots/transform shape,
+    xshift=24pt
+},
+  y tick label style={font=\large, color=ink},
+  axis line style={muted, line width=1pt},
+  legend style={at={(0.5,1.05)}, anchor=south, legend columns=3,
+                draw=none, fill=none, font=\large,
+                /tikz/every even column/.append style={column sep=7mm}},
+  legend image code/.code={\draw[#1] (0cm,-0.12cm) rectangle (0.5cm,0.30cm);},
+  every node near coord/.append style={font=\normalsize\bfseries, color=ink,
+                anchor=west, xshift=12pt, yshift=-12pt},
+  nodes near coords align={vertical},
+  clip=false]
+  \addplot[xshift=28pt, fill=prophetgray, draw=none]
+    coordinates {(Fridge,100)(Furnace 1,100)(Furnace 2,100)(Wine,100)};
+  \addplot[xshift=28pt,fill=violetpop, draw=none]
+    coordinates {(Fridge,80.2)(Furnace 1,98.9)(Furnace 2,99.9)(Wine,71.3)};
+  \addplot[xshift=28pt,fill=accentgold, draw=none, nodes near coords, point meta=explicit symbolic]
+    coordinates {(Fridge,72.5)[0.15](Furnace 1,21.8)[0.85](Furnace 2,26.1)[0.36](Wine,57.5)[0.25]};
+  \legend{Prophet, TimeSeers, Vangja}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\fcap{Bars are MAPE relative to \textsc{Prophet} (lower is better); labels are Vangja's absolute MAPE.}
+\bigskip
+\vspace{0.6cm}
+
+{\fontsize{27}{36}\selectfont
+\textbf{S\&P 500} :\;
+\textsc{Prophet} 0.194 \;\textperiodcentered\; \textsc{TimeSeers} 0.132
+\;\textperiodcentered\; \textcolor{royalpurple}{\textbf{Vangja 0.076}}
+\;\;($-61\%$ / $-43\%$).}
+}
+
+\end{columns}
+
+% -----------------------------------------------------------------------------
+%  TAKEAWAY  (full width)
+% -----------------------------------------------------------------------------
+\block{\bsec{Why it matters \;\&\; get the package}}{%
+\noindent
+\begin{minipage}[t]{0.61\linewidth}
+\fontsize{26}{35}\selectfont
+\nbadge{1}\;\textbf{Priors are regularisers.} Informing them from a long series
+\textbf{auto-tunes the regularisation per parameter} --- a search that is
+exponential to do by hand.
+\smallskip
+
+\nbadge{2}\;\textbf{Pooling and transfer are complementary, not interchangeable.}
+Ablations show the biggest gains arise when both are used together.
+\smallskip
+
+\nbadge{3}\;\textbf{A fluent, composable API on \textsc{PyMC}} --- transfer
+learning in four lines.
+\smallskip
+\vspace{0.5cm}
+
+\begin{tcolorbox}[colback=indigodeep, colframe=royalpurple, boxrule=1.5pt,
+   arc=6pt, left=6mm, right=4mm, top=3mm, bottom=3mm, width=\linewidth,
+   fontupper=\ttfamily\fontsize{19}{25}\selectfont\color{cream}]
+\textcolor{violetpop}{base} = LinearTrend() + FourierSeasonality(\textcolor{goldsoft}{365.25}, \textcolor{goldsoft}{10})\\
+\textcolor{violetpop}{base}.fit(long\_context, method=\textcolor{goldsoft}{"nuts"})\hfill\textcolor{accentgold}{\# learn the posterior}\\
+\textcolor{violetpop}{target} = LinearTrend(tune\_method=\textcolor{goldsoft}{"prior\_from\_idata"}) \textcolor{accentgold}{\textbackslash}\\
+\hphantom{base = }+ FourierSeasonality(\textcolor{goldsoft}{365.25}, \textcolor{goldsoft}{10}, tune\_method=\textcolor{goldsoft}{"prior\_from\_idata"})\\
+\textcolor{violetpop}{target}.fit(short\_series, idata=\textcolor{violetpop}{base}.trace)\hfill\textcolor{accentgold}{\# posterior $\rightarrow$ prior}
+\end{tcolorbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.34\linewidth}
+\centering
+\vspace{-4.5cm}
+\colorbox{cream}{\hspace{2mm}\raisebox{-2mm}{\qrcode[height=8.5cm]{https://github.com/jovan-krajevski/vangja}}\hspace{2mm}}\\[2.5mm]
+{\fontsize{26}{34}\selectfont\bfseries\color{royalpurple}Scan for code \& package}\\[2.5mm]
+{\fontsize{24}{31}\selectfont\color{ink}
+\faGithub~~github.com/jovan-krajevski/vangja\\[1.5mm]
+\faPython~~\texttt{pip install vangja}\\[1.5mm]
+\faEnvelope~~jovan.krajevski@gmail.com\\[1.5mm]
+\faEnvelope~~biljana.tojtovska@finki.ukim.mk}
+\\[2mm]
+{\fontsize{17}{22}\selectfont\itshape\color{muted}
+Computation: Open Science Cloud lab, FCSE, Ss.\ Cyril \& Methodius University, Skopje.}
+\end{minipage}
+}
+
+\end{document}

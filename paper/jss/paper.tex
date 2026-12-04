@@ -1,0 +1,583 @@
+% =============================================================================
+%  jstat_paper.tex
+%  Submission to the Journal of Statistical Software (jss.cls).
+%
+%  This file follows the standard JSS template structure:
+%   * Document class: \documentclass[article]{jss}
+%   * Front matter macros: \author, \title, \Plain*, \Abstract, \Keywords
+%   * Body uses JSS code-display environments and the \pkg / \proglang /
+%     \code / \fct macros.
+%
+%  If you do not yet have jss.cls on your machine, fetch it from
+%  https://www.jstatsoft.org/about/editorialPolicies#JSSstyle
+% =============================================================================
+\documentclass[article]{jss}
+
+%% --- Author / title macros ---------------------------------------------------
+\author{Jovan Krajevski\\Ss. Cyril and Methodius University \And
+        Biljana Tojtovska Ribarski\\Ss. Cyril and Methodius University}
+\Plainauthor{Jovan Krajevski, Biljana Tojtovska Ribarski}
+
+\title{\pkg{Vangja}: Bayesian Time Series Forecasting with Hierarchical
+       Pooling and Posterior-to-Prior Transfer Learning in \proglang{Python}}
+\Plaintitle{Vangja: Bayesian Time Series Forecasting with Hierarchical
+            Pooling and Posterior-to-Prior Transfer Learning in Python}
+\Shorttitle{\pkg{Vangja}: Bayesian Forecasting with Transfer Learning}
+
+\Abstract{
+  \pkg{Vangja} is a \proglang{Python} package for Bayesian forecasting of
+  short time series. It re-implements the additive decomposition popularised
+  by \pkg{Facebook Prophet} on top of \pkg{PyMC} and adds two capabilities
+  that are absent from the existing decomposable-forecast ecosystem in
+  \proglang{Python}: per-component pooling controls in a hierarchical
+  Bayesian setting, and a posterior-to-prior transfer-learning step that
+  turns a long-context fit into the informed prior of a structurally
+  identical short-series model. The package exposes a fluent, composable
+  API in which trend, seasonality and constant components are combined
+  with arithmetic operators and configured at the component level for
+  pooling strategy, transfer mode, regularisation, and inference backend.
+  We document the API, describe the computational pipeline, illustrate
+  recommended usage on three datasets shipped with the package, and report
+  representative timings. The package is released under the MIT licence
+  and is available from \url{https://github.com/jovan-krajevski/vangja}
+  and from PyPI.
+}
+
+\Keywords{\pkg{PyMC}, \pkg{Prophet}, \pkg{TimeSeers}, hierarchical Bayesian
+          modelling, transfer learning, time series forecasting,
+          \proglang{Python}}
+\Plainkeywords{PyMC, Prophet, TimeSeers, hierarchical Bayesian modelling,
+               transfer learning, time series forecasting, Python}
+
+\Address{
+  Jovan Krajevski\\
+  Faculty of Computer Science and Engineering\\
+  Ss.\ Cyril and Methodius University in Skopje\\
+  Rugjer Boshkovikj 16, 1000 Skopje, North Macedonia\\
+  E-mail: \email{jovan.krajevski@students.finki.ukim.mk}\\
+  URL: \url{https://github.com/jovan-krajevski/vangja}
+}
+
+% --- Extra packages ----------------------------------------------------------
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,arrows.meta,calc}
+\usepackage{booktabs}
+\usepackage{array}
+
+\begin{document}
+
+% =============================================================================
+
+\begin{center}
+\fbox{\parbox{0.94\textwidth}{\textbf{DRAFT SCAFFOLD --- BENCHMARK NUMBERS NOT YET VERIFIED.}
+This software paper was recovered from the historical archive. The API and workflow
+sections are the starting point; every benchmark number is generated from committed
+artifacts via \texttt{paper/generate\_tables.py} and recorded in
+\texttt{paper/CLAIMS.json}. The historical benchmark section has been replaced by a
+generated include.}}
+\end{center}
+\section{Introduction}\label{sec:introduction}
+
+Decomposable additive models for time series have become a workhorse for
+applied forecasting since the publication of \pkg{Prophet}
+\citep{taylor2018forecasting}. The model decomposes the observed series
+into a (piecewise linear or logistic) trend, a Fourier seasonality and an
+event component, and is fitted using \pkg{Stan} \citep{carpenter2017stan}
+through either a maximum-a-posteriori (MAP) point estimate or full-Bayes
+sampling. \pkg{Prophet} is widely used because the model class is rich
+enough to capture business-cycle effects, the API is approachable, and the
+weakly-informative priors require only minimal tuning.
+
+Three limitations of \pkg{Prophet}'s default workflow nevertheless remain.
+First, every series is fitted independently; there is no built-in mechanism
+for partial pooling across multiple related series. Second, when the
+training history is shorter than the dominant seasonal period, the
+seasonality coefficients are essentially unconstrained and the resulting
+forecasts are unreliable. Third, the API does not provide an explicit
+hook for transferring information from a related, longer time series into
+the model of a short one. The first limitation has been addressed by
+\pkg{TimeSeers} \citep{brouns2021timeseers} and, partially, by
+\pkg{NeuralProphet} \citep{triebe2021neuralprophet}; the second and third
+have so far required custom \pkg{PyMC3} or \pkg{Stan} code, as in the
+worked examples by \citet{radtke2019short} and \citet{orduz2022short}.
+
+\pkg{Vangja} is a \proglang{Python} package designed to fill these gaps in
+a single, consistent framework. The package is built on \pkg{PyMC}
+\citep{abrilpla2023pymc} and is structured around three principles:
+\begin{itemize}
+\item \emph{Compositionality.} Models are built by combining
+      \pkg{Prophet}-style components with arithmetic operators
+      (\code{+}, \code{*}, \code{**}). Each component is independently
+      configurable.
+\item \emph{Component-level pooling.} Each parameter group of each component
+      can use one of three pooling strategies (\emph{complete},
+      \emph{partial}, \emph{individual}), which removes the
+      ``all-or-nothing'' choice imposed by \pkg{TimeSeers}.
+\item \emph{Posterior-to-prior transfer.} A short-series model can use the
+      posterior of a structurally identical long-context fit as its
+      informed prior. Two transfer modes are supported: a parametric
+      surrogate (mean and standard deviation per parameter) and a
+      multivariate-Gaussian approximation of the joint posterior built on
+      \pkg{pymc-extras} \citep{pymcextras}.
+\end{itemize}
+
+The methodological backbone behind \pkg{Vangja} --- the bidirectional
+changepoint encoding, the regularisation potentials and the empirical
+evaluation --- is described in a companion methods paper. The present
+article focuses on the software, its API, the implementation choices, and
+worked examples that demonstrate the recommended usage. Section~\ref{sec:design}
+states the design principles. Section~\ref{sec:api} describes the API.
+Section~\ref{sec:components} catalogues the components.
+Section~\ref{sec:multi-series} discusses multi-series modelling.
+Section~\ref{sec:transfer} walks through the transfer-learning workflow.
+Section~\ref{sec:examples} contains three worked examples.
+Section~\ref{sec:performance} reports performance considerations and a
+comparison against \pkg{Prophet} and \pkg{TimeSeers}.
+Section~\ref{sec:conclusion} concludes.
+
+% =============================================================================
+\section{Design principles}\label{sec:design}
+
+Three observations motivated the design of \pkg{Vangja}.
+
+\paragraph{Models are compositions of primitives.}
+Both \pkg{Prophet} and \pkg{TimeSeers} treat the additive decomposition
+implicitly: the user enables or disables a fixed list of components
+(\emph{trend}, \emph{yearly}, \emph{weekly}, \emph{events}). This makes
+the API simple but restricts experimentation. \pkg{Vangja} treats every
+component as a first-class object whose definition is independent of any
+particular model. Compositions are then expressed by overloading
+\code{__add__}, \code{__mul__} and \code{__pow__} on a common base class
+\code{TimeSeriesModel}. The \code{**} operator implements the canonical
+\pkg{Prophet} \emph{multiplicative seasonality} construction
+$y(t) = g(t)\,(1 + s(t))$, while \code{*} implements the simpler
+$y(t) = g(t)\, s(t)$.
+
+\paragraph{Pooling is a per-parameter choice.}
+For practitioners the cost of pooling --- in terms of bias --- is rarely
+uniform across parameters. The trend slope of a stock often varies
+substantially across series, while the shape of the weekly seasonality of
+appliance energy is essentially universal. \pkg{Vangja} therefore
+attaches a \code{pool\_type} argument to every component (and, where the
+parameter family allows it, to individual parameters) so that the modeller
+can mix complete, partial and individual pooling within a single fit.
+
+\paragraph{Transfer learning is an API hook, not a manual procedure.}
+\citet{radtke2019short} and \citet{orduz2022short} showed that informing
+\pkg{Prophet}-like priors with a posterior from a longer related series
+yields substantially better short-history forecasts. \pkg{Vangja} turns
+this technique into an API hook: a model is declared with
+\code{tune\_method="parametric"} or \code{tune\_method="prior\_from\_idata"},
+fitted on a long context, and its trace is then passed to \code{fit} on a
+short series via the \code{idata} argument. The user does not need to
+extract or re-encode any posterior summary by hand.
+
+% =============================================================================
+\section{API overview}\label{sec:api}
+
+The user-facing API consists of one base class, six component classes, a
+\code{fit} method, a \code{predict} method, an \code{idata} attribute and
+a small number of plotting and uncertainty helpers. A canonical session
+looks as follows.
+
+\begin{CodeChunk}
+\begin{CodeInput}
+import pandas as pd
+from vangja import LinearTrend, FourierSeasonality
+from vangja.datasets import load_air_passengers
+
+# 1. Load data; columns must be `ds` (datetime) and `y` (float)
+data  = load_air_passengers()
+train = data[:-12]
+test  = data[-12:]
+
+# 2. Build a model by composition
+model = LinearTrend() ** FourierSeasonality(period=365.25, series_order=10)
+
+# 3. Fit and predict
+model.fit(train, method="mapx")
+future = model.predict(horizon=12, freq="MS")
+
+# 4. Inspect and plot
+model.plot(future)
+\end{CodeInput}
+\end{CodeChunk}
+
+The signature of \verb|fit| is intentionally close to \pkg{Prophet}'s
+\code{fit} so that the package is approachable for users coming from
+\pkg{Prophet}. Beyond the standard \code{method} argument
+(supported values are listed in Table~\ref{tab:methods}), the only
+additional argument is \code{idata}, used in the transfer-learning
+workflow.
+
+\begin{table}[t!]
+\centering
+\caption{Inference backends accessible through \code{model.fit(method=\dots)}.}
+\label{tab:methods}
+\begin{tabular}{lll}
+\toprule
+\code{method} & Backend & Use-case \\
+\midrule
+\code{"mapx"} & \pkg{pymc-extras} (JAX) & Default, fast point estimate. \\
+\code{"map"}  & \pkg{PyMC} & Pure-Python fallback. \\
+\code{"advi"} & \pkg{PyMC} ADVI \citep{kucukelbir2017advi} & Variational, mean-field. \\
+\code{"fullrank\_advi"} & \pkg{PyMC} & Variational, full-rank. \\
+\code{"nuts"} & \pkg{PyMC}/\pkg{BlackJAX} & Reference, full posterior. \\
+\code{"metropolis"} & \pkg{PyMC} & Diagnostic. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The \code{predict} method accepts either an explicit DataFrame of future
+time stamps or the convenience pair \code{horizon} and \code{freq}; in
+both cases it returns a long-format DataFrame containing point forecasts
+and decomposition columns for each component. Predictive uncertainty is
+exposed by \verb|predict\_uncertainty|, which propagates either posterior
+draws (for NUTS / VI) or a residual-calibrated Student-$t$ envelope
+(for MAP / MAPX) through the model.
+
+% =============================================================================
+\section{Components}\label{sec:components}
+
+\pkg{Vangja} ships with the six components listed in
+Table~\ref{tab:components}. Each component inherits from
+\code{TimeSeriesModel} and implements four hooks: \code{definition()}
+(declares the \pkg{PyMC} random variables), \code{\_predict\_map()} and
+\code{\_predict\_mcmc()} (compute predictions for the two inference
+regimes), and \code{\_plot()} (renders the component as part of
+\code{model.plot}).
+
+\begin{table}[t!]
+\centering
+\caption{Components shipped with \pkg{Vangja}.}
+\label{tab:components}
+\begin{tabular}{lll}
+\toprule
+Class & Role & Default prior \\
+\midrule
+\code{LinearTrend} & Piecewise linear trend with $S$ changepoints & $Normal(0,5)$ slope, $Lap(0,0.05)$ deltas \\
+\code{FlatTrend}   & Constant intercept, no slope                  & $Normal(0,5)$ \\
+\code{FourierSeasonality} & Fourier seasonality of period $p$ and order $C$ & $Normal(0,10)$ on coefficients \\
+\code{NormalConstant} & Constant offset                              & $Normal(\mu,\sigma)$, user-specified \\
+\code{UniformConstant} & Constant in $[a,b]$                          & $U(a,b)$ \\
+\code{BetaConstant}    & Constant in $[a,b]$                          & Scaled Beta$(\alpha,\beta)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Composition is illustrated by Figure~\ref{fig:composition}. A user-facing
+model is therefore a tree of \code{TimeSeriesModel} instances; the root
+contains the additive/multiplicative composition and is responsible for
+constructing the \pkg{PyMC} model, building the data scalers, running
+inference and aggregating component-level predictions.
+
+\begin{figure}[t!]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 14mm,
+  every node/.style={font=\small, align=center},
+  comp/.style={draw, rounded corners, fill=blue!8,
+               minimum width=2.4cm, minimum height=8mm},
+  op/.style={draw, circle, fill=orange!15, minimum size=7mm}
+]
+  \node[comp] (lt)  {\code{LinearTrend()}};
+  \node[op, right=of lt] (mult) {$\boldsymbol{**}$};
+  \node[comp, right=of mult] (fs1) {\code{FourierSeasonality(365.25,10)}};
+  \node[op, right=of fs1] (plus) {$\boldsymbol{+}$};
+  \node[comp, right=of plus] (fs2) {\code{FourierSeasonality(7,3)}};
+  \node[draw, dashed, fit=(lt)(mult)(fs1)(plus)(fs2), inner sep=4pt] (root) {};
+  \node[anchor=north] at (root.south) {\small composed
+        \code{TimeSeriesModel}};
+\end{tikzpicture}
+\caption{A typical compositional model: a piecewise linear trend
+multiplied by a yearly Fourier seasonality, with an additive weekly
+Fourier seasonality. The composition is built bottom-up by overloaded
+operators on \code{TimeSeriesModel}.}
+\label{fig:composition}
+\end{figure}
+
+% =============================================================================
+\section{Multi-series modelling}\label{sec:multi-series}
+
+\subsection{Data conventions}
+
+To fit several series at once the user passes a single DataFrame with
+columns \code{ds}, \code{y} and \code{series}, where \code{series}
+identifies the group. Internally \pkg{Vangja} reshapes the data into a
+long matrix and assigns each series a contiguous index used to vectorise
+the \pkg{PyMC} model. This is identical in spirit to \pkg{TimeSeers} but
+is exposed at the component level.
+
+\subsection{Pooling strategies}
+
+Each component admits the argument \code{pool\_type} with values
+\code{"complete"}, \code{"partial"} or \code{"individual"}. When
+\code{pool\_type="partial"} the parameter is reparameterised \`a la
+\citet{betancourt2015hamiltonian}:
+\[
+w_0 \sim \mathcal{N}(\mu_w, \sigma_w),\quad
+\sigma_\mathbf{w} \sim \mathcal{HC}(\sigma_w/\lambda_w),\quad
+\mathbf{c}_\mathbf{w} \sim \mathcal{N}(0,1),\quad
+\mathbf{w} = w_0 + \sigma_\mathbf{w} \odot \mathbf{c}_\mathbf{w},
+\]
+with the \emph{shrinkage strength} $\lambda_w$ controlled by the
+component-level \code{shrinkage\_strength} argument. The same pattern is
+applied to changepoint deltas (with a Laplace base distribution) and to
+Fourier coefficients.
+
+The following snippet uses partial pooling on the seasonality coefficients
+and individual pooling on the trend slope:
+\begin{CodeChunk}
+\begin{CodeInput}
+model = (
+    LinearTrend(pool_type="individual")
+    ** FourierSeasonality(365.25, 10, pool_type="partial",
+                          shrinkage_strength=10)
+    + FourierSeasonality(7, 3, pool_type="partial",
+                         shrinkage_strength=10)
+)
+model.fit(multi_series_data, method="mapx")
+\end{CodeInput}
+\end{CodeChunk}
+
+% =============================================================================
+\section{Transfer learning workflow}\label{sec:transfer}
+
+The transfer workflow consists of three steps:
+\begin{enumerate}
+\item Build a structurally identical model (every component declares
+      \code{tune\_method=\dots}) and fit it on the long-context series with
+      a posterior-aware backend (NUTS or VI).
+\item Build the short-series model with the same structure and the same
+      \code{tune\_method} arguments.
+\item Call \code{fit} on the short series, passing the long-context
+      \code{idata} via the \code{idata} argument. The package extracts the
+      relevant posterior summaries internally.
+\end{enumerate}
+
+A minimal end-to-end example is shown below.
+\begin{CodeChunk}
+\begin{CodeInput}
+from vangja import LinearTrend, FourierSeasonality
+from vangja.datasets import load_nyc_temperature, load_citi_bike_sales
+
+# (a) Fit the long-context model
+context = load_nyc_temperature()
+base = (
+    LinearTrend(tune_method="prior_from_idata")
+    + FourierSeasonality(365.25, 10, tune_method="prior_from_idata")
+)
+base.fit(context, method="nuts", samples=1000, chains=4)
+
+# (b) Fit the short-series model with informed priors
+short = load_citi_bike_sales()
+target = (
+    LinearTrend(tune_method="prior_from_idata")
+    + FourierSeasonality(365.25, 10, tune_method="prior_from_idata")
+)
+target.fit(short, idata=base.trace, method="mapx")
+\end{CodeInput}
+\end{CodeChunk}
+
+The two transfer modes have distinct performance characteristics.
+\code{"parametric"} replaces each scalar parameter prior with a Normal
+or Laplace centred at the long-context MAP and scaled by the long-context
+posterior standard deviation; this is fast, robust and works well when
+parameters are approximately marginally Gaussian.
+\code{"prior\_from\_idata"} replaces the joint prior on the transferred
+coordinates by a multivariate Gaussian whose mean and covariance are
+computed from the long-context posterior using the
+\code{prior\_from\_idata} utility from \pkg{pymc-extras}; this captures
+inter-parameter correlations and is preferred when the long-context fit
+is sampled with NUTS \citep{hoffman2014nuts}.
+
+A schematic of the workflow is given in Figure~\ref{fig:transfer}.
+
+\begin{figure}[t!]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm and 12mm,
+  every node/.style={font=\small, align=center},
+  data/.style={draw, fill=gray!10, rounded corners, minimum width=2.6cm, minimum height=8mm},
+  model/.style={draw, fill=blue!10, rounded corners, minimum width=2.6cm, minimum height=8mm},
+  prior/.style={draw, dashed, fill=green!10, rounded corners, minimum width=2.6cm, minimum height=8mm},
+  post/.style={draw, fill=orange!15, rounded corners, minimum width=2.6cm, minimum height=8mm},
+  arr/.style={->, thick}
+]
+  \node[data]  (long)  {long context};
+  \node[prior, below=of long] (p0) {weakly informative prior};
+  \node[model, right=of long, yshift=-5mm] (m1) {\code{base.fit}};
+  \node[post, right=of m1] (idata) {\code{base.trace}};
+
+  \node[prior, below=20mm of idata] (p1) {informed prior};
+  \node[data,  below=of p1] (short) {short series};
+  \node[model, left=of p1, yshift=-5mm] (m2) {\code{target.fit}\\[-1pt] (\code{idata=...})};
+  \node[post,  left=of m2] (forecast) {predictions};
+
+  \draw[arr] (long) -- (m1);
+  \draw[arr] (p0)   -- (m1);
+  \draw[arr] (m1)   -- (idata);
+  \draw[arr] (idata) -- (p1);
+  \draw[arr] (p1)   -- (m2);
+  \draw[arr] (short)-- (m2);
+  \draw[arr] (m2)   -- (forecast);
+\end{tikzpicture}
+\caption{Posterior-to-prior workflow as exposed by the \pkg{Vangja} API.
+The user only specifies the \code{tune\_method} on the components and
+passes \code{base.trace} into the second \code{fit} call; the package
+performs the conversion internally.}
+\label{fig:transfer}
+\end{figure}
+
+% =============================================================================
+\section{Worked examples}\label{sec:examples}
+
+\subsection{Example 1: Air passengers (single short series)}\label{sec:example1}
+
+The Air passengers dataset is the classic monthly airline-passengers
+benchmark and is shipped with the package via
+\verb|load\_air\_passengers|. Although it is a single series, it illustrates
+the basic API.
+
+\begin{CodeChunk}
+\begin{CodeInput}
+from vangja import LinearTrend, FourierSeasonality
+from vangja.datasets import load_air_passengers
+
+data  = load_air_passengers()
+train = data[:-24]
+test  = data[-24:]
+
+model = LinearTrend(n_changepoints=10) ** FourierSeasonality(12, 5)
+model.fit(train, method="mapx")
+future = model.predict(horizon=24, freq="MS")
+\end{CodeInput}
+\end{CodeChunk}
+
+The seasonal period is set in months because the data is monthly and the
+\code{period} argument is interpreted in the data's own time-unit.
+The multiplicative composition (\code{**}) is used because the seasonal
+amplitude grows with the trend.
+
+\subsection{Example 2: Multi-series store data}\label{sec:example2}
+
+For a synthetic multi-store dataset we use the helper
+\verb|generate\_multi\_store\_data|. The model below uses partial pooling
+on the trend slope and complete pooling on the weekly seasonality.
+
+\begin{CodeChunk}
+\begin{CodeInput}
+from vangja import LinearTrend, FourierSeasonality
+from vangja.datasets import generate_multi_store_data
+
+data = generate_multi_store_data()  # has `series` column
+
+model = (
+    LinearTrend(pool_type="partial", shrinkage_strength=10)
+    ** FourierSeasonality(365.25, 10, pool_type="partial",
+                          shrinkage_strength=10)
+    + FourierSeasonality(7, 3, pool_type="complete")
+)
+model.fit(data, method="mapx")
+forecast = model.predict(horizon=90)
+\end{CodeInput}
+\end{CodeChunk}
+
+\subsection{Example 3: Transfer learning for short bike-sales series}\label{sec:example3}
+
+This example mirrors the transfer-learning workflow: a long temperature
+series (NYC, daily) is used to inform a Citi Bike sales model that has
+only one year of training data.
+
+\begin{CodeChunk}
+\begin{CodeInput}
+from vangja import LinearTrend, FourierSeasonality
+from vangja.datasets import load_nyc_temperature, load_citi_bike_sales
+
+# (a) long-context posterior
+context = load_nyc_temperature()
+base = (LinearTrend(tune_method="prior_from_idata")
+        + FourierSeasonality(365.25, 10, tune_method="prior_from_idata"))
+base.fit(context, method="nuts", samples=1000, chains=4)
+
+# (b) short-series fit with informed priors
+short = load_citi_bike_sales()
+train = short.iloc[:91]      # 91 days of training data
+test  = short.iloc[91:]      # rest is held out
+
+target = (LinearTrend(tune_method="prior_from_idata")
+          + FourierSeasonality(365.25, 10, tune_method="prior_from_idata"))
+target.fit(train, idata=base.trace, method="mapx")
+
+future = target.predict(horizon=len(test))
+\end{CodeInput}
+\end{CodeChunk}
+
+\noindent The trace stored on \code{base.trace} is an \pkg{ArviZ}
+\code{InferenceData} object \citep{kumar2019arviz}; the full Bayesian
+post-processing toolbox of \pkg{ArviZ} therefore applies unchanged.
+
+% =============================================================================
+\section{Performance and benchmarking}\label{sec:performance}
+
+Benchmark numbers are generated from the frozen artifacts of the case studies.
+\texttt{paper/generate\_tables.py} writes \texttt{generated/jss\_benchmark.tex};
+the section is deliberately empty until the pipeline has produced the artifacts.
+
+\input{generated/jss_benchmark.tex}
+
+\section{Conclusion}\label{sec:conclusion}
+
+\pkg{Vangja} is a \proglang{Python} package that brings together two ideas
+that have so far lived in separate corners of the \pkg{Prophet}-style
+forecasting ecosystem: hierarchical pooling across multiple short series,
+and Bayesian transfer learning from a long-context series. The package is
+built on \pkg{PyMC} and exposes a fluent compositional API in which
+trend, seasonality and constant components are combined with arithmetic
+operators and configured at the component level for pooling strategy and
+transfer mode. Two transfer modes are supported out of the box --- a
+parametric surrogate and a multivariate-Gaussian joint approximation ---
+and are accessible through a single argument pair (\code{tune\_method} on
+each component, \code{idata} on the \code{fit} method).
+
+The package is in active development. Planned features include the
+\pkg{Prophet} logistic trend, the autoregressive component of
+\pkg{NeuralProphet} \citep{triebe2021neuralprophet}, and a generalised
+component interface that allows external models (Bayesian or frequentist)
+to be slotted into a \pkg{Vangja} composition. We hope that the
+combination of explicit transfer-learning hooks and per-component pooling
+controls will lower the barrier for applied statisticians to deploy
+informed Bayesian short-series forecasts, and that future contributions
+will add datasets, components and worked examples that exercise the
+framework on new application domains.
+
+% --- Computational details ---------------------------------------------------
+\section*{Computational details}
+
+The results in this paper were obtained using \proglang{Python}
+3.13 with \pkg{PyMC} 5.27.1, \pkg{pymc-extras} 0.7.0,
+\pkg{BlackJAX} 1.3 \citep{cabrera2024blackjax}, \pkg{NumPy}
+\citep{harris2020array}, \pkg{SciPy} \citep{virtanen2020scipy},
+\pkg{pandas} \citep{mckinney2010data} and \pkg{ArviZ}
+\citep{kumar2019arviz}. \pkg{Vangja} itself is released under the MIT
+licence and is available from CRAN-equivalent (PyPI) under the name
+\pkg{vangja} and from GitHub at
+\url{https://github.com/jovan-krajevski/vangja}. The version used to
+generate the results in this paper is tagged in the repository.
+
+% --- Acknowledgments ---------------------------------------------------------
+\section*{Acknowledgments}
+
+We thank Bojan Bojovski for fruitful discussions, and the maintainers of
+\pkg{PyMC} \citep{abrilpla2023pymc} and \pkg{pymc-extras}
+\citep{pymcextras} for their continuing support. The computational
+resources used in the empirical evaluation were provided by the Open
+Science Cloud laboratory at the Faculty of Computer Science and
+Engineering, Ss.\ Cyril and Methodius University in Skopje, co-funded by
+the Ministry of Education and Science.
+
+% --- Bibliography ------------------------------------------------------------
+\bibliography{jstat}
+
+\end{document}

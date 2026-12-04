@@ -182,12 +182,17 @@ fixed_case_studies/**/results_*/
 fixed_case_studies/**/data/
 
 # paper/ is DELIBERATELY untracked until the manuscript is published: human
-# decision D-001 in .pi/state/DECISIONS.md (2026-10-16, recorded during the
-# independent S0 verification). paper/** is expected to be invisible to
-# `git status`/`git diff`; verifiers must not treat that as a finding. Remove
-# this block only when committing the manuscript, then re-run the S7 fresh-clone
-# check and re-verify paper claims traceability.
-paper/
+# The manuscript is now tracked (the historical D-001 block removed when the
+# scaffold was committed). Build outputs stay out of git.
+paper/**/*.aux
+paper/**/*.log
+paper/**/*.fls
+paper/**/*.fdb_latexmk
+paper/**/*.out
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.pdf
+paper/**/*.synctex.gz
 
 # pi research-agent runtime (see .pi/README.md) — manifests/hashes are committed, bodies are not
 .pi/state/
