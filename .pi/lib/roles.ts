@@ -47,6 +47,8 @@ export type Capability =
 	| "local_cancel"
 	| "local_requeue"
 	| "local_read"
+	| "paper_write"
+	| "paper_read"
 	| "rubric_score"
 	| "auditkit_write"
 	| "dispatch"
@@ -85,6 +87,8 @@ export const ROLE_MATRIX: Record<Capability, LoopRole[]> = {
 	local_cancel: ["supervisor", "conductor"],
 	local_requeue: ["collector", "conductor"],
 	local_read: [...LOOP_ROLES],
+	paper_write: ["paper_writer", "phd_candidate", "supervisor", "conductor"],
+	paper_read: [...LOOP_ROLES],
 	rubric_score: ["supervisor", ...AUDIT_ROLES, "conductor"],
 	auditkit_write: ["supervisor", ...AUDIT_ROLES, "conductor"],
 	dispatch: ["phd_candidate", "supervisor", ...AUDIT_ROLES],
@@ -118,6 +122,10 @@ export const TOOL_CAPABILITIES: Record<string, Capability> = {
 	local_tail: "local_read",
 	local_fetch: "local_read",
 	local_resume: "local_requeue",
+	paper_build: "paper_write",
+	claims_add: "paper_write",
+	claims_check: "paper_read",
+	paper_diff_summary: "paper_read",
 	rubric_score: "rubric_score",
 	auditkit_write: "auditkit_write",
 	dispatch: "dispatch",

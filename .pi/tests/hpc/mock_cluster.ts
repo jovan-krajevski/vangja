@@ -13,7 +13,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
-import { REPO_ROOT } from "../helpers.ts";
+import { REPO_ROOT, prepareSandboxBase } from "../helpers.ts";
 import { appendRecord, readLedger } from "../../extensions/ledger/store.ts";
 import { handleExperimentQueue, handleExperimentUpdate } from "../../extensions/ledger/handlers.ts";
 import { handleHpcFetch, handleHpcStatus, recordHeartbeat } from "../../extensions/hpc/handlers.ts";
@@ -64,7 +64,7 @@ export function createHpcSandbox(label: string): { root: string; cleanup: () => 
 	const dir = fs.mkdtempSync(path.join(TESTS_ROOT, `${label}-`));
 	const result = spawnSync("git", ["clone", "--quiet", "--local", REPO_ROOT, dir], { encoding: "utf8" });
 	if (result.status !== 0) throw new Error(`git clone into ${dir} failed: ${result.stderr || result.stdout}`);
-	git(["-C", dir, "checkout", "--quiet", "update_pymc"]);
+	prepareSandboxBase(dir, { commitProject: true });
 	fs.mkdirSync(path.join(dir, ".pi", "state"), { recursive: true });
 	fs.rmSync(path.join(dir, ".pi", "config", "hpc.json"), { force: true });
 	return {

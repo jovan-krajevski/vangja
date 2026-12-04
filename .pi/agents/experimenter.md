@@ -1,7 +1,7 @@
 ---
 name: experimenter
 description: Implements and runs one experiment cell locally or prepares the HPC submission — checkpoints mandatory, resume smoke-tested.
-tools: read, bash, edit, write, dispatch, verify, hpc
+tools: read, bash, edit, write, dispatch, verify, hpc, local
 model: opencode-go/deepseek-v4.1-flash
 ---
 

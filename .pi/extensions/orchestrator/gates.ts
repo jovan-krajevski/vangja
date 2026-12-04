@@ -577,7 +577,7 @@ export function hpcGate(root: string): HpcGateResult {
 		if (!loaded.enabled) {
 			return {
 				status: "not-configured",
-				reason: `${loaded.reason}; hpc_* tools return {enabled:false} and WAITING_HPC is skipped (plan/06 §1)`,
+				reason: `${loaded.reason}; hpc_* tools return {enabled:false} and the experiment runs locally under the watchdog (plan/06 §7)`,
 			};
 		}
 		// Full validation: required fields, readable keys, single-slot amendment.

@@ -12,7 +12,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
-import { REPO_ROOT } from "../helpers.ts";
+import { REPO_ROOT, prepareSandboxBase } from "../helpers.ts";
 import type { LedgerView, LoopOptions } from "../../extensions/orchestrator/state-machine.ts";
 import { emptyBudget } from "../../extensions/orchestrator/budget.ts";
 import { defaultLoopState, type LoopState } from "../../lib/state.ts";
@@ -34,7 +34,7 @@ export function createSandbox(label: string): Sandbox {
 	if (result.status !== 0) {
 		throw new Error(`git clone into ${dir} failed: ${result.stderr || result.stdout}`);
 	}
-	execFileSync("git", ["-C", dir, "checkout", "--quiet", "update_pymc"], { encoding: "utf8" });
+	prepareSandboxBase(dir, { commitProject: true });
 	fs.mkdirSync(path.join(dir, ".pi", "state", "tasks"), { recursive: true });
 	return {
 		root: dir,

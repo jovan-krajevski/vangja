@@ -389,25 +389,25 @@
     },
     {
       "name": "paper_build",
-      "kind": "planned",
+      "kind": "extension",
       "stage": "S6",
       "extension": "paper"
     },
     {
       "name": "claims_add",
-      "kind": "planned",
+      "kind": "extension",
       "stage": "S6",
       "extension": "paper"
     },
     {
       "name": "claims_check",
-      "kind": "planned",
+      "kind": "extension",
       "stage": "S6",
       "extension": "paper"
     },
     {
       "name": "paper_diff_summary",
-      "kind": "planned",
+      "kind": "extension",
       "stage": "S6",
       "extension": "paper"
     },

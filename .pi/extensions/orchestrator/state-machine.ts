@@ -163,7 +163,7 @@ export interface LoopOptions {
 	baseBranch?: string;
 	budgets: BudgetConfig;
 	sandbox?: string;
-	/** False when `.pi/config/hpc.json` has an empty host: WAITING_HPC is skipped. */
+	/** False when `.pi/config/hpc.json` has an empty host: the experiment runs locally from WAITING_HPC. */
 	hpcEnabled?: boolean;
 	/** Set when the HPC config is present but invalid; the loop blocks instead of guessing. */
 	hpcError?: string | null;
@@ -740,7 +740,9 @@ export function selectBrief(ledgers: LedgerView): string {
 		"paper-evidence gaps. Do not start work in this session.",
 		"",
 		`Open tasks already in the ledger: ${open.length > 0 ? open.join("; ") : "none"}.`,
-		`Read: .pi/state/CONTEXT.md, .pi/state/TASKS.md, .pi/state/FINDINGS.jsonl, research_agent/REVIEW/PLAN.md (if present).`,
+		`Read: LOOP_BACKLOG.md (the human's seeded priorities), .pi/state/CONTEXT.md, .pi/state/TASKS.md,`,
+		".pi/state/FINDINGS.jsonl, Vangja-project/REVIEW/PLAN.md, fixed_case_studies/DEVICE_BENCHMARK.md.",
+		"Use LOOP_BACKLOG.md first when it has an unclaimed item; it is the human's view of what matters now.",
 		"",
 		"Acceptance: one `task` record with acceptance_criteria and deliverables (or BLOCKED with the smallest decision needed).",
 	].join("\n");

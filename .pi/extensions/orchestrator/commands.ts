@@ -29,7 +29,7 @@ import type { RunContext } from "./sandbox.ts";
 
 export function loadLoopOptions(context: RunContext): LoopOptions {
 	const project = loadProjectConfig(context.root);
-	// HPC off means WAITING_HPC is skipped entirely (plan/06 §1). An HPC config
+	// HPC off means the experiment runs locally from WAITING_HPC (plan/06 §7). An HPC config
 	// that is present but invalid is not silently "off": the loop blocks with the
 	// config error instead of guessing.
 	let hpcEnabled = false;

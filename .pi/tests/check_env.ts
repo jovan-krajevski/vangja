@@ -89,7 +89,10 @@ check("budgets.json", () => {
 
 check("project.json", () => {
 	const project = loadProjectConfig(REPO_ROOT);
-	assert(project.baseBranch === "@current", "baseBranch drift (expected @current)");
+	assert(
+		project.baseBranch === "vangja_loop_20261018",
+		"baseBranch drift (expected vangja_loop_20261018; every work branch converges there, never main)",
+	);
 	assert(project.stateDir === ".pi/state", "stateDir drift");
 	return `${project.venue}; base=${project.baseBranch}; requireHumanMerge=${project.requireHumanMerge}; dryRun=${project.dryRun}`;
 });

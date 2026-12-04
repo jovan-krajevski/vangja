@@ -33,6 +33,36 @@ export function scratchRoot(prefix = "vangja-pi-"): string {
 	return root;
 }
 
+/**
+ * Prepare a clone for the loop tests.
+ *
+ * The loop's production base branch is read from `.pi/config/project.json`
+ * (`vangja_loop_20261018` at the time of writing). The historical fixtures were
+ * written against a branch named `update_pymc`, so the sandbox exposes the
+ * checkout under that name and pins project.json to it. This keeps the fixtures'
+ * git assertions meaningful without touching the real repository.
+ */
+export function prepareSandboxBase(dir: string, options: { commitProject?: boolean } = {}): void {
+	const current = execFileSync("git", ["-C", REPO_ROOT, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
+	execFileSync("git", ["-C", dir, "checkout", "--quiet", current], { encoding: "utf8" });
+	execFileSync("git", ["-C", dir, "branch", "-f", "update_pymc", "HEAD"], { encoding: "utf8" });
+	execFileSync("git", ["-C", dir, "checkout", "--quiet", "update_pymc"], { encoding: "utf8" });
+	const projectPath = path.join(dir, ".pi", "config", "project.json");
+	if (!fs.existsSync(projectPath)) return;
+	const project = JSON.parse(fs.readFileSync(projectPath, "utf8")) as Record<string, unknown>;
+	if (project.baseBranch === "update_pymc" && !options.commitProject) return;
+	project.baseBranch = "update_pymc";
+	fs.writeFileSync(projectPath, `${JSON.stringify(project, null, 2)}\n`);
+	if (options.commitProject) {
+		execFileSync("git", ["-C", dir, "add", ".pi/config/project.json"], { encoding: "utf8" });
+		execFileSync(
+			"git",
+			["-C", dir, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "test: pin the fixture base branch"],
+			{ encoding: "utf8" },
+		);
+	}
+}
+
 export function writeJson(file: string, value: unknown): void {
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);

@@ -1,7 +1,7 @@
 ---
 name: phd_candidate
 description: Lead researcher. Implements one task brief into a verified increment and opens a PR; never merges, never queues a second HPC job.
-tools: read, bash, edit, write, grep, find, ls, codemode, dispatch, ledger, hpc, verify, task, paper
+tools: read, bash, edit, write, grep, find, ls, codemode, dispatch, ledger, hpc, local, verify, task, paper
 model: opencode-go/deepseek-v4.1-flash
 ---
 

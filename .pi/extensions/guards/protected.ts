@@ -67,7 +67,9 @@ const PROTECTION_RULES: ProtectionRule[] = [
 		reason: (rel) => `"${rel}" may only be written in the PAPER state (current state: ${"see guard context"})`,
 		alternative:
 			"wait for the conductor to enter PAPER (PI_LOOP_STATE=PAPER) before editing paper/**; until then put results in artifacts/ or a task branch file named by your brief",
-		unless: (ctx) => ctx.loopState === "PAPER",
+		// Agents may only touch paper/** in the PAPER phase. The human role owns
+		// the repository and may prepare the manuscript scaffold at any time.
+		unless: (ctx) => ctx.loopState === "PAPER" || ctx.role === "human",
 	},
 	{
 		match: (rel) => rel === "AGENTS.md",
@@ -75,7 +77,7 @@ const PROTECTION_RULES: ProtectionRule[] = [
 		reason: (rel) => `"${rel}" is the shared project instruction file`,
 		alternative:
 			"supervisor/conductor may edit AGENTS.md; other roles propose the edit in the PR body or a task brief instead",
-		unless: (ctx) => ctx.role === "supervisor" || ctx.role === "conductor",
+		unless: (ctx) => ctx.role === "supervisor" || ctx.role === "conductor" || ctx.role === "human",
 	},
 	{
 		match: (rel) => underPath(rel, ".git"),

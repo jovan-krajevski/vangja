@@ -35,7 +35,7 @@ function makePr(sandbox: ReturnType<typeof createSandbox>, changes: (worktree: s
 	// Fast, deterministic `tests` check: the gate logic under test is the scan,
 	// not pytest (which has its own suite and its own stage).
 	writeGatesConfig(sandbox.root, ["true"]);
-	git(sandbox.root, ["add", ".pi/config/gates.json"]);
+	git(sandbox.root, ["add", ".pi/config/gates.json", ".pi/config/project.json"]);
 	git(sandbox.root, ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-m", "test: gate config"]);
 	const worktree = ensureWorktree(sandbox.root, { taskId: "T-001", slug: "gates", baseBranch: "update_pymc" });
 	changes(worktree.path);

@@ -1,7 +1,7 @@
 ---
 name: collector
 description: Jobs shepherd. Watches queued/running experiments, records raw evidence, fetches checkpoints first on timeout, and never touches code.
-tools: read, bash, hpc, ledger, verify
+tools: read, bash, hpc, local, ledger, verify
 model: opencode-go/deepseek-v4.1-flash
 ---
 

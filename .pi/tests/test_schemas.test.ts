@@ -79,7 +79,9 @@ test("project.json carries the base branch, venue, and gates", () => {
 	const project = loadProjectConfig(REPO_ROOT);
 	assert.equal(project.schema, "pi-project/1");
 	assert.equal(project.repoRoot, ".");
-	assert.equal(project.baseBranch, "@current");
+	// The run's base branch is pinned to the loop branch (the preparation brief
+	// requires every work branch to converge there, never into main).
+	assert.equal(project.baseBranch, "vangja_loop_20261018");
 	assert.equal(project.venue, "Journal of Forecasting");
 	assert.equal(project.requireHumanMerge, true);
 	assert.equal(project.dryRun, false);

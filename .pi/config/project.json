@@ -2,7 +2,7 @@
   "schema": "pi-project/1",
   "repoRoot": ".",
   "baseBranch": "vangja_loop_20261018",
-  "venue": "Journal of Forecasting (methods paper); Journal of Statistical Software (software paper)",
+  "venue": "Journal of Forecasting",
   "requireHumanMerge": true,
   "dryRun": false,
   "sandboxPath": ".pi/state/sandbox",
@@ -15,5 +15,13 @@
     "noProgressMinutes": 30,
     "wallClockHours": 24,
     "device": "cpu"
-  }
+  },
+  "venues": {
+    "methods": "Journal of Forecasting",
+    "software": "Journal of Statistical Software"
+  },
+  "paperPlan": [
+    "paper/main/paper.tex (methods + empirics)",
+    "paper/jss/paper.tex (software paper)"
+  ]
 }
