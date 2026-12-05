@@ -223,9 +223,9 @@ def last_pipeline_lines() -> list[str]:
     if newer_plans or newer_noops:
         lines += [
             "",
-            "_Newer invocations that executed no stage are ignored: a `--dry-run` plan "
-            "or a resume with every stage already finished is not evidence that a "
-            "stage ran._",
+            "_Newer runs that executed no stage are ignored: a `--dry-run` plan, "
+            "a resume with every stage already finished, or a `--stages` filter that "
+            "matched no stage is not evidence that a stage ran._",
         ]
     if newer_unreadable:
         names = ", ".join(f"`{candidate.parent.name}`" for candidate in newer_unreadable)
