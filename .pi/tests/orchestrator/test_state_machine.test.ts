@@ -314,6 +314,36 @@ test("WORK supervises the newest open PR, not the older one whose review request
 	assert.equal(action.pr_id, "PR-004");
 });
 
+test("WORK returns to REVIEW after the fix attempt for changes_requested completes", () => {
+	const base = {
+		tasks: [task({ id: "T-003", status: "in_progress" })],
+		prs: [pr({ id: "PR-003", task_id: "T-003", status: "review" })],
+		reviews: [review({ id: "RV-003", pr_id: "PR-003", decision: "changes_requested" })],
+	};
+	const completed = nextAction(
+		loopState({ state: "WORK", task_id: "T-003", pr_id: "PR-003", attempt: 1000 }),
+		view({
+			...base,
+			events: [event({ action_key: "work:T-003:1000", action_phase: "complete", exit_state: "ok" })],
+		}),
+		loopOptions(),
+	);
+	assert.equal(completed.kind, "bookkeep");
+	assert.equal(completed.to, "REVIEW");
+	assert.equal(completed.pr_id, "PR-003");
+
+	const failed = nextAction(
+		loopState({ state: "WORK", task_id: "T-003", pr_id: "PR-003", attempt: 1000 }),
+		view({
+			...base,
+			events: [event({ action_key: "work:T-003:1000", action_phase: "complete", exit_state: "failed" })],
+		}),
+		loopOptions(),
+	);
+	assert.equal(failed.kind, "spawn");
+	assert.equal(failed.key, "work:T-003:1001");
+});
+
 test("REVIEW changes_requested returns to WORK with a bumped attempt, and WORK then spawns", () => {
 	const prs = [pr({ id: "PR-003", task_id: "T-003", status: "review" })];
 	const reviews = [review({ id: "RV-003", pr_id: "PR-003", decision: "changes_requested" })];

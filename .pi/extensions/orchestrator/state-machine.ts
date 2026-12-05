@@ -1221,7 +1221,17 @@ export const RULES: Rule[] = [
 			}
 			const pr = prForTask(ledgers.prs, task.id);
 			const latestReview = pr ? latestReviewForPr(ledgers.reviews, pr.id) : null;
-			const awaitingFix = latestReview?.decision === "changes_requested";
+			// A changes_requested review asks for one WORK attempt. Once that
+			// attempt has completed successfully on the same PR, the next step is a
+			// fresh REVIEW; otherwise a same-PR fix would spawn WORK forever because
+			// the old review remains the latest.
+			const fixAttemptDone = ledgers.events.some(
+				(event) =>
+					event.action_phase === "complete" &&
+					event.action_key === `work:${task.id}:${state.attempt}` &&
+					event.exit_state === "ok",
+			);
+			const awaitingFix = latestReview?.decision === "changes_requested" && !fixAttemptDone;
 			if ((task.status === "review" || pr) && !awaitingFix) {
 				return bookkeep(
 					state,
