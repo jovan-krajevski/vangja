@@ -22,7 +22,7 @@ correction plan):
 3. **Non-technical / manuscript issues** — honest labels, disclosures
    (S&P 500 overlap, survivorship, calibration), and terminology. These are
    implemented here in the form of labels, provenance records and frozen
-   analysis plans; the manuscript (`../paper.tex`) must be rewritten against
+   analysis plans; the manuscripts (`../paper/main/paper.tex`, `../paper/jss/paper.tex`) must be rewritten against
    the new results once they exist (see "Manuscript corrections" below).
 
 ---
@@ -62,8 +62,9 @@ choices are defended explicitly below, value by value.
 | P0-13 four-arm design support | `fit(..., include_source_in_target=True, source_data=...)` appends the context as a hierarchical group (co-learning arm) | `src/vangja/time_series.py`, `tests/test_time_series.py` |
 | P0-16 universe provenance | public `get_sp500_tickers_at_date()` reconstructs membership **at** a historical date | `src/vangja/datasets/stocks.py` |
 
-PyMC is pinned (`pymc[nutpie]~=6.2`, `uv.lock` committed) — F-11's
-dependency-pinning item is also closed.
+PyMC is pinned (`pymc[nutpie]~=6.4`, PyTensor 3.3.8, `uv.lock` committed) — F-11's
+dependency-pinning item is also closed. The device choice (CPU default) is
+recorded in `DEVICE_BENCHMARK.md`.
 
 ---
 
@@ -430,7 +431,7 @@ MAP target fits; finalists × 3 seeds).
 
 ## 6. Manuscript corrections still needed (after the new results exist)
 
-`../paper.tex` must be revised against these runs (PLAN P2-3); nothing in
+`../paper/main/paper.tex` and `../paper/jss/paper.tex` must be revised against these runs (PLAN P2-3); nothing in
 the paper should be written until the confirmation results are in:
 
 1. Abstract/results recomputed; no "60% better than Prophet / 20% better
