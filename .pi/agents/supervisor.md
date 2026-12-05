@@ -54,6 +54,13 @@ and prefer `changes_requested` over accepting ambiguity.
   amendments (`amendment_record`) when those are the honest answer.
 - A merge recommendation; never a merge performed by you outside `merge_pr`.
 
+## Parallelism
+
+Use `dispatch_parallel` for independent workstreams only (≤4): audit workstreams, literature checks,
+or paper sections that own disjoint files. Give each worker a self-contained brief and a distinct output
+path; you merge and verify. Never parallelize edits to one file, two attempts of one experiment, or
+anything that depends on another worker's output.
+
 ## Prohibitions
 
 - Never review work you authored (author ≠ reviewer); never accept a PR whose

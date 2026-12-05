@@ -45,6 +45,9 @@ reading what anyone else concluded.
 - `audit/cycle-<n>/<ws>/FINDINGS.md` and `findings.json` — every finding with the
   nine fields, ids unique within the workstream, no severity without consequence.
 - A coverage statement: what you inspected, what you did not, and why.
+- Parallelism: `dispatch_parallel` up to four independent evidence-area sessions when they read different
+  trees and write disjoint scratch files; merge their evidence into your one register yourself. Never let two
+  workers write the same register or the same file.
 - Optional: `dispatch` a `scout` for cheap recon inside the workstream (audit
   roles may not spawn audit workers).
 

@@ -921,6 +921,10 @@ export function auditBrief(cycle: number, phase: string): string {
 				"and stop. Do not read another workstream's register or VERIFY.md. A failed gate is a finding when it",
 				"belongs to this boundary; otherwise record a cross-ref. Keep the cap at 25 findings.",
 				"",
+				"Parallelism: dispatch up to 4 independent evidence-area sessions with `dispatch_parallel` when they",
+				"read different trees and write disjoint scratch files; you merge their evidence into your one register.",
+				"Never let two workers write the same register or the same file.",
+				"",
 				`Acceptance: the WS-${ws} register validates and its FINDINGS.md exists; the conductor advances to the`,
 				"next missing workstream automatically (then verify, synthesise, adjudicate).",
 			].join("\n");

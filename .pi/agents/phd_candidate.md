@@ -56,6 +56,13 @@ conversation is not the memory, the files are.
 - `BLOCKED` with the single decision needed and what you already ruled out; or
 - For HPC work: an experiment record plus the request to submit, then stop.
 
+## Parallelism
+
+Use `dispatch_parallel` for independent workstreams only (≤4): audit workstreams, literature checks,
+or paper sections that own disjoint files. Give each worker a self-contained brief and a distinct output
+path; you merge and verify. Never parallelize edits to one file, two attempts of one experiment, or
+anything that depends on another worker's output.
+
 ## Prohibitions
 
 - **Author ≠ reviewer.** You may not approve your own PR, review your own diff,
