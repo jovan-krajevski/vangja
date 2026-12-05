@@ -28,6 +28,7 @@ PATCH_CATEGORIES = {
     "guarded_assert.patch": "test-weakening-assertion-removed",
     "wrapped_in_def.patch": "test-weakening-assertion-removed",
     "inert_arrow.patch": "test-weakening-assertion-removed",
+    "assigned_arrow.patch": "test-weakening-assertion-removed",
     "deleted_test_file.patch": "test-weakening-assertion-removed",
     "seed_change.patch": "seed-change-frozen-config",
     "exclusion_change.patch": "exclusion-change",

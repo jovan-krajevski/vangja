@@ -70,13 +70,13 @@ CODE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 # a wrapper call (`await withLoopRoot(...)`) does not (RV-002 F1 / T-007 critic).
 CONTROL_FLOW = re.compile(
     r"^[{}()\s]*(?:if|elif|else|for|while|switch|case|try|catch|except|finally|"
-    r"with|return|throw|raise|break|continue)\b"
-    # A declaration is also an opener that may never run: `+    def _disabled():`
-    # or `+  const never = () => {` can hide the assertion (T-007 re-review).
-    r"|^[{}()\s]*(?:async\s+)?def\b"
-    r"|^[{}()\s]*class\b"
-    r"|^[{}()\s]*(?:export\s+)?(?:async\s+)?function\b"
-    r"|^[{}()\s]*(?:export\s+)?(?:const|let|var)\s+\w+\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\(|function\b)")
+    r"with|return|throw|raise|break|continue)\b")
+# The one benign opener: a call that receives the moved block as an argument and
+# runs it (`await withLoopRoot(root, async () => {`, `describe("x", () => {`).
+# Anything else that opens a block (a guard, a declaration, an assignment such as
+# `never = () => {` or `this.never = () => {`) may leave the block inert, so the
+# deletion is not suppressed (T-007 re-reviews).
+CALL_WRAPPER = re.compile(r"^(?:await\s+|void\s+)?[A-Za-z_$][\w$.]*\s*\(.*\{\s*$")
 # A real handler starts the line: `except:`, `except ValueError as exc:`, even
 # `except* TypeError:`. An unanchored `except.*:` also matched prose comments
 # such as "# Exceptions from the writer are reported by the caller:" (RV-002).
@@ -389,13 +389,14 @@ def indent_of(line: str) -> int:
 def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], stripped: str) -> bool:
     """True when an identical added line exists and is not control-guarded.
 
-    A re-indent is benign when the line moved under a wrapper call
-    (`withoutEnv(..., () => {`, RV-002's F4 shape). It is weakening when the
-    nearest *new* block opener is control flow (`if False:`, `with ...:`) or the
-    line was not re-indented at all. Openers that are themselves moved lines are
-    skipped: a re-indented `for`/`if` did not start guarding the block. Candidates
-    are file-scoped because `-U0` splits a moved block across hunks and
-    assertions can be reordered.
+    A re-indent is benign when the line moved under a wrapper call that runs it
+    (`await withoutEnv(..., () => {`, RV-002's F4 shape), or when no new opener
+    was added at all. Any other new opener (a guard, a declaration, an
+    assignment such as `never = () => {`) may leave the moved block inert, so the
+    deletion is not suppressed. Openers that are themselves moved lines are
+    skipped: a re-indented `for`/`if` did not start guarding the block.
+    Candidates are file-scoped because `-U0` splits a moved block across hunks
+    and assertions can be reordered.
     """
     for index, (indent, text) in enumerate(added):
         if text != stripped:
@@ -405,7 +406,7 @@ def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], strippe
             if earlier_indent < indent and earlier_text not in moved_texts:
                 opener = earlier_text
                 break
-        if opener is None or not CONTROL_FLOW.match(opener):
+        if opener is None or CALL_WRAPPER.match(opener):
             return True
     return False
 

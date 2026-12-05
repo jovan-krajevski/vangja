@@ -408,6 +408,24 @@ test("the tests check ignores gitignored files in the worker's worktree", () => 
 	}
 });
 
+test("the stale-checkout sweep does not follow a symlink", () => {
+	const sandbox = createSandbox("gates-head-symlink");
+	try {
+		const fixture = makePr(sandbox, (worktree) => fs.writeFileSync(path.join(worktree, "notes.md"), "notes\n"));
+		const dir = path.join(sandbox.root, ".pi", "state", "gate-head");
+		fs.mkdirSync(dir, { recursive: true });
+		// A link named exactly like the gate's checkout must be unlinked, not
+		// followed: `git worktree remove` on the link path would delete the target.
+		fs.symlinkSync(fixture.worktree.path, path.join(dir, `${fixture.prId}-${fixture.head.slice(0, 12)}`));
+		fs.writeFileSync(path.join(fixture.worktree.path, "KEEP_ME.txt"), "keep\n");
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base));
+		assert.equal(check(run, "tests").status, "pass");
+		assert.equal(fs.existsSync(path.join(fixture.worktree.path, "KEEP_ME.txt")), true, "the link target survived");
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
 test("an uncheckoutable head is an error, never a scan of the base checkout", () => {
 	const sandbox = createSandbox("gates-head-missing");
 	try {

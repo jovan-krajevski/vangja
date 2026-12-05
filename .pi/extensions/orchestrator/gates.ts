@@ -241,14 +241,27 @@ function resolveHeadCheckout(options: PreMergeOptions): HeadCheckout | null {
 	// worktree is never reused, even when it is at the head and tracked-clean:
 	// gitignored files (a .venv, a cache, __pycache__) would shape the run while
 	// the merge still lands only the commit. Remove this PR's stale checkouts
-	// first: a registered leftover cannot be re-added.
+	// first: a registered leftover cannot be re-added. Never follow a symlink:
+	// `git worktree remove` on a link path would delete its target.
+	const discard = (target: string): void => {
+		let stat: fs.Stats;
+		try {
+			stat = fs.lstatSync(target);
+		} catch {
+			return;
+		}
+		if (stat.isSymbolicLink()) {
+			fs.rmSync(target);
+			return;
+		}
+		if (stat.isDirectory()) git(options.root, ["worktree", "remove", "--force", target], { allowFailure: true });
+	};
 	if (fs.existsSync(gateHeadRoot)) {
 		for (const name of fs.readdirSync(gateHeadRoot)) {
-			if (!name.startsWith(`${prSegment}-`)) continue;
-			git(options.root, ["worktree", "remove", "--force", path.join(gateHeadRoot, name)], { allowFailure: true });
+			if (name.startsWith(`${prSegment}-`)) discard(path.join(gateHeadRoot, name));
 		}
 	}
-	if (fs.existsSync(dir)) git(options.root, ["worktree", "remove", "--force", dir], { allowFailure: true });
+	discard(dir);
 	git(options.root, ["worktree", "prune"], { allowFailure: true });
 	const added = git(options.root, ["worktree", "add", "--detach", dir, options.headSha], { allowFailure: true });
 	if (added.code !== 0) {
