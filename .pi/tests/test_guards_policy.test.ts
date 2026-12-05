@@ -9,6 +9,7 @@ import { test } from "node:test";
 import {
 	bashSecretDecision,
 	bashWriteTargetDecision,
+	briefTaskId,
 	buildRolePreamble,
 	checkModelPin,
 	destructiveBashDecision,
@@ -173,6 +174,50 @@ test("destructive bash: rm -rf, ~/.ssh writes, curl|sh, env exfiltration, chmod 
 	assert.equal(destructiveBashDecision("rm -f notes.txt", base).allowed, true);
 	assert.equal(destructiveBashDecision("rm -r build", base).allowed, true, "rm -r without force is not blocked");
 	assert.equal(destructiveBashDecision("ls -la ~/.ssh", base).allowed, true, "reading ~/.ssh is allowed");
+});
+
+test("state inputs: the readiness verdict, task briefs, and the session's own worktree", () => {
+	const readiness = {
+		role: "supervisor" as LoopRole,
+		loopState: "READINESS" as string | null,
+		briefPath: ".pi/state/tasks/T-005.md",
+	};
+	assert.equal(protectedPathDecision(".pi/state/READINESS.json", readiness).allowed, true);
+	assert.equal(
+		protectedPathDecision(".pi/state/READINESS.json", { ...readiness, loopState: "WORK" }).allowed,
+		false,
+		"the verdict is writable only while the loop is evaluating it",
+	);
+	assert.equal(protectedPathDecision(".pi/state/READINESS.verdict.json", readiness).allowed, false);
+	assert.equal(
+		protectedPathDecision(".pi/state/tasks/T-005.md", { role: "phd_candidate", loopState: "WORK" }).allowed,
+		false,
+		"workers enqueue a brief through task_enqueue; they do not write state directly",
+	);
+	assert.equal(protectedPathDecision(".pi/state/tasks/T-005.md", { role: "human", loopState: null }).allowed, true);
+	const worker = { role: "phd_candidate" as LoopRole, loopState: "WORK", briefPath: ".pi/state/tasks/T-005.md" };
+	assert.equal(protectedPathDecision(".pi/state/worktrees/T-005/src/x.py", worker).allowed, true);
+	assert.equal(protectedPathDecision(".pi/state/worktrees/T-006/src/x.py", worker).allowed, false);
+	assert.equal(protectedPathDecision(".pi/state/LOOP_STATE.json", worker).allowed, false);
+	assert.equal(briefTaskId(".pi/state/tasks/T-005.md"), "T-005");
+	assert.equal(briefTaskId(".pi/artifacts/tasks/T-005.md"), "T-005");
+	assert.equal(briefTaskId("LOOP_BACKLOG.md"), null);
+	assert.equal(
+		protectedPathDecision(".pi/state/worktrees/T-005/src/x.py", {
+			role: "supervisor",
+			loopState: "READINESS",
+			briefPath: ".pi/state/tasks/T-005.md",
+		}).allowed,
+		false,
+		"the supervisor does not edit the checkout it reviews",
+	);
+	const shell = { root: "/repo", cwd: "/repo", currentBranch: "work/T-001", worktreeDirty: false, role: "phd_candidate" as LoopRole, loopState: "WORK" };
+	assert.equal(bashWriteTargetDecision("echo '{}' > .pi/state/READINESS.json", shell).allowed, false);
+	assert.equal(
+		bashWriteTargetDecision("echo '{}' > .pi/state/READINESS.json", { ...shell, role: "supervisor", loopState: "READINESS" })
+			.allowed,
+		true,
+	);
 });
 
 test("shell writes into protected paths are refused", () => {

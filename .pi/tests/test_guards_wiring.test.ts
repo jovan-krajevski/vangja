@@ -162,6 +162,53 @@ test("the human may prepare paper/** and AGENTS.md outside the PAPER phase", asy
 	}
 });
 
+test("the readiness verdict and the session's own worktree are the only state writes", async () => {
+	const readiness = harness({ PI_LOOP_ROLE: "supervisor", PI_LOOP_STATE: "READINESS" });
+	await readiness.fire("session_start", { type: "session_start", reason: "startup" }, readiness.ctx);
+	const allowed = await readiness.fire(
+		"tool_call",
+		toolCallEvent("write", { path: path.join(readiness.root, ".pi/state/READINESS.json"), content: '{"pass":true}' }),
+		readiness.ctx,
+	);
+	assert.equal(allowed, undefined, "the supervisor must be able to record the verdict");
+	const ledgerWrite = (await readiness.fire(
+		"tool_call",
+		toolCallEvent("write", { path: path.join(readiness.root, ".pi/state/TASKS.jsonl"), content: "{}" }),
+		readiness.ctx,
+	)) as { block?: boolean } | undefined;
+	assert.equal(ledgerWrite?.block, true, "every other state file stays denied");
+
+	const work = harness({ PI_LOOP_ROLE: "supervisor", PI_LOOP_STATE: "WORK" });
+	await work.fire("session_start", { type: "session_start", reason: "startup" }, work.ctx);
+	const early = (await work.fire(
+		"tool_call",
+		toolCallEvent("write", { path: path.join(work.root, ".pi/state/READINESS.json"), content: '{"pass":true}' }),
+		work.ctx,
+	)) as { block?: boolean } | undefined;
+	assert.equal(early?.block, true, "the verdict is writable only in READINESS");
+
+	const worker = harness({ PI_LOOP_ROLE: "phd_candidate", PI_LOOP_STATE: "WORK", PI_LOOP_BRIEF: ".pi/state/tasks/T-005.md" });
+	await worker.fire("session_start", { type: "session_start", reason: "startup" }, worker.ctx);
+	const own = await worker.fire(
+		"tool_call",
+		toolCallEvent("edit", { path: path.join(worker.root, ".pi/state/worktrees/T-005/src/x.py"), edits: [{ oldText: "a", newText: "b" }] }),
+		worker.ctx,
+	);
+	assert.equal(own, undefined, "the session may edit its own checkout");
+	const other = (await worker.fire(
+		"tool_call",
+		toolCallEvent("write", { path: path.join(worker.root, ".pi/state/worktrees/T-006/src/x.py"), content: "x" }),
+		worker.ctx,
+	)) as { block?: boolean } | undefined;
+	assert.equal(other?.block, true, "it may not edit another task's checkout");
+	const otherState = (await worker.fire(
+		"tool_call",
+		toolCallEvent("write", { path: path.join(worker.root, ".pi/state/EVENTS.jsonl"), content: "x" }),
+		worker.ctx,
+	)) as { block?: boolean } | undefined;
+	assert.equal(otherState?.block, true);
+});
+
 test("AGENTS.md is supervisor-only for agents", async () => {
 	const h = harness({ PI_LOOP_ROLE: "phd_candidate" });
 	await h.fire("session_start", { type: "session_start", reason: "startup" }, h.ctx);

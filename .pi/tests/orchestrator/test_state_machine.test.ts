@@ -394,6 +394,23 @@ test("POST_MERGE closes the task and returns to SELECT_TASK", () => {
 	]);
 });
 
+test("a READINESS.json on disk is what fires the pass/fail transition", () => {
+	const root = scratchRoot("vangja-readiness-");
+	try {
+		const file = path.join(root, ".pi", "state", "READINESS.json");
+		fs.writeFileSync(file, JSON.stringify({ pass: true, reason: "rubric met" }));
+		const pass = nextAction(loopState({ state: "READINESS" }), loadLedgerView(root), loopOptions());
+		assert.equal(pass.kind, "bookkeep");
+		assert.equal(pass.to, "PAPER");
+		fs.writeFileSync(file, JSON.stringify({ pass: false, reason: "confirmation missing" }));
+		const fail = nextAction(loopState({ state: "READINESS" }), loadLedgerView(root), loopOptions());
+		assert.equal(fail.kind, "bookkeep");
+		assert.equal(fail.to, "SELECT_TASK");
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
+
 test("READINESS passes to PAPER, fails to SELECT_TASK, otherwise spawns the supervisor", () => {
 	const pass = nextAction(
 		loopState({ state: "READINESS" }),

@@ -113,6 +113,37 @@ function validateOrigin(root: string, origin: string): string | undefined {
 	);
 }
 
+/** The brief body the conductor hands a work session (plan/03_AGENTS.md §3). */
+export function renderTaskBrief(record: Record<string, unknown>): string {
+	const lines = [`# ${String(record.id ?? "T-???")} — ${String(record.title ?? "")}`, ""];
+	if (record.origin) lines.push(`- Origin: ${String(record.origin)}`);
+	if (record.priority) {
+		lines.push(`- Priority: ${String(record.priority)}${record.effort ? ` · Effort class: ${String(record.effort)}` : ""}`);
+	}
+	if (record.status) lines.push(`- Status: ${String(record.status)}`);
+	if (Array.isArray(record.dependencies) && record.dependencies.length > 0) {
+		lines.push(`- Dependencies: ${record.dependencies.map(String).join(", ")}`);
+	}
+	if (record.budget) lines.push(`- Budget: ${String(record.budget)}`);
+	if (record.compute) lines.push(`- Compute: ${String(record.compute)}`);
+	if (record.objective) lines.push("", "## Objective", "", String(record.objective));
+	const sections: Array<[string, string]> = [
+		["acceptance_criteria", "Acceptance criteria"],
+		["deliverables", "Deliverables"],
+		["evidence_required", "Evidence required"],
+		["protected_paths", "Protected paths touched"],
+	];
+	for (const [field, label] of sections) {
+		const value = record[field];
+		if (!Array.isArray(value) || value.length === 0) continue;
+		lines.push("", `## ${label}`, "");
+		for (const item of value) lines.push(`- ${String(item)}`);
+	}
+	if (record.out_of_scope) lines.push("", "## Out of scope", "", String(record.out_of_scope));
+	lines.push("");
+	return lines.join("\n");
+}
+
 export function handleTaskEnqueue(args: { brief: Record<string, unknown> }, ctx: LedgerContext): ToolTextResult {
 	try {
 		checkCapability(ctx, "task_enqueue");
@@ -131,10 +162,16 @@ export function handleTaskEnqueue(args: { brief: Record<string, unknown> }, ctx:
 		const originProblem = validateOrigin(ctx.root, origin);
 		if (originProblem) return fail(`brief rejected: ${originProblem}`, { brief, origin });
 		const record = appendRecord(ctx.root, "task", { ...brief, status: brief.status ?? "open" }, ctx);
+		// The brief is state the work session reads, not a ledger record. Write it
+		// here, where the id is known and the role capability is already checked, so
+		// no worker needs write access to the protected .pi/state/tasks/ directory
+		// (B-00 F2). A failed write is reported, never hidden.
+		const briefRelative = `.pi/state/tasks/${String(record.id)}.md`;
+		writeFileAtomic(statePath(ctx.root, `tasks/${String(record.id)}.md`), renderTaskBrief(record));
 		return ok(
 			`task ${String(record.id)} enqueued: ${String(record.title)} (${String(record.priority)}, ${String(record.status)}). ` +
-				`Write the brief to .pi/state/tasks/${String(record.id)}.md before WORK starts.`,
-			{ kind: "task", record },
+				`Brief written to ${briefRelative}; read it before WORK starts.`,
+			{ kind: "task", record, brief_path: briefRelative },
 		);
 	} catch (error) {
 		return fail((error as Error).message, {});

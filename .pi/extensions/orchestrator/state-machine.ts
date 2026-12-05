@@ -853,9 +853,10 @@ export function reviewBrief(pr: PrView | null, attempt: number): string {
 		"check the pre-merge gates (tests, protected paths, test diff, integrity, provenance, hygiene, claims).",
 		`Attempt: ${attempt}.`,
 		"",
-		"Write `state/reviews/<RV-id>.md` and call `review_write` with decision, rubric_scores, evidence",
-		"(commands you actually ran + observed output), required_changes, residual_risk. Prefer",
-		"changes_requested over accepting ambiguity; never accept without running the commands.",
+		"Record the review with `review_write` (decision, rubric_scores, evidence — the commands you actually",
+		"ran plus their observed output — required_changes, residual_risk); `.pi/state/REVIEWS.md` is rendered",
+		"from the ledger. Prefer changes_requested over accepting ambiguity; never accept without running the",
+		"commands.",
 		"",
 		"Acceptance: one review record with a decision and evidence, or BLOCKED.",
 	].join("\n");

@@ -28,6 +28,7 @@ export interface BashPolicyContext {
 	sharedBranches?: string[];
 	role: LoopRole;
 	loopState: string | null;
+	briefPath?: string | null;
 }
 
 const DEFAULT_SHARED_BRANCHES = ["update_pymc", "main", "master"];
@@ -237,6 +238,7 @@ export function bashWriteTargetDecision(command: string, ctx: BashPolicyContext)
 		const decision = protectedPathDecision(relative.rel, {
 			role: ctx.role,
 			loopState: ctx.loopState,
+			briefPath: ctx.briefPath ?? null,
 		});
 		if (!decision.allowed) {
 			return deny(

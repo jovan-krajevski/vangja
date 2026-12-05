@@ -15,7 +15,7 @@ import { toRepoRelative, underPath } from "../../lib/paths.ts";
 
 export type { GuardDecision, GuardDenial } from "./decision.ts";
 export { deny, formatDenial } from "./decision.ts";
-export { protectedPathDecision, type ProtectionContext } from "./protected.ts";
+export { protectedPathDecision, briefTaskId, stateInputWriteAllowed, type ProtectionContext } from "./protected.ts";
 export {
 	destructiveBashDecision,
 	bashWriteTargetDecision,
@@ -109,6 +109,7 @@ export function toolCallDecision(input: ToolCallInputs, ctx: ToolCallContext): G
 				loopState: ctx.loopState,
 				amendmentCovers: ctx.amendmentCovers?.(relative.rel) === true,
 				planEditCovers: ctx.planEditCovers?.(relative.rel) === true,
+				briefPath: ctx.briefPath ?? null,
 			});
 			if (!pathDecision.allowed) return pathDecision;
 			const secretPath = secretPathDecision(relative.rel);
@@ -142,6 +143,7 @@ export function toolCallDecision(input: ToolCallInputs, ctx: ToolCallContext): G
 			sharedBranches: ctx.sharedBranches,
 			role: ctx.role,
 			loopState: ctx.loopState,
+			briefPath: ctx.briefPath ?? null,
 		};
 		const destructive = destructiveBashDecision(input.command, bashCtx);
 		if (!destructive.allowed) return destructive;

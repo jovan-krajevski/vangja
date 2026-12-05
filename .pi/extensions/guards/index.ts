@@ -250,6 +250,7 @@ export function registerGuard(pi: ExtensionAPI, env: NodeJS.ProcessEnv = process
 			sharedBranches: sharedBranchesFor(root, git.branch),
 			amendmentCovers: (rel) => amendmentCovers(root, rel),
 			planEditCovers: (rel) => planEditCovers(root, rel),
+			briefPath: env.PI_LOOP_BRIEF ?? null,
 		});
 		if (!decision.allowed) {
 			return { block: true, reason: formatDenial(decision) };
