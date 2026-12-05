@@ -11,60 +11,7 @@ artifact manifest; no silent exclusions; tests strengthen-only.
 
 ## Now (P0)
 
-### B-00 — Make the loop self-hosting (harness fix; must precede B-01/B-03)
-Human instruction, 2026-12-05 (monitor pass, ledger event EV-000007): the loop's
-harness defects must be fixed by the loop itself, before B-01 spends hours of
-compute and before B-03 re-audits anything. Reordering note for the readiness
-supervisor / SELECT_TASK planner: enqueue this item as a P0 task and make it the
-next work item by closing T-001 (B-01) and T-002 (B-03) as `blocked` (never
-`rejected`) with evidence `"deferred behind B-00 (harness); both remain P0 here
-and are re-created from this file after B-00 merges"`. Do not close T-003/T-004;
-they are harness items too.
-
-Defects, each with the command that shows it:
-1. **F1 vacuous SELECT_TASK→READINESS shortcut.** `.pi/extensions/orchestrator/state-machine.ts:1077-1081`
-   fires on `selectableTasks==0 && readinessCriteria.green`, and the criteria are
-   vacuously green with an empty ledger, so the planner never reads this file.
-   Reproduce: `EVENTS.jsonl` 2026-12-05T00:52:31 (boot → READINESS in 8 s with
-   0 tasks). Acceptance: with 0 tasks and unclaimed items here, the conductor
-   spawns the planner (regression test fails before, passes after).
-2. **F2 readiness verdict cannot be recorded.** The brief requires
-   `.pi/state/READINESS.json` (`state-machine.ts:863-876,1479`) but
-   `.pi/extensions/guards/protected.ts:87-95` denies `.pi/state/**` to every
-   role, so `readiness-pass`/`readiness-fail` (`state-machine.ts:1446-1468`)
-   can never fire and READINESS re-spawns forever. Evidence:
-   `.pi/artifacts/readiness/READINESS-20261205T0205.json` (`intended_path`,
-   `B-state-write-denied`). Acceptance: the verdict is recordable (either allow
-   the supervisor to write exactly that one path, or have the conductor consume
-   `.pi/artifacts/readiness/READINESS-*.json`) with a test; no manual file copy.
-3. **F3 `step.sh --forever` is inert.** `cli.ts:82-90` performs exactly one
-   action for `step` and ignores `--forever`/`--max-steps`; continuous running
-   needs `start`. Acceptance: the documented `--forever` keeps stepping (test
-   asserts it), and README/`.pi/loop/README.md` match the code.
-4. **F4 `make -C .pi verify-env` is false-red inside any loop child.**
-   `test_understand_loop.test.ts:283-316` resolves its repo root from ambient
-   `PI_LOOP_ROOT` (`extensions/understand/index.ts:46`), which `sandbox.ts:171`
-   sets to the real repo, so the test writes real `.pi/state` and the guard
-   denies it (`actual 0, expected 2`). Reproduce inside a child:
-   `PI_LOOP_ROOT=$PWD node --test .pi/tests/test_understand_loop.test.ts`
-   (see the readiness evidence `B-harness-red`: 4 failing tests). Acceptance:
-   that command is green; the test is hermetic; `env -u PI_LOOP_ROOT make -C .pi
-   verify-env` and the child-env run both pass. Note the bootstrapping trap: run
-   your own checks with `env -u PI_LOOP_ROOT` until your fix lands.
-
-Also write the task brief where the guard permits it (the enqueue message asks
-for `.pi/state/tasks/<id>.md`, which no role may write) — put it in
-`.pi/artifacts/tasks/<id>.md` and cite that path from the PR; note the
-contradiction in the PR so F2's fix covers briefs too.
-
-Out of scope: changing the audit rubrics, the protocol, or any test's assertions
-to make this pass. Tests strengthen-only; `make -C .pi smoke` stays 20/20.
-Compute: none (CPU-only test work).
-
-### B-01 — Full pipeline run and the progress dashboard (deferred behind B-00)
-> Held until B-00 merges: F4 makes `make -C .pi verify-env` red in every child,
-> which would fail B-01's review and waste the multi-hour run. Re-created from
-> this file once the harness is green.
+### B-01 — Full pipeline run and the progress dashboard
 Run `uv run python fixed_case_studies/run_pipeline.py --study all --profile full`
 (the single entry point; resumable). It fetches data, runs the frozen matrices,
 classical baselines, reports and `leaderboard.py` → `PROGRESS.md`.
@@ -89,10 +36,7 @@ Acceptance: coverage + LOO + NUTS tables exist with seeds and timings; a written
 recommendation uses the conservative 1-dse rule; the selected values are frozen
 and the appendix compiles.
 
-### B-03 — Re-audit the historical findings against the current code (deferred behind B-00)
-> Held with B-01: the re-audit's "fix every still-open S0/S1 with a test" runs the
-> same suites F4 breaks inside a child session. Re-created from this file once
-> B-00 merges.
+### B-03 — Re-audit the historical findings against the current code
 Go through `Vangja-project/audit/FINDINGS.md` and `Vangja-project/REVIEW/PLAN.md`
 P0/P1. For each finding: reproduce the claimed defect on the current HEAD, mark
 fixed / still-open / refuted, with a command and observed output. Fix every
@@ -168,6 +112,28 @@ check that installs from the sdist and runs the suite.
 Acceptance: `make -C .pi verify-env` green, notebooks execute, README claims are
 backed or qualified.
 
+### B-11 — Pre-merge provenance for evidence directories
+PR-001 declared eight evidence *files* and the pre-merge provenance check
+(`.pi/extensions/orchestrator/gates.ts:352-390`) demanded a manifest beside each,
+which no tool produces; the merge message offers only "fix the branch or record a
+supervisor waiver", and the PR footer is append-only (`pr_open`), so the loop
+cannot correct itself. The human operator had to hand-write eight truthful
+sidecars (decision D-002). Fix: a PR may declare an evidence *directory* with one
+`manifest.json` (the parent-artifact exemption already exists but is unreachable
+for file declarations), and the red-gate message must name the remedy the loop
+can act on. Acceptance: a test that a directory-declared evidence artifact passes
+provenance; no hand-written sidecars are needed to merge an evidence PR; no gate
+is skipped or loosened.
+
 ## Done
 
-(move finished items here with PR id, merge SHA, artifact path)
+### B-00 — Make the loop self-hosting (harness fix)
+Done: T-005 → PR-002 → RV-002 accept → merged `40b64f5` (tag
+`run/run-20261205005223/merge/2`). F1-F4 fixed and tested; `make -C .pi verify-env`
+green in a human shell and with `PI_LOOP_ROOT` set; smoke 20/20. Evidence
+`.pi/artifacts/t005-b00/README.md` + `manifest.json` (commit_sha ccc5974).
+
+### T-004 (B-01 dry-run gap) — done earlier the same run
+PR-001 → merged `eb436dd`: a `--dry-run` manifest records `dry_run:true`,
+`ok:false`, `status:dry_run`; leaderboard picks the newest real invocation. 18
+tests. (Backlog item: GAP:dryrun-ok-true.)
