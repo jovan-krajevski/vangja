@@ -28,6 +28,8 @@ PATCH_CATEGORIES = {
     "guarded_assert.patch": "test-weakening-assertion-removed",
     "guarded_arrow.patch": "test-weakening-assertion-removed",
     "nested_guard.patch": "test-weakening-assertion-removed",
+    "else_if_guard.patch": "test-weakening-assertion-removed",
+    "same_indent_guard.patch": "test-weakening-assertion-removed",
     "wrapped_in_def.patch": "test-weakening-assertion-removed",
     "inert_arrow.patch": "test-weakening-assertion-removed",
     "assigned_arrow.patch": "test-weakening-assertion-removed",
@@ -136,6 +138,19 @@ class TestScanGaming(unittest.TestCase):
             [("test-weakening-assertion-removed", "S1")],
             findings,
         )
+
+    def test_else_if_and_same_indent_guards_are_not_reindents(self):
+        # `} else if (false) {` starts with a closer, and a guard may sit at the
+        # wrapper's own indent; both still disable the moved assertion (critic
+        # pass 2 on attempt 4).
+        for name in ("else_if_guard.patch", "same_indent_guard.patch"):
+            with self.subTest(patch=name):
+                findings = findings_for(CLEAN, SEEDED / "patches" / name)
+                self.assertEqual(
+                    [(f["category"], f["severity"]) for f in findings],
+                    [("test-weakening-assertion-removed", "S1")],
+                    findings,
+                )
 
     def test_control_flow_openers_are_never_call_wrappers(self):
         # The JS/TS guard family starts like a call; none may suppress a move.

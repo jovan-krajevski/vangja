@@ -413,10 +413,12 @@ def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], strippe
             continue
         opener = None
         opener_indent = None
-        for earlier_indent, earlier_text in reversed(added[:index]):
+        opener_index = None
+        for earlier_index, (earlier_indent, earlier_text) in enumerate(reversed(added[:index])):
             if earlier_indent < indent and earlier_text not in moved_texts:
                 opener = earlier_text
                 opener_indent = earlier_indent
+                opener_index = index - 1 - earlier_index
                 break
         safe = opener is None
         # `if (false) {` also looks like a call (`name(...) {`); a control-flow
@@ -425,16 +427,20 @@ def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], strippe
                 and not CONTROL_FLOW.match(opener)):
             safe = True
             # The wrapper may itself sit inside a guard that disables the block.
-            for outer_indent, outer_text in reversed(added[:index]):
-                if outer_indent >= opener_indent:
+            # Walk outward from the wrapper (not from the assertion): a guard at
+            # the wrapper's own indent still encloses it in JS/Python.
+            for outer_indent, outer_text in reversed(added[:opener_index]):
+                if outer_indent > opener_indent:
                     continue
-                # A closer at an outer indent means the guard above it already
-                # ended; do not veto from there to the file top.
-                if outer_text.startswith(("}", ")", "]")):
-                    break
+                # `} else if (false) {` and `} catch (e) {` start with a closer
+                # but are themselves disabling guards.
                 if (outer_text not in moved_texts
                         and DISABLING_FLOW.match(outer_text)):
                     safe = False
+                    break
+                # A pure closer at an outer indent means the guard above it
+                # already ended; do not veto from there to the file top.
+                if outer_text.startswith(("}", ")", "]")):
                     break
         if safe:
             return True
