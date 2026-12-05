@@ -48,8 +48,18 @@ jobs:
       # alias does not move. A developer checkout has `update_pymc` (the loop setup
       # creates it); a fresh clone has only the pushed branch, so give the checkout
       # under test the same alias before the harness runs.
+      # Idempotent: a `push`/`workflow_dispatch` checkout is already ON the pushed
+      # branch, and `git branch --force update_pymc HEAD` refuses to move the
+      # checked-out branch ("cannot force update ... used by worktree"). The
+      # pull_request shape is detached, where the force is needed and legal.
       - name: Alias the loop base branch in the checkout under test
-        run: git branch --force update_pymc HEAD
+        run: |
+          current="$(git symbolic-ref --quiet --short HEAD || true)"
+          if [ "$current" = "update_pymc" ]; then
+            echo "HEAD is already update_pymc; nothing to alias"
+          else
+            git branch --force update_pymc HEAD
+          fi
 
       # The harness runs TypeScript directly (node --test with type stripping),
       # which needs Node 22+; the loop is evidenced on Node 24.
