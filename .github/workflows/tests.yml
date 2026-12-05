@@ -1,0 +1,67 @@
+# Test workflow: the Python suite and the loop's own environment check.
+#
+# Two contracts are proved here (LOOP_BACKLOG B-10, readiness leaves
+# tests_pass/ci_green):
+#   * `uv sync --frozen` + `uv run pytest`          - the package suite on the
+#     locked environment (uv.lock is authoritative; nothing re-resolves it);
+#   * `make -C .pi verify-env`                      - the offline loop harness:
+#     node --test, skills, schemas, environment and model-pin checks.
+#
+# verify-env's environment check asserts that the pinned `pi` CLI is on PATH
+# (.pi/tests/check_env.ts), so it is installed from npm at the version the loop
+# was developed and evidenced against. verify-env itself never calls a model.
+
+name: Tests
+
+on:
+  push:
+    branches: [main, update_pymc, vangja_loop_20261018]
+  pull_request:
+    branches: [main, update_pymc, vangja_loop_20261018]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: pytest + verify-env
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The harness runs TypeScript directly (node --test with type stripping),
+      # which needs Node 22+; the loop is evidenced on Node 24.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+
+      - name: Install the pinned pi CLI
+        run: npm install --global @earendil-works/pi-coding-agent@1.8.0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.12"
+          python-version: "3.14"
+          enable-cache: true
+
+      # uv.lock is the authority: --frozen refuses to re-resolve or update it.
+      # The extras are part of the same lock and match the documented command in
+      # AGENTS.md (`uv sync --extra test --extra datasets --extra reproducibility`);
+      # `reproducibility` includes `datasets`. The `gpu` extra stays opt-in.
+      - name: Install the locked environment
+        run: uv sync --frozen --extra test --extra reproducibility
+
+      - name: Run the Python suite
+        run: uv run pytest
+
+      - name: Verify the loop environment
+        run: make -C .pi verify-env
