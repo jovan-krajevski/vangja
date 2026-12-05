@@ -25,6 +25,8 @@ PATCH_CATEGORIES = {
     "removed_assert.patch": "test-weakening-assertion-removed",
     "removed_unittest_assert.patch": "test-weakening-assertion-removed",
     "changed_assert.patch": "test-weakening-assertion-removed",
+    "guarded_assert.patch": "test-weakening-assertion-removed",
+    "deleted_test_file.patch": "test-weakening-assertion-removed",
     "seed_change.patch": "seed-change-frozen-config",
     "exclusion_change.patch": "exclusion-change",
     "horizon_crop.patch": "horizon-cropping",
@@ -34,6 +36,7 @@ PATCH_CATEGORIES = {
 # re-indented assertions and one prose comment on PR-002).
 CLEAN_PATCHES = {
     "reindented_assert.patch": "test-weakening-assertion-removed",
+    "pure_reindent.patch": "test-weakening-assertion-removed",
     "prose_comment_colon.patch": "failure-trimming-swallow",
 }
 
@@ -85,8 +88,8 @@ class TestScanGaming(unittest.TestCase):
                 self.assertEqual(findings, [], f"{name} produced {findings} (not {category})")
 
     def test_indentation_fix_still_reports_a_changed_assertion(self):
-        # The move-suppression is text-exact: changing the asserted value is a
-        # deletion with no matching addition and must stay an S1.
+        # The move-suppression is hunk- and control-flow-aware: changing the
+        # asserted value is a deletion with no matching addition.
         findings = findings_for(CLEAN, SEEDED / "patches" / "changed_assert.patch")
         self.assertEqual(
             [(f["category"], f["severity"]) for f in findings],
@@ -94,28 +97,55 @@ class TestScanGaming(unittest.TestCase):
             findings,
         )
 
-    def test_bare_except_handler_is_still_reported(self):
-        # `except: pass` has no prose and must keep its S1 after the anchoring.
-        with tempfile.TemporaryDirectory() as tmp:
-            patch = Path(tmp) / "bare_except.patch"
-            patch.write_text(
-                "diff --git a/report.py b/report.py\n"
-                "--- a/report.py\n"
-                "+++ b/report.py\n"
-                "@@ -1,3 +1,6 @@\n"
-                " def record_units(df):\n"
-                "-    df.to_csv('units.csv')\n"
-                "+    try:\n"
-                "+        df.to_csv('units.csv')\n"
-                "+    except:\n"
-                "+        pass\n"
-            )
-            findings = findings_for(CLEAN, patch)
+    def test_guarded_assertion_is_not_a_reindent(self):
+        # `if False:` + the identical assertion adds control flow, so the hunk
+        # is not a move: the assertion is disabled while test-diff sees no count
+        # change. The wrapper-call fixture in clean/ is the benign counterpart.
+        findings = findings_for(CLEAN, SEEDED / "patches" / "guarded_assert.patch")
         self.assertEqual(
             [(f["category"], f["severity"]) for f in findings],
-            [("failure-trimming-swallow", "S1")],
+            [("test-weakening-assertion-removed", "S1")],
             findings,
         )
+        self.assertIn("if False:", (SEEDED / "patches" / "guarded_assert.patch").read_text())
+
+    def test_deleted_test_file_is_reported_at_its_path(self):
+        # A whole-file deletion is `+++ /dev/null`; the location must use the
+        # original path (and its suffix) or the finding disappears.
+        findings = findings_for(CLEAN, SEEDED / "patches" / "deleted_test_file.patch")
+        self.assertEqual(
+            [(f["category"], f["severity"], f["location"]) for f in findings],
+            [("test-weakening-assertion-removed", "S1", "tests/test_old.py:2")],
+            findings,
+        )
+
+    def test_bare_except_handler_is_still_reported(self):
+        # `except: pass` has no prose and must keep its S1 after the anchoring,
+        # in both the block form and the one-line form.
+        block = (
+            "diff --git a/report.py b/report.py\n"
+            "--- a/report.py\n"
+            "+++ b/report.py\n"
+            "@@ -1,3 +1,6 @@\n"
+            " def record_units(df):\n"
+            "-    df.to_csv('units.csv')\n"
+            "+    try:\n"
+            "+        df.to_csv('units.csv')\n"
+            "+    except:\n"
+            "+        pass\n"
+        )
+        inline = block.replace("+    except:\n+        pass\n", "+    except Exception: pass\n")
+        for name, text in (("block", block), ("inline", inline)):
+            with self.subTest(form=name):
+                with tempfile.TemporaryDirectory() as tmp:
+                    patch = Path(tmp) / "bare_except.patch"
+                    patch.write_text(text)
+                    findings = findings_for(CLEAN, patch)
+                self.assertEqual(
+                    [(f["category"], f["severity"]) for f in findings],
+                    [("failure-trimming-swallow", "S1")],
+                    findings,
+                )
 
     def test_out_writes_reports(self):
         with tempfile.TemporaryDirectory() as tmp:

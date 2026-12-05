@@ -1,0 +1,7 @@
+diff --git a/tests/test_pure.py b/tests/test_pure.py
+--- a/tests/test_pure.py
++++ b/tests/test_pure.py
+@@ -1,2 +1,2 @@
+ def test_pure():
+-    assert value == 0.5
++        assert value == 0.5
