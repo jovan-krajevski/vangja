@@ -22,7 +22,7 @@ import {
 } from "../../extensions/orchestrator/budget.ts";
 import { nextAction } from "../../extensions/orchestrator/state-machine.ts";
 import { DEFAULT_BUDGETS } from "../../lib/config.ts";
-import { createSandbox, loopOptions, loopState, readState, runCli, view } from "./orchestrator_helpers.ts";
+import { createSandbox, loopOptions, loopState, readState, runCli, seedTask, view } from "./orchestrator_helpers.ts";
 
 test("an empty budget exceeds nothing", () => {
 	assert.deepEqual(budgetViolations(emptyBudget(), DEFAULT_BUDGETS), []);
@@ -116,6 +116,22 @@ test("the daily session counter rolls over at the UTC day boundary", () => {
 		const loaded = loadBudget(sandbox.root);
 		assert.equal(loaded.sessionsToday, 0);
 		assert.equal(loaded.dayKey, utcDayKey());
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("a new task assignment resets the per-task wall clock", () => {
+	const sandbox = createSandbox("budget-task-reset");
+	try {
+		seedTask(sandbox.root);
+		saveBudget(sandbox.root, { wallClockMinutes: 300 }, "test");
+		const boot = runCli(sandbox.root, ["step"]);
+		assert.equal(boot.status, 0, boot.stderr);
+		const select = runCli(sandbox.root, ["step"]);
+		assert.equal(select.status, 0, select.stderr);
+		assert.match(select.stdout, /selected T-001/);
+		assert.equal(loadBudget(sandbox.root).wallClockMinutes, 0);
 	} finally {
 		sandbox.cleanup();
 	}

@@ -33,7 +33,7 @@ import { dispatchSessionName, sanitizeSegment } from "../../lib/agents.ts";
 import { loadAgentDefinitions } from "../../lib/agents.ts";
 import { loadLoopState, saveLoopState, type LoopState, type LoopStateName } from "../../lib/state.ts";
 import { statePath } from "../../lib/paths.ts";
-import { ledgerDigest, recordOutcome, recordSession } from "./budget.ts";
+import { ledgerDigest, recordOutcome, recordSession, saveBudget } from "./budget.ts";
 import { syncAuditState } from "./audit.ts";
 import {
 	childLockPath,
@@ -773,6 +773,11 @@ function applyEffects(context: RunContext, action: Action, actor: string): void 
 			}
 			case "set_task":
 				saveLoopState(context.root, { task_id: effect.task_id, pr_id: null, experiment_id: null, attempt: effect.attempt, next_gate: null }, { actor });
+				// Wall clock is per task (budget.ts): a new assignment starts a fresh
+				// budget instead of inheriting the previous task's spent minutes.
+				if (effect.task_id) {
+					saveBudget(context.root, { wallClockMinutes: 0, reason: `task ${effect.task_id} assigned: wall-clock budget reset` }, actor);
+				}
 				break;
 			case "set_experiment":
 				saveLoopState(
