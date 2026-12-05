@@ -103,6 +103,8 @@ export function handleLocalSubmit(args: { experiment_id: string }, ctx: LocalCon
 			wallClockMinutes: Number(resources.wallClockHours ?? defaults.wallClockHours) * 60,
 			noProgressMinutes: Number(resources.noProgressMinutes ?? defaults.noProgressMinutes),
 			expectedOutputs,
+			seeds: Array.isArray(record.seeds) ? (record.seeds as number[]) : [],
+			dataHash: String(record.data_hash ?? "unknown"),
 			checkpointDir,
 			// HPC convention: progressFile is relative to the checkpoint directory.
 			progressFile: path.isAbsolute(progressRelative)

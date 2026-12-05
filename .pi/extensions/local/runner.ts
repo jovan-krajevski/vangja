@@ -40,6 +40,8 @@ export interface LocalJob {
 	log_file: string;
 	exit_file: string;
 	expected_outputs: string[];
+	seeds: number[];
+	data_hash: string;
 }
 
 export interface LocalStatus {
@@ -174,6 +176,8 @@ export interface SubmitInput {
 	checkpointDir: string;
 	progressFile: string;
 	device?: "cpu" | "gpu";
+	seeds?: number[];
+	dataHash?: string;
 }
 
 export interface SubmitResult {
@@ -251,6 +255,8 @@ export function submitLocalJob(input: SubmitInput): SubmitResult {
 		log_file: logFile,
 		exit_file: exitFile,
 		expected_outputs: input.expectedOutputs,
+		seeds: input.seeds ?? [],
+		data_hash: input.dataHash ?? "unknown",
 	};
 	writeJson(jobFile(input.root, input.experimentId), job);
 	return { ok: true, job, reason: `started pid ${job.pid}` };
@@ -485,6 +491,9 @@ export function fetchLocalArtifacts(root: string, experimentId: string): FetchRe
 		created_at: new Date().toISOString(),
 		commit_sha: gitSha(root),
 		command: job.command,
+		repro_command: job.command,
+		data_hash: job.data_hash,
+		seeds: job.seeds,
 		device: job.device,
 		exit: { code: status.exit_code, state: status.state },
 		progress: {
