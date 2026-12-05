@@ -104,7 +104,10 @@ export function handleLocalSubmit(args: { experiment_id: string }, ctx: LocalCon
 			noProgressMinutes: Number(resources.noProgressMinutes ?? defaults.noProgressMinutes),
 			expectedOutputs,
 			checkpointDir,
-			progressFile: path.resolve(ctx.root, progressRelative),
+			// HPC convention: progressFile is relative to the checkpoint directory.
+			progressFile: path.isAbsolute(progressRelative)
+				? progressRelative
+				: path.resolve(ctx.root, checkpointDir, progressRelative),
 			device: (String(resources.device ?? defaults.device) === "gpu" ? "gpu" : "cpu") as "cpu" | "gpu",
 		});
 		if (!result.ok || !result.job) return fail(`local submit failed: ${result.reason}`);
@@ -234,12 +237,26 @@ export function handleLocalFetch(args: { experiment_id: string }, ctx: LocalCont
 			);
 			return fail(`collection failed: ${result.reason}`, { missing: result.missing });
 		}
+		const status = localStatus(ctx.root, experimentId);
 		const update = handleExperimentUpdate(
 			{
 				experiment_id: experimentId,
 				status: "collected",
 				evidence: result.reason,
-				fields: { collection: { manifest: result.manifestPath, files: result.files } },
+				fields: {
+					collection: { manifest: result.manifestPath, files: result.files },
+					progress: {
+						completed: status.completed,
+						total: status.total,
+						elapsed_minutes: status.elapsed_minutes,
+						units_per_hour: status.units_per_hour,
+						exit_code: status.exit_code,
+					},
+					progressHistory: [
+						...(Array.isArray(record.progressHistory) ? (record.progressHistory as unknown[]) : []),
+						{ attempt: Number(record.attempt ?? 1), completed: status.completed ?? 0 },
+					],
+				},
 			},
 			ctx,
 		);

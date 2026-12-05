@@ -444,8 +444,12 @@ export function fetchLocalArtifacts(root: string, experimentId: string): FetchRe
 	const status = localStatus(root, experimentId);
 	const missing: string[] = [];
 	const files: string[] = [];
+	const artifactRoot = path.join(artifactDir(root), experimentId);
 	for (const pattern of job.expected_outputs) {
-		const matches = expandGlob(root, pattern);
+		// Declared outputs are run-dir relative (the HPC convention); accept a
+		// repo-relative path too for records written before that convention.
+		let matches = expandGlob(artifactRoot, pattern);
+		if (matches.length === 0) matches = expandGlob(root, pattern);
 		if (matches.length === 0) {
 			missing.push(pattern);
 			continue;
