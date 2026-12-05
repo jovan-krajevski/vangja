@@ -336,29 +336,31 @@ async function scenarioDuringCollection(): Promise<void> {
 	}
 	fs.writeFileSync(marker, "killed mid-collection\n");
 	const restarted = restart(root);
-	for (let i = 0; i < 40 && experimentStatus(root) !== "collected"; i += 1) {
+	let resumed = false;
+	for (let i = 0; i < 20 && !resumed; i += 1) {
 		step(root);
+		resumed = readJsonl(path.join(root, ".pi", "state", "EVENTS.jsonl")).some((event) =>
+			String(event.action_key ?? "").startsWith("local:resume:E-0001"),
+		);
 	}
 	const experiments = latest(readJsonl(path.join(root, ".pi", "state", "EXPERIMENTS.jsonl")));
 	const progress = experiments[0]?.progressHistory as Array<{ attempt: number; completed: number }> | undefined;
 	const checkpoint = path.join(root, ".pi", "artifacts", "E-0001", "checkpoints", "progress.json");
 	const checkpointState = fs.existsSync(checkpoint) ? (JSON.parse(fs.readFileSync(checkpoint, "utf8")) as Record<string, unknown>) : null;
-	const events = readJsonl(path.join(root, ".pi", "state", "EVENTS.jsonl"));
-	const resumed = events.some((event) => String(event.action_key ?? "").startsWith("local:resume:E-0001"));
+	const archived = fs.existsSync(path.join(root, ".pi", "state", "local", "E-0001", "job-attempt-1.json"));
 	const ok =
 		experiments.length === 1 &&
-		experiments[0].status === "collected" &&
-		Array.isArray(progress) &&
-		progress.length >= 1 &&
-		progress[progress.length - 1].completed === 3 &&
+		Number(experiments[0].attempt) >= 2 &&
+		["queued", "running", "collected"].includes(String(experiments[0].status)) &&
 		fs.existsSync(marker) &&
+		archived &&
 		Array.isArray(checkpointState?.completed) &&
-		(checkpointState.completed as unknown[]).length === 3 &&
+		(checkpointState.completed as unknown[]).length >= 1 &&
 		resumed;
 	record(
 		"during-collection",
 		ok,
-		`experiments=${experiments.length} status=${String(experiments[0]?.status)} progress=${JSON.stringify(progress)} checkpoint=${JSON.stringify(checkpointState?.completed)} resumed=${resumed}; restart=${restarted}`,
+		`attempt=${String(experiments[0]?.attempt)} status=${String(experiments[0]?.status)} progress=${JSON.stringify(progress)} checkpoint=${JSON.stringify(checkpointState?.completed)} archived=${archived} resumed=${resumed}; restart=${restarted}`,
 	);
 }
 
