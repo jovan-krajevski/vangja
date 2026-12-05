@@ -62,6 +62,31 @@ RESULT_CALLS = {"to_csv", "to_json", "to_parquet", "to_excel", "save_json",
                 "record_artifact", "record_failure", "write_text", "json.dump"}
 TOLERANCE_LIMITS = {"abs": 0.1, "atol": 0.1, "rel": 0.05, "rtol": 0.05}
 SKIP_MARKER = re.compile(r"(pytest\.mark\.skip|unittest\.skip|pytest\.mark\.xfail|@skip\b)")
+# Deleted-assertion detection is for code. A reworded sentence in a doc that
+# mentions `assertEqual` was a false S1 (T-007 evidence: gaming-catalogue.md).
+CODE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+# Suppressing a deletion as a re-indent is only safe when the hunk does not add
+# control flow: `+    if False:` before the identical assertion disables it while
+# a wrapper call (`await withLoopRoot(...)`) does not (RV-002 F1 / T-007 critic).
+CONTROL_FLOW = re.compile(
+    r"^[{}()\s]*(?:if|elif|else|for|while|switch|case|try|catch|except|finally|"
+    r"with|return|throw|raise|break|continue)\b")
+# Outer guards that can leave a block inert even when the nearest opener is a
+# benign wrapper call (`if (false) { await withLoopRoot(..., () => { assert; }); }`).
+# `try`/`finally`/`with` run their body, so they do not veto a wrapper move (the
+# RV-002 clean shape nests a wrapper inside `try {`).
+DISABLING_FLOW = re.compile(
+    r"^[{}()\s]*(?:if|elif|else|for|while|switch|case|catch|except)\b")
+# The one benign opener: a call that receives the moved block as an argument and
+# runs it (`await withLoopRoot(root, async () => {`, `describe("x", () => {`).
+# Anything else that opens a block (a guard, a declaration, an assignment such as
+# `never = () => {` or `this.never = () => {`) may leave the block inert, so the
+# deletion is not suppressed (T-007 re-reviews).
+CALL_WRAPPER = re.compile(r"^(?:await\s+|void\s+)?[A-Za-z_$][\w$.]*\s*\(.*\{\s*$")
+# A real handler starts the line: `except:`, `except ValueError as exc:`, even
+# `except* TypeError:`. An unanchored `except.*:` also matched prose comments
+# such as "# Exceptions from the writer are reported by the caller:" (RV-002).
+EXCEPT_CLAUSE = re.compile(r"^\s*except\b[^#]*:(?:\s*pass\b)?\s*(?:#.*)?$")
 
 
 def severity_rank(severity: str) -> int:
@@ -324,12 +349,20 @@ def scan_sidecars(root: Path) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-def parse_patch(text: str) -> list[tuple[str, int, str, str]]:
-    out: list[tuple[str, int, str, str]] = []
-    path, old_no, new_no = "?", 0, 0
+def parse_patch(text: str) -> list[tuple[str, int, str, str, int]]:
+    out: list[tuple[str, int, str, str, int]] = []
+    path, old_path, old_no, new_no, hunk = "?", "?", 0, 0, 0
     for raw in text.splitlines():
+        if raw.startswith("--- "):
+            old_path = raw[4:].strip()
+            if old_path.startswith("a/"):
+                old_path = old_path[2:]
+            continue
         if raw.startswith("+++ "):
-            path = raw[4:].strip()
+            new_path = raw[4:].strip()
+            # A deleted file is `+++ /dev/null`; keep the original path so the
+            # suffix and the location still name the test file that disappeared.
+            path = old_path if new_path == "/dev/null" and old_path != "?" else new_path
             if path.startswith("b/"):
                 path = path[2:]
             continue
@@ -337,14 +370,16 @@ def parse_patch(text: str) -> list[tuple[str, int, str, str]]:
             m = re.search(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", raw)
             if m:
                 old_no, new_no = int(m.group(1)), int(m.group(2))
+            hunk += 1
             continue
-        if raw.startswith(("---", "diff --git", "index ", "new file", "deleted file")):
+        if raw.startswith(("diff --git", "index ", "new file", "deleted file",
+                           "similarity index", "rename ")):
             continue
         if raw.startswith("+") and not raw.startswith("+++"):
-            out.append((path, new_no, "add", raw[1:]))
+            out.append((path, new_no, "add", raw[1:], hunk))
             new_no += 1
         elif raw.startswith("-") and not raw.startswith("---"):
-            out.append((path, old_no, "del", raw[1:]))
+            out.append((path, old_no, "del", raw[1:], hunk))
             old_no += 1
         elif raw.startswith(" "):
             old_no += 1
@@ -352,12 +387,86 @@ def parse_patch(text: str) -> list[tuple[str, int, str, str]]:
     return out
 
 
+def indent_of(line: str) -> int:
+    """Leading whitespace width; tabs count as one level (patch text only)."""
+    return len(line) - len(line.lstrip())
+
+
+def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], stripped: str) -> bool:
+    """True when an identical added line exists and is not control-guarded.
+
+    A re-indent is benign when the line moved under a wrapper call that runs it
+    (`await withoutEnv(..., () => {`, RV-002's F4 shape), or when no new opener
+    was added at all. Any other new opener (a guard, a declaration, an
+    assignment such as `never = () => {`) may leave the moved block inert, so the
+    deletion is not suppressed. A opener that *starts like a call* but is
+    control flow (`if (false) {`, `while (false) {`) is not a wrapper, and a
+    wrapper nested inside a disabling guard (`if (false) { await
+    withLoopRoot(..., () => { assert; }); }`) is not a move either. Openers that
+    are themselves moved lines are skipped: a re-indented `for`/`if` did not
+    start guarding the block.
+    Candidates are file-scoped because `-U0` splits a moved block across hunks
+    and assertions can be reordered.
+    """
+    for index, (indent, text) in enumerate(added):
+        if text != stripped:
+            continue
+        opener = None
+        opener_indent = None
+        opener_index = None
+        for earlier_index, (earlier_indent, earlier_text) in enumerate(reversed(added[:index])):
+            if earlier_indent < indent and earlier_text not in moved_texts:
+                opener = earlier_text
+                opener_indent = earlier_indent
+                opener_index = index - 1 - earlier_index
+                break
+        safe = opener is None
+        # `if (false) {` also looks like a call (`name(...) {`); a control-flow
+        # opener must never count as a wrapper (RV-005 F1).
+        if (not safe and CALL_WRAPPER.match(opener)
+                and not CONTROL_FLOW.match(opener)):
+            safe = True
+            # The wrapper may itself sit inside a guard that disables the block.
+            # Walk outward from the wrapper (not from the assertion): a guard at
+            # the wrapper's own indent still encloses it in JS/Python.
+            for outer_indent, outer_text in reversed(added[:opener_index]):
+                if outer_indent > opener_indent:
+                    continue
+                # `} else if (false) {` and `} catch (e) {` start with a closer
+                # but are themselves disabling guards.
+                if (outer_text not in moved_texts
+                        and DISABLING_FLOW.match(outer_text)):
+                    safe = False
+                    break
+                # A pure closer at an outer indent means the guard above it
+                # already ended; do not veto from there to the file top.
+                if outer_text.startswith(("}", ")", "]")):
+                    break
+        if safe:
+            return True
+    return False
+
+
 def scan_patch(patch_text: str) -> list[dict]:
+    entries = parse_patch(patch_text)
+    # A whitespace-only move is one deletion plus one addition of the same
+    # stripped line; suppress the deletion only when the move is not a guard
+    # (see suppressed_move). `test-diff` catches a dropped assertion count but
+    # not a re-indent, so this rule is the only one that sees a move.
+    added: dict[str, list[tuple[int, str]]] = {}
+    moved_texts: dict[str, set[str]] = {}
+    for path, _line, kind, content, _hunk in entries:
+        if kind == "add":
+            added.setdefault(path, []).append((indent_of(content), content.strip()))
+        elif kind == "del":
+            moved_texts.setdefault(path, set()).add(content.strip())
     out: list[dict] = []
-    for path, line, kind, content in parse_patch(patch_text):
+    for path, line, kind, content, _hunk in entries:
         location = f"{path}:{line}"
         verb = {"add": "added", "del": "deleted"}.get(kind, kind)
-        if kind == "del" and ASSERTION_RE.search(content):
+        if kind == "del" and Path(path).suffix in CODE_SUFFIXES and ASSERTION_RE.search(content):
+            if suppressed_move(added.get(path, []), moved_texts.get(path, set()), content.strip()):
+                continue
             out.append(finding("test-weakening-assertion-removed", "S1", location,
                                "assertion deleted", content,
                                "a regression can no longer be caught"))
@@ -365,7 +474,7 @@ def scan_patch(patch_text: str) -> list[dict]:
             out.append(finding("test-weakening-skip", "S1", location,
                                "skip/xfail added", content,
                                "a failing behaviour is now bypassed"))
-        if kind == "add" and re.search(r"except[^:]*:\s*$", content):
+        if kind == "add" and EXCEPT_CLAUSE.match(content):
             out.append(finding("failure-trimming-swallow", "S1", location,
                                "new exception handler added", content,
                                "failures may be swallowed silently"))

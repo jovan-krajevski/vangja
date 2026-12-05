@@ -1,0 +1,12 @@
+diff --git a/.pi/tests/test_loop_wiring.test.ts b/.pi/tests/test_loop_wiring.test.ts
+--- a/.pi/tests/test_loop_wiring.test.ts
++++ b/.pi/tests/test_loop_wiring.test.ts
+@@ -10,5 +10,7 @@ test("wiring: the loop writes progress", async () => {
+ 	const root = scratchRoot("loop-wiring-");
+ 	try {
+-		assert.equal(loadProgress(root).current, 1);
++		await withLoopRoot(root, async () => {
++			assert.equal(loadProgress(root).current, 1);
++		});
+ 	} finally {
+ 		fs.rmSync(root, { recursive: true, force: true });

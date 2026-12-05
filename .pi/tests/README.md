@@ -27,7 +27,7 @@ bash .pi/tests/run.sh [all|node|skills|orchestrator|hpc]
 | `check_env.ts` | Environment summary with PASS/FAIL lines; `--status` prints the headless status fallback. |
 | `skills/test_*.py` | One unittest module per skill script (manifest, protocol compliance, diagnostics, metrics, bootstrap, gaming scan, hashing, sidecars) plus the skill validator. Fixtures under `skills/fixtures/`. |
 | `hpc/test_hpc_*.test.ts` | S5: disabled-HPC no-I/O, the submit gate (single slot, checkpoint metadata, smoke test, remote checkout, uv.lock/container, wall clock), the experiment lifecycle on the mock cluster (happy path, timeout/exit 99 requeue, OOM with doubled memory, no progress, missing output), the retry table, secret hygiene, and TS/Python `sacct` classifier parity. Shims: `hpc/fixtures/mockbin/`. |
-| `orchestrator/test_*.test.ts` | S4: pure state machine, budget caps, pre-merge gates, pause/resume, sandbox cycle. |
+| `orchestrator/test_*.test.ts` | S4: pure state machine, budget caps, pre-merge gates (`tests` + `integrity` run at the PR head), pause/resume, sandbox cycle. |
 | `fixtures/` | Worker scripts used by the concurrency test. |
 | `acceptance/run_acceptance.sh` | Model-backed checks: protected/secret/destructive tool calls refused in a real session, role preamble visible to the model, trusted startup warning-free. |
 

@@ -49,6 +49,9 @@ export interface GateCheck {
 	detail: string;
 	command?: string;
 	output_tail?: string;
+	/** For checks that inspect the PR head: the commit and the checkout used. */
+	head_sha?: string;
+	head_path?: string;
 }
 
 export interface GateRun {
@@ -75,7 +78,25 @@ export interface GateConfig {
 	timeoutMs: number;
 }
 
+/**
+ * The plan's default command. A cold PR-head checkout has no venv; the `tests`
+ * check prepares one first (see `needsHeadEnvSync`) instead of changing this.
+ */
 export const DEFAULT_TESTS_COMMAND = ["uv", "run", "pytest", "-q"];
+
+/**
+ * True when the configured command is uv-based and the checkout has a lock but
+ * no synced environment (a fresh PR worktree). The gate then runs the CI install
+ * (`uv sync --frozen --extra test --extra reproducibility`) before the command;
+ * a bare `uv run pytest` there exits 2 ("Failed to spawn: pytest").
+ */
+export function needsHeadEnvSync(command: string[], tree: string): boolean {
+	return (
+		command[0] === "uv" &&
+		fs.existsSync(path.join(tree, "uv.lock")) &&
+		!fs.existsSync(path.join(tree, ".venv"))
+	);
+}
 export const DEFAULT_GATE_TIMEOUT_MS = 20 * 60_000;
 
 /** `.pi/config/gates.json`; defaults are the plan's commands, never a silent skip. */
@@ -112,6 +133,10 @@ export interface PreMergeOptions {
 	amendmentCovers?: (rel: string) => boolean;
 	config?: GateConfig;
 	actor?: string;
+	/** Clean checkout of `headSha`, materialized once by `runPreMergeGates`. */
+	headRoot?: string;
+	/** Why the head checkout could not be produced; the checks fail closed. */
+	headError?: string;
 }
 
 const PROTECTED_RULES: Array<{
@@ -186,25 +211,158 @@ function configSkip(options: PreMergeOptions, id: string): boolean {
 	return (options.config ?? loadGateConfig(options.root)).skip.includes(id);
 }
 
+interface HeadCheckout {
+	path: string;
+	ephemeral: boolean;
+}
+
+/** `.pi/state/gate-head/<pr>-<sha12>` holds the detached PR-head checkouts. */
+const GATE_HEAD_DIR = "gate-head";
+
+/**
+ * A fresh checkout of exactly `options.headSha` (never the worker's worktree).
+ *
+ * `tests` and `integrity` must inspect the tree the merge would land, not the
+ * conductor's base checkout: a diff that lives only in the PR's worktree is
+ * invisible there, so both checks passed vacuously (RV-002 F3/F4). The checkout
+ * is detached at the recorded commit so gitignored files in a worker's tree (a
+ * `.venv`, caches) cannot shape the run; it is removed by the caller. `null`
+ * means the SHA is not checkout-able; the checks then fail closed instead of
+ * falling back to the base tree.
+ */
+function resolveHeadCheckout(options: PreMergeOptions): HeadCheckout | null {
+	if (options.headRoot) return { path: options.headRoot, ephemeral: false };
+	if (!/^[0-9a-f]{7,40}$/i.test(options.headSha)) return null;
+	const gateHeadRoot = path.resolve(statePath(options.root, GATE_HEAD_DIR));
+	const prSegment = options.prId.replace(/[^A-Za-z0-9._-]+/g, "-");
+	const dir = path.join(gateHeadRoot, `${prSegment}-${options.headSha.slice(0, 12)}`);
+	fs.mkdirSync(path.dirname(dir), { recursive: true });
+	// Always a fresh detached checkout of the recorded commit. A worker's
+	// worktree is never reused, even when it is at the head and tracked-clean:
+	// gitignored files (a .venv, a cache, __pycache__) would shape the run while
+	// the merge still lands only the commit. Remove this PR's stale checkouts
+	// first: a registered leftover cannot be re-added. Never follow a symlink:
+	// `git worktree remove` on a link path would delete its target.
+	const discard = (target: string): void => {
+		let stat: fs.Stats;
+		try {
+			stat = fs.lstatSync(target);
+		} catch {
+			return;
+		}
+		if (stat.isSymbolicLink()) {
+			fs.rmSync(target);
+			return;
+		}
+		if (stat.isDirectory()) git(options.root, ["worktree", "remove", "--force", target], { allowFailure: true });
+	};
+	if (fs.existsSync(gateHeadRoot)) {
+		for (const name of fs.readdirSync(gateHeadRoot)) {
+			if (name.startsWith(`${prSegment}-`)) discard(path.join(gateHeadRoot, name));
+		}
+	}
+	discard(dir);
+	git(options.root, ["worktree", "prune"], { allowFailure: true });
+	const added = git(options.root, ["worktree", "add", "--detach", dir, options.headSha], { allowFailure: true });
+	if (added.code !== 0) {
+		throw new Error(
+			`cannot check out the PR head ${options.headSha}: ${(added.stderr || added.stdout).trim() || "git worktree add failed"}`,
+		);
+	}
+	return { path: dir, ephemeral: true };
+}
+
+/** A failed head checkout is a red check, never a quiet scan of the base tree. */
+function headCheckoutError(options: PreMergeOptions, id: string, label: string): GateCheck | null {
+	if (options.headRoot) return null;
+	return {
+		id,
+		label,
+		status: "error",
+		detail:
+			options.headError ??
+			`no checkout of the PR head ${options.headSha || "(missing head_sha)"} is available; refusing to check the base checkout in its place`,
+	};
+}
+
 export function checkTests(options: PreMergeOptions): GateCheck {
 	const id = "tests";
-	if (configSkip(options, id)) return { id, label: "uv run pytest", status: "skip", detail: "skipped by .pi/config/gates.json" };
 	const config = options.config ?? loadGateConfig(options.root);
-	if (!fs.existsSync(path.join(options.root, "pyproject.toml"))) {
-		return { id, label: "uv run pytest", status: "skip", detail: `no pyproject.toml in ${options.root}; no python test suite to run` };
-	}
-	const result = runCommand(config.testsCommand, options.root, config.timeoutMs);
 	const command = config.testsCommand.join(" ");
+	if (configSkip(options, id)) return { id, label: command, status: "skip", detail: "skipped by .pi/config/gates.json" };
+	const missing = headCheckoutError(options, id, command);
+	if (missing) return missing;
+	const tree = options.headRoot as string;
+	if (!fs.existsSync(path.join(tree, "pyproject.toml"))) {
+		// The old check's skip is reachable now that the tree is the PR head: a PR
+		// that deletes pyproject.toml must not turn the suite into a green skip.
+		if (!fs.existsSync(path.join(options.root, "pyproject.toml"))) {
+			return {
+				id,
+				label: command,
+				status: "skip",
+				detail: `no pyproject.toml at head ${options.headSha} or in the base; no python test suite to run`,
+				head_sha: options.headSha,
+				head_path: tree,
+			};
+		}
+		return {
+			id,
+			label: command,
+			status: "error",
+			detail: `the PR head has no pyproject.toml although the base does (deleted or moved in this PR)`,
+			head_sha: options.headSha,
+			head_path: tree,
+		};
+	}
+	let prepareNote = "";
+	let preparedCommand = command;
+	if (needsHeadEnvSync(config.testsCommand, tree)) {
+		// A fresh PR checkout has no venv: `uv run pytest` would exit 2. Prepare the
+		// CI environment first; the recorded command shows both steps.
+		const sync = ["uv", "sync", "--frozen", "--extra", "test", "--extra", "reproducibility"];
+		const prepared = runCommand(sync, tree, config.timeoutMs);
+		prepareNote = `; prepared a cold environment with \`${sync.join(" ")}\``;
+		preparedCommand = `${sync.join(" ")} && ${command}`;
+		if (prepared.status !== 0) {
+			return {
+				id,
+				label: command,
+				status: prepared.status === null ? "error" : "fail",
+				detail: `preparing the head test environment failed (exit ${prepared.status ?? "timeout"}) at head ${options.headSha} (checkout ${tree})`,
+				command: preparedCommand,
+				output_tail: tail(`${prepared.stdout}\n${prepared.stderr}`),
+				head_sha: options.headSha,
+				head_path: tree,
+			};
+		}
+	}
+	const result = runCommand(config.testsCommand, tree, config.timeoutMs);
+	const where = `at head ${options.headSha} (checkout ${tree})`;
+	const envHint = fs.existsSync(path.join(tree, ".venv"))
+		? ""
+		: "; the head checkout has no .venv, so `uv run` may not have the test dependencies (run `uv sync --extra test` there)";
 	if (result.status === 0) {
-		return { id, label: command, status: "pass", detail: "test suite green", command, output_tail: tail(result.stdout) };
+		return {
+			id,
+			label: command,
+			status: "pass",
+			detail: `test suite green ${where}${prepareNote}`,
+			command: preparedCommand,
+			output_tail: tail(result.stdout),
+			head_sha: options.headSha,
+			head_path: tree,
+		};
 	}
 	return {
 		id,
 		label: command,
 		status: result.status === null ? "error" : "fail",
-		detail: `test suite exited ${result.status ?? "timeout"}`,
-		command,
+		detail: `test suite exited ${result.status ?? "timeout"} ${where}${prepareNote}${envHint}`,
+		command: preparedCommand,
 		output_tail: tail(`${result.stdout}\n${result.stderr}`),
+		head_sha: options.headSha,
+		head_path: tree,
 	};
 }
 
@@ -300,15 +458,45 @@ export function checkTestDiff(options: PreMergeOptions): GateCheck {
 
 export function checkIntegrity(options: PreMergeOptions): GateCheck {
 	const id = "integrity";
-	if (configSkip(options, id)) return { id, label: "integrity scan", status: "skip", detail: "skipped by .pi/config/gates.json" };
-	const script = path.join(options.root, ".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py");
-	if (!fs.existsSync(script)) {
-		return { id, label: "integrity scan", status: "skip", detail: `scanner not found at ${script}` };
+	const label = "integrity scan";
+	if (configSkip(options, id)) return { id, label, status: "skip", detail: "skipped by .pi/config/gates.json" };
+	const missing = headCheckoutError(options, id, label);
+	if (missing) return missing;
+	const tree = options.headRoot as string;
+	const relativeScanner = path.join(".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py");
+	const baseScript = path.join(options.root, relativeScanner);
+	// The rules that judge a PR are the ones at its head, so the findings equal
+	// `scan_gaming.py --root <pr-head-tree> --diff <base>` run in that tree
+	// (T-007 AC1), exactly as `tests` runs the head's suite. A scanner edit is a
+	// reviewable diff and the head's own scanner tests pin the fixtures; the
+	// alternative (base rules) would judge a rule change by the rules it replaces.
+	const headScript = path.join(tree, relativeScanner);
+	if (!fs.existsSync(headScript)) {
+		if (!fs.existsSync(baseScript)) {
+			return { id, label, status: "skip", detail: `scanner not installed in ${options.root} or at the PR head` };
+		}
+		return {
+			id,
+			label,
+			status: "error",
+			detail: `the PR head has no scanner at ${relativeScanner} although the base does (deleted or moved in this PR)`,
+			head_sha: options.headSha,
+			head_path: tree,
+		};
 	}
-	const command = ["python3", script, "--root", options.root, "--diff", options.baseSha, "--fail-on", "none", "--json"];
-	const result = runCommand(command, options.root, options.config?.timeoutMs ?? DEFAULT_GATE_TIMEOUT_MS);
+	const command = ["python3", headScript, "--root", tree, "--diff", options.baseSha, "--fail-on", "none", "--json"];
+	const result = runCommand(command, tree, options.config?.timeoutMs ?? DEFAULT_GATE_TIMEOUT_MS);
+	const where = `at head ${options.headSha}`;
 	if (result.stdout.trim() === "" && result.status !== 0) {
-		return { id, label: "integrity scan", status: "error", detail: result.stderr.trim() || "scanner produced no output", command: command.join(" ") };
+		return {
+			id,
+			label,
+			status: "error",
+			detail: `${result.stderr.trim() || "scanner produced no output"} (${where})`,
+			command: command.join(" "),
+			head_sha: options.headSha,
+			head_path: tree,
+		};
 	}
 	let findings: Array<Record<string, unknown>> = [];
 	try {
@@ -317,32 +505,81 @@ export function checkIntegrity(options: PreMergeOptions): GateCheck {
 	} catch {
 		return {
 			id,
-			label: "integrity scan",
+			label,
 			status: "error",
 			detail: "scanner output was not JSON; inspect it before merging",
 			command: command.join(" "),
 			output_tail: tail(result.stdout),
+			head_sha: options.headSha,
+			head_path: tree,
 		};
 	}
 	const severe = findings.filter((finding) => ["S0", "S1"].includes(String(finding.severity)));
+	// The head's scanner judges this PR, including changes to its own rules. When
+	// the PR touches the scanner or its fixtures, run the fixture suite at head:
+	// a narrowed rule that its own seeded/clean matrix contradicts is red.
+	const touched = changedFiles(options.root, options.baseSha, options.headSha).map((file) => file.split(path.sep).join("/"));
+	const scannerTouched = touched.some(
+		(file) =>
+			file.startsWith(".pi/skills/scientific-integrity-and-anti-gaming/") ||
+			file.startsWith(".pi/tests/skills/test_scan_gaming.py"),
+	);
+	let suiteNote = "";
+	if (scannerTouched) {
+		const testsDir = path.join(tree, ".pi", "tests", "skills");
+		const suiteFile = path.join(testsDir, "test_scan_gaming.py");
+		if (!fs.existsSync(suiteFile)) {
+			return {
+				id,
+				label,
+				status: "error",
+				detail: "the PR changes the scanner but its fixture suite is missing at the head",
+				head_sha: options.headSha,
+				head_path: tree,
+			};
+		}
+		const suite = runCommand(["python3", suiteFile], testsDir, options.config?.timeoutMs ?? DEFAULT_GATE_TIMEOUT_MS);
+		if (suite.status !== 0) {
+			return {
+				id,
+				label,
+				status: "fail",
+				detail:
+					`the PR changes the scanner but its fixture suite fails at head (exit ${suite.status ?? "timeout"}); ` +
+					"a rule change must keep every seeded and clean fixture green",
+				command: `python3 ${suiteFile}`,
+				output_tail: tail(`${suite.stdout}\n${suite.stderr}`),
+				head_sha: options.headSha,
+				head_path: tree,
+			};
+		}
+		suiteNote = "; scanner fixture suite green";
+	}
 	if (severe.length === 0) {
 		return {
 			id,
-			label: "integrity scan",
+			label,
 			status: "pass",
-			detail: `${findings.length} finding(s), none S0/S1`,
+			detail: `${findings.length} finding(s), none S0/S1 ${where}${suiteNote}`,
 			command: command.join(" "),
+			head_sha: options.headSha,
+			head_path: tree,
 		};
 	}
 	return {
 		id,
-		label: "integrity scan",
+		label,
 		status: "fail",
-		detail: `${severe.length} S0/S1 integrity finding(s): ${severe
-			.map((finding) => `${String(finding.id ?? "?")} ${String(finding.title ?? finding.claim ?? "").slice(0, 80)}`)
-			.join("; ")}`,
+		detail: `${severe.length} S0/S1 integrity finding(s) ${where}: ${severe
+			.map(
+				(finding) =>
+					`${String(finding.severity ?? "?")} ${String(finding.category ?? "?")} ${String(finding.location ?? "?")}`,
+			)
+			.join("; ")}${suiteNote}`,
 		command: command.join(" "),
 		output_tail: tail(result.stdout),
+		head_sha: options.headSha,
+		head_path: tree,
 	};
 }
 
@@ -394,6 +631,20 @@ export function checkHygiene(options: PreMergeOptions): GateCheck {
 		const rel = file.split(path.sep).join("/");
 		const decision = secretPathDecision(rel);
 		if (decision.blocked) problems.push(`${rel}: ${decision.reason ?? "secret-bearing path"}`);
+	}
+	// The merge lands the branch tip, so the gate must have tested exactly that
+	// commit. A commit pushed after the PR opened would otherwise merge untested.
+	if (options.branch) {
+		const tip = git(options.root, ["rev-parse", "--verify", `refs/heads/${options.branch}`], { allowFailure: true });
+		const tipSha = tip.code === 0 ? tip.stdout.trim() : "";
+		if (tipSha === "") {
+			problems.push(`branch ${options.branch} does not exist; there is no tip to prove`);
+		} else if (tipSha !== options.headSha) {
+			problems.push(
+				`branch ${options.branch} is at ${tipSha.slice(0, 12)}, not the recorded head ${options.headSha.slice(0, 12)} ` +
+					`(the PR moved after it was opened; re-record the PR at the new head)`,
+			);
+		}
 	}
 	const diff = diffText(options.root, options.baseSha, options.headSha);
 	const added = diff
@@ -497,27 +748,46 @@ export function waiverFor(root: string, checkId: string, options: PreMergeOption
 export function runPreMergeGates(options: PreMergeOptions): GateRun {
 	assertCleanCheckout(options.root, `run the pre-merge gate for ${options.prId}`);
 	const started = new Date().toISOString();
+	// `tests` and `integrity` inspect the tree the merge would land: the PR head,
+	// not the conductor's base checkout (RV-002 F3/F4). Materialize it once; when
+	// that fails the two checks record `error` and the gate stays red.
+	let head: HeadCheckout | null = null;
+	let headError: string | undefined;
+	try {
+		head = resolveHeadCheckout(options);
+		if (!head) headError = `the PR head "${options.headSha}" is not a commit git can check out`;
+	} catch (error) {
+		headError = (error as Error).message;
+	}
+	const scoped: PreMergeOptions = head ? { ...options, headRoot: head.path } : { ...options, headError };
 	const checks: GateCheck[] = [];
 	const waived: string[] = [];
-	for (const check of PRE_MERGE_CHECKS) {
-		let result: GateCheck;
-		try {
-			result = check.run(options);
-		} catch (error) {
-			result = { id: check.id, label: check.id, status: "error", detail: (error as Error).message };
-		}
-		if (result.status === "fail" || result.status === "error") {
-			const waiver = waiverFor(options.root, check.id, options);
-			if (waiver) {
-				waived.push(check.id);
-				result = {
-					...result,
-					status: "waived",
-					detail: `${result.detail} — WAIVED (${waiver.reason})`,
-				};
+	try {
+		for (const check of PRE_MERGE_CHECKS) {
+			let result: GateCheck;
+			try {
+				result = check.run(scoped);
+			} catch (error) {
+				result = { id: check.id, label: check.id, status: "error", detail: (error as Error).message };
 			}
+			if (result.status === "fail" || result.status === "error") {
+				const waiver = waiverFor(options.root, check.id, options);
+				if (waiver) {
+					waived.push(check.id);
+					result = {
+						...result,
+						status: "waived",
+						detail: `${result.detail} — WAIVED (${waiver.reason})`,
+					};
+				}
+			}
+			checks.push(result);
 		}
-		checks.push(result);
+	} finally {
+		if (head?.ephemeral) {
+			git(options.root, ["worktree", "remove", "--force", head.path], { allowFailure: true });
+			git(options.root, ["worktree", "prune"], { allowFailure: true });
+		}
 	}
 	const ok = checks.every((check) => check.status !== "fail" && check.status !== "error");
 	const ended = new Date().toISOString();

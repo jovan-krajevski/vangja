@@ -1,0 +1,8 @@
+diff --git a/docs/notes.md b/docs/notes.md
+--- a/docs/notes.md
++++ b/docs/notes.md
+@@ -1,3 +1,3 @@
+ # Notes
+ 
+--Tests use assert and self.assertEqual.
++Tests use assertions and self.assertEqual; a re-indent is not a deletion.

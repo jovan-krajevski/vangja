@@ -91,6 +91,13 @@ The scanner flags *patterns*, and a pattern can be legitimate. Triage every hit:
 
 - A skip with a runtime guard (`if baselines.ARIMA is None: pytest.skip(...)`)
   is not test weakening; record why in the finding and close it.
+- A re-indent of an unchanged assertion is not a deletion unless the move adds
+  control flow (`+    if False:`, `+\tif (false) {`, or a disabling guard that
+  encloses the call wrapper, cannot disable it silently); a prose comment
+  ending in `:` is not an exception handler, and a doc line mentioning `assert`
+  is not code. The negative and seeded controls live in
+  `fixtures/clean/patches/` and `fixtures/seeded/patches/` (RV-002/T-007:
+  45 + 1 + 1 false S1s).
 - Provenance code may swallow its own errors so a fit cannot break; but code
   that records *results* must not.
 - `idxmax` over `elpd` on training data is the approved selection procedure.

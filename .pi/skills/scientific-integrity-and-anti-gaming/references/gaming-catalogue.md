@@ -29,17 +29,24 @@ inline. Each entry: pattern → detection → required countermeasure.
 ## 3. Test weakening
 
 - **Seen:** generic anti-pattern; guarded by `tests/**` strengthen-only policy.
-- **Detect:** deleted `assert` lines (including unittest `self.assertEqual`/
-  `assertTrue`/`assertAlmostEqual`); `skip`/`xfail` added to tests; tolerance
-  relaxed (`pytest.approx(abs=...)`); a test deleted instead of fixed.
+- **Detect:** deleted `assert` lines in code files (including unittest
+  `self.assertEqual`/`assertTrue`/`assertAlmostEqual`) unless an identical line
+  is re-indented without adding control flow (a whitespace-only move, or a
+  wrapper call not enclosed in a disabling guard, is not a deletion;
+  `+    if False:`, `+ if (false) {`, and `if (false) { await wrapper(...) }`
+  are); a deleted test file;
+  `skip`/`xfail` added to tests; tolerance relaxed (`pytest.approx(abs=...)`);
+  a test deleted instead of fixed.
 - **Countermeasure:** never weaken or delete an existing test; if the test is
   wrong, state it explicitly and fix it deliberately with evidence.
 
 ## 4. Failure trimming
 
 - **Seen:** historical runs where failed units simply did not appear.
-- **Detect:** `except: pass` around recording; `dropna()` before `to_csv`/save;
-  a results table whose unit count changes without a reported failure.
+- **Detect:** `except: pass` around recording (`except` must start the line; a
+  prose comment ending in `:` is not a handler; the block and one-line forms are
+  both matched); `dropna()` before `to_csv`/save; a results table whose unit count
+  changes without a reported failure.
 - **Countermeasure:** `record_failure` → `failures.csv`; failure rate next to
   every accuracy table; `availability` records missing series.
 
