@@ -7,9 +7,10 @@
  * with a `details` object. No pi imports, so `node` tests exercise every path.
  */
 
+import * as path from "node:path";
 import { VangjaLoopError } from "../../lib/errors.ts";
 import { readJsonFile, writeFileAtomic } from "../../lib/io.ts";
-import { ledgerPath, statePath } from "../../lib/paths.ts";
+import { ledgerPath, stateDir, statePath } from "../../lib/paths.ts";
 import { EXPERIMENT_TRANSITIONS, isLedgerKind, LEDGER_FILES, projectLatest } from "../../lib/records.ts";
 import { renderDecisionsMd } from "../../lib/views.ts";
 import { isLoopStateName, loadLoopState, saveLoopState, isStopFlagSet, type LoopStateName } from "../../lib/state.ts";
@@ -113,10 +114,59 @@ function validateOrigin(root: string, origin: string): string | undefined {
 	);
 }
 
+/** The brief body the conductor hands a work session (plan/03_AGENTS.md §3). */
+export function renderTaskBrief(record: Record<string, unknown>): string {
+	const lines = [`# ${String(record.id ?? "T-???")} — ${String(record.title ?? "")}`, ""];
+	if (record.origin) lines.push(`- Origin: ${String(record.origin)}`);
+	if (record.priority) {
+		lines.push(`- Priority: ${String(record.priority)}${record.effort ? ` · Effort class: ${String(record.effort)}` : ""}`);
+	}
+	if (record.status) lines.push(`- Status: ${String(record.status)}`);
+	if (Array.isArray(record.dependencies) && record.dependencies.length > 0) {
+		lines.push(`- Dependencies: ${record.dependencies.map(String).join(", ")}`);
+	}
+	if (record.budget) lines.push(`- Budget: ${String(record.budget)}`);
+	if (record.compute) lines.push(`- Compute: ${String(record.compute)}`);
+	if (record.objective) lines.push("", "## Objective", "", String(record.objective));
+	const sections: Array<[string, string]> = [
+		["acceptance_criteria", "Acceptance criteria"],
+		["deliverables", "Deliverables"],
+		["evidence_required", "Evidence required"],
+		["protected_paths", "Protected paths touched"],
+	];
+	for (const [field, label] of sections) {
+		const value = record[field];
+		if (!Array.isArray(value) || value.length === 0) continue;
+		lines.push("", `## ${label}`, "");
+		for (const item of value) lines.push(`- ${String(item)}`);
+	}
+	if (record.out_of_scope) lines.push("", "## Out of scope", "", String(record.out_of_scope));
+	lines.push("");
+	return lines.join("\n");
+}
+
+const TASK_ID = /^T-\d+$/;
+
+/**
+ * The brief file path is derived from the task id, so the id must be a task id
+ * and the resolved path must stay in `.pi/state/tasks/`. `appendRecord` honours
+ * a caller-supplied id, so this check is the only thing between an LLM-supplied
+ * string and an arbitrary write.
+ */
+function taskBriefPath(root: string, id: string): string | null {
+	if (!TASK_ID.test(id)) return null;
+	const dir = path.resolve(stateDir(root), "tasks");
+	const file = path.resolve(dir, `${id}.md`);
+	return path.dirname(file) === dir ? file : null;
+}
+
 export function handleTaskEnqueue(args: { brief: Record<string, unknown> }, ctx: LedgerContext): ToolTextResult {
 	try {
 		checkCapability(ctx, "task_enqueue");
 		const brief = requireObject(args as unknown as Record<string, unknown>, "brief", "see plan/03_AGENTS.md §3");
+		if (brief.id !== undefined && (typeof brief.id !== "string" || !TASK_ID.test(brief.id))) {
+			return fail(`brief rejected: id "${String(brief.id)}" is not a task id (T-###)`, { brief });
+		}
 		if (!Array.isArray(brief.acceptance_criteria) || brief.acceptance_criteria.length === 0) {
 			return fail(
 				"brief rejected: acceptance_criteria must be a non-empty list; a brief without checkable criteria is not actionable",
@@ -131,10 +181,24 @@ export function handleTaskEnqueue(args: { brief: Record<string, unknown> }, ctx:
 		const originProblem = validateOrigin(ctx.root, origin);
 		if (originProblem) return fail(`brief rejected: ${originProblem}`, { brief, origin });
 		const record = appendRecord(ctx.root, "task", { ...brief, status: brief.status ?? "open" }, ctx);
+		// The brief is state the work session reads, not a ledger record. Write it
+		// here, where the id is known and the role capability is already checked, so
+		// no worker needs write access to the protected .pi/state/tasks/ directory
+		// (B-00 F2). A failed write is reported, never hidden.
+		const id = String(record.id);
+		const briefFile = taskBriefPath(ctx.root, id);
+		if (!briefFile) {
+			return fail(`task enqueued as ${id} but the id is not a task id (T-###); refusing to derive a brief path`, {
+				kind: "task",
+				record,
+			});
+		}
+		const briefRelative = `.pi/state/tasks/${id}.md`;
+		writeFileAtomic(briefFile, renderTaskBrief(record));
 		return ok(
-			`task ${String(record.id)} enqueued: ${String(record.title)} (${String(record.priority)}, ${String(record.status)}). ` +
-				`Write the brief to .pi/state/tasks/${String(record.id)}.md before WORK starts.`,
-			{ kind: "task", record },
+			`task ${id} enqueued: ${String(record.title)} (${String(record.priority)}, ${String(record.status)}). ` +
+				`Brief written to ${briefRelative}; read it before WORK starts.`,
+			{ kind: "task", record, brief_path: briefRelative },
 		);
 	} catch (error) {
 		return fail((error as Error).message, {});

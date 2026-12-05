@@ -6,8 +6,18 @@
  */
 
 import { strict as assert } from "node:assert";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { test } from "node:test";
-import { nextAction, describeAction, readinessCriteria, completions, latestPrs } from "../../extensions/orchestrator/state-machine.ts";
+import {
+	nextAction,
+	describeAction,
+	parseBacklogItems,
+	readinessCriteria,
+	unclaimedBacklogItems,
+	completions,
+	latestPrs,
+} from "../../extensions/orchestrator/state-machine.ts";
 import { loadLedgerView } from "../../extensions/orchestrator/ledgers.ts";
 import { appendRecord } from "../../extensions/ledger/store.ts";
 import { scratchRoot } from "../helpers.ts";
@@ -77,6 +87,115 @@ test("SELECT_TASK with no work and mechanical readiness green enters READINESS",
 	const action = nextAction(loopState({ state: "SELECT_TASK" }), view(), loopOptions());
 	assert.equal(action.kind, "bookkeep");
 	assert.equal(action.to, "READINESS");
+});
+
+test("LOOP_BACKLOG parsing takes Now/Next items, drops Done, and reports malformed headings", () => {
+	const markdown = [
+		"# LOOP_BACKLOG — the human's seeded priorities",
+		"## Now (P0)",
+		"### B-00 — Make the loop self-hosting (precedes B-01/B-03)",
+		"### B-01 — Full pipeline run",
+		"### not a task heading",
+		"## Next (P1)",
+		"### **B-10** - Package and docs",
+		"## Done",
+		"### B-99 — finished item",
+	].join("\n");
+	const parsed = parseBacklogItems(markdown);
+	assert.deepEqual(parsed.items, [
+		{ id: "B-00", title: "Make the loop self-hosting (precedes B-01/B-03)" },
+		{ id: "B-01", title: "Full pipeline run" },
+		{ id: "B-10", title: "Package and docs" },
+	]);
+	assert.deepEqual(parsed.issues, [
+		'unparsed LOOP_BACKLOG.md item heading: "not a task heading" (expected "### B-## — title")',
+	]);
+});
+
+test("heading drift fails closed instead of reading as no work", () => {
+	for (const markdown of [
+		"## Now (P0)\n#### B-01 — deeper heading\n",
+		"## Now (P0)\n###B-01 — no space after the marks\n",
+		"## Now (P0)\n   ### B-01 — indented\n",
+		"## Not done yet\n### B-01 — not a Done section\n",
+	]) {
+		const parsed = parseBacklogItems(markdown);
+		assert.deepEqual(parsed.items.map((item) => item.id), ["B-01"], markdown);
+	}
+	const malformed = parseBacklogItems("## Now (P0)\n### ???\n");
+	assert.deepEqual(malformed.items, []);
+	assert.equal(malformed.issues.length, 1);
+	const action = nextAction(loopState({ state: "SELECT_TASK" }), view({ backlogIssues: malformed.issues }), loopOptions());
+	assert.equal(action.kind, "spawn");
+	assert.match(action.brief, /format problems/);
+	const done = parseBacklogItems("## Done\n### B-99 — finished\n#### B-01 — also finished\n");
+	assert.deepEqual(done.items, []);
+	assert.deepEqual(done.issues, []);
+});
+
+test("a backlog item is claimed only by a live task's origin or its leading title id", () => {
+	const items = [
+		{ id: "B-00", title: "self-hosting" },
+		{ id: "B-01", title: "pipeline" },
+		{ id: "B-03", title: "re-audit" },
+		{ id: "B-10", title: "docs" },
+	];
+	const tasks = [
+		task({ id: "T-005", status: "open", origin: "PLAN:B-00", title: "B-00: self-hosting (precedes B-01/B-03)" }),
+		task({ id: "T-001", status: "blocked", origin: "PLAN:B-01", title: "pipeline" }),
+		task({ id: "T-002", status: "rejected", origin: "PLAN:B-03", title: "re-audit" }),
+		// Claimed only by the leading title id: removing the title rule must fail this.
+		task({ id: "T-003", status: "merged", origin: "GAP:no-backlog-id", title: "B-10: docs" }),
+	];
+	assert.deepEqual(
+		unclaimedBacklogItems(items, tasks).map((item) => item.id),
+		["B-01", "B-03"],
+		"a merged task still claims its item; a blocked/rejected one does not, and a title claims only its leading id",
+	);
+});
+
+test("SELECT_TASK with unclaimed LOOP_BACKLOG work spawns the selector instead of entering READINESS", () => {
+	const action = nextAction(
+		loopState({ state: "SELECT_TASK" }),
+		view({ unclaimedBacklog: [{ id: "B-01", title: "Full pipeline run" }] }),
+		loopOptions(),
+	);
+	assert.equal(action.kind, "spawn");
+	assert.equal(action.agent, "phd_candidate");
+	assert.equal(action.key, "select:1");
+	assert.match(action.brief, /B-01 Full pipeline run/);
+});
+
+test("loadLedgerView reads LOOP_BACKLOG.md and subtracts the open tasks' claims", () => {
+	const root = scratchRoot("vangja-backlog-");
+	try {
+		fs.writeFileSync(
+			path.join(root, "LOOP_BACKLOG.md"),
+			["## Now (P0)", "### B-01 — pipeline", "### B-03 — re-audit", "## Done", "### B-00 — merged"].join("\n"),
+		);
+		appendRecord(
+			root,
+			"task",
+			{
+				id: "T-001",
+				title: "pipeline",
+				origin: "PLAN:B-01",
+				priority: "P0",
+				objective: "run the pipeline",
+				acceptance_criteria: ["a manifest exists"],
+				deliverables: ["PROGRESS.md"],
+				status: "open",
+			},
+			{ root, role: "conductor", actor: "test" },
+		);
+		assert.deepEqual(
+			loadLedgerView(root).unclaimedBacklog.map((item) => item.id),
+			["B-03"],
+			"the claimed and the Done items must not count as remaining work",
+		);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
 });
 
 test("SELECT_TASK does not enter READINESS while a P0/P1 task or S0/S1 finding is open", () => {
@@ -300,6 +419,23 @@ test("POST_MERGE closes the task and returns to SELECT_TASK", () => {
 		{ type: "task_status", task_id: "T-001", status: "merged", evidence: "PR-001 merged into update_pymc at " + "a".repeat(40) },
 		{ type: "clear_pr" },
 	]);
+});
+
+test("a READINESS.json on disk is what fires the pass/fail transition", () => {
+	const root = scratchRoot("vangja-readiness-");
+	try {
+		const file = path.join(root, ".pi", "state", "READINESS.json");
+		fs.writeFileSync(file, JSON.stringify({ pass: true, reason: "rubric met" }));
+		const pass = nextAction(loopState({ state: "READINESS" }), loadLedgerView(root), loopOptions());
+		assert.equal(pass.kind, "bookkeep");
+		assert.equal(pass.to, "PAPER");
+		fs.writeFileSync(file, JSON.stringify({ pass: false, reason: "confirmation missing" }));
+		const fail = nextAction(loopState({ state: "READINESS" }), loadLedgerView(root), loopOptions());
+		assert.equal(fail.kind, "bookkeep");
+		assert.equal(fail.to, "SELECT_TASK");
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
 });
 
 test("READINESS passes to PAPER, fails to SELECT_TASK, otherwise spawns the supervisor", () => {

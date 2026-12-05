@@ -12,7 +12,7 @@
  */
 
 import * as path from "node:path";
-import { parseFlags, resolveRunContext, type CliFlags, type RunContext } from "./sandbox.ts";
+import { parseFlags, resolveRunContext, stepCap, type CliFlags, type RunContext } from "./sandbox.ts";
 import {
 	commandCollect,
 	commandGate,
@@ -32,7 +32,7 @@ const USAGE = `orchestrator CLI (plan/05_EXTENSIONS_AND_TOOLS.md §2)
 
 commands:
   start            step until the loop pauses, blocks, finishes, or hits --max-steps
-  step             perform exactly one action
+  step             perform exactly one action (with --forever, keep stepping like start)
   pause [reason]   write PAUSED with the reason (HPC jobs keep running)
   resume           return to the state recorded before the pause
   status [--json]  state, task/PR/experiment, budget, gates, last 5 events, nextAction
@@ -48,8 +48,8 @@ flags:
   --dry-run         log the action to state/DRYRUN.jsonl; no other side effect
   --headless        no TUI; plain stdout (the .pi/loop/*.sh shims pass this)
   --json            machine-readable output (status)
-  --forever         keep stepping up to the cap
-  --max-steps <n>   cap for start/--forever (default 60)
+  --forever         keep stepping until a stop condition (cap 1000 unless --max-steps is given)
+  --max-steps <n>   step cap for start / step --forever (default 60)
   --command <pi>    child \`pi\` executable (tests use a stub)
 `;
 
@@ -82,7 +82,9 @@ async function main(argv: string[]): Promise<number> {
 	switch (command) {
 		case "start":
 		case "step": {
-			if (command === "step") {
+			// `step` is one action; `step --forever` obeys the same loop/cap contract as
+			// `start`, so the documented `.pi/loop/step.sh --forever` keeps stepping.
+			if (command === "step" && !flags.forever) {
 				const result = await commandStep({ context });
 				process.stdout.write(
 					`${result.skipped ? `skipped(${result.skipped}) ` : ""}${result.message}\n`,
@@ -92,7 +94,7 @@ async function main(argv: string[]): Promise<number> {
 			}
 			const steps = await commandStart({
 				context,
-				maxSteps: flags.forever ? Math.max(flags.maxSteps, 1000) : flags.maxSteps,
+				maxSteps: stepCap(flags),
 				forever: flags.forever,
 				onStep: (line) => process.stdout.write(`${line}\n`),
 			});

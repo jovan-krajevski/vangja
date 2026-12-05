@@ -260,24 +260,43 @@ function fakeRuntime(root: string, idle = true): {
 	return { api, command, handlers, ui, sent, ctx };
 }
 
+/**
+ * Pin the extension's root for the duration of a wiring test. `rootFor` reads
+ * ambient `PI_LOOP_ROOT` (understand/index.ts:46), which a loop child sets to
+ * the real checkout; without this the wiring tests write the real
+ * `.pi/state/UNDERSTAND_LOOP.json` and fail against the guard (B-00 F4).
+ */
+async function withLoopRoot(root: string, body: () => Promise<void>): Promise<void> {
+	const saved = process.env.PI_LOOP_ROOT;
+	process.env.PI_LOOP_ROOT = root;
+	try {
+		await body();
+	} finally {
+		if (saved === undefined) delete process.env.PI_LOOP_ROOT;
+		else process.env.PI_LOOP_ROOT = saved;
+	}
+}
+
 test("wiring: /understand_loop starts chapter 1, records progress, and shows it", async () => {
 	const root = scratchRoot("vangja-understand-wire-");
 	try {
-		const runtime = fakeRuntime(root);
-		await runtime.command.handler("", runtime.ctx);
-		assert.equal(runtime.sent.length, 1);
-		assert.ok(runtime.sent[0].text.startsWith(PROMPT_SENTINEL));
-		assert.ok(runtime.sent[0].text.includes(CURRICULUM[0].body));
+		await withLoopRoot(root, async () => {
+			const runtime = fakeRuntime(root);
+			await runtime.command.handler("", runtime.ctx);
+			assert.equal(runtime.sent.length, 1);
+			assert.ok(runtime.sent[0].text.startsWith(PROMPT_SENTINEL));
+			assert.ok(runtime.sent[0].text.includes(CURRICULUM[0].body));
 
-		const progress = loadProgress(root);
-		assert.equal(progress.current, 1);
-		assert.equal(progress.status, "awaiting");
+			const progress = loadProgress(root);
+			assert.equal(progress.current, 1);
+			assert.equal(progress.status, "awaiting");
 
-		const status = runtime.ui.statuses.find(([key, text]) => key === "understand-loop" && text !== undefined);
-		assert.ok(status, "no status line was set");
-		assert.match(String(status?.[1]), /1\/12/);
-		const widget = runtime.ui.widgets.find(([key, lines]) => key === "understand-loop-progress" && lines !== undefined);
-		assert.ok(widget, "no progress widget was set");
+			const status = runtime.ui.statuses.find(([key, text]) => key === "understand-loop" && text !== undefined);
+			assert.ok(status, "no status line was set");
+			assert.match(String(status?.[1]), /1\/12/);
+			const widget = runtime.ui.widgets.find(([key, lines]) => key === "understand-loop-progress" && lines !== undefined);
+			assert.ok(widget, "no progress widget was set");
+		});
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}
@@ -286,28 +305,30 @@ test("wiring: /understand_loop starts chapter 1, records progress, and shows it"
 test("wiring: next advances, questions are recorded, and injected prompts are ignored", async () => {
 	const root = scratchRoot("vangja-understand-wire-");
 	try {
-		const runtime = fakeRuntime(root);
-		await runtime.command.handler("start", runtime.ctx);
-		await runtime.command.handler("next", runtime.ctx);
-		assert.equal(loadProgress(root).current, 2);
-		assert.deepEqual(loadProgress(root).completed, [1]);
-		assert.ok(runtime.sent[1].text.includes(CURRICULUM[1].body));
+		await withLoopRoot(root, async () => {
+			const runtime = fakeRuntime(root);
+			await runtime.command.handler("start", runtime.ctx);
+			await runtime.command.handler("next", runtime.ctx);
+			assert.equal(loadProgress(root).current, 2);
+			assert.deepEqual(loadProgress(root).completed, [1]);
+			assert.ok(runtime.sent[1].text.includes(CURRICULUM[1].body));
 
-		const before = runtime.handlers.get("before_agent_start")?.[0];
-		assert.ok(before, "no before_agent_start handler");
-		await before({ messageType: "user", prompt: "Why pin the base branch?" }, runtime.ctx);
-		const recorded = loadProgress(root);
-		assert.equal(recorded.questions.length, 1);
-		assert.equal(recorded.questions[0].chapter, 2);
-		assert.match(recorded.questions[0].text, /base branch/);
+			const before = runtime.handlers.get("before_agent_start")?.[0];
+			assert.ok(before, "no before_agent_start handler");
+			await before({ messageType: "user", prompt: "Why pin the base branch?" }, runtime.ctx);
+			const recorded = loadProgress(root);
+			assert.equal(recorded.questions.length, 1);
+			assert.equal(recorded.questions[0].chapter, 2);
+			assert.match(recorded.questions[0].text, /base branch/);
 
-		await before({ messageType: "user", prompt: `${PROMPT_SENTINEL} chapter 3/12` }, runtime.ctx);
-		assert.equal(loadProgress(root).questions.length, 1, "the injected chapter prompt must not be recorded");
+			await before({ messageType: "user", prompt: `${PROMPT_SENTINEL} chapter 3/12` }, runtime.ctx);
+			assert.equal(loadProgress(root).questions.length, 1, "the injected chapter prompt must not be recorded");
 
-		await runtime.command.handler("ask and what about tags?", runtime.ctx);
-		assert.equal(loadProgress(root).questions.length, 2);
-		assert.ok(runtime.sent[2].text.includes("and what about tags?"));
-		assert.ok(runtime.sent[2].text.includes(CURRICULUM[1].body));
+			await runtime.command.handler("ask and what about tags?", runtime.ctx);
+			assert.equal(loadProgress(root).questions.length, 2);
+			assert.ok(runtime.sent[2].text.includes("and what about tags?"));
+			assert.ok(runtime.sent[2].text.includes(CURRICULUM[1].body));
+		});
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}
@@ -316,23 +337,41 @@ test("wiring: next advances, questions are recorded, and injected prompts are ig
 test("wiring: a busy agent gets a follow-up, back re-shows, and reset clears the widget", async () => {
 	const root = scratchRoot("vangja-understand-wire-");
 	try {
-		const runtime = fakeRuntime(root);
-		await runtime.command.handler("start", runtime.ctx);
-		await runtime.command.handler("next", runtime.ctx);
-		await runtime.command.handler("back", runtime.ctx);
-		assert.equal(loadProgress(root).current, 1);
+		await withLoopRoot(root, async () => {
+			const runtime = fakeRuntime(root);
+			await runtime.command.handler("start", runtime.ctx);
+			await runtime.command.handler("next", runtime.ctx);
+			await runtime.command.handler("back", runtime.ctx);
+			assert.equal(loadProgress(root).current, 1);
 
-		const busyRuntime = fakeRuntime(root, false);
-		await busyRuntime.command.handler("next", busyRuntime.ctx);
-		assert.deepEqual(busyRuntime.sent[0].options, { deliverAs: "followUp" });
+			const busyRuntime = fakeRuntime(root, false);
+			await busyRuntime.command.handler("next", busyRuntime.ctx);
+			assert.deepEqual(busyRuntime.sent[0].options, { deliverAs: "followUp" });
 
-		await runtime.command.handler("reset", runtime.ctx);
-		assert.equal(loadProgress(root).status, "not-started");
-		const cleared = runtime.ui.statuses[runtime.ui.statuses.length - 1];
-		assert.deepEqual(cleared, ["understand-loop", undefined]);
-		const clearedWidget = runtime.ui.widgets[runtime.ui.widgets.length - 1];
-		assert.deepEqual(clearedWidget, ["understand-loop-progress", undefined]);
+			await runtime.command.handler("reset", runtime.ctx);
+			assert.equal(loadProgress(root).status, "not-started");
+			const cleared = runtime.ui.statuses[runtime.ui.statuses.length - 1];
+			assert.deepEqual(cleared, ["understand-loop", undefined]);
+			const clearedWidget = runtime.ui.widgets[runtime.ui.widgets.length - 1];
+			assert.deepEqual(clearedWidget, ["understand-loop-progress", undefined]);
+		});
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("wiring is hermetic when PI_LOOP_ROOT points at another checkout", async () => {
+	const ctxRoot = scratchRoot("vangja-understand-ctx-");
+	const loopRoot = scratchRoot("vangja-understand-loop-");
+	try {
+		await withLoopRoot(loopRoot, async () => {
+			const runtime = fakeRuntime(ctxRoot);
+			await runtime.command.handler("", runtime.ctx);
+			assert.equal(loadProgress(loopRoot).current, 1, "the extension follows PI_LOOP_ROOT");
+			assert.equal(progressExists(ctxRoot), false, "the session cwd is not touched when PI_LOOP_ROOT names the run");
+		});
+	} finally {
+		fs.rmSync(ctxRoot, { recursive: true, force: true });
+		fs.rmSync(loopRoot, { recursive: true, force: true });
 	}
 });

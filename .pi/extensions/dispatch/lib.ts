@@ -379,6 +379,11 @@ export function buildChildInvocation(
 		PI_DISPATCH_DEPTH: String(depth + 1),
 		PI_DISPATCH_PARENT: options.parentAgent ?? `agent:${options.parentRole}`,
 	};
+	// A dispatched worker does not inherit the parent's task-brief grant: the
+	// brief path is what lets the guard write a task worktree (B-00 F2), and a
+	// scout/critic/paper worker must not gain that right implicitly. An explicit
+	// extraEnv.PI_LOOP_BRIEF is a deliberate grant and is preserved.
+	if (options.extraEnv?.PI_LOOP_BRIEF === undefined) delete env.PI_LOOP_BRIEF;
 
 	const args: string[] = [
 		"--mode",

@@ -34,6 +34,16 @@ export function createSandbox(label: string): Sandbox {
 	if (result.status !== 0) {
 		throw new Error(`git clone into ${dir} failed: ${result.stderr || result.stdout}`);
 	}
+	// A scratch world must not inherit the real run's merge tags. The loop creates
+	// run/<run_id>/merge/<n> tags and the tests count them, so after the first real
+	// merge a fresh clone would start with a tag the fixture never created.
+	const inherited = spawnSync("git", ["-C", dir, "tag", "--list", "run/*"], { encoding: "utf8" });
+	for (const tag of String(inherited.stdout ?? "")
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean)) {
+		spawnSync("git", ["-C", dir, "tag", "-d", tag], { encoding: "utf8" });
+	}
 	prepareSandboxBase(dir, { commitProject: true });
 	fs.mkdirSync(path.join(dir, ".pi", "state", "tasks"), { recursive: true });
 	return {
@@ -171,6 +181,8 @@ export function view(overrides: Partial<LedgerView> = {}): LedgerView {
 		events: [],
 		findings: [],
 		waivers: [],
+		unclaimedBacklog: [],
+		backlogIssues: [],
 		budget: emptyBudget(),
 		readiness: null,
 		decision: null,

@@ -41,8 +41,8 @@ that are no longer relevant to this machine: HPC keys/host/container.
 
 | Command | Behaviour |
 |---|---|
-| `step` | exactly one action (`execute.ts`): spawn a primary agent, bookkeep a transition, open a human gate, run the pre-merge gate and merge, or pause/block |
-| `start` | `step` in a loop until PAUSED/BLOCKED/DONE, no progress, or `--max-steps` |
+| `step` | exactly one action (`execute.ts`); with `--forever` it keeps stepping until a stop condition, exactly like `start`, up to `--max-steps` |
+| `start` | `step` in a loop until PAUSED/BLOCKED/DONE, no progress, or `--max-steps` (60; `--forever` raises the default cap to 1000) |
 | `pause [reason]` | writes PAUSED, records the reason; a running child is left alone, HPC jobs keep running |
 | `resume` | returns to `paused_from` and reports the next action; completed actions are never repeated |
 | `status` | state, current task/PR/experiment + attempt, budget vs caps, open human gates, last 5 events, stale child lock, and the `nextAction` |

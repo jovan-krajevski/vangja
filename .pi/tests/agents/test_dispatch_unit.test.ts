@@ -61,42 +61,81 @@ function stubOptions(root: string, extraEnv: NodeJS.ProcessEnv = {}, overrides: 
 	};
 }
 
+/** Run `body` with one environment variable removed (hermetic loop-child tests). */
+function withoutEnv(name: string, body: () => void): void {
+	const saved = process.env[name];
+	delete process.env[name];
+	try {
+		body();
+	} finally {
+		if (saved === undefined) delete process.env[name];
+		else process.env[name] = saved;
+	}
+}
+
 test("buildChildInvocation pins the model, tools, session dir, and name", () => {
 	const root = fixtureRoot();
-	const { invocation, role, agentFile, agentFileHash } = buildChildInvocation(
-		{ agent: "scout", task: "map .pi/skills", taskId: "T-001", attempt: 2 },
-		{ root, parentRole: "phd_candidate", runId: "run-test" },
-	);
-	const args = invocation.args;
-	assert.equal(role, "scout");
-	assert.equal(args[args.indexOf("--mode") + 1], "json");
-	assert.equal(args[args.indexOf("--provider") + 1], "opencode-go");
-	assert.equal(args[args.indexOf("--model") + 1], "opencode-go/deepseek-v4.1-flash");
-	assert.equal(args[args.indexOf("--thinking") + 1], "max");
-	assert.deepEqual(args[args.indexOf("--tools") + 1].split(","), ["read", "grep", "find", "ls"]);
-	assert.ok(args.includes("-na"), "children must not load trust-gated project resources implicitly");
-	assert.ok(!args.includes("--continue") && !args.includes("--resume") && !args.includes("--session"));
-	assert.equal(args[args.indexOf("--name") + 1], "scout__T-001__2");
-	assert.equal(args[args.length - 1], "TASK: map .pi/skills");
-	assert.equal(
-		args[args.indexOf("--session-dir") + 1],
-		path.join(root, ".pi", "state", "sessions", "run-test", "scout", "T-001", "a2"),
-	);
-	for (const skill of ["vangja-codebase", "research-memory-and-handoff"]) {
-		assert.ok(args.includes(path.join(root, ".pi", "skills", skill)), `--skill ${skill}`);
+	// A loop child inherits PI_DISPATCH_DEPTH=1 from the conductor; this unit test
+	// builds a top-level invocation, so the ambient depth must not leak in (B-00 F4).
+	withoutEnv("PI_DISPATCH_DEPTH", () => {
+		const { invocation, role, agentFile, agentFileHash } = buildChildInvocation(
+			{ agent: "scout", task: "map .pi/skills", taskId: "T-001", attempt: 2 },
+			{ root, parentRole: "phd_candidate", runId: "run-test" },
+		);
+		const args = invocation.args;
+		assert.equal(role, "scout");
+		assert.equal(args[args.indexOf("--mode") + 1], "json");
+		assert.equal(args[args.indexOf("--provider") + 1], "opencode-go");
+		assert.equal(args[args.indexOf("--model") + 1], "opencode-go/deepseek-v4.1-flash");
+		assert.equal(args[args.indexOf("--thinking") + 1], "max");
+		assert.deepEqual(args[args.indexOf("--tools") + 1].split(","), ["read", "grep", "find", "ls"]);
+		assert.ok(args.includes("-na"), "children must not load trust-gated project resources implicitly");
+		assert.ok(!args.includes("--continue") && !args.includes("--resume") && !args.includes("--session"));
+		assert.equal(args[args.indexOf("--name") + 1], "scout__T-001__2");
+		assert.equal(args[args.length - 1], "TASK: map .pi/skills");
+		assert.equal(
+			args[args.indexOf("--session-dir") + 1],
+			path.join(root, ".pi", "state", "sessions", "run-test", "scout", "T-001", "a2"),
+		);
+		for (const skill of ["vangja-codebase", "research-memory-and-handoff"]) {
+			assert.ok(args.includes(path.join(root, ".pi", "skills", skill)), `--skill ${skill}`);
+		}
+		assert.equal(invocation.env.PI_LOOP_ROLE, "scout");
+		assert.equal(invocation.env.PI_AGENT_NAME, "scout__T-001__2");
+		assert.equal(invocation.env.PI_LOOP_ROOT, root);
+		assert.equal(invocation.env.PI_DISPATCH_DEPTH, "1");
+		assert.equal(agentFile, ".pi/agents/scout.md");
+		const definition = loadAgentDefinitions(root).find((agent) => agent.name === "scout");
+		assert.equal(agentFileHash, definition?.sha256);
+		const systemPrompt = fs.readFileSync(invocation.systemPromptFile, "utf8");
+		assert.ok(systemPrompt.startsWith("# scout"));
+		assert.ok(!systemPrompt.includes("tools: read"), "frontmatter must not leak into the system prompt");
+		invocation.cleanup();
+		assert.ok(!fs.existsSync(invocation.systemPromptFile), "temp system prompt cleaned up");
+	});
+});
+
+test("a dispatched child does not inherit the parent's task-brief grant", () => {
+	const root = fixtureRoot();
+	const previous = process.env.PI_LOOP_BRIEF;
+	process.env.PI_LOOP_BRIEF = ".pi/state/tasks/T-005.md";
+	try {
+		const { invocation } = buildChildInvocation(
+			{ agent: "scout", task: "map .pi/skills", taskId: "T-001", attempt: 1 },
+			{ root, parentRole: "phd_candidate", runId: "run-test" },
+		);
+		assert.equal("PI_LOOP_BRIEF" in invocation.env, false, "a worker must not inherit the worktree grant");
+		invocation.cleanup();
+		const explicit = buildChildInvocation(
+			{ agent: "scout", task: "map .pi/skills", taskId: "T-001", attempt: 1 },
+			{ root, parentRole: "phd_candidate", runId: "run-test", extraEnv: { PI_LOOP_BRIEF: ".pi/state/tasks/T-001.md" } },
+		);
+		assert.equal(explicit.invocation.env.PI_LOOP_BRIEF, ".pi/state/tasks/T-001.md", "an explicit grant is preserved");
+		explicit.invocation.cleanup();
+	} finally {
+		if (previous === undefined) delete process.env.PI_LOOP_BRIEF;
+		else process.env.PI_LOOP_BRIEF = previous;
 	}
-	assert.equal(invocation.env.PI_LOOP_ROLE, "scout");
-	assert.equal(invocation.env.PI_AGENT_NAME, "scout__T-001__2");
-	assert.equal(invocation.env.PI_LOOP_ROOT, root);
-	assert.equal(invocation.env.PI_DISPATCH_DEPTH, "1");
-	assert.equal(agentFile, ".pi/agents/scout.md");
-	const definition = loadAgentDefinitions(root).find((agent) => agent.name === "scout");
-	assert.equal(agentFileHash, definition?.sha256);
-	const systemPrompt = fs.readFileSync(invocation.systemPromptFile, "utf8");
-	assert.ok(systemPrompt.startsWith("# scout"));
-	assert.ok(!systemPrompt.includes("tools: read"), "frontmatter must not leak into the system prompt");
-	invocation.cleanup();
-	assert.ok(!fs.existsSync(invocation.systemPromptFile), "temp system prompt cleaned up");
 });
 
 test("a successful run returns text + usage and writes exactly one ledger event", async () => {

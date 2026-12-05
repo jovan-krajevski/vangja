@@ -6,6 +6,7 @@
  */
 
 import * as fs from "node:fs";
+import * as path from "node:path";
 import { readJsonFile } from "../../lib/io.ts";
 import { statePath } from "../../lib/paths.ts";
 import { readLedger } from "../ledger/store.ts";
@@ -16,12 +17,15 @@ import {
 	latestPrs,
 	latestReviews,
 	latestTasks,
+	parseBacklogItems,
+	unclaimedBacklogItems,
 	type AuditView,
 	type DecisionView,
 	type EventView,
 	type FindingView,
 	type LedgerView,
 	type ReadinessView,
+	type TaskView,
 	type WaiverView,
 } from "./state-machine.ts";
 
@@ -130,9 +134,27 @@ export interface LoadLedgerOptions {
 	repoClean?: boolean;
 }
 
+/**
+ * LOOP_BACKLOG.md is the human's source of truth for work that has not been
+ * enqueued yet. An absent file means "no backlog", never an error: a sandbox or
+ * a test root legitimately has none. A malformed heading is reported as an
+ * issue so readiness fails closed instead of reading the file as empty.
+ */
+export function loadBacklogView(
+	root: string,
+	tasks: TaskView[],
+): { items: ReturnType<typeof unclaimedBacklogItems>; issues: string[] } {
+	const file = path.join(root, "LOOP_BACKLOG.md");
+	if (!fs.existsSync(file)) return { items: [], issues: [] };
+	const parsed = parseBacklogItems(fs.readFileSync(file, "utf8"));
+	return { items: unclaimedBacklogItems(parsed.items, tasks), issues: parsed.issues };
+}
+
 export function loadLedgerView(root: string, options: LoadLedgerOptions = {}): LedgerView {
+	const tasks = latestTasks(readLedger(root, "task"));
+	const backlog = loadBacklogView(root, tasks);
 	return {
-		tasks: latestTasks(readLedger(root, "task")),
+		tasks,
 		prs: latestPrs(readLedger(root, "pr")),
 		reviews: latestReviews(readLedger(root, "review")),
 		experiments: latestExperiments(readLedger(root, "experiment")),
@@ -140,6 +162,8 @@ export function loadLedgerView(root: string, options: LoadLedgerOptions = {}): L
 		events: eventsFrom(readLedger(root, "event")),
 		findings: readLedger(root, "finding").map(latestFinding),
 		waivers: readLedger(root, "waiver").map(latestWaiver),
+		unclaimedBacklog: backlog.items,
+		backlogIssues: backlog.issues,
 		budget: options.budget ?? loadBudget(root),
 		readiness: loadReadinessView(root),
 		decision: loadDecisionView(root),

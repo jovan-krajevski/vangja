@@ -25,6 +25,8 @@ export interface CliFlags {
 	json: boolean;
 	forever: boolean;
 	maxSteps: number;
+	/** True when the user typed --max-steps, so --forever must not override it. */
+	maxStepsExplicit: boolean;
 	command?: string;
 	/** Positional arguments after the command (e.g. gate id / note). */
 	positional: string[];
@@ -37,6 +39,7 @@ export function parseFlags(argv: string[]): CliFlags {
 		json: false,
 		forever: false,
 		maxSteps: 60,
+		maxStepsExplicit: false,
 		positional: [],
 	};
 	for (let i = 0; i < argv.length; i += 1) {
@@ -68,6 +71,7 @@ export function parseFlags(argv: string[]): CliFlags {
 				throw new VangjaLoopError("PATH_INVALID", "--max-steps requires a positive integer");
 			}
 			flags.maxSteps = Math.floor(value);
+			flags.maxStepsExplicit = true;
 			continue;
 		}
 		if (arg === "--command") {
@@ -93,6 +97,16 @@ export interface RunContext {
 	headless: boolean;
 	/** The `pi` executable used for child processes. */
 	command: string;
+}
+
+/**
+ * The step cap for `start` and `step --forever`: `--max-steps` always wins;
+ * otherwise `--forever` raises the default 60 to 1000 so an unattended run is
+ * not cut off after an hour, while a plain `start` keeps its bounded default.
+ */
+export function stepCap(flags: CliFlags): number {
+	if (!flags.forever) return flags.maxSteps;
+	return flags.maxStepsExplicit ? flags.maxSteps : Math.max(flags.maxSteps, 1000);
 }
 
 export interface ResolveOptions {

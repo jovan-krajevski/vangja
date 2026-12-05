@@ -60,6 +60,41 @@ test("round-trip: append then read, with assigned id and seq", () => {
 	assert.match(read.content[0].text, /Fix the transfer-trend potential sign/);
 });
 
+test("task_enqueue writes the brief body the work session reads", () => {
+	const root = scratchRoot();
+	try {
+		const result = handleTaskEnqueue({ brief: BRIEF }, ctx(root));
+		assert.equal(result.isError, undefined, result.content[0].text);
+		const id = (result.details.record as { id: string }).id;
+		const file = path.join(root, ".pi", "state", "tasks", `${id}.md`);
+		assert.ok(fs.existsSync(file), "task_enqueue must write the brief it tells WORK to read");
+		const body = fs.readFileSync(file, "utf8");
+		assert.match(body, new RegExp(`^# ${id} —`));
+		assert.match(body, /## Acceptance criteria/);
+		assert.match(body, /## Deliverables/);
+		assert.match(body, /tests\/test_regularization\.py::test_trend_potential passes/);
+		assert.match(result.content[0].text, new RegExp(`Brief written to \\.pi/state/tasks/${id}\\.md`));
+		assert.equal((result.details as { brief_path?: string }).brief_path, `.pi/state/tasks/${id}.md`);
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("task_enqueue refuses an id that would escape .pi/state/tasks", () => {
+	const root = scratchRoot();
+	try {
+		for (const id of ["../../../ESCAPED", "T-001/../../AGENTS", "notes"]) {
+			const result = handleTaskEnqueue({ brief: { ...BRIEF, id } }, ctx(root));
+			assert.equal(result.isError, true, `id ${id} must be rejected`);
+			assert.match(result.content[0].text, /not a task id/);
+		}
+		assert.equal(fs.existsSync(path.join(root, "ESCAPED.md")), false, "no write outside the tasks directory");
+		assert.equal(readLedger(root, "task").length, 0, "a rejected brief is never appended");
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
+	}
+});
+
 test("append-only updates repeat the id and projectLatest keeps the newest", () => {
 	const root = scratchRoot();
 	handleTaskEnqueue({ brief: BRIEF }, ctx(root));
