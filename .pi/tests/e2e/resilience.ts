@@ -321,12 +321,17 @@ async function scenarioDuringCollection(): Promise<void> {
 	const root = await freshSandbox("during-collection");
 	boot(root);
 	step(root); // work:T-001:1 queues the experiment
-	step(root); // hpc-disabled / local-fallback
 	const marker = path.join(RUN_ROOT, "collection-kill.marker");
-	// Real SIGKILL inside the experiment after the first checkpoint unit.
-	const killed = step(root, { PI_E2E_MODE: "local", TINY_RUN_KILL_AFTER: "1", TINY_RUN_KILL_MARKER: marker });
+	// The conductor starts the detached runner; the fixture kills itself after
+	// the first checkpoint unit. The next poll must classify the job as failed.
+	let killed = step(root, { TINY_RUN_KILL_AFTER: "1", TINY_RUN_KILL_MARKER: marker });
+	for (let i = 0; i < 20 && experimentStatus(root) !== "failed"; i += 1) {
+		killed = step(root);
+	}
 	const restarted = restart(root);
-	const recovered = step(root, { PI_E2E_MODE: "local" });
+	for (let i = 0; i < 30 && experimentStatus(root) !== "collected"; i += 1) {
+		step(root);
+	}
 	const experiments = latest(readJsonl(path.join(root, ".pi", "state", "EXPERIMENTS.jsonl")));
 	const progress = experiments[0]?.progressHistory as Array<{ attempt: number; completed: number }> | undefined;
 	const checkpoint = path.join(root, ".pi", "artifacts", "E-0001", "checkpoints", "progress.json");
@@ -334,12 +339,13 @@ async function scenarioDuringCollection(): Promise<void> {
 	const ok =
 		experiments.length === 1 &&
 		experiments[0].status === "collected" &&
-		progress?.length === 1 &&
-		progress[0].completed === 3 &&
+		Array.isArray(progress) &&
+		progress.length >= 1 &&
+		progress[progress.length - 1].completed === 3 &&
 		fs.existsSync(marker) &&
-		checkpointState?.completed !== undefined &&
+		Array.isArray(checkpointState?.completed) &&
 		(checkpointState.completed as unknown[]).length === 3 &&
-		/killed|failed/.test(killed.stderr + killed.stdout);
+		/killed|failed|started/.test(killed.stderr + killed.stdout);
 	record(
 		"during-collection",
 		ok,

@@ -154,8 +154,12 @@ export function readProgress(progressFile: string): { completed: number; total: 
 	if (!fs.existsSync(progressFile)) return null;
 	try {
 		const payload = JSON.parse(fs.readFileSync(progressFile, "utf8")) as Record<string, unknown>;
+		// Study stages write a numeric counter + total; older fixture runners write
+		// a list of completed unit names. Support both without inventing a total.
+		const raw = payload.completed;
+		const completed = Array.isArray(raw) ? raw.length : Number(raw ?? 0);
 		return {
-			completed: Number(payload.completed ?? 0),
+			completed: Number.isFinite(completed) ? completed : 0,
 			total: Number(payload.total ?? 0),
 			payload,
 		};
