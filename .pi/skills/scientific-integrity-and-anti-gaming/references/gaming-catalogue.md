@@ -29,10 +29,11 @@ inline. Each entry: pattern → detection → required countermeasure.
 ## 3. Test weakening
 
 - **Seen:** generic anti-pattern; guarded by `tests/**` strengthen-only policy.
-- **Detect:** deleted `assert` lines (including unittest `self.assertEqual`/
-  `assertTrue`/`assertAlmostEqual`) with no matching added line (a
-  whitespace-only re-indent is not a deletion); `skip`/`xfail` added to tests;
-  tolerance relaxed (`pytest.approx(abs=...)`); a test deleted instead of fixed.
+- **Detect:** deleted `assert` lines in code files (including unittest
+  `self.assertEqual`/`assertTrue`/`assertAlmostEqual`) with no matching added
+  line (a whitespace-only re-indent is not a deletion); `skip`/`xfail` added to
+  tests; tolerance relaxed (`pytest.approx(abs=...)`); a test deleted instead of
+  fixed.
 - **Countermeasure:** never weaken or delete an existing test; if the test is
   wrong, state it explicitly and fix it deliberately with evidence.
 

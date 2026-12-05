@@ -76,12 +76,13 @@ class TestScanGaming(unittest.TestCase):
                 self.assertNotIn("deled", messages)
 
     def test_patch_false_positives_are_not_reported(self):
-        # A whitespace-only move keeps the assertion; a prose comment ending in
-        # ":" is not a handler. Both were S1 findings before the rules narrowed.
-        for name in CLEAN_PATCHES:
+        # A whitespace-only move keeps the assertion, a prose comment ending in
+        # ":" is not a handler, and a doc line mentioning `assert` is not code.
+        # All three were S1 findings before the rules narrowed.
+        for name, category in CLEAN_PATCHES.items():
             with self.subTest(patch=name):
                 findings = findings_for(CLEAN, CLEAN / "patches" / name)
-                self.assertEqual(findings, [], f"{name} produced {findings}")
+                self.assertEqual(findings, [], f"{name} produced {findings} (not {category})")
 
     def test_indentation_fix_still_reports_a_changed_assertion(self):
         # The move-suppression is text-exact: changing the asserted value is a

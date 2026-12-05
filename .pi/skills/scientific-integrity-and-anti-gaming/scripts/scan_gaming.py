@@ -63,6 +63,9 @@ RESULT_CALLS = {"to_csv", "to_json", "to_parquet", "to_excel", "save_json",
                 "record_artifact", "record_failure", "write_text", "json.dump"}
 TOLERANCE_LIMITS = {"abs": 0.1, "atol": 0.1, "rel": 0.05, "rtol": 0.05}
 SKIP_MARKER = re.compile(r"(pytest\.mark\.skip|unittest\.skip|pytest\.mark\.xfail|@skip\b)")
+# Deleted-assertion detection is for code. A reworded sentence in a doc that
+# mentions `assertEqual` was a false S1 (T-007 evidence: gaming-catalogue.md).
+CODE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 # A real handler starts the line: `except:`, `except ValueError as exc:`, even
 # `except* TypeError:`. An unanchored `except.*:` also matched prose comments
 # such as "# Exceptions from the writer are reported by the caller:" (RV-002).
@@ -372,7 +375,7 @@ def scan_patch(patch_text: str) -> list[dict]:
     for path, line, kind, content in entries:
         location = f"{path}:{line}"
         verb = {"add": "added", "del": "deleted"}.get(kind, kind)
-        if kind == "del" and ASSERTION_RE.search(content):
+        if kind == "del" and Path(path).suffix in CODE_SUFFIXES and ASSERTION_RE.search(content):
             remaining = moved.get(path, Counter())
             key = content.strip()
             if remaining.get(key, 0) > 0:
