@@ -146,12 +146,21 @@ function boot(root: string): void {
 	if (second.status !== 0) throw new Error(`SELECT_TASK failed: ${second.stderr || second.stdout}`);
 }
 
+function experimentStatus(root: string): string {
+	const records = latest(readJsonl(path.join(root, ".pi", "state", "EXPERIMENTS.jsonl")));
+	return records.length > 0 ? String(records[0].status) : "none";
+}
+
+/** Drive the conductor until the local experiment is collected (no LLM calls). */
 function driveToCollected(root: string): void {
 	boot(root);
 	step(root); // work:T-001:1 queues the experiment
-	step(root); // hpc-disabled / local-fallback bookkeep
-	const local = step(root, { PI_E2E_MODE: "local" });
-	if (local.status !== 0) throw new Error(`local run failed: ${local.stderr || local.stdout}`);
+	for (let i = 0; i < 40; i += 1) {
+		if (experimentStatus(root) === "collected") return;
+		const next = step(root);
+		if (next.status !== 0) throw new Error(`local run failed: ${next.stderr || next.stdout}`);
+	}
+	throw new Error(`experiment did not reach collected: ${experimentStatus(root)}`);
 }
 
 function startCount(root: string, prefix: string): number {
@@ -213,15 +222,15 @@ async function scenarioDuringChildBeforeEffect(): Promise<void> {
 async function scenarioAfterChild(): Promise<void> {
 	const root = await freshSandbox("after-child");
 	driveToCollected(root);
-	const opened = step(root); // work:T-001:3 opens the PR
+	const opened = step(root); // work:T-001:2 opens the PR
 	const replay = step(root); // the completed spawn key must be a no-op
 	const prs = latest(readJsonl(path.join(root, ".pi", "state", "PRS.jsonl")));
 	const state = JSON.parse(fs.readFileSync(path.join(root, ".pi", "state", "LOOP_STATE.json"), "utf8")) as Record<string, unknown>;
-	const ok = startCount(root, "work:T-001:3") === 1 && prs.length === 1 && state.state === "REVIEW";
+	const ok = startCount(root, "work:T-001:2") === 1 && prs.length === 1 && state.state === "REVIEW";
 	record(
 		"after-child",
 		ok,
-		`starts(work:T-001:3)=${startCount(root, "work:T-001:3")} PRs=${prs.length}; replay=${replay.stdout.trim()}`,
+		`starts(work:T-001:2)=${startCount(root, "work:T-001:2")} PRs=${prs.length}; replay=${replay.stdout.trim()}`,
 	);
 }
 
@@ -237,13 +246,13 @@ async function scenarioBeforeLedgerAppend(): Promise<void> {
 	const ok =
 		branches.length === 1 &&
 		prs.length === 1 &&
+		startCount(root, "work:T-001:2") === 1 &&
 		startCount(root, "work:T-001:3") === 1 &&
-		startCount(root, "work:T-001:4") === 1 &&
 		/killed|failed/.test(killed.stderr + killed.stdout);
 	record(
 		"before-ledger-append",
 		ok,
-		`branches=${branches.length} PRs=${prs.length} starts(work:3)=${startCount(root, "work:T-001:3")} starts(work:4)=${startCount(root, "work:T-001:4")}; resumed=${restarted}`,
+		`branches=${branches.length} PRs=${prs.length} starts(work:2)=${startCount(root, "work:T-001:2")} starts(work:3)=${startCount(root, "work:T-001:3")}; resumed=${restarted}`,
 	);
 }
 
@@ -258,14 +267,14 @@ async function scenarioAfterLedgerAppend(): Promise<void> {
 	const state = JSON.parse(fs.readFileSync(path.join(root, ".pi", "state", "LOOP_STATE.json"), "utf8")) as Record<string, unknown>;
 	const ok =
 		prs.length === 1 &&
-		startCount(root, "work:T-001:3") === 1 &&
+		startCount(root, "work:T-001:2") === 1 &&
 		state.state === "REVIEW" &&
 		/REVIEW/.test(recovered.stdout) &&
 		/killed|failed/.test(killed.stderr + killed.stdout);
 	record(
 		"after-ledger-append",
 		ok,
-		`PRs=${prs.length} starts(work:3)=${startCount(root, "work:T-001:3")} state=${String(state.state)}; resumed=${restarted}`,
+		`PRs=${prs.length} starts(work:3)=${startCount(root, "work:T-001:2")} state=${String(state.state)}; resumed=${restarted}`,
 	);
 }
 
