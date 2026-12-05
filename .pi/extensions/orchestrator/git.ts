@@ -175,6 +175,35 @@ export function commitAll(worktree: string, options: CommitOptions): string {
 	return headSha(worktree);
 }
 
+export interface WorktreeEntry {
+	path: string;
+	head: string;
+	branch: string | null;
+}
+
+/**
+ * Parse `git worktree list --porcelain`.
+ *
+ * The pre-merge gate needs a checkout of exactly the PR head; a worktree the
+ * worker already has on its branch is reusable when it is clean (RV-002 F3/F4).
+ */
+export function listWorktrees(root: string): WorktreeEntry[] {
+	const entries: WorktreeEntry[] = [];
+	let current: WorktreeEntry | null = null;
+	for (const line of git(root, ["worktree", "list", "--porcelain"]).stdout.split("\n")) {
+		if (line.startsWith("worktree ")) {
+			if (current) entries.push(current);
+			current = { path: line.slice("worktree ".length).trim(), head: "", branch: null };
+		} else if (line.startsWith("HEAD ") && current) {
+			current.head = line.slice("HEAD ".length).trim();
+		} else if (line.startsWith("branch ") && current) {
+			current.branch = line.slice("branch ".length).trim().replace(/^refs\/heads\//, "");
+		}
+	}
+	if (current) entries.push(current);
+	return entries;
+}
+
 export function changedFiles(root: string, base: string, head: string): string[] {
 	return git(root, ["diff", "--name-only", base, head])
 		.stdout.split("\n")

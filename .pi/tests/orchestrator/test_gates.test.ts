@@ -26,15 +26,21 @@ import {
 	ensureWorktree,
 	mergeNoFf,
 	recordPr,
+	removeWorktree,
 	worktreeDirty,
 } from "../../extensions/orchestrator/git.ts";
 import { execFileSync } from "node:child_process";
 import { createSandbox, fileHashes, git, readLedger, runCli, seedTask, writeGatesConfig } from "./orchestrator_helpers.ts";
 
-function makePr(sandbox: ReturnType<typeof createSandbox>, changes: (worktree: string) => void, footer: Record<string, unknown> = {}) {
+function makePr(
+	sandbox: ReturnType<typeof createSandbox>,
+	changes: (worktree: string) => void,
+	footer: Record<string, unknown> = {},
+	testsCommand: string[] = ["true"],
+) {
 	// Fast, deterministic `tests` check: the gate logic under test is the scan,
 	// not pytest (which has its own suite and its own stage).
-	writeGatesConfig(sandbox.root, ["true"]);
+	writeGatesConfig(sandbox.root, testsCommand);
 	git(sandbox.root, ["add", ".pi/config/gates.json", ".pi/config/project.json"]);
 	git(sandbox.root, ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-m", "test: gate config"]);
 	const worktree = ensureWorktree(sandbox.root, { taskId: "T-001", slug: "gates", baseBranch: "update_pymc" });
@@ -229,6 +235,127 @@ test("worktrees are created under .pi/state/worktrees on work/T-###-slug and reu
 		assert.equal(worktreeDirty(first.path, true), true);
 		fs.writeFileSync(path.join(first.path, "AGENTS.md"), "# scratch\n");
 		assert.equal(worktreeDirty(first.path), true);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("the integrity check scans the PR head tree and names the finding and the file", () => {
+	const sandbox = createSandbox("gates-integrity-head");
+	try {
+		// The assertion exists in the base, so the branch-only deletion is a hunk
+		// in the base..head patch. (A test file added and weakened inside the
+		// branch has no deletion hunk; `test-diff`'s per-commit log covers that.)
+		fs.mkdirSync(path.join(sandbox.root, "tests"), { recursive: true });
+		fs.writeFileSync(path.join(sandbox.root, "tests", "test_gate.py"), "def test_gate():\n    assert 1 == 1\n");
+		git(sandbox.root, ["add", "tests/test_gate.py"]);
+		git(sandbox.root, ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-m", "base: test with an assertion"]);
+		const fixture = makePr(sandbox, (worktree) => {
+			// The weakening exists only on the branch: the conductor's base
+			// checkout stays clean, which is the case the old check could not see.
+			fs.writeFileSync(path.join(worktree, "tests", "test_gate.py"), "def test_gate():\n    pass\n");
+		});
+		const head = fixture.head;
+
+		const scanner = path.join(sandbox.root, ".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py");
+		const baseScan = JSON.parse(
+			execFileSync("python3", [scanner, "--root", sandbox.root, "--diff", fixture.base, "--fail-on", "none", "--json"], {
+				encoding: "utf8",
+			}),
+		) as { by_severity: Record<string, number> };
+		assert.equal(baseScan.by_severity.S1, 0, "the base checkout cannot see a branch-only weakening");
+
+		const run = runPreMergeGates(options(sandbox, fixture.prId, head, fixture.base));
+		const integrity = check(run, "integrity");
+		assert.equal(integrity.status, "fail");
+		assert.match(integrity.detail, /test-weakening-assertion-removed/);
+		assert.match(integrity.detail, /tests\/test_gate\.py/);
+		assert.equal(integrity.head_sha, head);
+		assert.notEqual(integrity.head_path, sandbox.root);
+		// Same findings as the documented command run on the head tree.
+		const headScan = JSON.parse(
+			execFileSync(
+				"python3",
+				[scanner, "--root", String(integrity.head_path), "--diff", fixture.base, "--fail-on", "none", "--json"],
+				{ encoding: "utf8" },
+			),
+		) as { findings: Array<{ severity: string; location: string }> };
+		const severe = headScan.findings.filter((finding) => ["S0", "S1"].includes(finding.severity));
+		assert.equal(severe.length, 1);
+		assert.equal(severe[0].location, "tests/test_gate.py:2");
+		assert.match(integrity.detail, new RegExp(`^${severe.length} S0/S1`));
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("the tests check runs at the PR head and reports the head SHA", () => {
+	const sandbox = createSandbox("gates-tests-head");
+	try {
+		// The command fails only when the branch's seeded failing test exists; the
+		// same command passes in the base checkout.
+		const fixture = makePr(
+			sandbox,
+			(worktree) => {
+				fs.mkdirSync(path.join(worktree, "tests"), { recursive: true });
+				fs.writeFileSync(path.join(worktree, "tests", "SEEDED_FAILING_TEST"), "def test_seeded():\n    assert False\n");
+			},
+			{},
+			["bash", "-c", "test ! -e tests/SEEDED_FAILING_TEST"],
+		);
+		assert.doesNotThrow(() =>
+			execFileSync("bash", ["-c", "test ! -e tests/SEEDED_FAILING_TEST"], { cwd: sandbox.root }),
+		);
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base));
+		const tests = check(run, "tests");
+		assert.equal(tests.status, "fail");
+		assert.equal(tests.head_sha, fixture.head);
+		assert.match(tests.detail, new RegExp(`at head ${fixture.head}`));
+		assert.notEqual(tests.head_path, sandbox.root);
+
+		// The same PR head with a command that succeeds is green and still names it.
+		const green = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, {
+				config: { testsCommand: ["true"], skip: [], timeoutMs: 60_000 },
+			}),
+		);
+		assert.equal(check(green, "tests").status, "pass");
+		assert.match(check(green, "tests").detail, new RegExp(fixture.head));
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("the gate materializes a detached head checkout when the branch has no worktree", () => {
+	const sandbox = createSandbox("gates-head-detached");
+	try {
+		const fixture = makePr(
+			sandbox,
+			(worktree) => fs.writeFileSync(path.join(worktree, "notes.md"), "notes\n"),
+			{},
+			["bash", "-c", "test -f notes.md"],
+		);
+		removeWorktree(sandbox.root, fixture.worktree.path);
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base));
+		const tests = check(run, "tests");
+		assert.equal(tests.status, "pass");
+		assert.equal(tests.head_sha, fixture.head);
+		assert.match(String(tests.head_path), /gate-head/);
+		const dir = path.join(sandbox.root, ".pi", "state", "gate-head");
+		assert.deepEqual(fs.existsSync(dir) ? fs.readdirSync(dir) : [], [], "the detached checkout is removed after the run");
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("an uncheckoutable head is an error, never a scan of the base checkout", () => {
+	const sandbox = createSandbox("gates-head-missing");
+	try {
+		const fixture = makePr(sandbox, (worktree) => fs.writeFileSync(path.join(worktree, "notes.md"), "notes\n"));
+		const run = runPreMergeGates(options(sandbox, fixture.prId, "f".repeat(40), fixture.base));
+		assert.equal(check(run, "tests").status, "error");
+		assert.match(check(run, "tests").detail, /cannot check out the PR head/);
+		assert.equal(check(run, "integrity").status, "error");
 	} finally {
 		sandbox.cleanup();
 	}
