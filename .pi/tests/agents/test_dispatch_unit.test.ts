@@ -126,6 +126,12 @@ test("a dispatched child does not inherit the parent's task-brief grant", () => 
 		);
 		assert.equal("PI_LOOP_BRIEF" in invocation.env, false, "a worker must not inherit the worktree grant");
 		invocation.cleanup();
+		const explicit = buildChildInvocation(
+			{ agent: "scout", task: "map .pi/skills", taskId: "T-001", attempt: 1 },
+			{ root, parentRole: "phd_candidate", runId: "run-test", extraEnv: { PI_LOOP_BRIEF: ".pi/state/tasks/T-001.md" } },
+		);
+		assert.equal(explicit.invocation.env.PI_LOOP_BRIEF, ".pi/state/tasks/T-001.md", "an explicit grant is preserved");
+		explicit.invocation.cleanup();
 	} finally {
 		if (previous === undefined) delete process.env.PI_LOOP_BRIEF;
 		else process.env.PI_LOOP_BRIEF = previous;

@@ -518,18 +518,24 @@ export function parseBacklogItems(markdown: string): { items: BacklogItemView[];
 	const items: BacklogItemView[] = [];
 	const issues: string[] = [];
 	const seen = new Set<string>();
+	// A section is exactly a level-2 heading; anything deeper is an item. The
+	// patterns are deliberately lenient (indentation, no space after the marks,
+	// extra levels): the backlog is a human file, and a heading that looks like an
+	// item must become work or an issue, never "no work left".
+	const sectionPattern = /^\s*##\s+(.+?)\s*$/;
+	const itemPattern = /^\s*#{3,}\s*(.+?)\s*$/;
 	let section = "";
 	for (const line of markdown.split(/\r?\n/)) {
-		const heading = /^##\s+(.+?)\s*$/.exec(line);
+		const heading = sectionPattern.exec(line);
 		if (heading) {
 			section = heading[1];
 			continue;
 		}
-		const item = /^###\s+(.+?)\s*$/.exec(line);
+		const item = itemPattern.exec(line);
 		if (!item) continue;
 		// Before the first level-2 heading the file is still "active": only a
-		// section that names Done is excluded.
-		if (/\bdone\b/i.test(section)) continue;
+		// section whose name *starts* with Done is excluded ("Not done yet" is not).
+		if (/^done\b/i.test(section.trim())) continue;
 		const normalized = item[1].replace(/[*_`]/g, "").replace(/^\[([^\]]+)\]/, "$1").trim();
 		const match = BACKLOG_ITEM_ID.exec(normalized);
 		if (!match) {

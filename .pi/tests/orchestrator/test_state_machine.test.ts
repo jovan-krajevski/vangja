@@ -112,13 +112,25 @@ test("LOOP_BACKLOG parsing takes Now/Next items, drops Done, and reports malform
 	]);
 });
 
-test("a malformed LOOP_BACKLOG heading fails closed instead of reading as no work", () => {
-	const parsed = parseBacklogItems("## Now (P0)\n### ???\n");
-	assert.deepEqual(parsed.items, []);
-	assert.equal(parsed.issues.length, 1);
-	const action = nextAction(loopState({ state: "SELECT_TASK" }), view({ backlogIssues: parsed.issues }), loopOptions());
+test("heading drift fails closed instead of reading as no work", () => {
+	for (const markdown of [
+		"## Now (P0)\n#### B-01 — deeper heading\n",
+		"## Now (P0)\n###B-01 — no space after the marks\n",
+		"## Now (P0)\n   ### B-01 — indented\n",
+		"## Not done yet\n### B-01 — not a Done section\n",
+	]) {
+		const parsed = parseBacklogItems(markdown);
+		assert.deepEqual(parsed.items.map((item) => item.id), ["B-01"], markdown);
+	}
+	const malformed = parseBacklogItems("## Now (P0)\n### ???\n");
+	assert.deepEqual(malformed.items, []);
+	assert.equal(malformed.issues.length, 1);
+	const action = nextAction(loopState({ state: "SELECT_TASK" }), view({ backlogIssues: malformed.issues }), loopOptions());
 	assert.equal(action.kind, "spawn");
 	assert.match(action.brief, /format problems/);
+	const done = parseBacklogItems("## Done\n### B-99 — finished\n#### B-01 — also finished\n");
+	assert.deepEqual(done.items, []);
+	assert.deepEqual(done.issues, []);
 });
 
 test("a backlog item is claimed only by a live task's origin or its leading title id", () => {
@@ -132,7 +144,8 @@ test("a backlog item is claimed only by a live task's origin or its leading titl
 		task({ id: "T-005", status: "open", origin: "PLAN:B-00", title: "B-00: self-hosting (precedes B-01/B-03)" }),
 		task({ id: "T-001", status: "blocked", origin: "PLAN:B-01", title: "pipeline" }),
 		task({ id: "T-002", status: "rejected", origin: "PLAN:B-03", title: "re-audit" }),
-		task({ id: "T-003", status: "merged", origin: "PLAN:B-10", title: "docs" }),
+		// Claimed only by the leading title id: removing the title rule must fail this.
+		task({ id: "T-003", status: "merged", origin: "GAP:no-backlog-id", title: "B-10: docs" }),
 	];
 	assert.deepEqual(
 		unclaimedBacklogItems(items, tasks).map((item) => item.id),
