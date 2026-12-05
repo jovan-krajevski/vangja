@@ -484,6 +484,20 @@ export function fetchLocalArtifacts(root: string, experimentId: string): FetchRe
 			mtime: stat.mtime.toISOString(),
 		};
 	});
+	const checkpointRoot = path.resolve(root, job.checkpoint_dir);
+	const checkpointFiles: Array<Record<string, unknown>> = [];
+	if (fs.existsSync(checkpointRoot)) {
+		for (const entry of fs.readdirSync(checkpointRoot, { withFileTypes: true })) {
+			if (!entry.isFile()) continue;
+			const file = path.join(checkpointRoot, entry.name);
+			const stat = fs.statSync(file);
+			checkpointFiles.push({
+				path: path.relative(outDir, file).split(path.sep).join("/"),
+				sha256: sha256File(file),
+				size: stat.size,
+			});
+		}
+	}
 	const manifest: Record<string, unknown> = {
 		schema: "pi-artifact/1",
 		experiment_id: experimentId,
@@ -502,6 +516,7 @@ export function fetchLocalArtifacts(root: string, experimentId: string): FetchRe
 			elapsed_minutes: status.elapsed_minutes === null ? null : Number(status.elapsed_minutes.toFixed(2)),
 		},
 		files: manifestFiles,
+		checkpoints: checkpointFiles,
 		missing,
 	};
 	manifest.manifest_sha256 = crypto

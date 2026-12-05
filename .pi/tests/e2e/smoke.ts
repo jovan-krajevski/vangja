@@ -294,7 +294,8 @@ async function main(): Promise<number> {
 	const expectedTransitions = [
 		"UNINITIALIZED->SELECT_TASK",
 		"SELECT_TASK->WORK",
-		"WORK->WORK",
+		"WORK->WAITING_HPC",
+		"WAITING_HPC->WORK",
 		"WORK->REVIEW",
 		"REVIEW->MERGE",
 		"MERGE->POST_MERGE",
