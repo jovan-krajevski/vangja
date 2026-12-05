@@ -96,6 +96,29 @@ def table_for(units: pd.DataFrame, failures: pd.DataFrame, label: str) -> list[s
     return lines
 
 
+def last_pipeline_lines() -> list[str]:
+    """Progress from the newest pipeline manifest (stages, exit codes, profile)."""
+    runs = sorted((ROOT / "fixed_case_studies" / "results" / "pipeline").glob("*/manifest.json"))
+    if not runs:
+        return ["_No pipeline run yet. Start with `run_pipeline.py --study all --profile full`._", ""]
+    payload = json.loads(runs[-1].read_text())
+    lines = [
+        f"**Last pipeline run** `{payload.get('run_id', runs[-1].parent.name)}` "
+        f"(profile `{payload.get('profile')}`, commit `{str(payload.get('commit', ''))[:12]}`, "
+        f"ok={payload.get('ok')})",
+        "",
+        "| study | stage | status | exit | elapsed s |",
+        "|---|---|---|---:|---:|",
+    ]
+    for stage in payload.get("stages", []):
+        lines.append(
+            f"| {stage.get('study')} | `{stage.get('stage')}` | {stage.get('status')} | "
+            f"{stage.get('exit_code', '—')} | {stage.get('elapsed_seconds', '—')} |"
+        )
+    lines.append("")
+    return lines
+
+
 def data_hash_line() -> str:
     bits = []
     for name, path in [
@@ -133,6 +156,7 @@ def main() -> None:
         f"- commit: `{common.commit_sha(ROOT)}`",
         f"- data: {data_hash_line()}",
         "",
+        *last_pipeline_lines(),
         "## Smart home (retrospective 2016; development evidence only)",
         "",
     ]

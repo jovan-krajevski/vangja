@@ -130,7 +130,12 @@ else:
         if not missing and payload.get("state") in LOOP_STATES:
             report("PASS", "LOOP_STATE.json", f"state={payload.get('state')}")
 
+# DRYRUN.jsonl is the conductor's intended-action log, not a ledger: it has no
+# schema/kind/actor fields by design (plan/05 §2, `--dry-run` writes only it).
+NON_LEDGER = {"DRYRUN.jsonl"}
 for ledger in sorted(state.glob("*.jsonl")):
+    if ledger.name in NON_LEDGER:
+        continue
     bad = 0
     count = 0
     for number, line in enumerate(ledger.read_text().splitlines(), start=1):
