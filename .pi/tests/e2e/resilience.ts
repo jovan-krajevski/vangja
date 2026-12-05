@@ -13,6 +13,7 @@
  * Every scenario prints `KILLPOINT <name>: PASS|FAIL — detail`; exit non-zero if
  * any fails. The matrix is documented in `.pi/tests/e2e/resilience.md`.
  */
+import { prepareSandboxBase } from "../helpers.ts";
 
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -81,7 +82,7 @@ async function freshSandbox(label: string): Promise<string> {
 	fs.mkdirSync(RUN_ROOT, { recursive: true });
 	const clone = sh("git", ["clone", "--quiet", "--local", REPO_ROOT, root]);
 	if (clone.status !== 0) throw new Error(`clone failed: ${clone.stderr}`);
-	git(root, ["checkout", "--quiet", "update_pymc"]);
+	prepareSandboxBase(root);
 	for (const dir of ["src", "tests", "paper", "docs", "fixed_case_studies", "case_studies", "images"]) {
 		fs.rmSync(path.join(root, dir), { recursive: true, force: true });
 	}

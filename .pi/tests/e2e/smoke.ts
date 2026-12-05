@@ -17,6 +17,7 @@
  *   E2E_KEEP=1     keep the sandbox for inspection (path is printed)
  *   E2E_TRANSCRIPT print every step's output
  */
+import { prepareSandboxBase } from "../helpers.ts";
 
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -106,7 +107,7 @@ async function main(): Promise<number> {
 	// -----------------------------------------------------------------------
 	const clone = sh("git", ["clone", "--quiet", "--local", REPO_ROOT, sandbox]);
 	if (clone.status !== 0) throw new Error(`git clone failed: ${clone.stderr}`);
-	git(sandbox, ["checkout", "--quiet", "update_pymc"]);
+	prepareSandboxBase(sandbox);
 
 	// Keep the sandbox to the fixture's world: the full .pi environment plus the
 	// synthetic fixture. The S6 seeded-defect tree is planted later, just before
