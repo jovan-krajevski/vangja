@@ -468,7 +468,14 @@ export function selectableTasks(tasks: TaskView[]): TaskView[] {
 
 export function prForTask(prs: PrView[], taskId: string | null | undefined): PrView | null {
 	if (!taskId) return null;
-	return prs.find((pr) => pr.task_id === taskId && ["open", "review"].includes(pr.status)) ?? null;
+	// A fix attempt opens a new PR id; the old PR stays open with
+	// changes_requested. The newest open PR is the current attempt, so return
+	// the last match rather than the first.
+	for (let i = prs.length - 1; i >= 0; i--) {
+		const pr = prs[i];
+		if (pr.task_id === taskId && ["open", "review"].includes(pr.status)) return pr;
+	}
+	return null;
 }
 
 export function latestReviewForPr(reviews: ReviewView[], prId: string | null | undefined): ReviewView | null {
