@@ -127,7 +127,9 @@ test("the pinned model passes and normal tool calls are allowed", async () => {
 });
 
 test("protected paths are refused on write and edit with the alternative named", async () => {
-	const h = harness();
+	// A work agent, not the human owner: the human may prepare paper/** and
+	// AGENTS.md outside the PAPER phase (see the next test).
+	const h = harness({ PI_LOOP_ROLE: "phd_candidate" });
 	await h.fire("session_start", { type: "session_start", reason: "startup" }, h.ctx);
 	const cases: Array<[string, Record<string, unknown>]> = [
 		["write", { path: "Vangja-project/x.md", content: "x" }],
@@ -148,7 +150,19 @@ test("protected paths are refused on write and edit with the alternative named",
 	}
 });
 
-test("AGENTS.md is supervisor-only", async () => {
+test("the human may prepare paper/** and AGENTS.md outside the PAPER phase", async () => {
+	const h = harness({ PI_LOOP_ROLE: "human", PI_LOOP_STATE: "WORK" });
+	await h.fire("session_start", { type: "session_start", reason: "startup" }, h.ctx);
+	for (const [toolName, input] of [
+		["edit", { path: "paper/paper.tex", edits: [{ oldText: "a", newText: "b" }] }],
+		["write", { path: "AGENTS.md", content: "x" }],
+	] as Array<[string, Record<string, unknown>]>) {
+		const allowed = await h.fire("tool_call", toolCallEvent(toolName, input), h.ctx);
+		assert.equal(allowed, undefined, `${toolName} ${JSON.stringify(input)} should be allowed for the human owner`);
+	}
+});
+
+test("AGENTS.md is supervisor-only for agents", async () => {
 	const h = harness({ PI_LOOP_ROLE: "phd_candidate" });
 	await h.fire("session_start", { type: "session_start", reason: "startup" }, h.ctx);
 	const blocked = (await h.fire("tool_call", toolCallEvent("write", { path: "AGENTS.md", content: "x" }), h.ctx)) as {
@@ -163,8 +177,8 @@ test("AGENTS.md is supervisor-only", async () => {
 	assert.equal(allowed, undefined);
 });
 
-test("paper/** opens only in the PAPER state", async () => {
-	const working = harness({ PI_LOOP_STATE: "WORK" });
+test("paper/** opens only in the PAPER state for agents", async () => {
+	const working = harness({ PI_LOOP_STATE: "WORK", PI_LOOP_ROLE: "phd_candidate" });
 	await working.fire("session_start", { type: "session_start", reason: "startup" }, working.ctx);
 	const blocked = (await working.fire("tool_call", toolCallEvent("write", { path: "paper/paper.tex", content: "x" }), working.ctx)) as {
 		block?: boolean;
@@ -173,7 +187,7 @@ test("paper/** opens only in the PAPER state", async () => {
 	assert.equal(blocked?.block, true);
 	assert.match(blocked?.reason ?? "", /PAPER/);
 
-	const paper = harness({ PI_LOOP_STATE: "PAPER" });
+	const paper = harness({ PI_LOOP_STATE: "PAPER", PI_LOOP_ROLE: "phd_candidate" });
 	await paper.fire("session_start", { type: "session_start", reason: "startup" }, paper.ctx);
 	const allowed = await paper.fire("tool_call", toolCallEvent("write", { path: "paper/paper.tex", content: "x" }), paper.ctx);
 	assert.equal(allowed, undefined);
