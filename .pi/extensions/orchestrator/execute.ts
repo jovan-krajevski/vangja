@@ -1090,6 +1090,82 @@ function executeBlock(context: RunContext, action: Action, actor: string): Execu
 }
 
 /**
+ * One local-compute side effect, executed by the conductor through the local
+ * handlers. A refusal blocks the loop with the handler's message; it never
+ * retries silently and never leaves an orphan process unrecorded.
+ */
+function executeLocal(context: RunContext, action: Action, actor: string): ExecutionResult {
+	if (action.kind !== "local") throw new VangjaLoopError("STATE_INVALID", "executeLocal needs a local action");
+	const from = loadLoopState(context.root).state.state;
+	const ctx = { root: context.root, role: "conductor" as const, actor };
+	if (action.op === "cancel") {
+		// The cancel handler refuses without an instruction; the conductor's
+		// watchdog decision is that instruction, and it is recorded first.
+		appendRecord(
+			context.root,
+			"event",
+			{
+				summary: `cancel ${action.experiment_id}: ${action.reason}`,
+				experiment_id: action.experiment_id,
+				instruction: "cancel",
+			},
+			ctx,
+		);
+	}
+	const result =
+		action.op === "submit"
+			? handleLocalSubmit({ experiment_id: action.experiment_id }, ctx)
+			: action.op === "fetch"
+				? handleLocalFetch({ experiment_id: action.experiment_id }, ctx)
+				: action.op === "cancel"
+					? handleLocalCancel(
+							{ experiment_id: action.experiment_id, reason: action.reason, next_status: action.next_status },
+							ctx,
+						)
+					: handleLocalResume({ experiment_id: action.experiment_id, reason: action.reason }, ctx);
+	const message = result.content[0]?.text ?? "(no output)";
+	if (result.isError) {
+		saveLoopState(context.root, { state: "BLOCKED", reason: message }, { actor });
+		appendConductorEvent(
+			context,
+			action,
+			{
+				action_phase: "complete",
+				from,
+				to: "BLOCKED",
+				experiment_id: action.experiment_id,
+				local_op: action.op,
+				local_ok: false,
+				question: `fix the refusal above, then resume ${action.experiment_id}`,
+			},
+			actor,
+		);
+		refreshViews(context.root);
+		return {
+			performed: true,
+			skipped: null,
+			action,
+			transition: { from, to: "BLOCKED" },
+			message: `blocked: local ${action.op} ${action.experiment_id} refused — ${message}`,
+		};
+	}
+	appendConductorEvent(
+		context,
+		action,
+		{ action_phase: "complete", from, to: from, experiment_id: action.experiment_id, local_op: action.op, local_ok: true },
+		actor,
+	);
+	refreshViews(context.root);
+	return {
+		performed: true,
+		skipped: null,
+		action,
+		transition: { from, to: from },
+		message: `local ${action.op} ${action.experiment_id}: ${message}`,
+	};
+}
+
+/**
  * One HPC side effect: `hpc_submit` or `hpc_requeue`, executed by the conductor
  * through the same handlers the tools use. On refusal the loop goes BLOCKED with
  * the handler's message (which names every missing item) — it never retries
