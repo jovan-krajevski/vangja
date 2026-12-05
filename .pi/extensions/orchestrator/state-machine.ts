@@ -1171,11 +1171,17 @@ export const RULES: Rule[] = [
 		action: (state, ledgers, options) => {
 			const experiment = findUnfinishedExperiment(ledgers.experiments);
 			if (!experiment) {
+				// The experiment consumed this work attempt: bump it so the next
+				// WORK spawn gets a fresh idempotency key and the agent can open the
+				// PR instead of being skipped as a completed action.
 				return bookkeep(
 					state,
 					"WORK",
-					[{ type: "set_experiment", experiment_id: null, attempt: 0 }],
-					"no experiment is unfinished; return to WORK",
+					[
+						{ type: "set_experiment", experiment_id: null, attempt: 0 },
+						{ type: "bump_attempt" },
+					],
+					"no experiment is unfinished; return to WORK and resume the task",
 					state.task_id ?? "loop",
 				);
 			}
