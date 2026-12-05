@@ -276,7 +276,16 @@ test("the integrity check scans the PR head tree and names the finding and the f
 		const headScan = JSON.parse(
 			execFileSync(
 				"python3",
-				[scanner, "--root", String(integrity.head_path), "--diff", fixture.base, "--fail-on", "none", "--json"],
+				[
+					path.join(String(integrity.head_path), ".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py"),
+					"--root",
+					String(integrity.head_path),
+					"--diff",
+					fixture.base,
+					"--fail-on",
+					"none",
+					"--json",
+				],
 				{ encoding: "utf8" },
 			),
 		) as { findings: Array<{ severity: string; location: string }> };
@@ -356,6 +365,22 @@ test("an uncheckoutable head is an error, never a scan of the base checkout", ()
 		assert.equal(check(run, "tests").status, "error");
 		assert.match(check(run, "tests").detail, /cannot check out the PR head/);
 		assert.equal(check(run, "integrity").status, "error");
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("deleting the scanner at the head is an error, not a skip", () => {
+	const sandbox = createSandbox("gates-head-scanner-deleted");
+	try {
+		const fixture = makePr(sandbox, (worktree) => {
+			fs.rmSync(path.join(worktree, ".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py"));
+		});
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base));
+		const integrity = check(run, "integrity");
+		assert.equal(integrity.status, "error");
+		assert.match(integrity.detail, /no scanner/);
+		assert.equal(integrity.head_sha, fixture.head);
 	} finally {
 		sandbox.cleanup();
 	}

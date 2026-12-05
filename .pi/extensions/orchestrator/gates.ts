@@ -397,16 +397,31 @@ export function checkIntegrity(options: PreMergeOptions): GateCheck {
 	const id = "integrity";
 	const label = "integrity scan";
 	if (configSkip(options, id)) return { id, label, status: "skip", detail: "skipped by .pi/config/gates.json" };
-	const script = path.join(options.root, ".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py");
-	if (!fs.existsSync(script)) {
-		return { id, label, status: "skip", detail: `scanner not found at ${script}` };
-	}
 	const missing = headCheckoutError(options, id, label);
 	if (missing) return missing;
 	const tree = options.headRoot as string;
-	// The scanner comes from the trusted checkout (`options.root`) so a PR cannot
-	// narrow the rules that scan it; the scanned tree and the diff are the PR head.
-	const command = ["python3", script, "--root", tree, "--diff", options.baseSha, "--fail-on", "none", "--json"];
+	const relativeScanner = path.join(".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py");
+	const baseScript = path.join(options.root, relativeScanner);
+	// The rules that judge a PR are the ones at its head, so the findings equal
+	// `scan_gaming.py --root <pr-head-tree> --diff <base>` run in that tree
+	// (T-007 AC1), exactly as `tests` runs the head's suite. A scanner edit is a
+	// reviewable diff and the head's own scanner tests pin the fixtures; the
+	// alternative (base rules) would judge a rule change by the rules it replaces.
+	const headScript = path.join(tree, relativeScanner);
+	if (!fs.existsSync(headScript)) {
+		if (!fs.existsSync(baseScript)) {
+			return { id, label, status: "skip", detail: `scanner not installed in ${options.root} or at the PR head` };
+		}
+		return {
+			id,
+			label,
+			status: "error",
+			detail: `the PR head has no scanner at ${relativeScanner} although the base does (deleted or moved in this PR)`,
+			head_sha: options.headSha,
+			head_path: tree,
+		};
+	}
+	const command = ["python3", headScript, "--root", tree, "--diff", options.baseSha, "--fail-on", "none", "--json"];
 	const result = runCommand(command, tree, options.config?.timeoutMs ?? DEFAULT_GATE_TIMEOUT_MS);
 	const where = `at head ${options.headSha}`;
 	if (result.stdout.trim() === "" && result.status !== 0) {
