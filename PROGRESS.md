@@ -5,9 +5,19 @@
 > target x origin units. `< 1` beats persistence; `< best baseline` is the
 > claim the paper will have to defend with the full tables.
 
-- generated: `2026-12-05T00:34:34`
-- commit: `bf87ecb1c0c98ab59a885542c413de12d024a3dd`
+- generated: `2026-12-05T01:33:43`
+- commit: `83cf00af5cad856f7358070b3c401203b6e06b29`
 - data: smart_home data manifest `da2055fe2393…`; stocks data: **not fetched**
+
+**Last pipeline run** `20261205T003403-bf87ecb` (profile `smoke`, commit `bf87ecb1c0c9`, ok=True)
+
+| study | stage | status | exit | elapsed s |
+|---|---|---|---:|---:|
+| smart_home | `fetch` | finished | 0 | 5.8 |
+| smart_home | `main` | finished | 0 | 15.4 |
+| smart_home | `baselines` | finished | 0 | 6.2 |
+| smart_home | `report` | finished | 0 | 2.6 |
+| smart_home | `leaderboard` | finished | 0 | 1.0 |
 
 ## Smart home (retrospective 2016; development evidence only)
 
