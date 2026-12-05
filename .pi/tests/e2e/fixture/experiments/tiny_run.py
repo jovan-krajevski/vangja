@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import pathlib
+import time
 import signal
 
 UNITS = ("fit", "predict", "score")
@@ -42,11 +43,14 @@ def main() -> int:
         completed = list(json.loads(progress_file.read_text()).get("completed", []))
 
     # Fault injection for the S7 resilience matrix: SIGKILL after unit N, once.
+    unit_sleep = float(os.environ.get("TINY_RUN_SLEEP", "0"))
     kill_after = os.environ.get("TINY_RUN_KILL_AFTER")
     kill_marker = os.environ.get("TINY_RUN_KILL_MARKER")
     for unit in UNITS:
         if unit in completed:
             continue
+        if unit_sleep > 0:
+            time.sleep(unit_sleep)
         completed.append(unit)
         progress_file.write_text(json.dumps({"version": 1, "completed": completed}) + "\n")
         if kill_after and kill_marker and len(completed) == int(kill_after) and not pathlib.Path(kill_marker).exists():

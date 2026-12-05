@@ -321,21 +321,29 @@ async function scenarioDuringCollection(): Promise<void> {
 	const root = await freshSandbox("during-collection");
 	boot(root);
 	step(root); // work:T-001:1 queues the experiment
+	// Start the detached job with a slow unit, then SIGKILL its process group
+	// while it is mid-run. This is the local analogue of a preempted job.
+	step(root, { TINY_RUN_SLEEP: "2" });
+	const jobFile = path.join(root, ".pi", "state", "local", "E-0001", "job.json");
+	if (!fs.existsSync(jobFile)) throw new Error(`local job record missing: ${jobFile}`);
+	const job = JSON.parse(fs.readFileSync(jobFile, "utf8")) as { pid: number; pgid: number };
 	const marker = path.join(RUN_ROOT, "collection-kill.marker");
-	// The conductor starts the detached runner; the fixture kills itself after
-	// the first checkpoint unit. The next poll must classify the job as failed.
-	let killed = step(root, { TINY_RUN_KILL_AFTER: "1", TINY_RUN_KILL_MARKER: marker });
-	for (let i = 0; i < 20 && experimentStatus(root) !== "failed"; i += 1) {
-		killed = step(root);
+	try {
+		process.kill(-job.pgid, "SIGKILL");
+	} catch {
+		process.kill(job.pid, "SIGKILL");
 	}
+	fs.writeFileSync(marker, "killed mid-collection\n");
 	const restarted = restart(root);
-	for (let i = 0; i < 30 && experimentStatus(root) !== "collected"; i += 1) {
+	for (let i = 0; i < 40 && experimentStatus(root) !== "collected"; i += 1) {
 		step(root);
 	}
 	const experiments = latest(readJsonl(path.join(root, ".pi", "state", "EXPERIMENTS.jsonl")));
 	const progress = experiments[0]?.progressHistory as Array<{ attempt: number; completed: number }> | undefined;
 	const checkpoint = path.join(root, ".pi", "artifacts", "E-0001", "checkpoints", "progress.json");
 	const checkpointState = fs.existsSync(checkpoint) ? (JSON.parse(fs.readFileSync(checkpoint, "utf8")) as Record<string, unknown>) : null;
+	const events = readJsonl(path.join(root, ".pi", "state", "EVENTS.jsonl"));
+	const resumed = events.some((event) => String(event.action_key ?? "").startsWith("local:resume:E-0001"));
 	const ok =
 		experiments.length === 1 &&
 		experiments[0].status === "collected" &&
@@ -345,11 +353,11 @@ async function scenarioDuringCollection(): Promise<void> {
 		fs.existsSync(marker) &&
 		Array.isArray(checkpointState?.completed) &&
 		(checkpointState.completed as unknown[]).length === 3 &&
-		/killed|failed|started/.test(killed.stderr + killed.stdout);
+		resumed;
 	record(
 		"during-collection",
 		ok,
-		`experiments=${experiments.length} status=${String(experiments[0]?.status)} progress=${JSON.stringify(progress)} checkpoint=${JSON.stringify(checkpointState?.completed)}; resumed=${restarted}`,
+		`experiments=${experiments.length} status=${String(experiments[0]?.status)} progress=${JSON.stringify(progress)} checkpoint=${JSON.stringify(checkpointState?.completed)} resumed=${resumed}; restart=${restarted}`,
 	);
 }
 
