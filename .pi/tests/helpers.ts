@@ -44,7 +44,10 @@ export function scratchRoot(prefix = "vangja-pi-"): string {
  */
 export function prepareSandboxBase(dir: string, options: { commitProject?: boolean } = {}): void {
 	const current = execFileSync("git", ["-C", REPO_ROOT, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
-	execFileSync("git", ["-C", dir, "checkout", "--quiet", current], { encoding: "utf8" });
+	// Detach first: a clone of a detached checkout (CI's pull_request ref) can pick
+	// `update_pymc` as its default branch, and `git branch -f` refuses to move the
+	// checked-out branch.
+	execFileSync("git", ["-C", dir, "checkout", "--detach", "--quiet", current], { encoding: "utf8" });
 	execFileSync("git", ["-C", dir, "branch", "-f", "update_pymc", "HEAD"], { encoding: "utf8" });
 	execFileSync("git", ["-C", dir, "checkout", "--quiet", "update_pymc"], { encoding: "utf8" });
 	const projectPath = path.join(dir, ".pi", "config", "project.json");

@@ -36,6 +36,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # The loop's sandbox cycle makes merge commits (production git.ts and the
+      # orchestrator fixtures); a fresh runner has no identity and git refuses
+      # with "Author identity unknown". A developer checkout has one.
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # The sandbox-cycle tests assert that the real checkout's loop base-branch
+      # alias does not move. A developer checkout has `update_pymc` (the loop setup
+      # creates it); a fresh clone has only the pushed branch, so give the checkout
+      # under test the same alias before the harness runs.
+      - name: Alias the loop base branch in the checkout under test
+        run: git branch --force update_pymc HEAD
+
       # The harness runs TypeScript directly (node --test with type stripping),
       # which needs Node 22+; the loop is evidenced on Node 24.
       - name: Set up Node
