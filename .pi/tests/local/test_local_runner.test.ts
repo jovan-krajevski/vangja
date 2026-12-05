@@ -142,6 +142,39 @@ test("a resumed job gets a fresh no-progress grace period, not the previous prog
 	assert.equal(finished.exit_code, 0);
 });
 
+test("the watchdog follows the newest stage progress file inside the checkpoint directory", async (t) => {
+	const sandbox = createSandbox("local-stage-progress");
+	t.after(() => sandbox.cleanup());
+	const root = sandbox.root;
+	const configured = path.join(root, ".pi", "state", "local-test", "E-0104", "progress.json");
+	fs.mkdirSync(path.dirname(configured), { recursive: true });
+	fs.writeFileSync(configured, JSON.stringify({ status: "finished", completed: 2, total: 2 }));
+	const tenMinutesAgo = new Date(Date.now() - 10 * 60_000);
+	fs.utimesSync(configured, tenMinutesAgo, tenMinutesAgo);
+	seedLocalExperiment(root, "E-0104", {
+		command:
+			`python3 -c 'import pathlib,time; p=pathlib.Path(".pi/state/local-test/E-0104/other/progress.json"); ` +
+			`p.parent.mkdir(parents=True,exist_ok=True); time.sleep(1); ` +
+			`p.write_text("{\\"status\\":\\"running\\",\\"completed\\":1,\\"total\\":2}"); time.sleep(5)'`,
+		output: "results/stage/units.csv",
+		noProgressMinutes: 0.02, // 1.2 s
+	});
+	const submitted = handleLocalSubmit({ experiment_id: "E-0104" }, context(root));
+	assert.equal(submitted.isError, undefined, submitted.content[0]?.text);
+
+	localStatus(root, "E-0104"); // first watchdog sample
+	await new Promise((resolve) => setTimeout(resolve, 1_600));
+	const status = localStatus(root, "E-0104");
+	assert.notEqual(status.state, "stalled", status.reason);
+	assert.equal(status.completed, 1);
+	assert.ok(
+		status.progress_age_minutes !== null && status.progress_age_minutes < 1.2,
+		`progress age ${String(status.progress_age_minutes)} must come from the newer stage file`,
+	);
+	const finished = await waitFor(root, "E-0104", "finished", 10_000);
+	assert.equal(finished.exit_code, 0);
+});
+
 test("the watchdog distinguishes a finished job from a stalled one and cancels only on instruction", async (t) => {
 	const sandbox = createSandbox("local-stall");
 	t.after(() => sandbox.cleanup());

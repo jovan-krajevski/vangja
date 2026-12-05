@@ -298,8 +298,23 @@ export function localStatus(root: string, experimentId: string): LocalStatus {
 	const now = Date.now();
 	const running = alive(job.pid);
 	const elapsedMs = now - job.started_at_ms;
-	const progress = readProgress(job.progress_file);
-	const rawProgressAt = lastProgressAt(job.progress_file);
+	// A pipeline job moves through several stage progress files. The configured
+	// file is only the first long stage; once a later stage starts, watching
+	// that stale file would cancel a healthy job. Use the newest progress marker
+	// under the checkpoint directory, with the declared file as a fallback.
+	const checkpointDir = path.isAbsolute(job.checkpoint_dir)
+		? job.checkpoint_dir
+		: path.resolve(root, job.checkpoint_dir);
+	let progressPath = job.progress_file;
+	let rawProgressAt = lastProgressAt(progressPath);
+	for (const candidate of fs.globSync(path.join(checkpointDir, "**", "progress.json"))) {
+		const at = lastProgressAt(candidate);
+		if (at !== null && (rawProgressAt === null || at > rawProgressAt)) {
+			progressPath = candidate;
+			rawProgressAt = at;
+		}
+	}
+	const progress = readProgress(progressPath);
 	// A resume inherits the previous attempt's progress file. That timestamp is
 	// not evidence of a stall in the new process: count time from the later of
 	// the file mtime and this job's start, so a fresh attempt gets its full
