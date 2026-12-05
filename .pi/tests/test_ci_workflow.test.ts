@@ -70,8 +70,12 @@ function scratch(): string {
 }
 
 function hermeticEnv(home: string): NodeJS.ProcessEnv {
+	const env: NodeJS.ProcessEnv = { ...process.env };
+	// A surrounding git invocation (or the conductor's shell) must not redirect the
+	// fixtures' repository; only the explicit HOME/config below may shape git.
+	for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "BASH_ENV"]) delete env[key];
 	return {
-		...process.env,
+		...env,
 		HOME: home,
 		GIT_CONFIG_GLOBAL: "/dev/null",
 		GIT_CONFIG_SYSTEM: "/dev/null",
@@ -92,7 +96,33 @@ function initRepo(dir: string, branch: string, env: NodeJS.ProcessEnv): string {
 	return git(dir, ["rev-parse", "HEAD"], env);
 }
 
-/** Run a workflow run-block exactly as GitHub does: `bash -e {script}`. */
+/** All `run:` scripts in the workflow (block scalars and inline), joined. */
+function runScripts(workflow: string): string {
+	const lines = workflow.split("\n");
+	const scripts: string[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		const inline = /^\s*run:\s+(?!\|)(\S.*)$/.exec(lines[i]);
+		if (inline) {
+			scripts.push(inline[1]);
+			continue;
+		}
+		const block = /^(\s*)run:\s*\|\s*$/.exec(lines[i]);
+		if (!block) continue;
+		const indent = block[1].length;
+		for (let j = i + 1; j < lines.length; j++) {
+			if (lines[j].trim() === "") {
+				scripts.push("");
+				continue;
+			}
+			const lineIndent = /^(\s*)/.exec(lines[j])?.[1].length ?? 0;
+			if (lineIndent <= indent) break;
+			scripts.push(lines[j]);
+		}
+	}
+	return scripts.join("\n");
+}
+
+/** Run a workflow run-block with GitHub's default Linux shell (`bash -e {script}`). */
 function runBlock(script: string, cwd: string, env: NodeJS.ProcessEnv) {
 	const scriptPath = path.join(cwd, "..", `step-${path.basename(cwd)}.sh`);
 	fs.writeFileSync(scriptPath, `${script}\n`);
@@ -106,9 +136,13 @@ test("the workflow declares its triggers and the two acceptance commands", () =>
 	assert.match(raw, /push:\s*\n\s*branches:\s*\[[^\]]*\bupdate_pymc\b/, "push must cover update_pymc (the shape the alias step must tolerate)");
 	assert.match(raw, /pull_request:\s*\n\s*branches:\s*\[[^\]]*\bupdate_pymc\b/, "pull_request must cover update_pymc");
 	assert.match(raw, /^\s*workflow_dispatch:\s*$/m, "workflow_dispatch must be declared");
-	assert.match(raw, /uv sync --frozen\b/, "the lock must be installed frozen");
-	assert.match(raw, /uv run pytest\b/, "the Python suite must run");
-	assert.match(raw, /make -C \.pi verify-env\b/, "the loop environment check must run");
+	// Assert against the executable `run:` bodies, never free text: the workflow's
+	// comment header also names these commands, so a raw-text match could stay
+	// green after the real steps were deleted.
+	const runs = runScripts(raw);
+	assert.match(runs, /uv sync --frozen\b/, "the lock must be installed frozen by a run: step");
+	assert.match(runs, /uv run pytest\b/, "the Python suite must run in a run: step");
+	assert.match(runs, /make -C \.pi verify-env\b/, "the loop environment check must run in a run: step");
 });
 
 test("the alias step is idempotent on a branch-attached push checkout", (t) => {
@@ -140,15 +174,21 @@ test("the alias step still aliases update_pymc on a detached pull_request checko
 	const env = hermeticEnv(path.join(dir, "home"));
 	fs.mkdirSync(env.HOME as string, { recursive: true });
 	const repo = path.join(dir, "repo");
-	const head = initRepo(repo, "main", env);
-	// A stale alias, as a developer checkout would carry; the checkout under test
-	// is the detached pull_request merge commit.
-	git(repo, ["branch", "update_pymc", "HEAD"], env);
+	const first = initRepo(repo, "main", env);
+	fs.writeFileSync(path.join(repo, "marker.txt"), "second\n");
+	git(repo, ["add", "marker.txt"], env);
+	git(repo, ["-c", "user.name=CI", "-c", "user.email=ci@example.invalid", "commit", "-q", "-m", "second"], env);
+	const head = git(repo, ["rev-parse", "HEAD"], env);
+	// A stale alias one commit behind, as a developer checkout would carry; the
+	// checkout under test is the detached pull_request merge commit at `head`.
+	git(repo, ["branch", "update_pymc", first], env);
 	git(repo, ["checkout", "-q", "--detach"], env);
+	assert.notEqual(first, head, "fixture needs a stale alias that the step must move");
+	assert.equal(git(repo, ["rev-parse", "update_pymc"], env), first, "the alias must start stale");
 
 	const result = runBlock(script, repo, env);
 	assert.equal(result.status, 0, `alias step failed on a detached checkout:\n${result.stderr}`);
-	assert.equal(git(repo, ["rev-parse", "update_pymc"], env), head, "update_pymc must point at the head under test");
+	assert.equal(git(repo, ["rev-parse", "update_pymc"], env), head, "update_pymc must be forced to the head under test");
 	assert.notEqual(spawnSync("git", ["-C", repo, "symbolic-ref", "-q", "HEAD"], { encoding: "utf8", env }).status, 0, "the step must leave the checkout detached");
 });
 

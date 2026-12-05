@@ -23,6 +23,7 @@ bash .pi/tests/run.sh [all|node|skills|orchestrator|hpc]
 | `test_ledger_concurrency.test.ts` | 200 appends from 4 processes → 200 untorn unique-seq lines; `LOOP_STATE.json` survives 100 concurrent read/writes. |
 | `test_status.test.ts` | TUI/headless status lines for uninitialized, working, and paused states. |
 | `test_child_pi.test.ts` | Real `pi` children with a drifted model/thinking are blocked before any model turn (offline; exit 3, no stdout, stderr names `model.json`). |
+| `test_ci_workflow.test.ts` | The CI workflow's contract: declared triggers, frozen sync/pytest/verify-env steps, and the `update_pymc` alias step executed verbatim in the attached push, detached PR and attached-elsewhere shapes. |
 | `check_env.ts` | Environment summary with PASS/FAIL lines; `--status` prints the headless status fallback. |
 | `skills/test_*.py` | One unittest module per skill script (manifest, protocol compliance, diagnostics, metrics, bootstrap, gaming scan, hashing, sidecars) plus the skill validator. Fixtures under `skills/fixtures/`. |
 | `hpc/test_hpc_*.test.ts` | S5: disabled-HPC no-I/O, the submit gate (single slot, checkpoint metadata, smoke test, remote checkout, uv.lock/container, wall clock), the experiment lifecycle on the mock cluster (happy path, timeout/exit 99 requeue, OOM with doubled memory, no progress, missing output), the retry table, secret hygiene, and TS/Python `sacct` classifier parity. Shims: `hpc/fixtures/mockbin/`. |
