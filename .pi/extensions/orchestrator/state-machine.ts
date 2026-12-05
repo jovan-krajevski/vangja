@@ -1213,7 +1213,9 @@ export const RULES: Rule[] = [
 				);
 			}
 			const pr = prForTask(ledgers.prs, task.id);
-			if (task.status === "review" || pr) {
+			const latestReview = pr ? latestReviewForPr(ledgers.reviews, pr.id) : null;
+			const awaitingFix = latestReview?.decision === "changes_requested";
+			if ((task.status === "review" || pr) && !awaitingFix) {
 				return bookkeep(
 					state,
 					"REVIEW",

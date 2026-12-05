@@ -264,6 +264,59 @@ test("WORK with an open PR or review status moves to REVIEW", () => {
 	assert.equal(marked.to, "REVIEW");
 });
 
+test("WORK with an open PR whose latest review requested changes spawns the fix agent", () => {
+	const action = nextAction(
+		loopState({ state: "WORK", task_id: "T-003", pr_id: "PR-003", attempt: 999 }),
+		view({
+			tasks: [task({ id: "T-003", status: "in_progress" })],
+			prs: [pr({ id: "PR-003", task_id: "T-003", status: "review" })],
+			reviews: [review({ id: "RV-003", pr_id: "PR-003", decision: "changes_requested" })],
+		}),
+		loopOptions(),
+	);
+	assert.equal(action.kind, "spawn");
+	assert.equal(action.agent, "phd_candidate");
+	assert.equal(action.key, "work:T-003:1000");
+	assert.equal(action.attempt, 1000);
+	assert.notEqual(action.to, "REVIEW");
+});
+
+test("WORK with an open PR whose latest review accepted still moves to REVIEW", () => {
+	const action = nextAction(
+		loopState({ state: "WORK", task_id: "T-001" }),
+		view({
+			tasks: [task({ status: "in_progress" })],
+			prs: [pr()],
+			reviews: [review({ decision: "accept" })],
+		}),
+		loopOptions(),
+	);
+	assert.equal(action.kind, "bookkeep");
+	assert.equal(action.to, "REVIEW");
+	assert.equal(action.pr_id, "PR-001");
+});
+
+test("REVIEW changes_requested returns to WORK with a bumped attempt, and WORK then spawns", () => {
+	const prs = [pr({ id: "PR-003", task_id: "T-003", status: "review" })];
+	const reviews = [review({ id: "RV-003", pr_id: "PR-003", decision: "changes_requested" })];
+	const changes = nextAction(
+		loopState({ state: "REVIEW", task_id: "T-003", pr_id: "PR-003", attempt: 999 }),
+		view({ tasks: [task({ id: "T-003", status: "review" })], prs, reviews }),
+		loopOptions(),
+	);
+	assert.equal(changes.kind, "bookkeep");
+	assert.equal(changes.to, "WORK");
+	assert.ok(changes.effects.some((effect) => effect.type === "bump_attempt"));
+
+	const afterBounce = nextAction(
+		loopState({ state: "WORK", task_id: "T-003", pr_id: "PR-003", attempt: 1000 }),
+		view({ tasks: [task({ id: "T-003", status: "in_progress" })], prs, reviews }),
+		loopOptions(),
+	);
+	assert.equal(afterBounce.kind, "spawn");
+	assert.equal(afterBounce.key, "work:T-003:1001");
+});
+
 test("WORK with an active experiment waits for the collector", () => {
 	const action = nextAction(
 		loopState({ state: "WORK", task_id: "T-001" }),
