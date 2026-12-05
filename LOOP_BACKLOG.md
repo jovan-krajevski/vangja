@@ -21,6 +21,9 @@ Relative MAE per model with the artifact path behind it, failures/availability
 are reported. Do not run confirmation here.
 Evidence: `fixed_case_studies/results/pipeline/<run>/manifest.json`,
 `PROGRESS.md`, `fixed_case_studies/*/results/report/`.
+Note: the stocks fetch downloads hundreds of tickers per origin and is I/O-bound;
+give that experiment record `resources.noProgressMinutes = 120` so the watchdog
+does not mistake a slow provider for a stuck sampler. The study jobs keep 30.
 
 ### B-02 — Prior selection for the long-context model (appendix)
 Run `fixed_case_studies/prior_selection/run.py` for stocks and smart home after
