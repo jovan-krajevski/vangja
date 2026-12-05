@@ -271,6 +271,57 @@ def test_empty_stage_filter_is_not_evidence(monkeypatch, tmp_path):
     assert leaderboard.is_evidence_manifest(payload) is False
 
 
+def test_failed_stage_is_a_real_run_not_a_noop(monkeypatch, tmp_path):
+    """A failed stage executed: it is a real (failed) run, never a benign no-op.
+
+    Pins the ``failed``/``timed_out`` half of the writer's executed predicate:
+    dropping it would classify a genuine failure as ``no_op`` and hide it.
+    """
+    _patch_runner(monkeypatch, tmp_path)
+    monkeypatch.setattr(run_pipeline, "stream_command", lambda *args, **kwargs: 1)
+    monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+    code, manifest_path = _run_real(monkeypatch, tmp_path, "20260101T000005-eeeeeee")
+    payload = json.loads(manifest_path.read_text())
+
+    assert code == 1
+    assert payload["status"] == "failed"
+    assert payload["ok"] is False
+    assert payload["executed_stages"] == 1
+    assert "not_evidence_reason" not in payload, "a failure is not a no-op reason"
+    assert payload["stages"][0]["status"] == "failed"
+    assert payload["stages"][0]["exit_code"] == 1
+    assert leaderboard.executed_any_stage(payload) is True
+    assert leaderboard.is_evidence_manifest(payload) is False
+
+    text = "\n".join(leaderboard.last_pipeline_lines())
+    assert "20260101T000005-eeeeeee" in text, "a newer failed real run stays visible"
+    assert "ok=False" in text
+
+
+def test_executed_stage_is_evidence(monkeypatch, tmp_path):
+    """The positive path still publishes a green, evidence-bearing manifest."""
+
+    def fake_success(cmd, *, stage, progress_file, total, timeout_min):
+        progress_file.parent.mkdir(parents=True, exist_ok=True)
+        progress_file.write_text(json.dumps({"status": "finished", "stage": stage}))
+        return 0
+
+    _patch_runner(monkeypatch, tmp_path)
+    monkeypatch.setattr(run_pipeline, "stream_command", fake_success)
+    code, manifest_path = _run_real(monkeypatch, tmp_path, "20260101T000006-fffffff")
+    payload = json.loads(manifest_path.read_text())
+
+    assert code == 0
+    assert payload["status"] == "finished"
+    assert payload["ok"] is True
+    assert payload["executed_stages"] > 0
+    assert payload["outputs"], "a run that executed stages hashes what it produced"
+    assert len(payload["outputs"]) == payload["executed_stages"]
+    assert "not_evidence_reason" not in payload
+    assert leaderboard.executed_any_stage(payload) is True
+    assert leaderboard.is_evidence_manifest(payload) is True
+
+
 # ---------------------------------------------------------------------------
 # Consumer: leaderboard.py classification
 # ---------------------------------------------------------------------------
