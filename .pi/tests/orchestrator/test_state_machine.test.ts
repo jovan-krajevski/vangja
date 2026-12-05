@@ -296,6 +296,24 @@ test("WORK with an open PR whose latest review accepted still moves to REVIEW", 
 	assert.equal(action.pr_id, "PR-001");
 });
 
+test("WORK supervises the newest open PR, not the older one whose review requested changes", () => {
+	const action = nextAction(
+		loopState({ state: "WORK", task_id: "T-003", pr_id: "PR-003", attempt: 1001 }),
+		view({
+			tasks: [task({ id: "T-003", status: "in_progress" })],
+			prs: [
+				pr({ id: "PR-003", task_id: "T-003", status: "open", head_sha: "a".repeat(40) }),
+				pr({ id: "PR-004", task_id: "T-003", status: "open", head_sha: "c".repeat(40) }),
+			],
+			reviews: [review({ id: "RV-003", pr_id: "PR-003", decision: "changes_requested" })],
+		}),
+		loopOptions(),
+	);
+	assert.equal(action.kind, "bookkeep");
+	assert.equal(action.to, "REVIEW");
+	assert.equal(action.pr_id, "PR-004");
+});
+
 test("REVIEW changes_requested returns to WORK with a bumped attempt, and WORK then spawns", () => {
 	const prs = [pr({ id: "PR-003", task_id: "T-003", status: "review" })];
 	const reviews = [review({ id: "RV-003", pr_id: "PR-003", decision: "changes_requested" })];
