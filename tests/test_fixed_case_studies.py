@@ -251,6 +251,144 @@ def test_stocks_run_cell_offline(monkeypatch, tmp_path):
     assert (tmp_path / "results" / "development").glob("forecasts_*.csv")
 
 
+def test_stocks_run_cell_does_not_materialize_dense_inverse_hessian(
+    monkeypatch, tmp_path
+):
+    """The individual-pooling MAP fit keeps the optimizer diagnostics small.
+
+    Before the fix, pymc_extras converted L-BFGS-B's n-by-n LinearOperator
+    ``hess_inv`` into a dense matrix; at the full-universe parameter count
+    (n ~ 18k) that conversion is >5 GB and OOM-killed the run.
+    """
+    import json
+
+    from fixed_case_studies.stocks import runner as stock_runner
+
+    cache = tmp_path / "tickers"
+    cache.mkdir()
+    tickers = ["AAA", "BBB", "CCC"]
+    _synthetic_ticker_cache(cache, tickers + ["^GSPC"], periods=400)
+    monkeypatch.setattr(stock_runner, "TICKERS_PATH", cache)
+    monkeypatch.setattr(stock_runner, "RESULTS_ROOT", tmp_path / "results")
+
+    out_dir = tmp_path / "results" / "development"
+    stock_runner.run_cell(
+        stock_cfg.CONFIGS["transfer_only"],
+        "2013-01-01",
+        "development",
+        tickers,
+        seed=42,
+        source_method="advi",
+        out_dir=out_dir,
+    )
+
+    manifest = json.loads(next(out_dir.glob("manifest_*.json")).read_text())
+    diagnostics = manifest["fit_info"]["map_diagnostics"]
+    assert diagnostics is not None
+    assert "hess_inv_shape" not in diagnostics
+    assert "hess_inv_l2" not in diagnostics
+    # The convergence diagnostics that remain are the meaningful ones.
+    assert diagnostics["x_shape"][0] > 0
+    assert "jac_l2" in diagnostics
+    assert "success" in diagnostics
+
+
+def test_release_fit_memory_calls_gc_jax_and_trim(monkeypatch):
+    """The release hook drops Python garbage, JAX executables and arenas."""
+    import gc
+
+    calls: list[str] = []
+    monkeypatch.setattr(gc, "collect", lambda: calls.append("gc"))
+    monkeypatch.setattr(
+        common, "_clear_jax_caches", lambda: calls.append("jax")
+    )
+    monkeypatch.setattr(common, "_malloc_trim", lambda: calls.append("trim"))
+
+    common.release_fit_memory()
+
+    assert calls == ["gc", "jax", "trim"]
+
+
+def _fake_cell_dependencies(monkeypatch, *, fail_fit: bool):
+    """Replace the expensive parts of a stocks cell with fakes."""
+    from types import SimpleNamespace
+
+    from fixed_case_studies.stocks import runner as stock_runner
+
+    frames = (pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame())
+    monkeypatch.setattr(
+        stock_runner, "load_origin_data", lambda *a, **k: (*frames, {})
+    )
+    monkeypatch.setattr(
+        stock_runner, "rescale_dataset", lambda train, test_a, test_b: (test_a, test_b)
+    )
+    monkeypatch.setattr(
+        stock_runner,
+        "load_or_fit_source",
+        lambda *a, **k: SimpleNamespace(trace=None, t_scale_params={}),
+    )
+
+    class _Model:
+        random_seed = 42
+        fit_info: dict = {}
+
+        def predict(self, horizon):
+            return pd.DataFrame()
+
+    def _fit_target(*a, **k):
+        if fail_fit:
+            raise RuntimeError("fit exploded")
+        return _Model()
+
+    monkeypatch.setattr(stock_runner, "fit_target", _fit_target)
+    monkeypatch.setattr(
+        common, "unit_metrics", lambda *a, **k: pd.DataFrame({"series": ["AAA"]})
+    )
+    monkeypatch.setattr(common, "record_artifact", lambda *a, **k: {})
+    monkeypatch.setattr(common, "record_failure", lambda *a, **k: None)
+    monkeypatch.setattr(common, "progress_tick", lambda *a, **k: 1)
+    return stock_runner
+
+
+def test_stocks_run_cell_releases_fit_memory(monkeypatch, tmp_path):
+    """Every fitted stocks cell releases the previous fit's memory."""
+    runner = _fake_cell_dependencies(monkeypatch, fail_fit=False)
+    calls: list[str] = []
+    monkeypatch.setattr(common, "release_fit_memory", lambda: calls.append("x"))
+
+    runner.run_cell(
+        stock_cfg.CONFIGS["main"],
+        "2013-01-01",
+        "development",
+        ["AAA"],
+        seed=42,
+        source_method="advi",
+        out_dir=tmp_path / "development",
+    )
+
+    assert calls == ["x"]
+
+
+def test_stocks_run_cell_releases_memory_after_failed_fit(monkeypatch, tmp_path):
+    """A failed fit must not leak its partial model into the next cell."""
+    runner = _fake_cell_dependencies(monkeypatch, fail_fit=True)
+    calls: list[str] = []
+    monkeypatch.setattr(common, "release_fit_memory", lambda: calls.append("x"))
+
+    with pytest.raises(RuntimeError, match="fit exploded"):
+        runner.run_cell(
+            stock_cfg.CONFIGS["main"],
+            "2013-01-01",
+            "development",
+            ["AAA"],
+            seed=42,
+            source_method="advi",
+            out_dir=tmp_path / "development",
+        )
+
+    assert calls == ["x"]
+
+
 def test_stocks_universe_rule_is_members_at_origin(tmp_path):
     """The frozen universe rule for confirmation origins (config-level)."""
     assert stock_cfg.CONFIGS["main"].name == "main"

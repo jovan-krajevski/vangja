@@ -154,6 +154,48 @@ def progress_finish(status: str = "finished", **extra) -> None:
     _write_progress(payload)
 
 
+# ---------------------------------------------------------------------------
+# Fit-memory release
+# ---------------------------------------------------------------------------
+
+
+def _clear_jax_caches() -> None:
+    """Drop JAX's global compilation/executable caches, if JAX is loaded."""
+    try:
+        import jax
+
+        jax.clear_caches()
+    except Exception:  # pragma: no cover - absent or exotic JAX builds
+        pass
+
+
+def _malloc_trim() -> None:
+    """Return free glibc arenas to the OS (no-op where unsupported)."""
+    try:
+        import ctypes
+
+        ctypes.CDLL(None).malloc_trim(0)
+    except Exception:  # pragma: no cover - non-glibc platforms
+        pass
+
+
+def release_fit_memory() -> None:
+    """Release memory retained by a completed fit before the next cell.
+
+    MAP/ADVI fits compile JAX programs whose executables are cached globally
+    and keyed by the graph shape.  A full stocks development stage sees a new
+    target shape at almost every origin, so without an explicit release the
+    executable cache and the glibc arenas grow with the cell count until the
+    runner is OOM-killed on a memory-limited host (observed at 4.8 GB anon-RSS
+    after the second cell, B-01/E-0002).  Clearing the caches changes no
+    result: the next distinct shape is recompiled on demand.
+    """
+    import gc
+
+    gc.collect()
+    _clear_jax_caches()
+    _malloc_trim()
+
 
 # ---------------------------------------------------------------------------
 # Provenance

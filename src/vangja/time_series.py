@@ -44,6 +44,24 @@ from vangja.utils import get_group_definition
 matplotlib.use("Agg")
 
 
+def _drop_dense_hess_inv(result):
+    """Drop L-BFGS-B's low-rank inverse-Hessian from a MAP OptimizeResult.
+
+    ``pymc_extras`` turns every attribute of the scipy result into an xarray
+    DataArray, materializing an n-by-n ``LinearOperator`` as a dense matrix.
+    That conversion is quadratic in the parameter count and was the memory
+    peak that OOM-killed the individual-pooling stocks cells.  The value is a
+    low-rank approximation of the inverse Hessian, not a posterior covariance;
+    vangja only reports its norm.  Setting it to ``None`` keeps the optimizer
+    result truthful (the attribute is absent) and changes no MAP point.
+    """
+    from scipy.sparse.linalg import LinearOperator
+
+    if isinstance(result.get("hess_inv"), LinearOperator):
+        result["hess_inv"] = None
+    return result
+
+
 class TimeSeriesModel:
     """Base class for time series model components.
 
@@ -497,16 +515,37 @@ class TimeSeriesModel:
                 # GTX 1650 (fixed_case_studies/DEVICE_BENCHMARK.md). Default to
                 # CPU unless the caller explicitly asks for another platform.
                 os.environ.setdefault("JAX_PLATFORMS", "cpu")
-                map_result = pmx.find_MAP(
-                    method=optimization_method,
-                    use_grad=True,
-                    initvals=initval_dict,
-                    progressbar=progressbar,
-                    random_seed=random_seed,
-                    gradient_backend="jax",
-                    compile_kwargs={"mode": "JAX"},
-                    options={"maxiter": maxiter},
-                )
+                # pymc_extras serializes the whole scipy OptimizeResult into an
+                # xarray dataset.  L-BFGS-B's ``hess_inv`` is an n-by-n
+                # LinearOperator, and pymc_extras materializes it densely (an
+                # n-by-n identity plus an n-by-n matvec column stack).  At the
+                # stocks development scale (n ~ 18k parameters for individual
+                # pooling) that alone is >5 GB and OOM-kills the run, for a
+                # diagnostic that vangja only reports as a Frobenius norm.
+                # Drop the low-rank optimizer byproduct; the MAP point and the
+                # convergence diagnostics (fun/jac/nit/status/message) are
+                # unchanged.
+                from pymc_extras.inference.laplace_approx import find_map as _pmx_find_map
+
+                _pmx_minimize = _pmx_find_map.minimize
+
+                def _minimize_without_dense_hess_inv(*args, **kwargs):
+                    return _drop_dense_hess_inv(_pmx_minimize(*args, **kwargs))
+
+                _pmx_find_map.minimize = _minimize_without_dense_hess_inv
+                try:
+                    map_result = pmx.find_MAP(
+                        method=optimization_method,
+                        use_grad=True,
+                        initvals=initval_dict,
+                        progressbar=progressbar,
+                        random_seed=random_seed,
+                        gradient_backend="jax",
+                        compile_kwargs={"mode": "JAX"},
+                        options={"maxiter": maxiter},
+                    )
+                finally:
+                    _pmx_find_map.minimize = _pmx_minimize
                 # Convert InferenceData to dict format for consistent access
                 self.map_approx = {
                     var: map_result.posterior[var].values.squeeze()
