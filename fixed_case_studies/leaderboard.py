@@ -96,14 +96,63 @@ def table_for(units: pd.DataFrame, failures: pd.DataFrame, label: str) -> list[s
     return lines
 
 
+def is_evidence_manifest(payload: object) -> bool:
+    """Whether a pipeline manifest proves that stages actually ran.
+
+    ``--dry-run`` manifests are plans: the runner records them with
+    ``dry_run: true`` and ``ok: false``, so they are never evidence. Manifests
+    written before that rule (2026-12-05) instead claim ``ok: true`` with an
+    empty ``outputs`` map and every stage status ``dry-run``; they are refused
+    on the stage statuses as well, so the historical false greens cannot come
+    back through the dashboard.
+    """
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("dry_run") is True or payload.get("status") == "dry_run":
+        return False
+    if payload.get("ok") is not True:
+        return False
+    stages = payload.get("stages")
+    if not isinstance(stages, list) or not stages:
+        return False
+    if all(isinstance(s, dict) and s.get("status") == "dry-run" for s in stages):
+        return False
+    return True
+
+
 def last_pipeline_lines() -> list[str]:
-    """Progress from the newest pipeline manifest (stages, exit codes, profile)."""
+    """Progress from the newest *evidence* pipeline manifest.
+
+    ``--dry-run`` plans are skipped: PROGRESS.md must never advertise a plan as
+    the last green run. Manifests that fail to parse are skipped too, and the
+    dashboard says when newer plans were ignored.
+    """
     runs = sorted((ROOT / "fixed_case_studies" / "results" / "pipeline").glob("*/manifest.json"))
     if not runs:
         return ["_No pipeline run yet. Start with `run_pipeline.py --study all --profile full`._", ""]
-    payload = json.loads(runs[-1].read_text())
+    parsed: list[tuple[Path, dict]] = []
+    for path in runs:
+        try:
+            payload = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(payload, dict):
+            parsed.append((path, payload))
+    evidence = [(path, payload) for path, payload in parsed if is_evidence_manifest(payload)]
+    if not evidence:
+        return [
+            "_No real pipeline run yet. `--dry-run` plans are recorded but are never "
+            "evidence. Start with `run_pipeline.py --study all --profile full`._",
+            "",
+        ]
+    path, payload = evidence[-1]
+    selected = path
+    newer_non_evidence = [
+        candidate for candidate, candidate_payload in parsed
+        if candidate > selected and not is_evidence_manifest(candidate_payload)
+    ]
     lines = [
-        f"**Last pipeline run** `{payload.get('run_id', runs[-1].parent.name)}` "
+        f"**Last pipeline run** `{payload.get('run_id', path.parent.name)}` "
         f"(profile `{payload.get('profile')}`, commit `{str(payload.get('commit', ''))[:12]}`, "
         f"ok={payload.get('ok')})",
         "",
@@ -115,6 +164,12 @@ def last_pipeline_lines() -> list[str]:
             f"| {stage.get('study')} | `{stage.get('stage')}` | {stage.get('status')} | "
             f"{stage.get('exit_code', '—')} | {stage.get('elapsed_seconds', '—')} |"
         )
+    if newer_non_evidence:
+        lines += [
+            "",
+            "_Newer non-evidence manifests (`--dry-run` plans) are ignored: a plan is "
+            "not evidence that a stage ran._",
+        ]
     lines.append("")
     return lines
 

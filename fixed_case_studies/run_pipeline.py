@@ -12,7 +12,9 @@ machine (no containers, no cluster scheduler).  The script:
 * writes a live ``progress.json`` for the loop watchdog after every completed
   cell (the runners call ``common.progress_tick``);
 * hashes every produced output and writes a run manifest with the commit,
-  package versions, seeds, data hashes and stage timings;
+  package versions, seeds, data hashes and stage timings; a ``--dry-run``
+  manifest is marked ``dry_run: true`` with ``ok: false``, because a plan is
+  never evidence that a stage ran;
 * refuses the confirmation stage unless it is requested explicitly, and the
   study script re-verifies the frozen-origin hash.
 
@@ -40,7 +42,8 @@ Examples
     # Confirmation, after the human gate
     uv run python fixed_case_studies/run_pipeline.py --study stocks --stages confirmation
 
-    # Show what would run, without running anything
+    # Show what would run, without running anything (the manifest is a plan,
+    # not evidence)
     uv run python fixed_case_studies/run_pipeline.py --study all --dry-run
 """
 
@@ -323,7 +326,11 @@ def main() -> None:
     ap.add_argument("--profile", choices=["full", "smoke"], default="full")
     ap.add_argument("--stages", nargs="*", default=None, help="run only these stage names")
     ap.add_argument("--allow-confirmation", action="store_true")
-    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="record the planned stages only; the manifest is marked dry_run and is not evidence",
+    )
     ap.add_argument("--force", action="store_true", help="re-run stages recorded as finished")
     ap.add_argument("--stage-timeout-minutes", type=float, default=0.0)
     ap.add_argument("--out-root", type=Path, default=RESULTS / "pipeline")
@@ -348,6 +355,7 @@ def main() -> None:
         "environment": common.environment_info(),
         "profile": args.profile,
         "study": args.study,
+        "dry_run": bool(args.dry_run),
         "stages": [],
     }
     rc_total = 0
@@ -409,7 +417,12 @@ def main() -> None:
             break
 
     manifest["finished_at"] = datetime.now().isoformat()
-    manifest["ok"] = rc_total == 0
+    # A dry run executes nothing, so it must never read as evidence that the
+    # study ran: mark it explicitly and keep ``ok`` false for every consumer.
+    manifest["status"] = "dry_run" if args.dry_run else ("finished" if rc_total == 0 else "failed")
+    manifest["ok"] = (not args.dry_run) and rc_total == 0
+    if args.dry_run:
+        manifest["not_evidence_reason"] = "dry-run: no stage was executed"
     manifest["outputs"] = hash_outputs([run_dir])
     manifest_path = run_dir / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
