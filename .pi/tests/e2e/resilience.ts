@@ -321,6 +321,7 @@ async function scenarioDuringCollection(): Promise<void> {
 	const root = await freshSandbox("during-collection");
 	boot(root);
 	step(root); // work:T-001:1 queues the experiment
+	step(root); // hpc-disabled bookkeep → WAITING_HPC
 	// Start the detached job with a slow unit, then SIGKILL its process group
 	// while it is mid-run. This is the local analogue of a preempted job.
 	step(root, { TINY_RUN_SLEEP: "2" });
