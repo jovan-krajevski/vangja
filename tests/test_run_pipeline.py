@@ -76,6 +76,50 @@ def _run_dry(monkeypatch, tmp_path, run_id: str) -> Path:
     return out_root / run_id / "manifest.json"
 
 
+def _seed_finished_state(
+    tmp_path: Path, study: str = "smart_home", profile: str = "full"
+) -> dict:
+    """Warm ``pipeline_state.json`` so every stage of ``study`` is already finished."""
+    stages = (
+        run_pipeline.smart_home_stages(profile)
+        if study == "smart_home"
+        else run_pipeline.stocks_stages(profile, False)
+    )
+    state = {
+        run_pipeline.stage_key(study, stage, profile): {
+            "study": study,
+            "stage": stage.name,
+            "status": "finished",
+            "exit_code": 0,
+        }
+        for stage in stages
+    }
+    state_file = tmp_path / "fixed_case_studies" / "results" / "pipeline_state.json"
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text(json.dumps(state))
+    return state
+
+
+def _run_real(monkeypatch, tmp_path, run_id: str, *extra_args: str) -> tuple[int, Path]:
+    """Run the real (non-dry) CLI entry point; return ``(exit_code, manifest_path)``."""
+    monkeypatch.setattr(run_pipeline, "run_id", lambda: run_id)
+    out_root = tmp_path / PIPELINE_DIR
+    argv = [
+        "run_pipeline.py",
+        "--study",
+        "smart_home",
+        "--profile",
+        "full",
+        "--out-root",
+        str(out_root),
+        *extra_args,
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit) as excinfo:
+        run_pipeline.main()
+    return int(excinfo.value.code), out_root / run_id / "manifest.json"
+
+
 def _write_manifest(
     root: Path,
     run_id: str,
@@ -158,6 +202,73 @@ def test_dry_run_manifest_is_written_atomically(monkeypatch, tmp_path):
     run_dir = tmp_path / PIPELINE_DIR / run_id
     assert not (run_dir / "manifest.json").exists(), "a partial manifest must never be visible"
     assert (run_dir / "manifest.tmp").exists()
+
+
+def test_dry_run_with_warm_state_is_still_a_plan(monkeypatch, tmp_path):
+    """The T-004 contract is unchanged when a resume would skip every stage."""
+    _patch_runner(monkeypatch, tmp_path)
+    _seed_finished_state(tmp_path)
+    manifest_path = _run_dry(monkeypatch, tmp_path, "20260101T000002-bbbbbbb")
+    payload = json.loads(manifest_path.read_text())
+
+    assert payload["dry_run"] is True, "the dry-run flag wins over a warm resume"
+    assert payload["status"] == "dry_run"
+    assert payload["ok"] is False, "a plan is never evidence"
+    assert payload["outputs"] == {}
+    assert payload["executed_stages"] == 0
+    assert payload["not_evidence_reason"].startswith("dry-run")
+    assert all(stage.get("skipped") is True for stage in payload["stages"])
+    assert leaderboard.is_dry_run_manifest(payload) is True
+    assert leaderboard.is_evidence_manifest(payload) is False
+
+
+def test_all_skipped_resume_is_not_evidence(monkeypatch, tmp_path):
+    """A resume that executes no stage must not publish a green manifest.
+
+    Red before the fix: a warm ``pipeline_state.json`` wrote ``ok: true``,
+    ``status: "finished"``, ``outputs: {}`` with every stage ``skipped``.
+    """
+    _patch_runner(monkeypatch, tmp_path)
+    state = _seed_finished_state(tmp_path)
+    code, manifest_path = _run_real(monkeypatch, tmp_path, "20260101T000003-ccccccc")
+    payload = json.loads(manifest_path.read_text())
+
+    assert code == 0
+    assert payload["status"] == "no_op", "a zero-executed run is not 'finished'"
+    assert payload["ok"] is False, "an invocation that ran nothing must not be green"
+    assert payload["outputs"] == {}
+    assert payload["executed_stages"] == 0
+    assert payload["stages"], "the skipped stages are still recorded, not dropped"
+    assert len(payload["stages"]) == len(state)
+    assert all(stage.get("skipped") is True for stage in payload["stages"])
+    assert "no-op resume" in payload["not_evidence_reason"]
+    assert leaderboard.is_dry_run_manifest(payload) is False
+    assert leaderboard.executed_any_stage(payload) is False
+    assert leaderboard.is_evidence_manifest(payload) is False
+
+
+def test_empty_stage_filter_is_not_evidence(monkeypatch, tmp_path):
+    """``--stages`` with a typo executes nothing and must not publish a green manifest.
+
+    Red before the fix: an unmatched filter wrote ``ok: true``,
+    ``status: "finished"``, ``outputs: {}`` with ``stages: []``.
+    """
+    _patch_runner(monkeypatch, tmp_path)
+    code, manifest_path = _run_real(
+        monkeypatch, tmp_path, "20260101T000004-ddddddd", "--stages", "no-such-stage"
+    )
+    payload = json.loads(manifest_path.read_text())
+
+    assert code == 0
+    assert payload["stages"] == [], "an unmatched filter matches no stage"
+    assert payload["status"] == "no_op"
+    assert payload["ok"] is False
+    assert payload["outputs"] == {}
+    assert payload["executed_stages"] == 0
+    assert "matched no stage" in payload["not_evidence_reason"]
+    assert leaderboard.is_dry_run_manifest(payload) is False
+    assert leaderboard.executed_any_stage(payload) is False
+    assert leaderboard.is_evidence_manifest(payload) is False
 
 
 # ---------------------------------------------------------------------------
@@ -314,6 +425,51 @@ class TestLastPipelineLines:
             ok=False,
             stages=DRY_RUN_STAGE,
             dry_run=True,
+        )
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "No real pipeline run yet" in text
+        assert "ok=" not in text
+        assert "20260101T000002-bbbbbbb" not in text
+
+    def test_writer_noop_shapes_are_ignored_and_disclosed(self, monkeypatch, tmp_path):
+        """The writer's own no-op manifests never replace the last real run."""
+        _patch_runner(monkeypatch, tmp_path)
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
+        _seed_finished_state(tmp_path)
+        _, resume_path = _run_real(monkeypatch, tmp_path, "20260101T000002-bbbbbbb")
+        _, empty_path = _run_real(
+            monkeypatch,
+            tmp_path,
+            "20260101T000003-ccccccc",
+            "--stages",
+            "no-such-stage",
+        )
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert json.loads(resume_path.read_text())["status"] == "no_op"
+        assert json.loads(empty_path.read_text())["status"] == "no_op"
+        assert "20260101T000001-aaaaaaa" in text
+        assert "20260101T000002-bbbbbbb" not in text
+        assert "20260101T000003-ccccccc" not in text
+        assert "ok=True" in text, "the real run is still reported"
+        assert "executed no stage" in text, "the ignored no-ops are disclosed"
+        assert "--stages" in text, "the empty-filter shape is disclosed too"
+
+    def test_only_noop_invocations_report_no_real_run(self, monkeypatch, tmp_path):
+        _patch_runner(monkeypatch, tmp_path)
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _seed_finished_state(tmp_path)
+        _run_real(monkeypatch, tmp_path, "20260101T000001-aaaaaaa")
+        _run_real(
+            monkeypatch,
+            tmp_path,
+            "20260101T000002-bbbbbbb",
+            "--stages",
+            "no-such-stage",
         )
 
         text = "\n".join(leaderboard.last_pipeline_lines())

@@ -14,7 +14,8 @@ machine (no containers, no cluster scheduler).  The script:
 * hashes every produced output and writes a run manifest with the commit,
   package versions, seeds, data hashes and stage timings; a ``--dry-run``
   manifest is marked ``dry_run: true`` with ``ok: false``, because a plan is
-  never evidence that a stage ran;
+  never evidence that a stage ran; a real invocation that executes no stage
+  is likewise marked ``status: "no_op"`` with ``ok: false``;
 * refuses the confirmation stage unless it is requested explicitly, and the
   study script re-verifies the frozen-origin hash.
 
@@ -45,6 +46,10 @@ Examples
     # Show what would run, without running anything (the manifest is a plan,
     # not evidence)
     uv run python fixed_case_studies/run_pipeline.py --study all --dry-run
+
+A real invocation that executes no stage (a resume with every stage already
+finished, or a ``--stages`` name that matches nothing) is marked
+``status: "no_op"`` / ``ok: false`` with ``outputs: {}``, for the same reason.
 """
 
 from __future__ import annotations
@@ -417,18 +422,52 @@ def main() -> None:
             break
 
     manifest["finished_at"] = datetime.now().isoformat()
-    # A dry run executes nothing, so it must never read as evidence that the
-    # study ran: mark it explicitly and keep ``ok`` false for every consumer.
-    manifest["status"] = "dry_run" if args.dry_run else ("finished" if rc_total == 0 else "failed")
-    manifest["ok"] = (not args.dry_run) and rc_total == 0
+    # Two real invocations execute nothing and must never read as evidence:
+    # an all-skipped resume, and a ``--stages`` filter that matches no stage.
+    # Before this rule both published ``ok: true`` with ``outputs: {}``, so an
+    # ``ok``-only consumer could not tell them from a finished study. Keep the
+    # dry-run shape distinct from a real no-op and keep ``ok`` false for both.
+    executed = [
+        stage
+        for stage in manifest["stages"]
+        if stage.get("skipped") is not True
+        and stage.get("status") in {"finished", "failed", "timed_out"}
+    ]
+    zero_executed = not args.dry_run and not executed
+    if args.dry_run:
+        manifest["status"] = "dry_run"
+    elif zero_executed:
+        manifest["status"] = "no_op"
+    else:
+        manifest["status"] = "finished" if rc_total == 0 else "failed"
+    manifest["executed_stages"] = len(executed)
+    manifest["ok"] = (not args.dry_run) and not zero_executed and rc_total == 0
     if args.dry_run:
         manifest["not_evidence_reason"] = "dry-run: no stage was executed"
-    manifest["outputs"] = hash_outputs([run_dir])
+    elif zero_executed and manifest["stages"]:
+        manifest["not_evidence_reason"] = (
+            "no-op resume: every requested stage was already finished, so nothing "
+            "was executed"
+        )
+    elif zero_executed:
+        manifest["not_evidence_reason"] = (
+            "empty stage filter: --stages matched no stage, so nothing was executed"
+        )
+    # A no-op produces no outputs; never attribute leftovers from a colliding
+    # run directory to it.
+    manifest["outputs"] = (
+        {} if (args.dry_run or zero_executed) else hash_outputs([run_dir])
+    )
     manifest_path = run_dir / "manifest.json"
     tmp_path = manifest_path.with_suffix(".tmp")
     tmp_path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
     tmp_path.replace(manifest_path)
     print(f"\npipeline manifest: {manifest_path}")
+    if zero_executed:
+        print(
+            "[no-op] no stage was executed; manifest is not evidence "
+            "(status=no_op, ok=false)"
+        )
     raise SystemExit(rc_total)
 
 
