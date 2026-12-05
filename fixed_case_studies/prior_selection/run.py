@@ -12,6 +12,7 @@ scored with PSIS-LOO on its own training window.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -32,7 +33,7 @@ from vangja import FourierSeasonality, LinearTrend
 from vangja.datasets import load_kaggle_temperature, load_stock_data
 
 ROOT = Path(__file__).resolve().parent
-OUT = common.results_dir(ROOT / "results_prior_selection")
+OUT = ROOT / "results_prior_selection"
 
 STOCKS_CACHE = Path(__file__).resolve().parents[1] / "stocks" / "data" / "tickers"
 DEV_ORIGINS = ["2013-01-01", "2013-07-01", "2014-01-01"]
@@ -118,7 +119,10 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=common.BASE_SEED)
     args = ap.parse_args()
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    if args.smoke:
+        os.environ["VANGJA_PROFILE"] = "smoke"
+    out = common.results_dir(OUT)
+    out.mkdir(parents=True, exist_ok=True)
     frames = stock_frames() if args.study == "stocks" else temperature_frames()
     factory = stock_model if args.study == "stocks" else temperature_model
     params = SMOKE_PARAMS if args.smoke else PARAMS
@@ -129,7 +133,7 @@ def main() -> None:
     for param, candidates in params.items():
         print(f"== {param}: {candidates}", flush=True)
         coverage = prior_predictive_sweep(factory, frames[0][1], param, candidates, seed=args.seed)
-        coverage.to_csv(OUT / f"coverage_{param}.csv", index=False)
+        coverage.to_csv(out / f"coverage_{param}.csv", index=False)
         print(coverage.to_string(index=False))
 
         table, _evidence = run_loo_selection(
@@ -139,10 +143,10 @@ def main() -> None:
             candidates,
             fit_kwargs={"method": "advi", "n": 3000, "samples": 1000, "progressbar": False},
             seed=args.seed,
-            cache_dir=OUT / "cache",
+            cache_dir=out / "cache",
             cache_tag=args.study,
         )
-        table.to_csv(OUT / f"loo_{param}.csv", index=False)
+        table.to_csv(out / f"loo_{param}.csv", index=False)
         print(table[["name", "elpd", "dse", "wall_time_s"]].to_string(index=False))
 
         top_values = [candidates[0], candidates[-1]]
@@ -164,25 +168,25 @@ def main() -> None:
                 },
                 seed=args.seed,
             )
-            nuts.to_csv(OUT / f"nuts_{param}.csv", index=False)
+            nuts.to_csv(out / f"nuts_{param}.csv", index=False)
         except Exception as err:
             print(f"  NUTS verification unavailable: {err}")
         common.progress_tick(param)
 
-    (OUT / "recommendation.json").write_text(
+    (out / "recommendation.json").write_text(
         json.dumps(
             {
                 "study": args.study,
                 "seed": args.seed,
                 "smoke": args.smoke,
                 "note": "selection is taken from the NUTS table when present; see README.md",
-                "files": sorted(p.name for p in OUT.glob("*.csv")),
+                "files": sorted(p.name for p in out.glob("*.csv")),
             },
             indent=2,
         )
     )
     common.progress_finish()
-    print(f"wrote {OUT}")
+    print(f"wrote {out}")
 
 
 if __name__ == "__main__":

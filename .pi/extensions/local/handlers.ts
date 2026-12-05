@@ -106,10 +106,14 @@ export function handleLocalSubmit(args: { experiment_id: string }, ctx: LocalCon
 			seeds: Array.isArray(record.seeds) ? (record.seeds as number[]) : [],
 			dataHash: String(record.data_hash ?? "unknown"),
 			checkpointDir,
-			// HPC convention: progressFile is relative to the checkpoint directory.
+			// HPC convention: a bare progressFile is relative to the checkpoint
+			// directory; a repo-relative path (starts with .pi/ or /) is accepted
+			// for records written by the study scripts and older fixtures.
 			progressFile: path.isAbsolute(progressRelative)
 				? progressRelative
-				: path.resolve(ctx.root, checkpointDir, progressRelative),
+				: progressRelative.startsWith(".pi/") || progressRelative.startsWith("./")
+					? path.resolve(ctx.root, progressRelative)
+					: path.resolve(ctx.root, checkpointDir, progressRelative),
 			device: (String(resources.device ?? defaults.device) === "gpu" ? "gpu" : "cpu") as "cpu" | "gpu",
 		});
 		if (!result.ok || !result.job) return fail(`local submit failed: ${result.reason}`);

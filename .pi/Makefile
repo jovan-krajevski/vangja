@@ -35,7 +35,8 @@ TEST_FILES := .pi/tests/test_settings.test.ts .pi/tests/test_schemas.test.ts \
 	.pi/tests/audit/test_canary.test.ts .pi/tests/audit/test_calibration.test.ts \
 	.pi/tests/audit/test_templates.test.ts .pi/tests/audit/test_audit_wiring.test.ts \
 	.pi/tests/audit/test_register_concurrency.test.ts \
-	.pi/tests/e2e/test_model_pin_audit.test.ts
+	.pi/tests/e2e/test_model_pin_audit.test.ts \
+	.pi/tests/local/test_local_runner.test.ts
 
 .PHONY: all test skills-test env-check model-pin verify-env verify-env-strict orchestrator-check orchestrator-accept hpc-accept audit-accept audit-calibrate calibration smoke resilience accept agents-accept help
 
