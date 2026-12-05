@@ -414,6 +414,17 @@ test("WAITING_HPC returns to WORK when no experiment is unfinished, else gives t
 	assert.equal(collect.key, "collect:E-0001:a2:running");
 });
 
+test("a local action keys on the experiment attempt, not the loop attempt", () => {
+	const action = nextAction(
+		loopState({ state: "WAITING_HPC", task_id: "T-001", experiment_id: "E-0001", attempt: 1 }),
+		view({ experiments: [experiment({ status: "running", attempt: 2 })] }),
+		loopOptions({ hpcEnabled: false, localJobExists: false }),
+	);
+	assert.equal(action.kind, "local");
+	assert.equal(action.op, "submit");
+	assert.equal(action.key, "local:submit:E-0001:a2");
+});
+
 test("REVIEW decisions: accept → MERGE, changes → WORK, reject → SELECT_TASK, none → supervisor", () => {
 	const base = { tasks: [task({ status: "review" })], prs: [pr({ status: "review" })] };
 	const accept = nextAction(loopState({ state: "REVIEW", task_id: "T-001", pr_id: "PR-001" }), view({ ...base, reviews: [review()] }), loopOptions());

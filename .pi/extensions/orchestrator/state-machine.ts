@@ -703,10 +703,13 @@ function local(
 	op: "submit" | "fetch" | "cancel" | "resume",
 	experimentId: string,
 	reason: string,
+	experimentAttempt: number,
 	nextStatus?: string,
 ): LocalAction {
 	return {
-		...baseAction(state, "local", `local:${op}:${experimentId}:a${state.attempt}`, `local ${op} ${experimentId}: ${reason}`),
+		// Key on the experiment attempt: a local resume queues attempt+1, and
+		// the following submit/fetch must not replay the previous attempt's key.
+		...baseAction(state, "local", `local:${op}:${experimentId}:a${experimentAttempt}`, `local ${op} ${experimentId}: ${reason}`),
 		kind: "local",
 		op,
 		experiment_id: experimentId,
@@ -740,11 +743,11 @@ function localNext(
 				"decide whether to fix the runner, raise maxAttempts, or abandon the experiment",
 			);
 		}
-		return local(state, "resume", experiment.id, `previous attempt ended ${experiment.status}; resume from the checkpoint`);
+		return local(state, "resume", experiment.id, `previous attempt ended ${experiment.status}; resume from the checkpoint`, experiment.attempt);
 	}
 
 	if (!options.localJobExists) {
-		return local(state, "submit", experiment.id, "no local process exists for this attempt yet");
+		return local(state, "submit", experiment.id, "no local process exists for this attempt yet", experiment.attempt);
 	}
 	if (status === null) {
 		return block(
@@ -765,7 +768,7 @@ function localNext(
 			);
 		case "finished":
 			if (status.exit_code === 0 || status.exit_code === null) {
-				return local(state, "fetch", experiment.id, "the process exited successfully; verify and hash the outputs");
+				return local(state, "fetch", experiment.id, "the process exited successfully; verify and hash the outputs", experiment.attempt);
 			}
 			return bookkeep(
 				state,
@@ -825,7 +828,7 @@ function localNext(
 					"inspect the log and decide whether to fix the runner or abandon the experiment",
 				);
 			}
-			return local(state, "resume", experiment.id, `local process ended: ${status.reason}`);
+			return local(state, "resume", experiment.id, `local process ended: ${status.reason}`, experiment.attempt);
 		}
 	}
 }
