@@ -89,7 +89,19 @@ function check(run: ReturnType<typeof runPreMergeGates>, id: string) {
 test("the default tests command is the plan's, and gates.json overrides it explicitly", () => {
 	const sandbox = createSandbox("gates-config");
 	try {
-		assert.deepEqual(DEFAULT_TESTS_COMMAND, ["uv", "run", "pytest", "-q"]);
+		// Frozen lock + the CI extras: a cold PR worktree can run the suite without
+		// a manual `uv sync` (a bare `uv run pytest` exits 2: no pytest).
+		assert.deepEqual(DEFAULT_TESTS_COMMAND, [
+			"uv",
+			"run",
+			"--frozen",
+			"--extra",
+			"test",
+			"--extra",
+			"reproducibility",
+			"pytest",
+			"-q",
+		]);
 		assert.equal(fs.existsSync(path.join(sandbox.root, ".pi", "config", "gates.json")), false);
 		writeGatesConfig(sandbox.root, ["true"]);
 		const config = JSON.parse(fs.readFileSync(path.join(sandbox.root, ".pi", "config", "gates.json"), "utf8"));
@@ -381,6 +393,62 @@ test("deleting the scanner at the head is an error, not a skip", () => {
 		assert.equal(integrity.status, "error");
 		assert.match(integrity.detail, /no scanner/);
 		assert.equal(integrity.head_sha, fixture.head);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("deleting pyproject.toml at the head is an error, not a green skip", () => {
+	const sandbox = createSandbox("gates-head-pyproject-deleted");
+	try {
+		const fixture = makePr(sandbox, (worktree) => fs.rmSync(path.join(worktree, "pyproject.toml")));
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base));
+		const tests = check(run, "tests");
+		assert.equal(tests.status, "error");
+		assert.match(tests.detail, /no pyproject\.toml/);
+		assert.equal(tests.head_sha, fixture.head);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("a scanner change must keep the scanner's fixture suite green at the head", () => {
+	const sandbox = createSandbox("gates-scanner-suite");
+	try {
+		const scanner = path.join(".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py");
+		const fixture = makePr(sandbox, (worktree) => {
+			fs.appendFileSync(path.join(worktree, scanner), "\n# T-001: evidence-only scanner edit\n");
+		});
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base));
+		const integrity = check(run, "integrity");
+		assert.equal(integrity.status, "pass", integrity.detail);
+		assert.match(integrity.detail, /scanner fixture suite green/);
+
+		// A rule change that contradicts the clean fixture matrix is red.
+		fs.rmSync(
+			path.join(fixture.worktree.path, ".pi", "skills", "scientific-integrity-and-anti-gaming", "fixtures", "clean", "patches", "prose_comment_colon.patch"),
+		);
+		const broken = commitAll(fixture.worktree.path, { message: "T-001: drop a fixture the rules still promise" });
+		const red = runPreMergeGates(options(sandbox, fixture.prId, broken, fixture.base));
+		const redIntegrity = check(red, "integrity");
+		assert.equal(redIntegrity.status, "fail");
+		assert.match(redIntegrity.detail, /fixture suite fails/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("hygiene fails when the branch moved after the PR recorded its head", () => {
+	const sandbox = createSandbox("gates-head-moved");
+	try {
+		const fixture = makePr(sandbox, (worktree) => fs.writeFileSync(path.join(worktree, "notes.md"), "notes\n"));
+		fs.writeFileSync(path.join(fixture.worktree.path, "more.md"), "more\n");
+		const moved = commitAll(fixture.worktree.path, { message: "T-001: commit after the PR was opened" });
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base));
+		const hygiene = check(run, "hygiene");
+		assert.equal(hygiene.status, "fail");
+		assert.match(hygiene.detail, /not the recorded head/);
+		assert.match(hygiene.detail, new RegExp(moved.slice(0, 12)));
 	} finally {
 		sandbox.cleanup();
 	}

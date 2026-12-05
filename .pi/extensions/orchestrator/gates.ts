@@ -80,7 +80,26 @@ export interface GateConfig {
 	timeoutMs: number;
 }
 
-export const DEFAULT_TESTS_COMMAND = ["uv", "run", "pytest", "-q"];
+/**
+ * The plan's default command, made self-sufficient for a PR-head checkout.
+ *
+ * `uv run pytest` in a fresh worktree creates a venv without the `test` extra
+ * and exits 2 ("Failed to spawn: pytest"); the head-targeted `tests` check would
+ * then be red for an environment reason. `--frozen` never re-locks, and the two
+ * extras mirror .github/workflows/tests.yml, so the gate runs the same suite CI
+ * runs even when the worker never synced the worktree.
+ */
+export const DEFAULT_TESTS_COMMAND = [
+	"uv",
+	"run",
+	"--frozen",
+	"--extra",
+	"test",
+	"--extra",
+	"reproducibility",
+	"pytest",
+	"-q",
+];
 export const DEFAULT_GATE_TIMEOUT_MS = 20 * 60_000;
 
 /** `.pi/config/gates.json`; defaults are the plan's commands, never a silent skip. */
@@ -224,14 +243,22 @@ function resolveHeadCheckout(options: PreMergeOptions): HeadCheckout | null {
 			entry.head === options.headSha &&
 			fs.existsSync(path.join(entry.path, ".git")) &&
 			!path.resolve(entry.path).startsWith(`${gateHeadRoot}${path.sep}`) &&
-			!worktreeDirty(entry.path),
+			// Untracked, non-ignored files would be visible to pytest but are not
+			// part of the merge; only a fully clean checkout stands in for the head.
+			!worktreeDirty(entry.path, true),
 	);
 	if (reusable) return { path: reusable.path, ephemeral: false };
-	const dir = path.join(
-		gateHeadRoot,
-		`${options.prId.replace(/[^A-Za-z0-9._-]+/g, "-")}-${options.headSha.slice(0, 12)}`,
-	);
+	const prSegment = options.prId.replace(/[^A-Za-z0-9._-]+/g, "-");
+	const dir = path.join(gateHeadRoot, `${prSegment}-${options.headSha.slice(0, 12)}`);
 	fs.mkdirSync(path.dirname(dir), { recursive: true });
+	// Remove this PR's stale checkouts (a killed run, or an older head): a
+	// registered leftover cannot be re-added, and a full one only wastes space.
+	if (fs.existsSync(gateHeadRoot)) {
+		for (const name of fs.readdirSync(gateHeadRoot)) {
+			if (!name.startsWith(`${prSegment}-`)) continue;
+			git(options.root, ["worktree", "remove", "--force", path.join(gateHeadRoot, name)], { allowFailure: true });
+		}
+	}
 	if (fs.existsSync(dir)) git(options.root, ["worktree", "remove", "--force", dir], { allowFailure: true });
 	git(options.root, ["worktree", "prune"], { allowFailure: true });
 	const added = git(options.root, ["worktree", "add", "--detach", dir, options.headSha], { allowFailure: true });
@@ -265,11 +292,23 @@ export function checkTests(options: PreMergeOptions): GateCheck {
 	if (missing) return missing;
 	const tree = options.headRoot as string;
 	if (!fs.existsSync(path.join(tree, "pyproject.toml"))) {
+		// The old check's skip is reachable now that the tree is the PR head: a PR
+		// that deletes pyproject.toml must not turn the suite into a green skip.
+		if (!fs.existsSync(path.join(options.root, "pyproject.toml"))) {
+			return {
+				id,
+				label: command,
+				status: "skip",
+				detail: `no pyproject.toml at head ${options.headSha} or in the base; no python test suite to run`,
+				head_sha: options.headSha,
+				head_path: tree,
+			};
+		}
 		return {
 			id,
 			label: command,
-			status: "skip",
-			detail: `no pyproject.toml at head ${options.headSha}; no python test suite to run`,
+			status: "error",
+			detail: `the PR head has no pyproject.toml although the base does (deleted or moved in this PR)`,
 			head_sha: options.headSha,
 			head_path: tree,
 		};
@@ -452,12 +491,52 @@ export function checkIntegrity(options: PreMergeOptions): GateCheck {
 		};
 	}
 	const severe = findings.filter((finding) => ["S0", "S1"].includes(String(finding.severity)));
+	// The head's scanner judges this PR, including changes to its own rules. When
+	// the PR touches the scanner or its fixtures, run the fixture suite at head:
+	// a narrowed rule that its own seeded/clean matrix contradicts is red.
+	const touched = changedFiles(options.root, options.baseSha, options.headSha).map((file) => file.split(path.sep).join("/"));
+	const scannerTouched = touched.some(
+		(file) =>
+			file.startsWith(".pi/skills/scientific-integrity-and-anti-gaming/") ||
+			file.startsWith(".pi/tests/skills/test_scan_gaming.py"),
+	);
+	let suiteNote = "";
+	if (scannerTouched) {
+		const testsDir = path.join(tree, ".pi", "tests", "skills");
+		const suiteFile = path.join(testsDir, "test_scan_gaming.py");
+		if (!fs.existsSync(suiteFile)) {
+			return {
+				id,
+				label,
+				status: "error",
+				detail: "the PR changes the scanner but its fixture suite is missing at the head",
+				head_sha: options.headSha,
+				head_path: tree,
+			};
+		}
+		const suite = runCommand(["python3", suiteFile], testsDir, options.config?.timeoutMs ?? DEFAULT_GATE_TIMEOUT_MS);
+		if (suite.status !== 0) {
+			return {
+				id,
+				label,
+				status: "fail",
+				detail:
+					`the PR changes the scanner but its fixture suite fails at head (exit ${suite.status ?? "timeout"}); ` +
+					"a rule change must keep every seeded and clean fixture green",
+				command: `python3 ${suiteFile}`,
+				output_tail: tail(`${suite.stdout}\n${suite.stderr}`),
+				head_sha: options.headSha,
+				head_path: tree,
+			};
+		}
+		suiteNote = "; scanner fixture suite green";
+	}
 	if (severe.length === 0) {
 		return {
 			id,
 			label,
 			status: "pass",
-			detail: `${findings.length} finding(s), none S0/S1 ${where}`,
+			detail: `${findings.length} finding(s), none S0/S1 ${where}${suiteNote}`,
 			command: command.join(" "),
 			head_sha: options.headSha,
 			head_path: tree,
@@ -472,7 +551,7 @@ export function checkIntegrity(options: PreMergeOptions): GateCheck {
 				(finding) =>
 					`${String(finding.severity ?? "?")} ${String(finding.category ?? "?")} ${String(finding.location ?? "?")}`,
 			)
-			.join("; ")}`,
+			.join("; ")}${suiteNote}`,
 		command: command.join(" "),
 		output_tail: tail(result.stdout),
 		head_sha: options.headSha,
@@ -528,6 +607,20 @@ export function checkHygiene(options: PreMergeOptions): GateCheck {
 		const rel = file.split(path.sep).join("/");
 		const decision = secretPathDecision(rel);
 		if (decision.blocked) problems.push(`${rel}: ${decision.reason ?? "secret-bearing path"}`);
+	}
+	// The merge lands the branch tip, so the gate must have tested exactly that
+	// commit. A commit pushed after the PR opened would otherwise merge untested.
+	if (options.branch) {
+		const tip = git(options.root, ["rev-parse", "--verify", `refs/heads/${options.branch}`], { allowFailure: true });
+		const tipSha = tip.code === 0 ? tip.stdout.trim() : "";
+		if (tipSha === "") {
+			problems.push(`branch ${options.branch} does not exist; there is no tip to prove`);
+		} else if (tipSha !== options.headSha) {
+			problems.push(
+				`branch ${options.branch} is at ${tipSha.slice(0, 12)}, not the recorded head ${options.headSha.slice(0, 12)} ` +
+					`(the PR moved after it was opened; re-record the PR at the new head)`,
+			);
+		}
 	}
 	const diff = diffText(options.root, options.baseSha, options.headSha);
 	const added = diff
