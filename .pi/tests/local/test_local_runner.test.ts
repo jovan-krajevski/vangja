@@ -110,6 +110,38 @@ test("a local job runs, reports progress, and is fetched into a hashed manifest"
 	assert.equal(String(experiments.at(-1)?.status), "collected");
 });
 
+test("a resumed job gets a fresh no-progress grace period, not the previous progress file's age", async (t) => {
+	const sandbox = createSandbox("local-resume-progress");
+	t.after(() => sandbox.cleanup());
+	const root = sandbox.root;
+	const progressFile = path.join(root, ".pi", "state", "local-test", "E-0103", "progress.json");
+	fs.mkdirSync(path.dirname(progressFile), { recursive: true });
+	fs.writeFileSync(
+		progressFile,
+		JSON.stringify({ status: "running", completed: 1, total: 5, last_unit: "unit-0" }),
+	);
+	const tenMinutesAgo = new Date(Date.now() - 10 * 60_000);
+	fs.utimesSync(progressFile, tenMinutesAgo, tenMinutesAgo);
+	seedLocalExperiment(root, "E-0103", {
+		command: 'python3 -c "import time; time.sleep(2)"',
+		output: "results/stale/units.csv",
+		noProgressMinutes: 0.02, // 1.2 s
+	});
+	const submitted = handleLocalSubmit({ experiment_id: "E-0103" }, context(root));
+	assert.equal(submitted.isError, undefined, submitted.content[0]?.text);
+
+	localStatus(root, "E-0103"); // writes the first watchdog sample
+	await new Promise((resolve) => setTimeout(resolve, 250));
+	const status = localStatus(root, "E-0103");
+	assert.notEqual(status.state, "stalled", status.reason);
+	assert.ok(
+		status.progress_age_minutes !== null && status.progress_age_minutes < 1,
+		`progress age ${String(status.progress_age_minutes)} must be measured from the new job start`,
+	);
+	const finished = await waitFor(root, "E-0103", "finished", 5_000);
+	assert.equal(finished.exit_code, 0);
+});
+
 test("the watchdog distinguishes a finished job from a stalled one and cancels only on instruction", async (t) => {
 	const sandbox = createSandbox("local-stall");
 	t.after(() => sandbox.cleanup());
