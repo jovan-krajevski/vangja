@@ -131,6 +131,22 @@ test("a sandbox step spawns the selector, not READINESS, while LOOP_BACKLOG has 
 	}
 });
 
+test("step --forever keeps stepping and honours an explicit --max-steps", () => {
+	const sandbox = createSandbox("step-forever");
+	try {
+		seedTask(sandbox.root);
+		writeGatesConfig(sandbox.root);
+		const result = runCli(sandbox.root, ["step", "--forever", "--max-steps", "2"]);
+		assert.equal(result.status, 0, result.stderr);
+		assert.match(result.stdout, /loop stopped: step cap reached \(2\) after 2 step\(s\)/);
+		const completed = readEvents(sandbox.root).filter((event) => event.action_phase === "complete");
+		assert.equal(completed.length, 2, `expected two completed actions:\n${result.stdout}`);
+		assert.equal(readState(sandbox.root).state, "WORK");
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
 test("step.sh and the CLI produce identical events for the same starting state", () => {
 	const a = createSandbox("parity-cli");
 	const b = createSandbox("parity-shim");

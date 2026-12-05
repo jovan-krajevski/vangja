@@ -16,7 +16,7 @@ import { defineTool, type ExtensionAPI, type ExtensionCommandContext, type Exten
 import { Type } from "typebox";
 import * as path from "node:path";
 import { parseRole } from "../../lib/roles.ts";
-import { parseFlags } from "./sandbox.ts";
+import { parseFlags, stepCap } from "./sandbox.ts";
 import { emitResult } from "./emit.ts";
 import { contextFromEnvironment, handleMergePr } from "./merge-tool.ts";
 import {
@@ -51,7 +51,7 @@ export default function (pi: ExtensionAPI) {
 			const context = runContextFor(ctx.cwd);
 			const result = await commandStart({
 				context,
-				maxSteps: flags.forever ? Math.max(flags.maxSteps, 1000) : flags.maxSteps,
+				maxSteps: stepCap(flags),
 				forever: flags.forever,
 			});
 			const lines = result.steps.map((step, index) => `[${index + 1}] ${step.result.message}`);
@@ -61,9 +61,17 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.registerCommand("loop:step", {
-		description: "Perform exactly one loop action",
-		handler: async (_args: string, ctx: ExtensionCommandContext) => {
+		description: "Perform exactly one loop action (with --forever, keep stepping like /loop:start)",
+		handler: async (args: string, ctx: ExtensionCommandContext) => {
+			const flags = parseFlags(args.split(/\s+/).filter((part) => part !== ""));
 			const context = runContextFor(ctx.cwd);
+			if (flags.forever) {
+				const result = await commandStart({ context, maxSteps: stepCap(flags), forever: flags.forever });
+				const lines = result.steps.map((step, index) => `[${index + 1}] ${step.result.message}`);
+				lines.push(`loop stopped: ${result.stopped}`);
+				emit(ctx, lines.join("\n"), lines.slice(-4));
+				return;
+			}
 			const result = await commandStep({ context });
 			emit(ctx, `${result.skipped ? `skipped(${result.skipped}) ` : ""}${result.message}`);
 		},
