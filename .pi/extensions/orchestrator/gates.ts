@@ -81,25 +81,24 @@ export interface GateConfig {
 }
 
 /**
- * The plan's default command, made self-sufficient for a PR-head checkout.
- *
- * `uv run pytest` in a fresh worktree creates a venv without the `test` extra
- * and exits 2 ("Failed to spawn: pytest"); the head-targeted `tests` check would
- * then be red for an environment reason. `--frozen` never re-locks, and the two
- * extras mirror .github/workflows/tests.yml, so the gate runs the same suite CI
- * runs even when the worker never synced the worktree.
+ * The plan's default command. A cold PR-head checkout has no venv; the `tests`
+ * check prepares one first (see `needsHeadEnvSync`) instead of changing this.
  */
-export const DEFAULT_TESTS_COMMAND = [
-	"uv",
-	"run",
-	"--frozen",
-	"--extra",
-	"test",
-	"--extra",
-	"reproducibility",
-	"pytest",
-	"-q",
-];
+export const DEFAULT_TESTS_COMMAND = ["uv", "run", "pytest", "-q"];
+
+/**
+ * True when the configured command is uv-based and the checkout has a lock but
+ * no synced environment (a fresh PR worktree). The gate then runs the CI install
+ * (`uv sync --frozen --extra test --extra reproducibility`) before the command;
+ * a bare `uv run pytest` there exits 2 ("Failed to spawn: pytest").
+ */
+export function needsHeadEnvSync(command: string[], tree: string): boolean {
+	return (
+		command[0] === "uv" &&
+		fs.existsSync(path.join(tree, "uv.lock")) &&
+		!fs.existsSync(path.join(tree, ".venv"))
+	);
+}
 export const DEFAULT_GATE_TIMEOUT_MS = 20 * 60_000;
 
 /** `.pi/config/gates.json`; defaults are the plan's commands, never a silent skip. */
@@ -313,6 +312,28 @@ export function checkTests(options: PreMergeOptions): GateCheck {
 			head_path: tree,
 		};
 	}
+	let prepareNote = "";
+	let preparedCommand = command;
+	if (needsHeadEnvSync(config.testsCommand, tree)) {
+		// A fresh PR checkout has no venv: `uv run pytest` would exit 2. Prepare the
+		// CI environment first; the recorded command shows both steps.
+		const sync = ["uv", "sync", "--frozen", "--extra", "test", "--extra", "reproducibility"];
+		const prepared = runCommand(sync, tree, config.timeoutMs);
+		prepareNote = `; prepared a cold environment with \`${sync.join(" ")}\``;
+		preparedCommand = `${sync.join(" ")} && ${command}`;
+		if (prepared.status !== 0) {
+			return {
+				id,
+				label: command,
+				status: prepared.status === null ? "error" : "fail",
+				detail: `preparing the head test environment failed (exit ${prepared.status ?? "timeout"}) at head ${options.headSha} (checkout ${tree})`,
+				command: preparedCommand,
+				output_tail: tail(`${prepared.stdout}\n${prepared.stderr}`),
+				head_sha: options.headSha,
+				head_path: tree,
+			};
+		}
+	}
 	const result = runCommand(config.testsCommand, tree, config.timeoutMs);
 	const where = `at head ${options.headSha} (checkout ${tree})`;
 	const envHint = fs.existsSync(path.join(tree, ".venv"))
@@ -323,8 +344,8 @@ export function checkTests(options: PreMergeOptions): GateCheck {
 			id,
 			label: command,
 			status: "pass",
-			detail: `test suite green ${where}`,
-			command,
+			detail: `test suite green ${where}${prepareNote}`,
+			command: preparedCommand,
 			output_tail: tail(result.stdout),
 			head_sha: options.headSha,
 			head_path: tree,
@@ -334,8 +355,8 @@ export function checkTests(options: PreMergeOptions): GateCheck {
 		id,
 		label: command,
 		status: result.status === null ? "error" : "fail",
-		detail: `test suite exited ${result.status ?? "timeout"} ${where}${envHint}`,
-		command,
+		detail: `test suite exited ${result.status ?? "timeout"} ${where}${prepareNote}${envHint}`,
+		command: preparedCommand,
 		output_tail: tail(`${result.stdout}\n${result.stderr}`),
 		head_sha: options.headSha,
 		head_path: tree,

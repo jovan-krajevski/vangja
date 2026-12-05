@@ -14,6 +14,7 @@ import * as path from "node:path";
 import {
 	DEFAULT_TESTS_COMMAND,
 	hpcGate,
+	needsHeadEnvSync,
 	openGate,
 	runPreMergeGates,
 	type PreMergeOptions,
@@ -89,23 +90,30 @@ function check(run: ReturnType<typeof runPreMergeGates>, id: string) {
 test("the default tests command is the plan's, and gates.json overrides it explicitly", () => {
 	const sandbox = createSandbox("gates-config");
 	try {
-		// Frozen lock + the CI extras: a cold PR worktree can run the suite without
-		// a manual `uv sync` (a bare `uv run pytest` exits 2: no pytest).
-		assert.deepEqual(DEFAULT_TESTS_COMMAND, [
-			"uv",
-			"run",
-			"--frozen",
-			"--extra",
-			"test",
-			"--extra",
-			"reproducibility",
-			"pytest",
-			"-q",
-		]);
+		assert.deepEqual(DEFAULT_TESTS_COMMAND, ["uv", "run", "pytest", "-q"]);
 		assert.equal(fs.existsSync(path.join(sandbox.root, ".pi", "config", "gates.json")), false);
 		writeGatesConfig(sandbox.root, ["true"]);
 		const config = JSON.parse(fs.readFileSync(path.join(sandbox.root, ".pi", "config", "gates.json"), "utf8"));
 		assert.deepEqual(config.testsCommand, ["true"]);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("a cold uv checkout is prepared before the configured tests command", () => {
+	const sandbox = createSandbox("gates-cold-env");
+	try {
+		const cold = path.join(sandbox.root, "cold");
+		fs.mkdirSync(cold);
+		fs.writeFileSync(path.join(cold, "uv.lock"), "");
+		// No venv: a bare `uv run pytest` exits 2, so the gate syncs the CI extras.
+		assert.equal(needsHeadEnvSync(["uv", "run", "pytest"], cold), true);
+		fs.mkdirSync(path.join(cold, ".venv"));
+		assert.equal(needsHeadEnvSync(["uv", "run", "pytest"], cold), false);
+		assert.equal(needsHeadEnvSync(["true"], cold), false);
+		const bare = path.join(sandbox.root, "no-lock");
+		fs.mkdirSync(bare);
+		assert.equal(needsHeadEnvSync(["uv", "run"], bare), false, "a checkout without uv.lock is not prepared");
 	} finally {
 		sandbox.cleanup();
 	}
