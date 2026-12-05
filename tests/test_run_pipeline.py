@@ -5,14 +5,15 @@ map, and the dashboard used to print the newest manifest regardless, so a plan
 could be read as a green full run. These tests pin both sides of the contract:
 
 * ``run_pipeline.py`` writes ``dry_run: true`` / ``ok: false`` for a dry run;
-* ``leaderboard.py`` refuses dry-run manifests, including the historical ones
-  that claimed ``ok: true`` with every stage status ``dry-run``;
+* ``leaderboard.py`` never presents a dry-run plan or a no-op resume as the
+  last run, while a newer *failed* real run stays visible;
 * re-running a dry run does not change PROGRESS.md or its pipeline section.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -24,6 +25,21 @@ sys.path.insert(0, str(REPO_ROOT))
 from fixed_case_studies import leaderboard, run_pipeline  # noqa: E402
 
 PIPELINE_DIR = Path("fixed_case_studies") / "results" / "pipeline"
+INITIAL_PROFILE = os.environ.get("VANGJA_PROFILE")
+
+FINISHED = [{"status": "finished"}]
+FAILED = [{"status": "failed", "exit_code": 1}]
+DRY_RUN_STAGE = [{"status": "dry-run", "exit_code": None}]
+SKIPPED = [{"status": "finished", "skipped": True}]
+
+
+@pytest.fixture(autouse=True)
+def _restore_profile(monkeypatch):
+    """``run_pipeline.main`` sets VANGJA_PROFILE directly; do not leak it."""
+    if INITIAL_PROFILE is None:
+        monkeypatch.delenv("VANGJA_PROFILE", raising=False)
+    else:
+        monkeypatch.setenv("VANGJA_PROFILE", INITIAL_PROFILE)
 
 
 def _patch_runner(monkeypatch, tmp_path):
@@ -65,13 +81,20 @@ def _write_manifest(
     run_id: str,
     *,
     ok: bool = True,
-    statuses: tuple[str, ...] = ("finished",),
+    stages: list[dict] | None = None,
     dry_run: bool = False,
-    legacy_dry_run: bool = False,
+    outputs: dict | None = None,
+    raw: str | None = None,
 ) -> Path:
     """Write a pipeline manifest shaped like the runner's output."""
     directory = root / PIPELINE_DIR / run_id
     directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "manifest.json"
+    if raw is not None:
+        path.write_text(raw)
+        return path
+    if stages is None:
+        stages = FINISHED
     payload = {
         "run_id": run_id,
         "ok": ok,
@@ -80,25 +103,20 @@ def _write_manifest(
         "stages": [
             {
                 "study": "smart_home",
-                "stage": "fetch",
-                "status": status,
-                "exit_code": 0 if status == "finished" else None,
+                "stage": f"stage_{index}",
                 "elapsed_seconds": 1.0,
+                **stage,
             }
-            for status in statuses
+            for index, stage in enumerate(stages)
         ],
-        "outputs": {} if (dry_run or legacy_dry_run) else {"manifest.json": "0" * 64},
+        "outputs": outputs if outputs is not None else ({} if dry_run else {"manifest.json": "0" * 64}),
     }
     if dry_run:
         payload["dry_run"] = True
         payload["status"] = "dry_run"
         payload["not_evidence_reason"] = "dry-run: no stage was executed"
-    if legacy_dry_run:
-        # The shape the buggy runner wrote: ok true, outputs empty, every stage
-        # status "dry-run", and no dry_run marker.
-        assert payload["ok"] is True
-    (directory / "manifest.json").write_text(json.dumps(payload))
-    return directory / "manifest.json"
+    path.write_text(json.dumps(payload))
+    return path
 
 
 # ---------------------------------------------------------------------------
@@ -119,60 +137,79 @@ def test_dry_run_manifest_is_not_evidence(monkeypatch, tmp_path):
     assert payload["stages"], "the plan should record the stages it would run"
     assert all(stage["status"] == "dry-run" for stage in payload["stages"])
     assert payload["not_evidence_reason"]
+    assert leaderboard.is_dry_run_manifest(payload) is True
     assert leaderboard.is_evidence_manifest(payload) is False
 
 
 # ---------------------------------------------------------------------------
-# Consumer: leaderboard.py
+# Consumer: leaderboard.py classification
 # ---------------------------------------------------------------------------
 
 
-class TestEvidencePredicate:
-    def test_new_dry_run_is_refused(self):
-        payload = {
-            "dry_run": True,
-            "status": "dry_run",
-            "ok": False,
-            "outputs": {},
-            "stages": [{"status": "dry-run"}],
-        }
+class TestManifestClassification:
+    def test_new_dry_run_is_a_plan(self):
+        payload = {"dry_run": True, "status": "dry_run", "ok": False, "stages": DRY_RUN_STAGE}
+        assert leaderboard.is_dry_run_manifest(payload) is True
         assert leaderboard.is_evidence_manifest(payload) is False
 
-    def test_legacy_ok_true_dry_run_is_refused(self):
-        payload = {
-            "ok": True,
-            "outputs": {},
-            "stages": [{"status": "dry-run"}, {"status": "dry-run"}],
-        }
+    def test_legacy_ok_true_dry_run_is_a_plan(self):
+        payload = {"ok": True, "outputs": {}, "stages": DRY_RUN_STAGE + DRY_RUN_STAGE}
+        assert leaderboard.is_dry_run_manifest(payload) is True
         assert leaderboard.is_evidence_manifest(payload) is False
 
-    def test_failed_run_is_refused(self):
-        payload = {"ok": False, "stages": [{"status": "failed"}]}
+    def test_legacy_mixed_plan_is_a_plan(self):
+        # The base writer with a warm pipeline_state.json: some stages planned,
+        # the rest skipped. It executed nothing and still said ok=true.
+        payload = {"ok": True, "outputs": {}, "stages": DRY_RUN_STAGE + SKIPPED}
+        assert leaderboard.is_dry_run_manifest(payload) is True
         assert leaderboard.is_evidence_manifest(payload) is False
 
-    def test_stageless_run_is_refused(self):
+    def test_failed_run_is_a_real_run_but_not_evidence(self):
+        payload = {"ok": False, "stages": FAILED}
+        assert leaderboard.is_dry_run_manifest(payload) is False
+        assert leaderboard.executed_any_stage(payload) is True
+        assert leaderboard.is_evidence_manifest(payload) is False
+
+    def test_noop_resume_is_a_real_manifest_but_not_a_run(self):
+        payload = {"ok": True, "outputs": {}, "stages": SKIPPED}
+        assert leaderboard.is_dry_run_manifest(payload) is False
+        assert leaderboard.executed_any_stage(payload) is False
+        assert leaderboard.is_evidence_manifest(payload) is False
+
+    def test_finished_run_is_evidence(self):
+        payload = {"ok": True, "stages": FINISHED, "outputs": {"a": "b"}}
+        assert leaderboard.is_dry_run_manifest(payload) is False
+        assert leaderboard.is_evidence_manifest(payload) is True
+
+    def test_stageless_run_is_not_evidence(self):
         assert leaderboard.is_evidence_manifest({"ok": True, "stages": []}) is False
 
-    def test_finished_run_is_accepted(self):
-        payload = {"ok": True, "stages": [{"status": "finished"}], "outputs": {"a": "b"}}
-        assert leaderboard.is_evidence_manifest(payload) is True
+    def test_junk_stages_are_not_evidence(self):
+        payload = {"ok": True, "stages": ["junk"]}
+        assert leaderboard.executed_any_stage(payload) is False
+        assert leaderboard.is_evidence_manifest(payload) is False
+
+
+# ---------------------------------------------------------------------------
+# Consumer: leaderboard.py last-run selection
+# ---------------------------------------------------------------------------
 
 
 class TestLastPipelineLines:
-    def test_skips_newer_dry_run_manifests(self, monkeypatch, tmp_path):
+    def test_skips_newer_dry_run_plans(self, monkeypatch, tmp_path):
         monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
         _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
         _write_manifest(
             tmp_path,
             "20260101T000002-bbbbbbb",
-            statuses=("dry-run", "dry-run"),
-            legacy_dry_run=True,
+            stages=DRY_RUN_STAGE + DRY_RUN_STAGE,
+            outputs={},
         )
         _write_manifest(
             tmp_path,
             "20260101T000003-ccccccc",
             ok=False,
-            statuses=("dry-run",),
+            stages=DRY_RUN_STAGE,
             dry_run=True,
         )
 
@@ -182,34 +219,79 @@ class TestLastPipelineLines:
         assert "20260101T000002-bbbbbbb" not in text
         assert "20260101T000003-ccccccc" not in text
         assert "ok=True" in text, "the real run is still reported"
-        assert "not evidence" in text, "the ignored plans are disclosed"
+        assert "executed no stage" in text, "the ignored plans are disclosed"
 
-    def test_only_dry_runs_reports_no_evidence(self, monkeypatch, tmp_path):
+    def test_newer_failed_run_is_reported_not_hidden(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
+        _write_manifest(tmp_path, "20260101T000002-bbbbbbb", ok=False, stages=FAILED)
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "20260101T000002-bbbbbbb" in text, "the newest real run is the failed one"
+        assert "ok=False" in text
+        assert "20260101T000001-aaaaaaa" not in text
+        assert "ok=True" not in text, "an older green must not mask the failure"
+
+    def test_all_skipped_resume_is_not_advertised_as_a_run(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
+        _write_manifest(tmp_path, "20260101T000002-bbbbbbb", stages=SKIPPED, outputs={})
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "20260101T000001-aaaaaaa" in text
+        assert "20260101T000002-bbbbbbb" not in text
+        assert "executed no stage" in text
+
+    def test_corrupt_newer_manifest_is_disclosed(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
+        _write_manifest(tmp_path, "20260101T000002-bbbbbbb", raw="{not json")
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "20260101T000001-aaaaaaa" in text
+        assert "Unreadable newer manifest(s) ignored: `20260101T000002-bbbbbbb`" in text
+
+    def test_skipped_stages_render_as_skipped_not_stale_finished(self, monkeypatch, tmp_path):
         monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
         _write_manifest(
             tmp_path,
             "20260101T000001-aaaaaaa",
-            statuses=("dry-run",),
-            legacy_dry_run=True,
+            stages=[{"status": "finished", "exit_code": 0, "elapsed_seconds": 5.0}, {"status": "finished", "exit_code": 0, "skipped": True}],
         )
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "| smart_home | `stage_0` | finished | 0 | 5.0 |" in text
+        assert "| smart_home | `stage_1` | skipped | — | — |" in text
+
+    def test_only_plans_reports_no_real_run(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(tmp_path, "20260101T000001-aaaaaaa", stages=DRY_RUN_STAGE, outputs={})
         _write_manifest(
             tmp_path,
             "20260101T000002-bbbbbbb",
             ok=False,
-            statuses=("dry-run",),
+            stages=DRY_RUN_STAGE,
             dry_run=True,
         )
 
         text = "\n".join(leaderboard.last_pipeline_lines())
 
         assert "No real pipeline run yet" in text
-        assert "ok=True" not in text
+        assert "ok=" not in text
         assert "20260101T000002-bbbbbbb" not in text
 
 
 # ---------------------------------------------------------------------------
 # Acceptance: re-running --dry-run leaves PROGRESS.md unchanged
 # ---------------------------------------------------------------------------
+
+
+def _without_generated(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not line.startswith("- generated:"))
 
 
 def test_repeated_dry_run_leaves_progress_unchanged(monkeypatch, tmp_path):
@@ -222,9 +304,7 @@ def test_repeated_dry_run_leaves_progress_unchanged(monkeypatch, tmp_path):
     _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
     _run_dry(monkeypatch, tmp_path, "20260101T000002-bbbbbbb")
     progress = tmp_path / "PROGRESS.md"
-    monkeypatch.setattr(
-        sys, "argv", ["leaderboard.py", "--out", str(progress)]
-    )
+    monkeypatch.setattr(sys, "argv", ["leaderboard.py", "--out", str(progress)])
     leaderboard.main()
 
     before_file = progress.read_text()
@@ -234,3 +314,9 @@ def test_repeated_dry_run_leaves_progress_unchanged(monkeypatch, tmp_path):
     _run_dry(monkeypatch, tmp_path, "20260101T000003-ccccccc")
     assert progress.read_text() == before_file
     assert leaderboard.last_pipeline_lines() == before_lines
+
+    # Even a dashboard regeneration after the new plan changes only the
+    # generated timestamp, never the selected run or the stage table.
+    monkeypatch.setattr(sys, "argv", ["leaderboard.py", "--out", str(progress)])
+    leaderboard.main()
+    assert _without_generated(progress.read_text()) == _without_generated(before_file)

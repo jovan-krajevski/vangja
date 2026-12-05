@@ -425,7 +425,9 @@ def main() -> None:
         manifest["not_evidence_reason"] = "dry-run: no stage was executed"
     manifest["outputs"] = hash_outputs([run_dir])
     manifest_path = run_dir / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    tmp_path = manifest_path.with_suffix(".tmp")
+    tmp_path.write_text(json.dumps(manifest, indent=2, sort_keys=True))
+    tmp_path.replace(manifest_path)
     print(f"\npipeline manifest: {manifest_path}")
     raise SystemExit(rc_total)
 
