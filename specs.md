@@ -1,3 +1,27 @@
+# SPECS — current state (2026-12-05)
+
+**Read this first.** The loop now runs **entirely on this machine**. The HPC,
+SSH, SLURM and Singularity sections below are retained as history; they are not
+part of this run.
+
+| Item | Value / command |
+|---|---|
+| Base branch | `vangja_loop_20261018` (pinned in `.pi/config/project.json`; `main` is never a target) |
+| HPC | disabled (`.pi/config/hpc.json` absent; `hpc_*` tools return `{enabled:false}`) |
+| Local compute | `.pi/extensions/local/` + `WAITING_HPC` polling; watchdog in `project.json` → `compute` |
+| Pipeline | `uv run python fixed_case_studies/run_pipeline.py --study all --profile full` |
+| Dashboard | `uv run python fixed_case_studies/leaderboard.py` → `PROGRESS.md` |
+| Device | CPU by default; GPU is opt-in (`--extra gpu`), evidence in `fixed_case_studies/DEVICE_BENCHMARK.md` |
+| Papers | `paper/main` (JoF) and `paper/jss` (JSS); build with `make -C paper all`; numbers gated by `paper/claims_check.py` |
+| Priorities | `LOOP_BACKLOG.md` (the planner reads it first) |
+| Handoff | `research_agent/PREP.md` |
+| Start | `make -C .pi verify-env && make -C .pi smoke`, then `bash .pi/loop/step.sh --forever` |
+
+Everything below this block describes the original remote/HPC setup and is kept
+for reference only.
+
+---
+
 # specs.md — everything the loop needs before it can run
 
 This is the fill-in-the-blanks sheet for running the Vangja research loop end to
