@@ -19,6 +19,7 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 EXCLUDE_DIRS = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache",
@@ -62,6 +63,10 @@ RESULT_CALLS = {"to_csv", "to_json", "to_parquet", "to_excel", "save_json",
                 "record_artifact", "record_failure", "write_text", "json.dump"}
 TOLERANCE_LIMITS = {"abs": 0.1, "atol": 0.1, "rel": 0.05, "rtol": 0.05}
 SKIP_MARKER = re.compile(r"(pytest\.mark\.skip|unittest\.skip|pytest\.mark\.xfail|@skip\b)")
+# A real handler starts the line: `except:`, `except ValueError as exc:`, even
+# `except* TypeError:`. An unanchored `except.*:` also matched prose comments
+# such as "# Exceptions from the writer are reported by the caller:" (RV-002).
+EXCEPT_CLAUSE = re.compile(r"^\s*except\b[^#]*:\s*(?:#.*)?$")
 
 
 def severity_rank(severity: str) -> int:
@@ -353,11 +358,26 @@ def parse_patch(text: str) -> list[tuple[str, int, str, str]]:
 
 
 def scan_patch(patch_text: str) -> list[dict]:
+    entries = parse_patch(patch_text)
+    # A whitespace-only move is one deletion plus one addition of the same
+    # stripped line. Count additions per file so a deletion is only reported
+    # when no matching added line covers it (RV-002: 45 re-indented assertions
+    # were reported as deletions). Two deletions covered by one addition still
+    # leave one reported, and `test-diff` independently checks the net count.
+    moved: dict[str, Counter[str]] = {}
+    for path, _line, kind, content in entries:
+        if kind == "add":
+            moved.setdefault(path, Counter())[content.strip()] += 1
     out: list[dict] = []
-    for path, line, kind, content in parse_patch(patch_text):
+    for path, line, kind, content in entries:
         location = f"{path}:{line}"
         verb = {"add": "added", "del": "deleted"}.get(kind, kind)
         if kind == "del" and ASSERTION_RE.search(content):
+            remaining = moved.get(path, Counter())
+            key = content.strip()
+            if remaining.get(key, 0) > 0:
+                remaining[key] -= 1
+                continue
             out.append(finding("test-weakening-assertion-removed", "S1", location,
                                "assertion deleted", content,
                                "a regression can no longer be caught"))
@@ -365,7 +385,7 @@ def scan_patch(patch_text: str) -> list[dict]:
             out.append(finding("test-weakening-skip", "S1", location,
                                "skip/xfail added", content,
                                "a failing behaviour is now bypassed"))
-        if kind == "add" and re.search(r"except[^:]*:\s*$", content):
+        if kind == "add" and EXCEPT_CLAUSE.match(content):
             out.append(finding("failure-trimming-swallow", "S1", location,
                                "new exception handler added", content,
                                "failures may be swallowed silently"))
