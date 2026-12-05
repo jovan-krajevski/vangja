@@ -299,7 +299,12 @@ export function localStatus(root: string, experimentId: string): LocalStatus {
 	const running = alive(job.pid);
 	const elapsedMs = now - job.started_at_ms;
 	const progress = readProgress(job.progress_file);
-	const progressAt = lastProgressAt(job.progress_file);
+	const rawProgressAt = lastProgressAt(job.progress_file);
+	// A resume inherits the previous attempt's progress file. That timestamp is
+	// not evidence of a stall in the new process: count time from the later of
+	// the file mtime and this job's start, so a fresh attempt gets its full
+	// no-progress grace period before the watchdog can cancel it.
+	const progressAt = rawProgressAt === null ? null : Math.max(rawProgressAt, job.started_at_ms);
 	const progressAgeMin = progressAt === null ? null : (now - progressAt) / 60000;
 	const cpu = groupCpuSeconds(job.pgid);
 	const watchFile = path.join(localDir(root, experimentId), "watch.json");
