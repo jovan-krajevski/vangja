@@ -89,7 +89,7 @@ test("SELECT_TASK with no work and mechanical readiness green enters READINESS",
 	assert.equal(action.to, "READINESS");
 });
 
-test("LOOP_BACKLOG parsing takes Now/Next items, drops Done, and ignores id-less headings", () => {
+test("LOOP_BACKLOG parsing takes Now/Next items, drops Done, and reports malformed headings", () => {
 	const markdown = [
 		"# LOOP_BACKLOG — the human's seeded priorities",
 		"## Now (P0)",
@@ -97,18 +97,31 @@ test("LOOP_BACKLOG parsing takes Now/Next items, drops Done, and ignores id-less
 		"### B-01 — Full pipeline run",
 		"### not a task heading",
 		"## Next (P1)",
-		"### B-10 - Package and docs",
+		"### **B-10** - Package and docs",
 		"## Done",
 		"### B-99 — finished item",
 	].join("\n");
-	assert.deepEqual(parseBacklogItems(markdown), [
+	const parsed = parseBacklogItems(markdown);
+	assert.deepEqual(parsed.items, [
 		{ id: "B-00", title: "Make the loop self-hosting (precedes B-01/B-03)" },
 		{ id: "B-01", title: "Full pipeline run" },
 		{ id: "B-10", title: "Package and docs" },
 	]);
+	assert.deepEqual(parsed.issues, [
+		'unparsed LOOP_BACKLOG.md item heading: "not a task heading" (expected "### B-## — title")',
+	]);
 });
 
-test("a backlog item is claimed only by an open task's origin or its leading title id", () => {
+test("a malformed LOOP_BACKLOG heading fails closed instead of reading as no work", () => {
+	const parsed = parseBacklogItems("## Now (P0)\n### ???\n");
+	assert.deepEqual(parsed.items, []);
+	assert.equal(parsed.issues.length, 1);
+	const action = nextAction(loopState({ state: "SELECT_TASK" }), view({ backlogIssues: parsed.issues }), loopOptions());
+	assert.equal(action.kind, "spawn");
+	assert.match(action.brief, /format problems/);
+});
+
+test("a backlog item is claimed only by a live task's origin or its leading title id", () => {
 	const items = [
 		{ id: "B-00", title: "self-hosting" },
 		{ id: "B-01", title: "pipeline" },
@@ -118,12 +131,13 @@ test("a backlog item is claimed only by an open task's origin or its leading tit
 	const tasks = [
 		task({ id: "T-005", status: "open", origin: "PLAN:B-00", title: "B-00: self-hosting (precedes B-01/B-03)" }),
 		task({ id: "T-001", status: "blocked", origin: "PLAN:B-01", title: "pipeline" }),
-		task({ id: "T-003", status: "open", origin: "GAP:docs", title: "B-10: docs" }),
+		task({ id: "T-002", status: "rejected", origin: "PLAN:B-03", title: "re-audit" }),
+		task({ id: "T-003", status: "merged", origin: "PLAN:B-10", title: "docs" }),
 	];
 	assert.deepEqual(
 		unclaimedBacklogItems(items, tasks).map((item) => item.id),
 		["B-01", "B-03"],
-		"a blocked task does not claim an item, and a title claims only its leading id",
+		"a merged task still claims its item; a blocked/rejected one does not, and a title claims only its leading id",
 	);
 });
 

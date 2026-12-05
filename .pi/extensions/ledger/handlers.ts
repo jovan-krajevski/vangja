@@ -7,9 +7,10 @@
  * with a `details` object. No pi imports, so `node` tests exercise every path.
  */
 
+import * as path from "node:path";
 import { VangjaLoopError } from "../../lib/errors.ts";
 import { readJsonFile, writeFileAtomic } from "../../lib/io.ts";
-import { ledgerPath, statePath } from "../../lib/paths.ts";
+import { ledgerPath, stateDir, statePath } from "../../lib/paths.ts";
 import { EXPERIMENT_TRANSITIONS, isLedgerKind, LEDGER_FILES, projectLatest } from "../../lib/records.ts";
 import { renderDecisionsMd } from "../../lib/views.ts";
 import { isLoopStateName, loadLoopState, saveLoopState, isStopFlagSet, type LoopStateName } from "../../lib/state.ts";
@@ -144,10 +145,28 @@ export function renderTaskBrief(record: Record<string, unknown>): string {
 	return lines.join("\n");
 }
 
+const TASK_ID = /^T-\d+$/;
+
+/**
+ * The brief file path is derived from the task id, so the id must be a task id
+ * and the resolved path must stay in `.pi/state/tasks/`. `appendRecord` honours
+ * a caller-supplied id, so this check is the only thing between an LLM-supplied
+ * string and an arbitrary write.
+ */
+function taskBriefPath(root: string, id: string): string | null {
+	if (!TASK_ID.test(id)) return null;
+	const dir = path.resolve(stateDir(root), "tasks");
+	const file = path.resolve(dir, `${id}.md`);
+	return path.dirname(file) === dir ? file : null;
+}
+
 export function handleTaskEnqueue(args: { brief: Record<string, unknown> }, ctx: LedgerContext): ToolTextResult {
 	try {
 		checkCapability(ctx, "task_enqueue");
 		const brief = requireObject(args as unknown as Record<string, unknown>, "brief", "see plan/03_AGENTS.md §3");
+		if (brief.id !== undefined && (typeof brief.id !== "string" || !TASK_ID.test(brief.id))) {
+			return fail(`brief rejected: id "${String(brief.id)}" is not a task id (T-###)`, { brief });
+		}
 		if (!Array.isArray(brief.acceptance_criteria) || brief.acceptance_criteria.length === 0) {
 			return fail(
 				"brief rejected: acceptance_criteria must be a non-empty list; a brief without checkable criteria is not actionable",
@@ -166,10 +185,18 @@ export function handleTaskEnqueue(args: { brief: Record<string, unknown> }, ctx:
 		// here, where the id is known and the role capability is already checked, so
 		// no worker needs write access to the protected .pi/state/tasks/ directory
 		// (B-00 F2). A failed write is reported, never hidden.
-		const briefRelative = `.pi/state/tasks/${String(record.id)}.md`;
-		writeFileAtomic(statePath(ctx.root, `tasks/${String(record.id)}.md`), renderTaskBrief(record));
+		const id = String(record.id);
+		const briefFile = taskBriefPath(ctx.root, id);
+		if (!briefFile) {
+			return fail(`task enqueued as ${id} but the id is not a task id (T-###); refusing to derive a brief path`, {
+				kind: "task",
+				record,
+			});
+		}
+		const briefRelative = `.pi/state/tasks/${id}.md`;
+		writeFileAtomic(briefFile, renderTaskBrief(record));
 		return ok(
-			`task ${String(record.id)} enqueued: ${String(record.title)} (${String(record.priority)}, ${String(record.status)}). ` +
+			`task ${id} enqueued: ${String(record.title)} (${String(record.priority)}, ${String(record.status)}). ` +
 				`Brief written to ${briefRelative}; read it before WORK starts.`,
 			{ kind: "task", record, brief_path: briefRelative },
 		);

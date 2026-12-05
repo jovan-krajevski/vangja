@@ -153,8 +153,10 @@ export interface LedgerView {
 	events: EventView[];
 	findings: FindingView[];
 	waivers: WaiverView[];
-	/** LOOP_BACKLOG.md items no open/in-progress task claims (see parseBacklogItems). */
+	/** LOOP_BACKLOG.md items no live task claims (see parseBacklogItems). */
 	unclaimedBacklog: BacklogItemView[];
+	/** Malformed LOOP_BACKLOG.md headings: a blocker, never silently ignored. */
+	backlogIssues: string[];
 	budget: BudgetSnapshot;
 	readiness: ReadinessView | null;
 	decision: DecisionView | null;
@@ -506,12 +508,15 @@ const BACKLOG_ITEM_ID = /^([A-Z][A-Z0-9]*-\d+)\b/;
 
 /**
  * Parse LOOP_BACKLOG.md: every `### <ID> — <title>` under a level-2 section
- * other than "Done" is an item. The heading convention is the human's format;
- * an unparseable heading is ignored rather than guessed, so a malformed file
- * must never make the loop *claim* there is no work (the loader is tested).
+ * other than "Done" is an item. Headings are normalised for the usual markdown
+ * emphasis/bracket forms. Fail closed: a heading under an active section that
+ * still has no id is returned in `issues`, so a format drift blocks READINESS
+ * instead of silently reading as "no work left" (the conductor has no model to
+ * notice, so the parser must not guess).
  */
-export function parseBacklogItems(markdown: string): BacklogItemView[] {
+export function parseBacklogItems(markdown: string): { items: BacklogItemView[]; issues: string[] } {
 	const items: BacklogItemView[] = [];
+	const issues: string[] = [];
 	const seen = new Set<string>();
 	let section = "";
 	for (const line of markdown.split(/\r?\n/)) {
@@ -521,26 +526,35 @@ export function parseBacklogItems(markdown: string): BacklogItemView[] {
 			continue;
 		}
 		const item = /^###\s+(.+?)\s*$/.exec(line);
-		if (!item || section === "" || /\bdone\b/i.test(section)) continue;
-		const match = BACKLOG_ITEM_ID.exec(item[1]);
-		if (!match || seen.has(match[1])) continue;
+		if (!item) continue;
+		// Before the first level-2 heading the file is still "active": only a
+		// section that names Done is excluded.
+		if (/\bdone\b/i.test(section)) continue;
+		const normalized = item[1].replace(/[*_`]/g, "").replace(/^\[([^\]]+)\]/, "$1").trim();
+		const match = BACKLOG_ITEM_ID.exec(normalized);
+		if (!match) {
+			issues.push(`unparsed LOOP_BACKLOG.md item heading: "${item[1]}" (expected \"### B-## — title\")`);
+			continue;
+		}
+		if (seen.has(match[1])) continue;
 		seen.add(match[1]);
-		items.push({ id: match[1], title: item[1].replace(BACKLOG_ITEM_ID, "").replace(/^\s*[—–-]+\s*/, "").trim() });
+		items.push({ id: match[1], title: normalized.replace(BACKLOG_ITEM_ID, "").replace(/^\s*[—–-]+\s*/, "").trim() });
 	}
-	return items;
+	return { items, issues };
 }
 
 /**
- * Items no open/in-progress task claims. A task claims an item through its
- * `origin` (`PLAN:B-01`) or a heading-style title (`B-01: …`); only the first id
- * of a title counts, so "B-00 … precedes B-01/B-03" does not claim B-01/B-03.
- * A blocked or merged task does not claim an item: LOOP_BACKLOG is the human's
- * source of truth and a deferred item must be re-created when it is unblocked.
+ * Items no live task claims. A task claims an item through its `origin`
+ * (`PLAN:B-01`) or a heading-style title (`B-01: …`); only the first id of a
+ * title counts, so "B-00 … precedes B-01/B-03" does not claim B-01/B-03.
+ * A merged/closed task still claims its item (the work is done; the human moves
+ * the file entry to Done), while a blocked/rejected task does not, so a deferred
+ * item is re-created when it is unblocked.
  */
 export function unclaimedBacklogItems(items: BacklogItemView[], tasks: TaskView[]): BacklogItemView[] {
 	const claimed = new Set<string>();
 	for (const task of tasks) {
-		if (task.status !== "open" && task.status !== "in_progress") continue;
+		if (task.status === "blocked" || task.status === "rejected") continue;
 		for (const match of task.origin.matchAll(/\b([A-Z][A-Z0-9]*-\d+)\b/g)) claimed.add(match[1]);
 		const titleId = BACKLOG_ITEM_ID.exec(task.title);
 		if (titleId) claimed.add(titleId[1]);
@@ -563,6 +577,7 @@ export function readinessCriteria(ledgers: LedgerView): { green: boolean; blocke
 	for (const item of ledgers.unclaimedBacklog ?? []) {
 		blockers.push(`${item.id} (unclaimed in LOOP_BACKLOG.md)`);
 	}
+	for (const issue of ledgers.backlogIssues ?? []) blockers.push(issue);
 	const waived = new Set(
 		ledgers.waivers
 			.map((waiver) => waiver.gate)
@@ -809,6 +824,7 @@ function localNext(
 export function selectBrief(ledgers: LedgerView): string {
 	const open = selectableTasks(ledgers.tasks).map((task) => `${task.id} ${task.priority} ${task.title}`);
 	const backlog = (ledgers.unclaimedBacklog ?? []).map((item) => `${item.id} ${item.title}`);
+	const backlogIssues = ledgers.backlogIssues ?? [];
 	return [
 		"## SELECT_TASK",
 		"",
@@ -818,6 +834,9 @@ export function selectBrief(ledgers: LedgerView): string {
 		"",
 		`Open tasks already in the ledger: ${open.length > 0 ? open.join("; ") : "none"}.`,
 		`Unclaimed LOOP_BACKLOG.md items: ${backlog.length > 0 ? backlog.join("; ") : "none"}.`,
+		...(backlogIssues.length > 0
+			? [`LOOP_BACKLOG.md format problems (block READINESS): ${backlogIssues.join("; ")}.`]
+			: []),
 		`Read: LOOP_BACKLOG.md (the human's seeded priorities), .pi/state/CONTEXT.md, .pi/state/TASKS.md,`,
 		".pi/state/FINDINGS.jsonl, Vangja-project/REVIEW/PLAN.md, fixed_case_studies/DEVICE_BENCHMARK.md.",
 		"Turn the highest-priority unclaimed LOOP_BACKLOG.md item into a task; a deferred item is unclaimed",

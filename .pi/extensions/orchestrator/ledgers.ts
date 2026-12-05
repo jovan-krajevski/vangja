@@ -137,16 +137,22 @@ export interface LoadLedgerOptions {
 /**
  * LOOP_BACKLOG.md is the human's source of truth for work that has not been
  * enqueued yet. An absent file means "no backlog", never an error: a sandbox or
- * a test root legitimately has none.
+ * a test root legitimately has none. A malformed heading is reported as an
+ * issue so readiness fails closed instead of reading the file as empty.
  */
-export function loadUnclaimedBacklog(root: string, tasks: TaskView[]): ReturnType<typeof unclaimedBacklogItems> {
+export function loadBacklogView(
+	root: string,
+	tasks: TaskView[],
+): { items: ReturnType<typeof unclaimedBacklogItems>; issues: string[] } {
 	const file = path.join(root, "LOOP_BACKLOG.md");
-	if (!fs.existsSync(file)) return [];
-	return unclaimedBacklogItems(parseBacklogItems(fs.readFileSync(file, "utf8")), tasks);
+	if (!fs.existsSync(file)) return { items: [], issues: [] };
+	const parsed = parseBacklogItems(fs.readFileSync(file, "utf8"));
+	return { items: unclaimedBacklogItems(parsed.items, tasks), issues: parsed.issues };
 }
 
 export function loadLedgerView(root: string, options: LoadLedgerOptions = {}): LedgerView {
 	const tasks = latestTasks(readLedger(root, "task"));
+	const backlog = loadBacklogView(root, tasks);
 	return {
 		tasks,
 		prs: latestPrs(readLedger(root, "pr")),
@@ -156,7 +162,8 @@ export function loadLedgerView(root: string, options: LoadLedgerOptions = {}): L
 		events: eventsFrom(readLedger(root, "event")),
 		findings: readLedger(root, "finding").map(latestFinding),
 		waivers: readLedger(root, "waiver").map(latestWaiver),
-		unclaimedBacklog: loadUnclaimedBacklog(root, tasks),
+		unclaimedBacklog: backlog.items,
+		backlogIssues: backlog.issues,
 		budget: options.budget ?? loadBudget(root),
 		readiness: loadReadinessView(root),
 		decision: loadDecisionView(root),

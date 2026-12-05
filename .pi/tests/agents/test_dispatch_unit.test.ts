@@ -115,6 +115,23 @@ test("buildChildInvocation pins the model, tools, session dir, and name", () => 
 	});
 });
 
+test("a dispatched child does not inherit the parent's task-brief grant", () => {
+	const root = fixtureRoot();
+	const previous = process.env.PI_LOOP_BRIEF;
+	process.env.PI_LOOP_BRIEF = ".pi/state/tasks/T-005.md";
+	try {
+		const { invocation } = buildChildInvocation(
+			{ agent: "scout", task: "map .pi/skills", taskId: "T-001", attempt: 1 },
+			{ root, parentRole: "phd_candidate", runId: "run-test" },
+		);
+		assert.equal("PI_LOOP_BRIEF" in invocation.env, false, "a worker must not inherit the worktree grant");
+		invocation.cleanup();
+	} finally {
+		if (previous === undefined) delete process.env.PI_LOOP_BRIEF;
+		else process.env.PI_LOOP_BRIEF = previous;
+	}
+});
+
 test("a successful run returns text + usage and writes exactly one ledger event", async () => {
 	const root = fixtureRoot();
 	const outcome = await runDispatchAgent(

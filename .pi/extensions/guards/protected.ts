@@ -110,7 +110,7 @@ export function briefTaskId(briefPath: string | null | undefined): string | null
 }
 
 /** Roles that own a checkout and may write inside their own worktree. */
-const WORKTREE_ROLES: LoopRole[] = ["phd_candidate", "experimenter", "repro_engineer", "paper_writer", "human"];
+const WORKTREE_ROLES: LoopRole[] = ["phd_candidate", "experimenter", "repro_engineer"];
 
 /**
  * The narrow exceptions to ".pi/state is ledger-owned" (B-00 F2):
