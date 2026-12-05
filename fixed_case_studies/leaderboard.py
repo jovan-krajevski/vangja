@@ -96,14 +96,115 @@ def table_for(units: pd.DataFrame, failures: pd.DataFrame, label: str) -> list[s
     return lines
 
 
+def is_dry_run_manifest(payload: object) -> bool:
+    """Whether a pipeline manifest is a ``--dry-run`` plan, not a run.
+
+    New manifests say so directly (``dry_run: true`` / ``status: "dry_run"``).
+    Manifests written before that rule (2026-12-05) omitted both but recorded
+    every stage as ``dry-run``; with a warm ``pipeline_state.json`` they can
+    also contain ``finished`` records marked ``skipped``. Any manifest whose
+    stages include a dry-run and executed nothing is a plan.
+    """
+    if not isinstance(payload, dict):
+        return False
+    if payload.get("dry_run") is True or payload.get("status") == "dry_run":
+        return True
+    stages = payload.get("stages")
+    if not isinstance(stages, list) or not stages or not all(isinstance(s, dict) for s in stages):
+        return False
+    return any(s.get("status") == "dry-run" for s in stages) and all(
+        s.get("status") == "dry-run" or s.get("skipped") is True for s in stages
+    )
+
+
+def executed_any_stage(payload: object) -> bool:
+    """Whether at least one stage actually ran in this invocation.
+
+    A resume whose every stage was already finished has records with
+    ``skipped: true``; it is a legitimate manifest but not evidence that this
+    invocation did any work, so the dashboard must not present it as the last
+    run.
+    """
+    if not isinstance(payload, dict):
+        return False
+    stages = payload.get("stages")
+    if not isinstance(stages, list):
+        return False
+    return any(
+        isinstance(stage, dict)
+        and stage.get("skipped") is not True
+        and stage.get("status") in {"finished", "failed", "timed_out"}
+        for stage in stages
+    )
+
+
+def is_evidence_manifest(payload: object) -> bool:
+    """Whether a manifest proves that a real run executed and succeeded.
+
+    ``--dry-run`` plans and no-op resumes are never evidence; a failed real run
+    is a real run but not evidence of success. Consumers that want "the last
+    real invocation" (including a failure) should use :func:`is_dry_run_manifest`
+    and :func:`executed_any_stage` directly.
+    """
+    return (
+        isinstance(payload, dict)
+        and not is_dry_run_manifest(payload)
+        and executed_any_stage(payload)
+        and payload.get("ok") is True
+    )
+
+
 def last_pipeline_lines() -> list[str]:
-    """Progress from the newest pipeline manifest (stages, exit codes, profile)."""
+    """Progress from the newest real pipeline invocation.
+
+    A ``--dry-run`` plan or a no-op resume executes no stage and never replaces
+    the last real invocation. A newer *failed* real run is shown as failed
+    rather than hidden behind an older green; unreadable manifests are named.
+    """
     runs = sorted((ROOT / "fixed_case_studies" / "results" / "pipeline").glob("*/manifest.json"))
     if not runs:
         return ["_No pipeline run yet. Start with `run_pipeline.py --study all --profile full`._", ""]
-    payload = json.loads(runs[-1].read_text())
+    parsed: list[tuple[Path, dict]] = []
+    unreadable: list[Path] = []
+    for path in runs:
+        try:
+            payload = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            unreadable.append(path)
+            continue
+        stages = payload.get("stages") if isinstance(payload, dict) else None
+        if isinstance(stages, list) and all(isinstance(stage, dict) for stage in stages):
+            parsed.append((path, payload))
+        else:
+            # No stage list, or a stage that is not an object: fail closed and
+            # disclose it instead of rendering a partially malformed manifest.
+            unreadable.append(path)
+    real = [
+        (path, payload) for path, payload in parsed
+        if not is_dry_run_manifest(payload) and executed_any_stage(payload)
+    ]
+    if not real:
+        return [
+            "_No real pipeline run yet. `--dry-run` plans and no-op resumes execute "
+            "nothing and are never evidence. Start with `run_pipeline.py --study "
+            "all --profile full`._",
+            "",
+        ]
+    path, payload = real[-1]
+    selected = path
+    newer_plans = [
+        candidate for candidate, candidate_payload in parsed
+        if candidate > selected and is_dry_run_manifest(candidate_payload)
+    ]
+    newer_noops = [
+        candidate for candidate, candidate_payload in parsed
+        if candidate > selected
+        and not is_dry_run_manifest(candidate_payload)
+        and not executed_any_stage(candidate_payload)
+    ]
+    newer_unreadable = [candidate for candidate in unreadable if candidate > selected]
     lines = [
-        f"**Last pipeline run** `{payload.get('run_id', runs[-1].parent.name)}` "
+        f"**Last pipeline run** `{payload.get('run_id', path.parent.name)}` "
         f"(profile `{payload.get('profile')}`, commit `{str(payload.get('commit', ''))[:12]}`, "
         f"ok={payload.get('ok')})",
         "",
@@ -111,10 +212,24 @@ def last_pipeline_lines() -> list[str]:
         "|---|---|---|---:|---:|",
     ]
     for stage in payload.get("stages", []):
+        skipped = stage.get("skipped") is True
+        status = "skipped" if skipped else stage.get("status")
+        exit_code = "—" if skipped else stage.get("exit_code", "—")
+        elapsed = "—" if skipped else stage.get("elapsed_seconds", "—")
         lines.append(
-            f"| {stage.get('study')} | `{stage.get('stage')}` | {stage.get('status')} | "
-            f"{stage.get('exit_code', '—')} | {stage.get('elapsed_seconds', '—')} |"
+            f"| {stage.get('study')} | `{stage.get('stage')}` | {status} | "
+            f"{exit_code} | {elapsed} |"
         )
+    if newer_plans or newer_noops:
+        lines += [
+            "",
+            "_Newer invocations that executed no stage are ignored: a `--dry-run` plan "
+            "or a resume with every stage already finished is not evidence that a "
+            "stage ran._",
+        ]
+    if newer_unreadable:
+        names = ", ".join(f"`{candidate.parent.name}`" for candidate in newer_unreadable)
+        lines += ["", f"_Unreadable newer manifest(s) ignored: {names}._"]
     lines.append("")
     return lines
 
