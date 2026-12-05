@@ -71,6 +71,12 @@ CODE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 CONTROL_FLOW = re.compile(
     r"^[{}()\s]*(?:if|elif|else|for|while|switch|case|try|catch|except|finally|"
     r"with|return|throw|raise|break|continue)\b")
+# Outer guards that can leave a block inert even when the nearest opener is a
+# benign wrapper call (`if (false) { await withLoopRoot(..., () => { assert; }); }`).
+# `try`/`finally`/`with` run their body, so they do not veto a wrapper move (the
+# RV-002 clean shape nests a wrapper inside `try {`).
+DISABLING_FLOW = re.compile(
+    r"^[{}()\s]*(?:if|elif|else|for|while|switch|case|catch|except)\b")
 # The one benign opener: a call that receives the moved block as an argument and
 # runs it (`await withLoopRoot(root, async () => {`, `describe("x", () => {`).
 # Anything else that opens a block (a guard, a declaration, an assignment such as
@@ -394,8 +400,10 @@ def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], strippe
     was added at all. Any other new opener (a guard, a declaration, an
     assignment such as `never = () => {`) may leave the moved block inert, so the
     deletion is not suppressed. A opener that *starts like a call* but is
-    control flow (`if (false) {`, `while (false) {`) is not a wrapper. Openers
-    that are themselves moved lines are skipped: a re-indented `for`/`if` did not
+    control flow (`if (false) {`, `while (false) {`) is not a wrapper, and a
+    wrapper nested inside a disabling guard (`if (false) { await
+    withLoopRoot(..., () => { assert; }); }`) is not a move either. Openers that
+    are themselves moved lines are skipped: a re-indented `for`/`if` did not
     start guarding the block.
     Candidates are file-scoped because `-U0` splits a moved block across hunks
     and assertions can be reordered.
@@ -404,14 +412,31 @@ def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], strippe
         if text != stripped:
             continue
         opener = None
+        opener_indent = None
         for earlier_indent, earlier_text in reversed(added[:index]):
             if earlier_indent < indent and earlier_text not in moved_texts:
                 opener = earlier_text
+                opener_indent = earlier_indent
                 break
+        safe = opener is None
         # `if (false) {` also looks like a call (`name(...) {`); a control-flow
         # opener must never count as a wrapper (RV-005 F1).
-        if opener is None or (CALL_WRAPPER.match(opener)
-                              and not CONTROL_FLOW.match(opener)):
+        if (not safe and CALL_WRAPPER.match(opener)
+                and not CONTROL_FLOW.match(opener)):
+            safe = True
+            # The wrapper may itself sit inside a guard that disables the block.
+            for outer_indent, outer_text in reversed(added[:index]):
+                if outer_indent >= opener_indent:
+                    continue
+                # A closer at an outer indent means the guard above it already
+                # ended; do not veto from there to the file top.
+                if outer_text.startswith(("}", ")", "]")):
+                    break
+                if (outer_text not in moved_texts
+                        and DISABLING_FLOW.match(outer_text)):
+                    safe = False
+                    break
+        if safe:
             return True
     return False
 

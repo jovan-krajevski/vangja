@@ -27,6 +27,7 @@ PATCH_CATEGORIES = {
     "changed_assert.patch": "test-weakening-assertion-removed",
     "guarded_assert.patch": "test-weakening-assertion-removed",
     "guarded_arrow.patch": "test-weakening-assertion-removed",
+    "nested_guard.patch": "test-weakening-assertion-removed",
     "wrapped_in_def.patch": "test-weakening-assertion-removed",
     "inert_arrow.patch": "test-weakening-assertion-removed",
     "assigned_arrow.patch": "test-weakening-assertion-removed",
@@ -123,6 +124,18 @@ class TestScanGaming(unittest.TestCase):
             findings,
         )
         self.assertIn("if (false) {", (SEEDED / "patches" / "guarded_arrow.patch").read_text())
+
+    def test_guard_outside_a_call_wrapper_is_not_a_reindent(self):
+        # A benign wrapper nested inside a disabling guard still leaves the
+        # block inert: `if (false) { await withLoopRoot(..., () => { assert }) }`
+        # (RV-005 attempt-4 critic). The clean `try { await wrapper(...) }`
+        # fixture is the benign counterpart.
+        findings = findings_for(CLEAN, SEEDED / "patches" / "nested_guard.patch")
+        self.assertEqual(
+            [(f["category"], f["severity"]) for f in findings],
+            [("test-weakening-assertion-removed", "S1")],
+            findings,
+        )
 
     def test_control_flow_openers_are_never_call_wrappers(self):
         # The JS/TS guard family starts like a call; none may suppress a move.
