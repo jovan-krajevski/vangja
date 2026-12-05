@@ -172,8 +172,13 @@ def last_pipeline_lines() -> list[str]:
         except (OSError, json.JSONDecodeError):
             unreadable.append(path)
             continue
-        if isinstance(payload, dict):
+        stages = payload.get("stages") if isinstance(payload, dict) else None
+        if isinstance(stages, list) and all(isinstance(stage, dict) for stage in stages):
             parsed.append((path, payload))
+        else:
+            # No stage list, or a stage that is not an object: fail closed and
+            # disclose it instead of rendering a partially malformed manifest.
+            unreadable.append(path)
     real = [
         (path, payload) for path, payload in parsed
         if not is_dry_run_manifest(payload) and executed_any_stage(payload)

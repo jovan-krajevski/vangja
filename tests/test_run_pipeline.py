@@ -52,24 +52,24 @@ def _patch_runner(monkeypatch, tmp_path):
     )
 
 
+def _dry_argv(tmp_path: Path) -> list[str]:
+    return [
+        "run_pipeline.py",
+        "--study",
+        "smart_home",
+        "--profile",
+        "full",
+        "--dry-run",
+        "--out-root",
+        str(tmp_path / PIPELINE_DIR),
+    ]
+
+
 def _run_dry(monkeypatch, tmp_path, run_id: str) -> Path:
     """Run the real CLI entry point in dry-run mode and return its manifest path."""
     monkeypatch.setattr(run_pipeline, "run_id", lambda: run_id)
     out_root = tmp_path / PIPELINE_DIR
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "run_pipeline.py",
-            "--study",
-            "smart_home",
-            "--profile",
-            "full",
-            "--dry-run",
-            "--out-root",
-            str(out_root),
-        ],
-    )
+    monkeypatch.setattr(sys, "argv", _dry_argv(tmp_path))
     with pytest.raises(SystemExit) as excinfo:
         run_pipeline.main()
     assert excinfo.value.code == 0
@@ -139,6 +139,25 @@ def test_dry_run_manifest_is_not_evidence(monkeypatch, tmp_path):
     assert payload["not_evidence_reason"]
     assert leaderboard.is_dry_run_manifest(payload) is True
     assert leaderboard.is_evidence_manifest(payload) is False
+
+
+def test_dry_run_manifest_is_written_atomically(monkeypatch, tmp_path):
+    """A crash before publish must not leave a partial manifest.json."""
+    _patch_runner(monkeypatch, tmp_path)
+    run_id = "20260101T000001-aaaaaaa"
+    monkeypatch.setattr(run_pipeline, "run_id", lambda: run_id)
+    monkeypatch.setattr(sys, "argv", _dry_argv(tmp_path))
+
+    def fail_replace(self, target):
+        raise OSError("simulated crash before publish")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated crash"):
+        run_pipeline.main()
+
+    run_dir = tmp_path / PIPELINE_DIR / run_id
+    assert not (run_dir / "manifest.json").exists(), "a partial manifest must never be visible"
+    assert (run_dir / "manifest.tmp").exists()
 
 
 # ---------------------------------------------------------------------------
@@ -248,6 +267,25 @@ class TestLastPipelineLines:
         monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
         _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
         _write_manifest(tmp_path, "20260101T000002-bbbbbbb", raw="{not json")
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "20260101T000001-aaaaaaa" in text
+        assert "Unreadable newer manifest(s) ignored: `20260101T000002-bbbbbbb`" in text
+
+    def test_malformed_stage_record_is_disclosed_not_rendered(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
+        _write_manifest(
+            tmp_path,
+            "20260101T000002-bbbbbbb",
+            stages=[{"status": "finished"}, {"status": "failed"}],
+        )
+        # Corrupt the second stage in place: one valid record plus one string.
+        corrupt = tmp_path / PIPELINE_DIR / "20260101T000002-bbbbbbb" / "manifest.json"
+        payload = json.loads(corrupt.read_text())
+        payload["stages"][1] = "not-a-stage"
+        corrupt.write_text(json.dumps(payload))
 
         text = "\n".join(leaderboard.last_pipeline_lines())
 
