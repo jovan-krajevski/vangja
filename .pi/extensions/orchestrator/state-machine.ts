@@ -714,6 +714,24 @@ function localNext(
 		}
 		case "failed":
 		default: {
+			// A dead process is not a resume until the experiment record says so:
+			// running → failed is the legal transition the resume handler requires.
+			if (experiment.status === "running" || experiment.status === "queued") {
+				return bookkeep(
+					state,
+					"WAITING_HPC",
+					[
+						{
+							type: "experiment_status",
+							experiment_id: experiment.id,
+							status: "failed",
+							evidence: `local process ended without a successful exit: ${status.reason}`,
+						},
+					],
+					`local ${experiment.id} died (${status.reason}); record the failure before the retry`,
+					experiment.id,
+				);
+			}
 			if (experiment.attempt >= maxAttempts) {
 				return block(
 					state,

@@ -329,6 +329,8 @@ async function scenarioDuringCollection(): Promise<void> {
 	if (!fs.existsSync(jobFile)) throw new Error(`local job record missing: ${jobFile}`);
 	const job = JSON.parse(fs.readFileSync(jobFile, "utf8")) as { pid: number; pgid: number };
 	const marker = path.join(RUN_ROOT, "collection-kill.marker");
+	// Let the first unit reach the checkpoint, then kill the process group.
+	await new Promise((resolve) => setTimeout(resolve, 3200));
 	try {
 		process.kill(-job.pgid, "SIGKILL");
 	} catch {
@@ -339,9 +341,8 @@ async function scenarioDuringCollection(): Promise<void> {
 	let resumed = false;
 	for (let i = 0; i < 20 && !resumed; i += 1) {
 		step(root);
-		resumed = readJsonl(path.join(root, ".pi", "state", "EVENTS.jsonl")).some((event) =>
-			String(event.action_key ?? "").startsWith("local:resume:E-0001"),
-		);
+		const current = latest(readJsonl(path.join(root, ".pi", "state", "EXPERIMENTS.jsonl")))[0];
+		resumed = Number(current?.attempt ?? 1) >= 2;
 	}
 	const experiments = latest(readJsonl(path.join(root, ".pi", "state", "EXPERIMENTS.jsonl")));
 	const progress = experiments[0]?.progressHistory as Array<{ attempt: number; completed: number }> | undefined;
