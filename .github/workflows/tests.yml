@@ -1,0 +1,92 @@
+# Test workflow: the Python suite and the loop's own environment check.
+#
+# Two contracts are proved here (LOOP_BACKLOG B-10, readiness leaves
+# tests_pass/ci_green):
+#   * `uv sync --frozen` + `uv run pytest`          - the package suite on the
+#     locked environment (uv.lock is authoritative; nothing re-resolves it);
+#   * `make -C .pi verify-env`                      - the offline loop harness:
+#     node --test, skills, schemas, environment and model-pin checks.
+#
+# verify-env's environment check asserts that the pinned `pi` CLI is on PATH
+# (.pi/tests/check_env.ts), so it is installed from npm at the version the loop
+# was developed and evidenced against. verify-env itself never calls a model.
+
+name: Tests
+
+on:
+  push:
+    branches: [main, update_pymc, vangja_loop_20261018]
+  pull_request:
+    branches: [main, update_pymc, vangja_loop_20261018]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: pytest + verify-env
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The loop's sandbox cycle makes merge commits (production git.ts and the
+      # orchestrator fixtures); a fresh runner has no identity and git refuses
+      # with "Author identity unknown". A developer checkout has one.
+      - name: Configure git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # The sandbox-cycle tests assert that the real checkout's loop base-branch
+      # alias does not move. A developer checkout has `update_pymc` (the loop setup
+      # creates it); a fresh clone has only the pushed branch, so give the checkout
+      # under test the same alias before the harness runs.
+      # Idempotent: a `push`/`workflow_dispatch` checkout is already ON the pushed
+      # branch, and `git branch --force update_pymc HEAD` refuses to move the
+      # checked-out branch ("cannot force update ... used by worktree"). The
+      # pull_request shape is detached, where the force is needed and legal.
+      - name: Alias the loop base branch in the checkout under test
+        run: |
+          current="$(git symbolic-ref --quiet --short HEAD || true)"
+          if [ "$current" = "update_pymc" ]; then
+            echo "HEAD is already update_pymc; nothing to alias"
+          else
+            git branch --force update_pymc HEAD
+          fi
+
+      # The harness runs TypeScript directly (node --test with type stripping),
+      # which needs Node 22+; the loop is evidenced on Node 24.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+
+      - name: Install the pinned pi CLI
+        run: npm install --global @earendil-works/pi-coding-agent@1.8.0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.12"
+          python-version: "3.14"
+          enable-cache: true
+
+      # uv.lock is the authority: --frozen refuses to re-resolve or update it.
+      # The extras are part of the same lock and match the documented command in
+      # AGENTS.md (`uv sync --extra test --extra datasets --extra reproducibility`);
+      # `reproducibility` includes `datasets`. The `gpu` extra stays opt-in.
+      - name: Install the locked environment
+        run: uv sync --frozen --extra test --extra reproducibility
+
+      - name: Run the Python suite
+        run: uv run pytest
+
+      - name: Verify the loop environment
+        run: make -C .pi verify-env

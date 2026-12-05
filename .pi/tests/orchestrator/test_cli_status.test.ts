@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { CLI, STUB_CHILD, createSandbox, fileHashes, readEvents, readState, runCli, seedTask, writeGatesConfig } from "./orchestrator_helpers.ts";
+import { CLI, STUB_CHILD, createSandbox, fileHashes, loopEnvWithoutAmbient, readEvents, readState, runCli, seedTask, writeGatesConfig } from "./orchestrator_helpers.ts";
 import { REPO_ROOT } from "../helpers.ts";
 const LOOP_DIR = path.join(REPO_ROOT, ".pi", "loop");
 
@@ -206,9 +206,32 @@ test("status.sh is a thin wrapper that prints the same summary as the CLI", () =
 });
 
 test("the loop scripts refuse to run against the real repository via --sandbox", () => {
-	const result = spawnSync("bash", [path.join(LOOP_DIR, "step.sh"), "--sandbox", REPO_ROOT], { cwd: REPO_ROOT, encoding: "utf8" });
+	const result = spawnSync("bash", [path.join(LOOP_DIR, "step.sh"), "--sandbox", REPO_ROOT], {
+		cwd: REPO_ROOT,
+		encoding: "utf8",
+		env: loopEnvWithoutAmbient(),
+	});
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /resolves to the real repository root/);
+});
+
+test("an inherited PI_LOOP_REAL_ROOT names the root a --sandbox may not be", () => {
+	// The conductor exports PI_LOOP_REAL_ROOT=<primary checkout> to a worker, so the
+	// worker's own checkout is a legitimate sandbox. The exported root is the one the
+	// safety rule refuses; this is why the refusal test above clears the ambient
+	// world instead of assuming the checkout it runs in is the real root.
+	const sandbox = createSandbox("real-root-env");
+	try {
+		const result = spawnSync("bash", [path.join(LOOP_DIR, "step.sh"), "--sandbox", sandbox.root], {
+			cwd: REPO_ROOT,
+			encoding: "utf8",
+			env: loopEnvWithoutAmbient({ PI_LOOP_REAL_ROOT: sandbox.root }),
+		});
+		assert.equal(result.status, 1);
+		assert.match(result.stderr, /resolves to the real repository root/);
+	} finally {
+		sandbox.cleanup();
+	}
 });
 
 test("an unknown CLI command exits 2 with the usage text", () => {

@@ -64,6 +64,23 @@ export interface CliRun {
 	stderr: string;
 }
 
+/**
+ * A child environment without the loop variables a conductor session exports.
+ *
+ * A worker runs under `PI_LOOP_ROOT=<its root>` and `PI_LOOP_REAL_ROOT=<the
+ * primary checkout>`, and may inherit `PI_LOOP_SANDBOX`/`PI_LOOP_COMMAND`. A
+ * test that asserts how the loop *derives* its real root must not inherit that
+ * world: with a stale `PI_LOOP_REAL_ROOT` the checkout under test is merely a
+ * sandbox, so a `--sandbox <this checkout>` refusal test would run a step (and
+ * write `.pi/state`) instead of refusing. Clearing the four variables makes the
+ * test name the root it is actually asserting against.
+ */
+export function loopEnvWithoutAmbient(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+	const env: NodeJS.ProcessEnv = { ...process.env };
+	for (const key of ["PI_LOOP_ROOT", "PI_LOOP_REAL_ROOT", "PI_LOOP_SANDBOX", "PI_LOOP_COMMAND"]) delete env[key];
+	return { ...env, ...extra };
+}
+
 export function runCli(root: string, args: string[], env: NodeJS.ProcessEnv = {}): CliRun {
 	const result = spawnSync("node", [CLI, ...args, "--sandbox", root, "--headless", "--command", STUB_CHILD], {
 		cwd: REPO_ROOT,
