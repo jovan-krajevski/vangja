@@ -93,6 +93,44 @@ test("peek is read-only and names the action a step would run", () => {
 	}
 });
 
+test("a sandbox step spawns the selector, not READINESS, while LOOP_BACKLOG has unclaimed work", () => {
+	const sandbox = createSandbox("backlog-select");
+	try {
+		fs.writeFileSync(
+			path.join(sandbox.root, "LOOP_BACKLOG.md"),
+			["# LOOP_BACKLOG", "", "## Now (P0)", "### B-99 — synthetic unclaimed item", ""].join("\n"),
+		);
+		const add = spawnSync("git", ["-C", sandbox.root, "add", "LOOP_BACKLOG.md"], { encoding: "utf8" });
+		assert.equal(add.status, 0, add.stderr);
+		const seed = spawnSync(
+			"git",
+			["-C", sandbox.root, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test: seed an unclaimed backlog item"],
+			{ encoding: "utf8" },
+		);
+		assert.equal(seed.status, 0, seed.stderr);
+		// One step boots; the next must choose the backlog item instead of the
+		// vacuous SELECT_TASK -> READINESS shortcut.
+		const boot = runCli(sandbox.root, ["step"]);
+		assert.equal(boot.status, 0, boot.stderr);
+		const select = runCli(sandbox.root, ["step"]);
+		assert.equal(select.status, 0, select.stderr);
+		const events = readEvents(sandbox.root);
+		assert.equal(
+			events.some((event) => event.to === "READINESS"),
+			false,
+			"an unclaimed backlog item must keep the loop out of READINESS",
+		);
+		const completed = events.filter((event) => event.action_phase === "complete");
+		const last = completed[completed.length - 1];
+		assert.ok(last, "the selector action must complete");
+		assert.equal(last.action_key, "select:1");
+		assert.equal(last.action_kind, "spawn");
+		assert.equal(last.agent, "phd_candidate");
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
 test("step.sh and the CLI produce identical events for the same starting state", () => {
 	const a = createSandbox("parity-cli");
 	const b = createSandbox("parity-shim");

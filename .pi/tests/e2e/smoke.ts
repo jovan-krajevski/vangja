@@ -118,6 +118,12 @@ async function main(): Promise<number> {
 	}
 	overlay(path.join(FIXTURE, "synthetic_fixture"), path.join(sandbox, "synthetic_fixture"));
 	overlay(path.join(FIXTURE, "experiments"), path.join(sandbox, "experiments"));
+	// The synthetic world has no human backlog. F1 treats an unclaimed
+	// LOOP_BACKLOG.md item as work left, so the real backlog would send the loop
+	// back to SELECT_TASK after POST_MERGE instead of READINESS. The backlog
+	// parser and the rule are covered by the orchestrator regression tests; this
+	// fixture only removes the human's work list from the scenario.
+	fs.writeFileSync(path.join(sandbox, "LOOP_BACKLOG.md"), "# LOOP_BACKLOG\n\n## Done\n");
 	writeJson(path.join(sandbox, ".pi", "config", "gates.json"), {
 		testsCommand: ["python3", "experiments/run_fixture_tests.py"],
 	});

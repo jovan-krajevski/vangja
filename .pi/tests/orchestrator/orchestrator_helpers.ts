@@ -171,6 +171,7 @@ export function view(overrides: Partial<LedgerView> = {}): LedgerView {
 		events: [],
 		findings: [],
 		waivers: [],
+		unclaimedBacklog: [],
 		budget: emptyBudget(),
 		readiness: null,
 		decision: null,

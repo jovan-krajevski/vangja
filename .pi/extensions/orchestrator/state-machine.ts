@@ -38,6 +38,12 @@ export interface TaskView {
 	origin: string;
 }
 
+/** One `### B-### — title` item in the human's LOOP_BACKLOG.md. */
+export interface BacklogItemView {
+	id: string;
+	title: string;
+}
+
 export interface PrView {
 	id: string;
 	task_id: string;
@@ -147,6 +153,8 @@ export interface LedgerView {
 	events: EventView[];
 	findings: FindingView[];
 	waivers: WaiverView[];
+	/** LOOP_BACKLOG.md items no open/in-progress task claims (see parseBacklogItems). */
+	unclaimedBacklog: BacklogItemView[];
 	budget: BudgetSnapshot;
 	readiness: ReadinessView | null;
 	decision: DecisionView | null;
@@ -494,16 +502,66 @@ export function decidedGate(gates: GateView[], gate: string, prId?: string | nul
 	return matching.length > 0 ? matching[matching.length - 1] : null;
 }
 
+const BACKLOG_ITEM_ID = /^([A-Z][A-Z0-9]*-\d+)\b/;
+
+/**
+ * Parse LOOP_BACKLOG.md: every `### <ID> — <title>` under a level-2 section
+ * other than "Done" is an item. The heading convention is the human's format;
+ * an unparseable heading is ignored rather than guessed, so a malformed file
+ * must never make the loop *claim* there is no work (the loader is tested).
+ */
+export function parseBacklogItems(markdown: string): BacklogItemView[] {
+	const items: BacklogItemView[] = [];
+	const seen = new Set<string>();
+	let section = "";
+	for (const line of markdown.split(/\r?\n/)) {
+		const heading = /^##\s+(.+?)\s*$/.exec(line);
+		if (heading) {
+			section = heading[1];
+			continue;
+		}
+		const item = /^###\s+(.+?)\s*$/.exec(line);
+		if (!item || section === "" || /\bdone\b/i.test(section)) continue;
+		const match = BACKLOG_ITEM_ID.exec(item[1]);
+		if (!match || seen.has(match[1])) continue;
+		seen.add(match[1]);
+		items.push({ id: match[1], title: item[1].replace(BACKLOG_ITEM_ID, "").replace(/^\s*[—–-]+\s*/, "").trim() });
+	}
+	return items;
+}
+
+/**
+ * Items no open/in-progress task claims. A task claims an item through its
+ * `origin` (`PLAN:B-01`) or a heading-style title (`B-01: …`); only the first id
+ * of a title counts, so "B-00 … precedes B-01/B-03" does not claim B-01/B-03.
+ * A blocked or merged task does not claim an item: LOOP_BACKLOG is the human's
+ * source of truth and a deferred item must be re-created when it is unblocked.
+ */
+export function unclaimedBacklogItems(items: BacklogItemView[], tasks: TaskView[]): BacklogItemView[] {
+	const claimed = new Set<string>();
+	for (const task of tasks) {
+		if (task.status !== "open" && task.status !== "in_progress") continue;
+		for (const match of task.origin.matchAll(/\b([A-Z][A-Z0-9]*-\d+)\b/g)) claimed.add(match[1]);
+		const titleId = BACKLOG_ITEM_ID.exec(task.title);
+		if (titleId) claimed.add(titleId[1]);
+	}
+	return items.filter((item) => !claimed.has(item.id));
+}
+
 /**
  * The mechanical subset of the readiness rubric (plan/02_ARCHITECTURE.md §5.3)
- * the conductor can check without a model: no open P0/P1 task and no open S0/S1
- * finding (a waiver naming `finding:<id>` closes one). The full rubric is the
- * supervisor's job in READINESS; this decides whether to *enter* it.
+ * the conductor can check without a model: no open P0/P1 task, no open S0/S1
+ * finding (a waiver naming `finding:<id>` closes one), and no unclaimed
+ * LOOP_BACKLOG.md item. The full rubric is the supervisor's job in READINESS;
+ * this decides whether to *enter* it.
  */
 export function readinessCriteria(ledgers: LedgerView): { green: boolean; blockers: string[] } {
 	const blockers: string[] = [];
 	for (const task of selectableTasks(ledgers.tasks)) {
 		if (task.priority === "P0" || task.priority === "P1") blockers.push(`${task.id} (${task.priority} ${task.status})`);
+	}
+	for (const item of ledgers.unclaimedBacklog ?? []) {
+		blockers.push(`${item.id} (unclaimed in LOOP_BACKLOG.md)`);
 	}
 	const waived = new Set(
 		ledgers.waivers
@@ -750,17 +808,20 @@ function localNext(
 
 export function selectBrief(ledgers: LedgerView): string {
 	const open = selectableTasks(ledgers.tasks).map((task) => `${task.id} ${task.priority} ${task.title}`);
+	const backlog = (ledgers.unclaimedBacklog ?? []).map((item) => `${item.id} ${item.title}`);
 	return [
 		"## SELECT_TASK",
 		"",
 		"Objective: choose (or write) exactly one task brief for the next work unit and enqueue it with",
-		"`task_enqueue`. Prefer, in order: open S0/S1 findings, REVIEW/PLAN.md P0/P1 items, protocol gaps,",
-		"paper-evidence gaps. Do not start work in this session.",
+		"`task_enqueue`. Prefer, in order: open S0/S1 findings, unclaimed LOOP_BACKLOG.md items, REVIEW/PLAN.md",
+		"P0/P1 items, protocol gaps, paper-evidence gaps. Do not start work in this session.",
 		"",
 		`Open tasks already in the ledger: ${open.length > 0 ? open.join("; ") : "none"}.`,
+		`Unclaimed LOOP_BACKLOG.md items: ${backlog.length > 0 ? backlog.join("; ") : "none"}.`,
 		`Read: LOOP_BACKLOG.md (the human's seeded priorities), .pi/state/CONTEXT.md, .pi/state/TASKS.md,`,
 		".pi/state/FINDINGS.jsonl, Vangja-project/REVIEW/PLAN.md, fixed_case_studies/DEVICE_BENCHMARK.md.",
-		"Use LOOP_BACKLOG.md first when it has an unclaimed item; it is the human's view of what matters now.",
+		"Turn the highest-priority unclaimed LOOP_BACKLOG.md item into a task; a deferred item is unclaimed",
+		"again once its old task is blocked or merged, so re-create it from the file instead of leaving it lost.",
 		"",
 		"Acceptance: one `task` record with acceptance_criteria and deliverables (or BLOCKED with the smallest decision needed).",
 	].join("\n");
