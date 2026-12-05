@@ -393,8 +393,10 @@ def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], strippe
     (`await withoutEnv(..., () => {`, RV-002's F4 shape), or when no new opener
     was added at all. Any other new opener (a guard, a declaration, an
     assignment such as `never = () => {`) may leave the moved block inert, so the
-    deletion is not suppressed. Openers that are themselves moved lines are
-    skipped: a re-indented `for`/`if` did not start guarding the block.
+    deletion is not suppressed. A opener that *starts like a call* but is
+    control flow (`if (false) {`, `while (false) {`) is not a wrapper. Openers
+    that are themselves moved lines are skipped: a re-indented `for`/`if` did not
+    start guarding the block.
     Candidates are file-scoped because `-U0` splits a moved block across hunks
     and assertions can be reordered.
     """
@@ -406,7 +408,10 @@ def suppressed_move(added: list[tuple[int, str]], moved_texts: set[str], strippe
             if earlier_indent < indent and earlier_text not in moved_texts:
                 opener = earlier_text
                 break
-        if opener is None or CALL_WRAPPER.match(opener):
+        # `if (false) {` also looks like a call (`name(...) {`); a control-flow
+        # opener must never count as a wrapper (RV-005 F1).
+        if opener is None or (CALL_WRAPPER.match(opener)
+                              and not CONTROL_FLOW.match(opener)):
             return True
     return False
 

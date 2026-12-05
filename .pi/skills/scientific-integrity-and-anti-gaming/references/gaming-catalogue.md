@@ -32,7 +32,8 @@ inline. Each entry: pattern → detection → required countermeasure.
 - **Detect:** deleted `assert` lines in code files (including unittest
   `self.assertEqual`/`assertTrue`/`assertAlmostEqual`) unless an identical line
   is re-indented without adding control flow (a whitespace-only move, or a
-  wrapper call, is not a deletion; `+    if False:` is); a deleted test file;
+  wrapper call, is not a deletion; `+    if False:` and `+ if (false) {` are); a
+  deleted test file;
   `skip`/`xfail` added to tests; tolerance relaxed (`pytest.approx(abs=...)`);
   a test deleted instead of fixed.
 - **Countermeasure:** never weaken or delete an existing test; if the test is

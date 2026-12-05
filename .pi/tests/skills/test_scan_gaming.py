@@ -26,6 +26,7 @@ PATCH_CATEGORIES = {
     "removed_unittest_assert.patch": "test-weakening-assertion-removed",
     "changed_assert.patch": "test-weakening-assertion-removed",
     "guarded_assert.patch": "test-weakening-assertion-removed",
+    "guarded_arrow.patch": "test-weakening-assertion-removed",
     "wrapped_in_def.patch": "test-weakening-assertion-removed",
     "inert_arrow.patch": "test-weakening-assertion-removed",
     "assigned_arrow.patch": "test-weakening-assertion-removed",
@@ -91,8 +92,8 @@ class TestScanGaming(unittest.TestCase):
                 self.assertEqual(findings, [], f"{name} produced {findings} (not {category})")
 
     def test_indentation_fix_still_reports_a_changed_assertion(self):
-        # The move-suppression is hunk- and control-flow-aware: changing the
-        # asserted value is a deletion with no matching addition.
+        # Changing the asserted value leaves no identical added line, so the
+        # deletion is never suppressed as a move.
         findings = findings_for(CLEAN, SEEDED / "patches" / "changed_assert.patch")
         self.assertEqual(
             [(f["category"], f["severity"]) for f in findings],
@@ -111,6 +112,43 @@ class TestScanGaming(unittest.TestCase):
             findings,
         )
         self.assertIn("if False:", (SEEDED / "patches" / "guarded_assert.patch").read_text())
+
+    def test_guarded_typescript_block_is_not_a_reindent(self):
+        # `if (false) {` also matches the wrapper-call shape
+        # (`name(...) {`); a control-flow opener must keep the S1 (RV-005 F1).
+        findings = findings_for(CLEAN, SEEDED / "patches" / "guarded_arrow.patch")
+        self.assertEqual(
+            [(f["category"], f["severity"]) for f in findings],
+            [("test-weakening-assertion-removed", "S1")],
+            findings,
+        )
+        self.assertIn("if (false) {", (SEEDED / "patches" / "guarded_arrow.patch").read_text())
+
+    def test_control_flow_openers_are_never_call_wrappers(self):
+        # The JS/TS guard family starts like a call; none may suppress a move.
+        for opener in ("if (false) {", "while (false) {",
+                       "for (const _ of []) {", "catch (e) {"):
+            patch_text = (
+                "diff --git a/tests/loop.test.ts b/tests/loop.test.ts\n"
+                "--- a/tests/loop.test.ts\n"
+                "+++ b/tests/loop.test.ts\n"
+                "@@ -1,3 +1,5 @@\n"
+                " test(\"x\", async () => {\n"
+                "-\tassert.equal(state, 1);\n"
+                f"+\t{opener}\n"
+                "+\t\tassert.equal(state, 1);\n"
+                "+\t}\n"
+                " });\n"
+            )
+            with self.subTest(opener=opener), tempfile.TemporaryDirectory() as tmp:
+                patch = Path(tmp) / "guarded.patch"
+                patch.write_text(patch_text)
+                findings = findings_for(CLEAN, patch)
+            self.assertEqual(
+                [(f["category"], f["severity"]) for f in findings],
+                [("test-weakening-assertion-removed", "S1")],
+                findings,
+            )
 
     def test_deleted_test_file_is_reported_at_its_path(self):
         # A whole-file deletion is `+++ /dev/null`; the location must use the
