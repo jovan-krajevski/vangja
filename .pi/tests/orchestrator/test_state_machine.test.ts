@@ -376,6 +376,30 @@ test("WORK with an active experiment waits for the collector", () => {
 	assert.deepEqual(action.effects, [{ type: "set_experiment", experiment_id: "E-0001", attempt: 1 }]);
 });
 
+test("entering and leaving an experiment never moves the loop attempt backwards", () => {
+	const enter = nextAction(
+		loopState({ state: "WORK", task_id: "T-001", attempt: 5 }),
+		view({ tasks: [task({ status: "in_progress" })], experiments: [experiment({ status: "running", attempt: 1 })] }),
+		loopOptions(),
+	);
+	assert.deepEqual(
+		enter.effects.find((effect) => effect.type === "set_experiment"),
+		{ type: "set_experiment", experiment_id: "E-0001", attempt: 5 },
+	);
+
+	const leave = nextAction(
+		loopState({ state: "WAITING_HPC", task_id: "T-001", attempt: 5 }),
+		view({ experiments: [experiment({ status: "collected", attempt: 1 })] }),
+		loopOptions(),
+	);
+	assert.equal(leave.to, "WORK");
+	assert.deepEqual(
+		leave.effects.find((effect) => effect.type === "set_experiment"),
+		{ type: "set_experiment", experiment_id: null, attempt: 5 },
+	);
+	assert.ok(leave.effects.some((effect) => effect.type === "bump_attempt"));
+});
+
 test("WORK spawns phd_candidate with a keyed, attempt-numbered action", () => {
 	const before = nextAction(
 		loopState({ state: "WORK", task_id: "T-001", attempt: 0 }),

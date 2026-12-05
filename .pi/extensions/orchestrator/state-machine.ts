@@ -1258,7 +1258,7 @@ export const RULES: Rule[] = [
 					return bookkeep(
 						state,
 						"WAITING_HPC",
-						[{ type: "set_experiment", experiment_id: experiment.id, attempt: experiment.attempt }],
+						[{ type: "set_experiment", experiment_id: experiment.id, attempt: Math.max(state.attempt, experiment.attempt) }],
 						`experiment ${experiment.id} (${experiment.status}, attempt ${experiment.attempt}) is unfinished; one job at a time`,
 						experiment.id,
 					);
@@ -1277,7 +1277,10 @@ export const RULES: Rule[] = [
 									{ type: "local_fallback" as const, experiment_id: experiment.id, reason: "no HPC host" },
 								]
 							: []),
-						{ type: "set_experiment", experiment_id: experiment.id, attempt: experiment.attempt },
+						// The loop attempt is a work-unit counter; never move it backwards when
+						// entering or leaving an experiment, or a later WORK spawn reuses a
+						// completed action key.
+						{ type: "set_experiment", experiment_id: experiment.id, attempt: Math.max(state.attempt, experiment.attempt) },
 					],
 					firstLocal
 						? `HPC is disabled; experiment ${experiment.id} starts locally under the conductor's watchdog`
@@ -1309,7 +1312,7 @@ export const RULES: Rule[] = [
 					state,
 					"WORK",
 					[
-						{ type: "set_experiment", experiment_id: null, attempt: 0 },
+						{ type: "set_experiment", experiment_id: null, attempt: state.attempt },
 						{ type: "bump_attempt" },
 					],
 					"no experiment is unfinished; return to WORK and resume the task",
