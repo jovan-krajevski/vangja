@@ -1,5 +1,13 @@
 """Pytest fixtures for vangja tests."""
 
+import os
+
+# The test suite is CPU-only by default: the device benchmark showed CPU wins
+# for every method at these sizes, and JAX's default GPU pre-allocation can OOM
+# a small card before the first test runs. Opt into GPU with JAX_PLATFORMS=cuda.
+os.environ.setdefault("JAX_PLATFORMS", "cpu")
+os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
+
 import numpy as np
 import pandas as pd
 import pytest

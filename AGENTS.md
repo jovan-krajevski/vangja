@@ -45,6 +45,7 @@ Local compute is driven by `.pi/extensions/local/` (submit/status/watchdog).
   `run_pipeline.py` is the only entry point; `leaderboard.py` writes `PROGRESS.md`
   (one median Relative MAE per model); `DEVICE_BENCHMARK.md` records the CPU/GPU decision.
 - `fixed_case_studies/prior_selection/` — the context-prior workflow (appendix evidence).
+- `TRANSFER_REGULARISATION.md` — the plain-language explanation of the trend and seasonal potentials.
 - `paper/` — two manuscripts: `main/` (methods, Journal of Forecasting) and
   `jss/` (software, JSS); `CLAIMS.json` + `claims_check.py` gate every decimal.
 - `paper/paper.tex` + `paper/case_studies/tables/` — the manuscript. Claims may only cite artifacts produced on `update_pymc`.
