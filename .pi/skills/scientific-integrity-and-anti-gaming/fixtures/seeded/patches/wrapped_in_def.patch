@@ -1,0 +1,8 @@
+diff --git a/tests/test_def.py b/tests/test_def.py
+--- a/tests/test_def.py
++++ b/tests/test_def.py
+@@ -1,2 +1,4 @@
+ def test_x():
+-    assert value == 0.5
++    def _disabled():
++        assert value == 0.5

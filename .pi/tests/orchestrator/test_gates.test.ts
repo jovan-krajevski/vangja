@@ -285,21 +285,16 @@ test("the integrity check scans the PR head tree and names the finding and the f
 		) as { by_severity: Record<string, number> };
 		assert.equal(baseScan.by_severity.S1, 0, "the base checkout cannot see a branch-only weakening");
 
-		const run = runPreMergeGates(options(sandbox, fixture.prId, head, fixture.base));
-		const integrity = check(run, "integrity");
-		assert.equal(integrity.status, "fail");
-		assert.match(integrity.detail, /test-weakening-assertion-removed/);
-		assert.match(integrity.detail, /tests\/test_gate\.py/);
-		assert.equal(integrity.head_sha, head);
-		assert.notEqual(integrity.head_path, sandbox.root);
-		// Same findings as the documented command run on the head tree.
+		// The documented command on a checkout of the head: the worker's worktree
+		// is at the same clean commit, and the gate's own checkout is removed after
+		// the run, so this is the durable parity probe.
 		const headScan = JSON.parse(
 			execFileSync(
 				"python3",
 				[
-					path.join(String(integrity.head_path), ".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py"),
+					path.join(fixture.worktree.path, ".pi", "skills", "scientific-integrity-and-anti-gaming", "scripts", "scan_gaming.py"),
 					"--root",
-					String(integrity.head_path),
+					fixture.worktree.path,
 					"--diff",
 					fixture.base,
 					"--fail-on",
@@ -312,6 +307,16 @@ test("the integrity check scans the PR head tree and names the finding and the f
 		const severe = headScan.findings.filter((finding) => ["S0", "S1"].includes(finding.severity));
 		assert.equal(severe.length, 1);
 		assert.equal(severe[0].location, "tests/test_gate.py:2");
+
+		const run = runPreMergeGates(options(sandbox, fixture.prId, head, fixture.base));
+		const integrity = check(run, "integrity");
+		assert.equal(integrity.status, "fail");
+		assert.match(integrity.detail, /test-weakening-assertion-removed/);
+		assert.match(integrity.detail, /tests\/test_gate\.py/);
+		assert.equal(integrity.head_sha, head);
+		// Always a detached checkout of the recorded commit, never the worker tree.
+		assert.match(String(integrity.head_path), /gate-head/);
+		assert.notEqual(integrity.head_path, fixture.worktree.path);
 		assert.match(integrity.detail, new RegExp(`^${severe.length} S0/S1`));
 	} finally {
 		sandbox.cleanup();
@@ -340,7 +345,8 @@ test("the tests check runs at the PR head and reports the head SHA", () => {
 		assert.equal(tests.status, "fail");
 		assert.equal(tests.head_sha, fixture.head);
 		assert.match(tests.detail, new RegExp(`at head ${fixture.head}`));
-		assert.notEqual(tests.head_path, sandbox.root);
+		assert.match(String(tests.head_path), /gate-head/);
+		assert.notEqual(tests.head_path, fixture.worktree.path);
 
 		// The same PR head with a command that succeeds is green and still names it.
 		const green = runPreMergeGates(
@@ -355,7 +361,7 @@ test("the tests check runs at the PR head and reports the head SHA", () => {
 	}
 });
 
-test("the gate materializes a detached head checkout when the branch has no worktree", () => {
+test("the gate checks out the recorded head even when the branch has a worktree", () => {
 	const sandbox = createSandbox("gates-head-detached");
 	try {
 		const fixture = makePr(
@@ -372,6 +378,31 @@ test("the gate materializes a detached head checkout when the branch has no work
 		assert.match(String(tests.head_path), /gate-head/);
 		const dir = path.join(sandbox.root, ".pi", "state", "gate-head");
 		assert.deepEqual(fs.existsSync(dir) ? fs.readdirSync(dir) : [], [], "the detached checkout is removed after the run");
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("the tests check ignores gitignored files in the worker's worktree", () => {
+	const sandbox = createSandbox("gates-head-ignored");
+	try {
+		const fixture = makePr(
+			sandbox,
+			(worktree) => fs.writeFileSync(path.join(worktree, "notes.md"), "notes\n"),
+			{},
+			["bash", "-c", "test ! -e .venv/worker_marker"],
+		);
+		// A gitignored file in the worker tree can shape a run there (a planted
+		// .venv sitecustomize makes pytest exit 0). The gate's own checkout of the
+		// recorded commit must not contain it: the command passes only if this file
+		// is absent, and git does not report it as dirty.
+		fs.mkdirSync(path.join(fixture.worktree.path, ".venv"), { recursive: true });
+		fs.writeFileSync(path.join(fixture.worktree.path, ".venv", "worker_marker"), "x");
+		assert.equal(worktreeDirty(fixture.worktree.path, true), false, "the marker is ignored by git");
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base));
+		const tests = check(run, "tests");
+		assert.equal(tests.status, "pass", tests.detail);
+		assert.match(String(tests.head_path), /gate-head/);
 	} finally {
 		sandbox.cleanup();
 	}

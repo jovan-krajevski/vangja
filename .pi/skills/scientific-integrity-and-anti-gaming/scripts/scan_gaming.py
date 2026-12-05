@@ -70,7 +70,13 @@ CODE_SUFFIXES = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 # a wrapper call (`await withLoopRoot(...)`) does not (RV-002 F1 / T-007 critic).
 CONTROL_FLOW = re.compile(
     r"^[{}()\s]*(?:if|elif|else|for|while|switch|case|try|catch|except|finally|"
-    r"with|return|throw|raise|break|continue)\b")
+    r"with|return|throw|raise|break|continue)\b"
+    # A declaration is also an opener that may never run: `+    def _disabled():`
+    # or `+  const never = () => {` can hide the assertion (T-007 re-review).
+    r"|^[{}()\s]*(?:async\s+)?def\b"
+    r"|^[{}()\s]*class\b"
+    r"|^[{}()\s]*(?:export\s+)?(?:async\s+)?function\b"
+    r"|^[{}()\s]*(?:export\s+)?(?:const|let|var)\s+\w+\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\(|function\b)")
 # A real handler starts the line: `except:`, `except ValueError as exc:`, even
 # `except* TypeError:`. An unanchored `except.*:` also matched prose comments
 # such as "# Exceptions from the writer are reported by the caller:" (RV-002).

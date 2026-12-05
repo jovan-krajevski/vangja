@@ -34,8 +34,6 @@ import {
 	diffText,
 	git,
 	isAncestor,
-	listWorktrees,
-	worktreeDirty,
 } from "./git.ts";
 
 // ---------------------------------------------------------------------------
@@ -222,36 +220,28 @@ interface HeadCheckout {
 const GATE_HEAD_DIR = "gate-head";
 
 /**
- * A clean checkout of exactly `options.headSha`.
+ * A fresh checkout of exactly `options.headSha` (never the worker's worktree).
  *
  * `tests` and `integrity` must inspect the tree the merge would land, not the
  * conductor's base checkout: a diff that lives only in the PR's worktree is
- * invisible there, so both checks passed vacuously (RV-002 F3/F4). A worktree
- * already at the head is reused when it is clean (it carries the synced test
- * environment); otherwise a detached checkout is materialized and removed by
- * the caller. `null` means the SHA is not checkout-able; the checks then fail
- * closed instead of falling back to the base tree.
+ * invisible there, so both checks passed vacuously (RV-002 F3/F4). The checkout
+ * is detached at the recorded commit so gitignored files in a worker's tree (a
+ * `.venv`, caches) cannot shape the run; it is removed by the caller. `null`
+ * means the SHA is not checkout-able; the checks then fail closed instead of
+ * falling back to the base tree.
  */
 function resolveHeadCheckout(options: PreMergeOptions): HeadCheckout | null {
 	if (options.headRoot) return { path: options.headRoot, ephemeral: false };
 	if (!/^[0-9a-f]{7,40}$/i.test(options.headSha)) return null;
-	// A stale checkout left by a killed gate run is removed below, never reused.
 	const gateHeadRoot = path.resolve(statePath(options.root, GATE_HEAD_DIR));
-	const reusable = listWorktrees(options.root).find(
-		(entry) =>
-			entry.head === options.headSha &&
-			fs.existsSync(path.join(entry.path, ".git")) &&
-			!path.resolve(entry.path).startsWith(`${gateHeadRoot}${path.sep}`) &&
-			// Untracked, non-ignored files would be visible to pytest but are not
-			// part of the merge; only a fully clean checkout stands in for the head.
-			!worktreeDirty(entry.path, true),
-	);
-	if (reusable) return { path: reusable.path, ephemeral: false };
 	const prSegment = options.prId.replace(/[^A-Za-z0-9._-]+/g, "-");
 	const dir = path.join(gateHeadRoot, `${prSegment}-${options.headSha.slice(0, 12)}`);
 	fs.mkdirSync(path.dirname(dir), { recursive: true });
-	// Remove this PR's stale checkouts (a killed run, or an older head): a
-	// registered leftover cannot be re-added, and a full one only wastes space.
+	// Always a fresh detached checkout of the recorded commit. A worker's
+	// worktree is never reused, even when it is at the head and tracked-clean:
+	// gitignored files (a .venv, a cache, __pycache__) would shape the run while
+	// the merge still lands only the commit. Remove this PR's stale checkouts
+	// first: a registered leftover cannot be re-added.
 	if (fs.existsSync(gateHeadRoot)) {
 		for (const name of fs.readdirSync(gateHeadRoot)) {
 			if (!name.startsWith(`${prSegment}-`)) continue;
