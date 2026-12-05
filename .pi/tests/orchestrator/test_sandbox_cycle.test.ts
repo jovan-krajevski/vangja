@@ -179,6 +179,7 @@ test("baseBranch @current merges into the branch the run booted on, not update_p
 
 test("merging is refused while the human gate is pending, and rejected gates send the PR back", () => {
 	const sandbox = createSandbox("cycle-reject");
+	const baseBefore = git(sandbox.root, ["rev-parse", "update_pymc"]);
 	try {
 		seedTask(sandbox.root);
 		writeGatesConfig(sandbox.root);
@@ -190,8 +191,9 @@ test("merging is refused while the human gate is pending, and rejected gates sen
 		assert.equal(step.status, 0, step.stderr);
 		assert.match(step.stdout, /human gate G-\d+ rejected the merge/);
 		assert.equal(readState(sandbox.root).state, "WORK");
-		// No merge commit exists.
-		const log = git(sandbox.root, ["log", "--format=%s", "update_pymc"]);
+		// No merge commit was created by this run. The range starts at the cloned
+		// base, because the shared branch legitimately contains earlier merges.
+		const log = git(sandbox.root, ["log", "--format=%s", `${baseBefore}..update_pymc`]);
 		assert.equal(log.includes("merge PR-001"), false);
 	} finally {
 		sandbox.cleanup();

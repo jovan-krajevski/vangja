@@ -59,6 +59,14 @@ function git(root: string, args: string[]): string {
 	return result.stdout.trim();
 }
 
+/** Local `work/*` branch names, without the decoration git prints. */
+function localWorkBranches(root: string): string[] {
+	return git(root, ["branch", "--list", "work/*"])
+		.split("\n")
+		.map((line) => line.replace(/^[*+]?\s*/, "").trim())
+		.filter(Boolean);
+}
+
 function readJsonl(file: string): Array<Record<string, unknown>> {
 	if (!fs.existsSync(file)) return [];
 	return fs
@@ -108,6 +116,9 @@ async function main(): Promise<number> {
 	const clone = sh("git", ["clone", "--quiet", "--local", REPO_ROOT, sandbox]);
 	if (clone.status !== 0) throw new Error(`git clone failed: ${clone.stderr}`);
 	prepareSandboxBase(sandbox);
+	// Branches the checkout already had (a run started from a work/ branch clones
+	// that branch); the integrity check below counts only the run's new branches.
+	const workBranchesBefore = localWorkBranches(sandbox);
 
 	// Keep the sandbox to the fixture's world: the full .pi environment plus the
 	// synthetic fixture. The S6 seeded-defect tree is planted later, just before
@@ -331,7 +342,7 @@ async function main(): Promise<number> {
 	);
 
 	// Exactly one work branch / PR / review / merge commit.
-	const workBranches = git(sandbox, ["branch", "--list", "work/*"]).split("\n").filter(Boolean);
+	const workBranches = localWorkBranches(sandbox).filter((name) => !workBranchesBefore.includes(name));
 	const workPrs = prs.filter((pr) => (pr.pr_kind ?? "work") === "work");
 	const workPr = workPrs[0];
 	const workReviews = workPr ? reviews.filter((review) => review.pr_id === workPr.id) : [];
