@@ -181,9 +181,10 @@ fixed_case_studies/**/results_hyperparams/
 fixed_case_studies/**/results_*/
 fixed_case_studies/**/data/
 
-# paper/ is DELIBERATELY untracked until the manuscript is published: human
-# The manuscript is now tracked (the historical D-001 block removed when the
-# scaffold was committed). Build outputs stay out of git.
+# paper/ is local-only until the manuscript is published. It must never be
+# pushed to a public branch; double-blind review would be compromised. The
+# files stay on disk and remain rebuildable, but git does not track them.
+paper/
 paper/**/*.aux
 paper/**/*.log
 paper/**/*.fls
