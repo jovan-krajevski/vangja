@@ -8,7 +8,7 @@
   "head_sha_semantics": "the code commit the row commands ran at; the bundle is committed as its child, so the file hashes describe the PR-head tree, not this commit",
   "verify_hashes_at": "the PR head commit that adds fixed_case_studies/reaudit/",
   "branch": "work/T-010-b03-reaudit",
-  "generated_at": "2026-12-06T23:20:28.035907+00:00",
+  "generated_at": "2026-12-06T23:24:35.682565+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -431,6 +431,11 @@
       "bytes": 652
     },
     {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/premerge-gates-attempt4.txt",
+      "sha256": "797293807ce50ca4eeef97cc6266ba6f2a0b5513fc27f393a27956421dcb7e59",
+      "bytes": 3839
+    },
+    {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/protected-paths-attempt4.txt",
       "sha256": "a350df3d36ada7f6662b7a31772dbede9aca73744a1ee12ce33e41198a9ab071",
       "bytes": 1169
@@ -486,7 +491,7 @@
       "bytes": 1124
     }
   ],
-  "n_logs": 43,
+  "n_logs": 44,
   "bundle_sha256": "9099e0f16618ee39c8a1db167c01dc6f7642d37af12427e897b704b9ae970ee6",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
