@@ -1,0 +1,519 @@
+{
+  "activity": "B-02 prior selection for the long-context model",
+  "changed_params": [
+    "smart_home:beta_sd",
+    "stocks:intercept_sd"
+  ],
+  "coverage_rule": "veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto",
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "frozen_at_commit": "9e9d26e89b24ad562096f5fcce9b6ca6afe14e78",
+  "generated_at": "2026-12-06T18:39:18.491300",
+  "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
+  "manifest_path": "fixed_case_studies/prior_selection/MANIFEST.json",
+  "manifest_sha256": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+  "reading_flips": [],
+  "rule": {
+    "decision_changed_in_this_pr": true,
+    "documented": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale",
+    "documented_units": "dse",
+    "implemented_units": "dse: bayesian.recommend compares |elpd_diff|/dse with dse_threshold=1.0 (corrected at 9e9d26e89b24ad562096f5fcce9b6ca6afe14e78); the first pass compared raw elpd units",
+    "note": "The pre-registered rule is the dse rule.  The first full sweeps (run commit 8fe0a6d) applied it as a 1.0 raw-elpd threshold because bayesian.recommend never divided by dse (ledger finding F-003).  The unit bug was corrected before this bundle was frozen; the pre-registered grids, the coverage veto and the rule text were NOT edited after the tables were viewed, and no fit was re-run to change a decision (the decision is recomputed from the same tables).  2 decision(s) changed: smart_home:beta_sd, stocks:intercept_sd.  Both were the frozen T-008 values, so the T-008 development artifacts are superseded and the affected development stages are re-run with a new --run-id (no confirmation stage)."
+  },
+  "rule_history": {
+    "changed_after_fix": [
+      "smart_home:beta_sd",
+      "stocks:intercept_sd"
+    ],
+    "corrected_decisions": {
+      "smart_home:beta_sd": 1.0,
+      "smart_home:intercept_sd": 0.1,
+      "stocks:delta_sd": 0.05,
+      "stocks:intercept_sd": 2.5,
+      "stocks:slope_sd": 5.0,
+      "stocks:weekly_beta_sd": 5.0,
+      "stocks:yearly_beta_sd": 5.0
+    },
+    "pre_fix_bundle_commit": "54b070e",
+    "pre_fix_decisions": {
+      "smart_home:beta_sd": 1.5,
+      "smart_home:intercept_sd": 0.1,
+      "stocks:delta_sd": 0.05,
+      "stocks:intercept_sd": 5.0,
+      "stocks:slope_sd": 5.0,
+      "stocks:weekly_beta_sd": 5.0,
+      "stocks:yearly_beta_sd": 5.0
+    },
+    "pre_fix_units": "raw elpd units (|elpd_diff| compared with 1.0)"
+  },
+  "run_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a",
+  "schema": "vangja-prior-selection-recommendation/1",
+  "seed": 42,
+  "selection_rule": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale",
+  "studies": {
+    "smart_home": {
+      "factory": "fixed_case_studies.smart_home.runner:build_temp_model",
+      "params": {
+        "beta_sd": {
+          "changed": true,
+          "current": 1.5,
+          "justification": "best candidate by PSIS-LOO: 1 (elpd=1237.02); the frozen value 1.5 is z=4.01 dse behind, beyond the 1.0 dse threshold.",
+          "n_origins": 2,
+          "recommended": 1.0,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_beta_sd_selection.md",
+          "rule_reading": {
+            "best": "1.0",
+            "best_elpd": 1237.016854521807,
+            "current_dse": 0.1168328169499111,
+            "current_elpd_gap": -0.4683577999142017,
+            "current_z": 4.008786333680522,
+            "documented_rule_value": 1.0,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "1.0": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              },
+              "1.5": {
+                "dse": 0.1168328169499111,
+                "elpd_diff": -0.4683577999142017,
+                "z_vs_best": 4.008786333680522
+              }
+            },
+            "table": "nuts_smart_home_beta_sd.csv"
+          },
+          "screening_origins": 2,
+          "source_table": "nuts_verification",
+          "t008_value": 1.5,
+          "top_values": [
+            1.0,
+            1.5
+          ],
+          "verification_error": null,
+          "verification_origins": 1,
+          "verified_values": [
+            1.0,
+            1.5
+          ]
+        },
+        "intercept_sd": {
+          "changed": false,
+          "current": 0.1,
+          "justification": "frozen value 0.1 is z=0.00 dse from the best (0.1, elpd=1236.55), inside the 1.0 dse threshold; no evidence to change.",
+          "n_origins": 2,
+          "recommended": 0.1,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_intercept_sd_selection.md",
+          "rule_reading": {
+            "best": "0.1",
+            "best_elpd": 1236.548496721893,
+            "current_dse": 0.0,
+            "current_elpd_gap": 0.0,
+            "current_z": 0.0,
+            "documented_rule_value": 0.1,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "0.05": {
+                "dse": 0.184850232393481,
+                "elpd_diff": -0.0516456298691991,
+                "z_vs_best": 0.27939174974507924
+              },
+              "0.1": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              }
+            },
+            "table": "nuts_smart_home_intercept_sd.csv"
+          },
+          "screening_origins": 2,
+          "source_table": "nuts_verification",
+          "t008_value": 0.1,
+          "top_values": [
+            0.05,
+            0.1
+          ],
+          "verification_error": null,
+          "verification_origins": 1,
+          "verified_values": [
+            0.05,
+            0.1
+          ]
+        }
+      }
+    },
+    "stocks": {
+      "factory": "fixed_case_studies.stocks.runner:build_source_model",
+      "params": {
+        "delta_sd": {
+          "changed": false,
+          "current": 0.05,
+          "justification": "frozen value 0.05 is z=0.00 dse from the best (0.05, elpd=2735.07), inside the 1.0 dse threshold; no evidence to change.",
+          "n_origins": 24,
+          "recommended": 0.05,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_delta_sd_selection.md",
+          "rule_reading": {
+            "best": "0.05",
+            "best_elpd": 2735.066005118375,
+            "current_dse": 0.0,
+            "current_elpd_gap": 0.0,
+            "current_z": 0.0,
+            "documented_rule_value": 0.05,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "0.01": {
+                "dse": 4.675098160012891,
+                "elpd_diff": -20.54633116925652,
+                "z_vs_best": 4.394844870850768
+              },
+              "0.05": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              }
+            },
+            "table": "nuts_stocks_delta_sd.csv"
+          },
+          "screening_origins": 24,
+          "source_table": "nuts_verification",
+          "t008_value": 0.05,
+          "top_values": [
+            0.01,
+            0.05
+          ],
+          "verification_error": null,
+          "verification_origins": 1,
+          "verified_values": [
+            0.01,
+            0.05
+          ]
+        },
+        "intercept_sd": {
+          "changed": true,
+          "current": 5.0,
+          "justification": "best candidate by PSIS-LOO: 2.5 (elpd=2734.42); the frozen value 5.0 is z=1.46 dse behind, beyond the 1.0 dse threshold.",
+          "n_origins": 24,
+          "recommended": 2.5,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_intercept_sd_selection.md",
+          "rule_reading": {
+            "best": "2.5",
+            "best_elpd": 2734.422019283133,
+            "current_dse": 0.5406195386494518,
+            "current_elpd_gap": -0.7887713754917058,
+            "current_z": 1.4590138148941483,
+            "documented_rule_value": 2.5,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "2.5": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              },
+              "5.0": {
+                "dse": 0.5406195386494518,
+                "elpd_diff": -0.7887713754917058,
+                "z_vs_best": 1.4590138148941483
+              }
+            },
+            "table": "nuts_stocks_intercept_sd.csv"
+          },
+          "screening_origins": 24,
+          "source_table": "nuts_verification",
+          "t008_value": 5.0,
+          "top_values": [
+            5.0,
+            2.5
+          ],
+          "verification_error": null,
+          "verification_origins": 1,
+          "verified_values": [
+            5.0,
+            2.5
+          ]
+        },
+        "slope_sd": {
+          "changed": false,
+          "current": 5.0,
+          "justification": "frozen value 5.0 is z=0.30 dse from the best (10, elpd=2735.22), inside the 1.0 dse threshold; no evidence to change.",
+          "n_origins": 24,
+          "recommended": 5.0,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_slope_sd_selection.md",
+          "rule_reading": {
+            "best": "10.0",
+            "best_elpd": 2735.2189923832075,
+            "current_dse": 0.5146364521465947,
+            "current_elpd_gap": -0.1529872648325181,
+            "current_z": 0.29727250021718155,
+            "documented_rule_value": 5.0,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "10.0": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              },
+              "5.0": {
+                "dse": 0.5146364521465947,
+                "elpd_diff": -0.1529872648325181,
+                "z_vs_best": 0.29727250021718155
+              }
+            },
+            "table": "nuts_stocks_slope_sd.csv"
+          },
+          "screening_origins": 24,
+          "source_table": "nuts_verification",
+          "t008_value": 5.0,
+          "top_values": [
+            10.0,
+            5.0
+          ],
+          "verification_error": null,
+          "verification_origins": 1,
+          "verified_values": [
+            10.0,
+            5.0
+          ]
+        },
+        "weekly_beta_sd": {
+          "changed": false,
+          "current": 5.0,
+          "justification": "frozen value 5.0 is z=0.00 dse from the best (5, elpd=2735.07), inside the 1.0 dse threshold; no evidence to change.",
+          "n_origins": 24,
+          "recommended": 5.0,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_weekly_beta_sd_selection.md",
+          "rule_reading": {
+            "best": "5.0",
+            "best_elpd": 2735.066005118375,
+            "current_dse": 0.0,
+            "current_elpd_gap": 0.0,
+            "current_z": 0.0,
+            "documented_rule_value": 5.0,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "10.0": {
+                "dse": 1.0338097471385543,
+                "elpd_diff": -0.0310863448021336,
+                "z_vs_best": 0.030069695984368962
+              },
+              "5.0": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              }
+            },
+            "table": "nuts_stocks_weekly_beta_sd.csv"
+          },
+          "screening_origins": 24,
+          "source_table": "nuts_verification",
+          "t008_value": 5.0,
+          "top_values": [
+            10.0,
+            5.0
+          ],
+          "verification_error": null,
+          "verification_origins": 1,
+          "verified_values": [
+            10.0,
+            5.0
+          ]
+        },
+        "yearly_beta_sd": {
+          "changed": false,
+          "current": 5.0,
+          "justification": "frozen value 5.0 is z=0.00 dse from the best (5, elpd=2735.07), inside the 1.0 dse threshold; no evidence to change.",
+          "n_origins": 24,
+          "recommended": 5.0,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_yearly_beta_sd_selection.md",
+          "rule_reading": {
+            "best": "5.0",
+            "best_elpd": 2735.066005118375,
+            "current_dse": 0.0,
+            "current_elpd_gap": 0.0,
+            "current_z": 0.0,
+            "documented_rule_value": 5.0,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "2.5": {
+                "dse": 0.5021254613197236,
+                "elpd_diff": -0.1452018235841023,
+                "z_vs_best": 0.28917438921036215
+              },
+              "5.0": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              }
+            },
+            "table": "nuts_stocks_yearly_beta_sd.csv"
+          },
+          "screening_origins": 24,
+          "source_table": "nuts_verification",
+          "t008_value": 5.0,
+          "top_values": [
+            2.5,
+            5.0
+          ],
+          "verification_error": null,
+          "verification_origins": 1,
+          "verified_values": [
+            2.5,
+            5.0
+          ]
+        }
+      }
+    }
+  },
+  "supersedes_t008": true,
+  "supersession": {
+    "changed_params": [
+      "smart_home:beta_sd",
+      "stocks:intercept_sd"
+    ],
+    "confirmation_stage_run": false,
+    "equality_with_t008": false,
+    "progress_md": {
+      "generated_by": "fixed_case_studies/leaderboard.py",
+      "path": "PROGRESS.md",
+      "sha256": "f2803f9948d048e84bdbcedd4ab1efab87ca57fa2cbe3c439a11ea234085595e"
+    },
+    "reason": "the recommended context priors differ from the T-008 development run",
+    "runs": [
+      {
+        "commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8",
+        "confirmation_stage": false,
+        "ok": true,
+        "path": "fixed_case_studies/results/pipeline/t009-supersede-smart-home/manifest.json",
+        "progress": {
+          "baselines": {
+            "completed": 3,
+            "status": "finished",
+            "total": 3
+          },
+          "leaderboard": {
+            "completed": null,
+            "status": "finished",
+            "total": null
+          },
+          "main": {
+            "completed": 33,
+            "status": "finished",
+            "total": 33
+          },
+          "report": {
+            "completed": null,
+            "status": "finished",
+            "total": null
+          }
+        },
+        "run_id": "t009-supersede-smart-home",
+        "sha256": "2eae8182cbe33a31e8769773987f711812d7fca849efcdd0f836f4af525b9ad6",
+        "stages": [
+          {
+            "elapsed_s": 26.6,
+            "exit": 0,
+            "stage": "main",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 13.9,
+            "exit": 0,
+            "stage": "baselines",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 4.4,
+            "exit": 0,
+            "stage": "report",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 2.2,
+            "exit": 0,
+            "stage": "leaderboard",
+            "status": "finished"
+          }
+        ],
+        "status": "finished",
+        "study": "smart_home"
+      },
+      {
+        "commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8",
+        "confirmation_stage": false,
+        "ok": true,
+        "path": "fixed_case_studies/results/pipeline/t009-supersede-stocks/manifest.json",
+        "progress": {
+          "baselines": {
+            "completed": 24,
+            "status": "finished",
+            "total": 24
+          },
+          "development": {
+            "completed": 192,
+            "status": "finished",
+            "total": 192
+          },
+          "leaderboard": {
+            "completed": null,
+            "status": "finished",
+            "total": null
+          },
+          "report": {
+            "completed": null,
+            "status": "finished",
+            "total": null
+          }
+        },
+        "run_id": "t009-supersede-stocks",
+        "sha256": "54f85c7281810114e0cf1c78b546d9eaab953f4ea53bcd14925f542920ad9a6d",
+        "stages": [
+          {
+            "elapsed_s": 9178.4,
+            "exit": 0,
+            "stage": "development",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 5608.0,
+            "exit": 0,
+            "stage": "baselines",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 11.2,
+            "exit": 0,
+            "stage": "report",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 2.1,
+            "exit": 0,
+            "stage": "leaderboard",
+            "status": "finished"
+          }
+        ],
+        "status": "finished",
+        "study": "stocks"
+      }
+    ]
+  },
+  "t008_development_values": {
+    "smart_home": {
+      "beta_sd": 1.5,
+      "intercept_sd": 0.1
+    },
+    "stocks": {
+      "delta_sd": 0.05,
+      "intercept_sd": 5.0,
+      "slope_sd": 5.0,
+      "weekly_beta_sd": 5.0,
+      "yearly_beta_sd": 5.0
+    }
+  }
+}

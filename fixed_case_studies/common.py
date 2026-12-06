@@ -198,6 +198,58 @@ def release_fit_memory() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Resident-memory guard for long sweeps
+# ---------------------------------------------------------------------------
+
+
+class MemoryRestartRequired(RuntimeError):
+    """Raised when a long fit loop reaches the process restart mark.
+
+    ``release_fit_memory`` frees Python objects and JAX caches, but PyTensor's
+    numba/NumbaLinker compilation cache is native (one compiled module per
+    graph shape) and cannot be unloaded from the running interpreter.  A
+    sweep therefore re-execs itself at a high-water mark; the per-cell fit
+    cache makes the restart resumable and the results identical.
+    """
+
+
+def current_rss_mb() -> float | None:
+    """Current resident set size in MiB (``None`` when unavailable).
+
+    Uses ``/proc/self/status`` on Linux; falls back to ``ru_maxrss`` (peak,
+    so the guard is conservative) elsewhere.
+    """
+    try:
+        with open("/proc/self/status", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024.0
+    except OSError:
+        pass
+    try:
+        import resource
+
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
+    except Exception:  # pragma: no cover - non-POSIX
+        return None
+
+
+def maybe_restart_for_memory(limit_mb: int | None) -> None:
+    """Raise :class:`MemoryRestartRequired` when RSS reaches ``limit_mb``.
+
+    ``None`` disables the guard (the default for callers that do not opt in).
+    """
+    if limit_mb is None:
+        return
+    rss = current_rss_mb()
+    if rss is not None and rss >= limit_mb:
+        raise MemoryRestartRequired(
+            f"resident memory {rss:.0f} MB >= restart mark {limit_mb} MB; "
+            "re-run the same command to resume from the fit cache"
+        )
+
+
+# ---------------------------------------------------------------------------
 # Provenance
 # ---------------------------------------------------------------------------
 

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -107,21 +108,34 @@ def prior_predictive_sweep(
     rows = []
     for value in candidates:
         model = model_factory(**{param: value})
-        kwargs = dict(fit_kwargs)
-        kwargs.setdefault("random_seed", seed)
-        kwargs.setdefault("progressbar", progressbar)
-        model.fit(data, **kwargs)
-        ppc = model.sample_prior_predictive(samples=samples, random_seed=seed)
-        coverage = prior_predictive_coverage(ppc, COVERAGE_LOW, COVERAGE_HIGH)
-        if coverage < COVERAGE_TARGET[0]:
-            verdict = "too wide"
-        elif coverage > COVERAGE_TARGET[1]:
-            verdict = "too tight"
-        else:
-            verdict = "target"
-        rows.append(
-            {param: value, "coverage": round(float(coverage), 4), "verdict": verdict}
-        )
+        ppc = None
+        try:
+            kwargs = dict(fit_kwargs)
+            kwargs.setdefault("random_seed", seed)
+            kwargs.setdefault("progressbar", progressbar)
+            model.fit(data, **kwargs)
+            ppc = model.sample_prior_predictive(samples=samples, random_seed=seed)
+            coverage = prior_predictive_coverage(ppc, COVERAGE_LOW, COVERAGE_HIGH)
+            if coverage < COVERAGE_TARGET[0]:
+                verdict = "too wide"
+            elif coverage > COVERAGE_TARGET[1]:
+                verdict = "too tight"
+            else:
+                verdict = "target"
+            rows.append(
+                {
+                    param: value,
+                    "coverage": round(float(coverage), 4),
+                    "verdict": verdict,
+                }
+            )
+        finally:
+            # Each candidate compiles a new JAX graph; without an explicit
+            # release the executable cache and the retained model/idata grow
+            # with the candidate count until the host OOM-kills the sweep
+            # (B-02/E-0005: 4.8 GB anon-RSS).  See common.release_fit_memory.
+            model = ppc = None
+            common.release_fit_memory()
     return pd.DataFrame(rows)
 
 
@@ -133,12 +147,33 @@ def prior_predictive_sweep(
 def _data_fingerprint(frames: list[tuple[str, pd.DataFrame]]) -> str:
     h = hashlib.sha256()
     for label, df in frames:
+        ordered = df.sort_values(["series", "ds"])
         h.update(label.encode())
         h.update(
-            pd.to_datetime(df["ds"]).sort_values().astype(str).str.cat(sep=",").encode()
+            pd.to_datetime(ordered["ds"]).astype("int64").to_numpy().tobytes()
         )
-        h.update(df["series"].astype(str).sort_values().str.cat(sep=",").encode())
+        # The target values are part of the data identity: keying the cache on
+        # dates only would silently reuse an elpd computed on a previous data
+        # refresh (2026-12-05: the tickers sidecar gained 11 lazily fetched
+        # files without changing the date grid).
+        h.update(np.asarray(ordered["y"], dtype="<f8").tobytes())
+        h.update(ordered["series"].astype(str).str.cat(sep=",").encode())
     return h.hexdigest()[:12]
+
+
+def _atomic_savez(path: Path, **arrays) -> None:
+    """Write an ``.npz`` through a temp file so a kill cannot truncate it."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "wb") as fh:
+        np.savez(fh, **arrays)
+    os.replace(tmp, path)
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    """Write a small sidecar atomically (temp file + rename)."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
 
 
 def _fit_once(
@@ -185,6 +220,7 @@ def run_loo_selection(
     cache_tag: str = "",
     progressbar: bool = False,
     name_fn=None,
+    memory_limit_mb: int | None = None,
 ) -> tuple[pd.DataFrame, dict[str, CandidateEvidence]]:
     """Coordinate-wise PSIS-LOO comparison over candidates and origins.
 
@@ -212,6 +248,11 @@ def run_loo_selection(
     name_fn : callable or None
         ``name_fn(param, value) -> str`` label for the table (default
         ``f"{param}={value}"``).
+    memory_limit_mb : int or None
+        High-water mark for this process.  When resident memory reaches it
+        after a fit, :class:`common.MemoryRestartRequired` is raised so the
+        caller can re-exec and resume from ``cache_dir``.  ``None`` (the
+        default) never checks; the prior-selection driver passes the mark.
 
     Returns
     -------
@@ -231,39 +272,78 @@ def run_loo_selection(
         fitted = True
         candidate_failures: list[str] = []
         for label, df in frames:
-            kwargs = dict(fit_kwargs)
-            if fit_kwargs_fn is not None:
-                kwargs.update(fit_kwargs_fn(label, df))
-            if cache_dir is not None:
-                cache_dir.mkdir(parents=True, exist_ok=True)
-                method_tag = str(kwargs.get("method", "?"))
-                key = f"{cache_tag}__{param}__{value}__{label}__seed{seed}__{method_tag}__{fingerprint}"
-                npz = cache_dir / f"elpd_{key}.npz"
-                meta = cache_dir / f"meta_{key}.json"
-                if npz.exists() and meta.exists():
-                    pointwise_parts.append(np.load(npz)["elpd_i"])
-                    m = json.loads(meta.read_text())
-                    wall_total += m["wall_time"]
-                    n_params = m["n_params"]
-                    continue
+            cached = False
             try:
-                model, wall, n_params = _fit_once(
-                    model_factory, df, param, value, kwargs, seed, progressbar
-                )
-                elpd_i = loo_elpd_i(model)
-                pointwise_parts.append(elpd_i)
-                wall_total += wall
+                kwargs = dict(fit_kwargs)
+                if fit_kwargs_fn is not None:
+                    kwargs.update(fit_kwargs_fn(label, df))
                 if cache_dir is not None:
-                    np.savez(npz, elpd_i=elpd_i)
-                    meta.write_text(
-                        json.dumps(
-                            {"wall_time": wall, "n_params": n_params, "fitted": True}
+                    cache_dir.mkdir(parents=True, exist_ok=True)
+                    method_tag = str(kwargs.get("method", "?"))
+                    key = f"{cache_tag}__{param}__{value}__{label}__seed{seed}__{method_tag}__{fingerprint}"
+                    npz = cache_dir / f"elpd_{key}.npz"
+                    meta = cache_dir / f"meta_{key}.json"
+                    if npz.exists() and meta.exists():
+                        try:
+                            elpd_i = np.load(npz)["elpd_i"]
+                            m = json.loads(meta.read_text())
+                        except Exception:
+                            # A writer killed mid-save can leave a truncated
+                            # entry (E-0005 was OOM-killed).  Treat it as a
+                            # miss and refit instead of crashing the resume.
+                            npz.unlink(missing_ok=True)
+                            meta.unlink(missing_ok=True)
+                        else:
+                            pointwise_parts.append(elpd_i)
+                            wall_total += m["wall_time"]
+                            n_params = m["n_params"]
+                            cached = True
+                if not cached:
+                    try:
+                        model, wall, n_params = _fit_once(
+                            model_factory, df, param, value, kwargs, seed, progressbar
                         )
-                    )
-            except Exception as err:
-                fitted = False
-                candidate_failures.append(f"{label}: {type(err).__name__}: {err}")
-                continue
+                        try:
+                            elpd_i = loo_elpd_i(model)
+                        finally:
+                            # Do not keep the model (and its idata) alive in
+                            # this function's frame across the next fit.
+                            model = None
+                        pointwise_parts.append(elpd_i)
+                        wall_total += wall
+                        if cache_dir is not None:
+                            _atomic_savez(npz, elpd_i=elpd_i)
+                            _atomic_write_text(
+                                meta,
+                                json.dumps(
+                                    {
+                                        "wall_time": wall,
+                                        "n_params": n_params,
+                                        "fitted": True,
+                                    }
+                                ),
+                            )
+                    except Exception as err:
+                        fitted = False
+                        candidate_failures.append(
+                            f"{label}: {type(err).__name__}: {err}"
+                        )
+                    else:
+                        if memory_limit_mb is not None:
+                            # Check only after a *new* fit: the cell above is
+                            # already cached, so a re-exec resumes instead of
+                            # looping.  A cache hit does not grow native
+                            # compilation state, so it never needs a restart.
+                            common.maybe_restart_for_memory(memory_limit_mb)
+            finally:
+                # A prior-selection sweep is one long process fitting a new
+                # graph shape per origin/candidate; releasing each fit keeps
+                # resident memory flat on the 8 GB local host (B-02/E-0005
+                # was OOM-killed at 4.8 GB after ~200 ADVI fits).  The
+                # release also runs after a failed fit, so a partial model
+                # cannot leak into the next cell.
+                model = None
+                common.release_fit_memory()
         if not pointwise_parts:
             error = "; ".join(candidate_failures) or "no origin fitted"
             evidence[name] = CandidateEvidence(
@@ -348,20 +428,43 @@ def recommend(
         v = float(str(name).split("=")[-1])
         return int(v) if v.is_integer() else v
 
+    def _z(row) -> float:
+        """Distance from the best candidate in standard errors.
+
+        ``scoring.loo_table`` gives every row the standard error of its
+        *difference* from the best (``dse``); the best row has ``dse == 0``
+        by construction.  The frozen rule is stated in those units, so the
+        threshold must divide by ``dse`` -- comparing ``elpd_diff`` with
+        ``dse_threshold`` directly measured raw elpd and contradicted
+        ``HYPERPARAMETER_SELECTION.md`` §2.2 (RV-009 F1/F-003).
+        """
+        dse = float(row["dse"])
+        gap = abs(float(row["elpd_diff"]))
+        if dse <= 0:
+            return 0.0 if gap == 0.0 else float("inf")
+        return gap / dse
+
     best = table.loc[table["elpd"].idxmax()]
     best_value = _val(best)
     best_elpd = float(best["elpd"])
-    # Statistically indistinguishable set (elpd within dse_threshold of best).
-    contenders = table[table["elpd_diff"] >= -dse_threshold]
+    z = table.apply(_z, axis=1)
+    # Statistically indistinguishable set (within dse_threshold dse of best).
+    contenders = table[z <= dse_threshold]
     if contenders.empty:
         contenders = table.iloc[:1]
     contender_values = contenders["name"].map(_val)
+    current_rows = table[np.isclose(table["name"].map(_val), current)]
+    current_z = _z(current_rows.iloc[0]) if not current_rows.empty else None
+    current_note = (
+        f"z={current_z:.2f} dse" if current_z is not None else "not on the table"
+    )
 
     # Rule 1: keep the frozen value if it is in the indistinguishable set.
     if any(np.isclose(contender_values, current)):
         return current, (
-            f"frozen value {current} is within {dse_threshold} dse of the best "
-            f"({best_value}, elpd={best_elpd:.2f}); no evidence to change."
+            f"frozen value {current} is {current_note} from the best "
+            f"({best_value}, elpd={best_elpd:.2f}), inside the "
+            f"{dse_threshold} dse threshold; no evidence to change."
         )
 
     # Rule 2: smallest value among the indistinguishable set (only when the
@@ -370,14 +473,16 @@ def recommend(
         smallest = contenders.loc[contender_values.idxmin()]
         return _val(smallest), (
             f"best={best_value} (elpd={best_elpd:.2f}); candidates within "
-            f"{dse_threshold} dse are indistinguishable, choosing the smallest "
-            f"value {_val(smallest)} (parsimony / sampling speed)."
+            f"{dse_threshold} dse are indistinguishable (z<=1), choosing the "
+            f"smallest value {_val(smallest)} (parsimony / sampling speed); "
+            f"the frozen value {current} is {current_note} behind."
         )
 
     # Rule 3: clear winner.
     return best_value, (
-        f"best candidate by PSIS-LOO: {best_value} (elpd={best_elpd:.2f}), "
-        f"beating the frozen value by more than {dse_threshold} dse."
+        f"best candidate by PSIS-LOO: {best_value} (elpd={best_elpd:.2f}); "
+        f"the frozen value {current} is {current_note} behind, beyond the "
+        f"{dse_threshold} dse threshold."
     )
 
 
@@ -395,11 +500,20 @@ def verify_top_k(
     fit_kwargs: dict,
     seed: int = 42,
     progressbar: bool = False,
+    cache_dir: Path | None = None,
+    cache_tag: str = "nuts",
+    memory_limit_mb: int | None = None,
 ) -> pd.DataFrame:
     """Small-NUTS refit + PSIS-LOO for the top candidates.
 
     ``fit_kwargs`` must select an MCMC method (e.g. ``method="nuts"`` with
-    small ``samples``/``tune`` and ``nuts_sampler="nutpie"``).
+    small ``samples``/``tune`` and ``nuts_sampler="nutpie"``).  Passing
+    ``cache_dir`` checkpoints the per-(candidate, origin) pointwise elpd so an
+    interrupted verification resumes instead of refitting.
+
+    ``memory_limit_mb`` is forwarded to :func:`run_loo_selection`; reaching it
+    raises :class:`common.MemoryRestartRequired` after the current fit is
+    cached, so the caller can re-exec and resume.
 
     Returns
     -------
@@ -413,8 +527,10 @@ def verify_top_k(
         top_values,
         fit_kwargs=fit_kwargs,
         seed=seed,
-        cache_dir=None,
+        cache_dir=cache_dir,
+        cache_tag=cache_tag,
         progressbar=progressbar,
+        memory_limit_mb=memory_limit_mb,
     )
     table["stage"] = "nuts_verification"
     return table

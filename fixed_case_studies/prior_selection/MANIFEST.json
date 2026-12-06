@@ -1,0 +1,595 @@
+{
+  "activity": "B-02 prior selection for the long-context model",
+  "artifacts": [
+    {
+      "bytes": 378,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_smart_home_beta_sd.csv",
+      "sha256": "fa2a80ea1ac87b269538a752c833659058067af9dd95ee7c064839998abe9954"
+    },
+    {
+      "bytes": 316,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_smart_home_intercept_sd.csv",
+      "sha256": "558d0f34cd6b3d155f63861d0001674dd11a6065c60220a057ee51e373e2e6c9"
+    },
+    {
+      "bytes": 402,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_delta_sd.csv",
+      "sha256": "18f3fe4437102f22efe54d02b3fb082890f82d7341d0032956ed3b5042cdf9e5"
+    },
+    {
+      "bytes": 394,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_intercept_sd.csv",
+      "sha256": "bfe539e1a2d917918f5a0e5c8590e240d035a8eec0842f24712c6a56dbda849a"
+    },
+    {
+      "bytes": 399,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_slope_sd.csv",
+      "sha256": "690c4321a0a11e5aee50913ac31deb50794b619d1ed2916cc9c22949db442a06"
+    },
+    {
+      "bytes": 317,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_weekly_beta_sd.csv",
+      "sha256": "cbd24f42916209d92b5177d6a276d2e4a1d23ed8dfc53088976c2e004ab21cce"
+    },
+    {
+      "bytes": 316,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_yearly_beta_sd.csv",
+      "sha256": "88767bcab314b8e5de197c2f6db576bb743cd682da1f0ebfb21cb07eefbf8677"
+    },
+    {
+      "bytes": 474,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_smart_home_beta_sd.csv",
+      "sha256": "9dece9d8616bf80b6c4e28888408c82d000703bde7df8bc5612243cc9687d805"
+    },
+    {
+      "bytes": 486,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_smart_home_intercept_sd.csv",
+      "sha256": "083bbab58fad2b0670b954a6b2fd0cada4bdfd1f0baa759b9cf63bf743d02961"
+    },
+    {
+      "bytes": 472,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_delta_sd.csv",
+      "sha256": "1ab9daed7548e5c7414edbd75e58f37973d846a8dd1880b3f5a514aa652f38ac"
+    },
+    {
+      "bytes": 376,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_intercept_sd.csv",
+      "sha256": "71a045ee7039bb65111a17eaf13bf7a9ca8f84ab240d14abc7e7f9da2a4ebd96"
+    },
+    {
+      "bytes": 479,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_slope_sd.csv",
+      "sha256": "0e719c8b3e87719c483f3d7831ec33e0b6b02b85eae680d28a9b4ec25f5caea6"
+    },
+    {
+      "bytes": 383,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_weekly_beta_sd.csv",
+      "sha256": "8f82c26a98c7e94a35c08ee013158fdc25a4c4db59766787bf9f1a58c95b8d6e"
+    },
+    {
+      "bytes": 382,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_yearly_beta_sd.csv",
+      "sha256": "fceff09ac579084e7b60ca33ab0d3d2960b890ee1d5270d6a52acb14d8875a4e"
+    },
+    {
+      "bytes": 285,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_smart_home_beta_sd.csv",
+      "sha256": "cf054fe2d731f28c2cf03e36763b8905ab4b6ce1684df5f8779016d88c870a39"
+    },
+    {
+      "bytes": 301,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_smart_home_intercept_sd.csv",
+      "sha256": "16b808a3e92f6679e4331d605878d347ace7bc58a3f87d2e241a605abe309a34"
+    },
+    {
+      "bytes": 288,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_delta_sd.csv",
+      "sha256": "b922436501a8c0e6a603ea82eb89d93513db242668d7fb351a1aeb656a32eb0a"
+    },
+    {
+      "bytes": 298,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_intercept_sd.csv",
+      "sha256": "1ad5d85d41612ba575cc19f00ad58b0f249e40a353721ba5f7e14683b0cc541e"
+    },
+    {
+      "bytes": 290,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_slope_sd.csv",
+      "sha256": "eb98c8c59804f524d3566b7a63293a4859db64d373d24a57839944ef17fec760"
+    },
+    {
+      "bytes": 303,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_weekly_beta_sd.csv",
+      "sha256": "8426a24ada3ec5c6b72a57a59ef560b22f62ac3beaf2f352b59bc416f52d637f"
+    },
+    {
+      "bytes": 302,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_yearly_beta_sd.csv",
+      "sha256": "65fbdc3705b33d2557ea5bec6223f66584f38f30c8edf7f936e947853bb0fd7a"
+    },
+    {
+      "bytes": 10689,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/recommendation_smart_home.json",
+      "sha256": "aa05fbabad8aa8e4170a882530495753422e80ad1301650341d6898e769cf3e1"
+    },
+    {
+      "bytes": 31069,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/recommendation_stocks.json",
+      "sha256": "a2f8f20ac4907864dd48e66f8e980d000c508f48fa96b64a93dca61bae0372f2"
+    },
+    {
+      "bytes": 960,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/frames_smart_home.json",
+      "sha256": "0eea818245613ff41e4aa59ebc4ee7ef1e3ec86b45d148275c01555524972f4a"
+    },
+    {
+      "bytes": 9855,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/frames_stocks.json",
+      "sha256": "94aad6a6ba25759fdfe5e7757bca5256cb849886ef3bbb669904a0fdbc42073a"
+    },
+    {
+      "bytes": 1995,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_beta_sd_selection.md",
+      "sha256": "cc365b4e33853f3d9f18c0af8ad2b99fccf2de1fcfe0ddafc6db1c2e0ff76399"
+    },
+    {
+      "bytes": 1974,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_intercept_sd_selection.md",
+      "sha256": "f92c96e574d5ae6aa557e8c5650a3d13d4c96aacc36a6bddc1a75afb46971d38"
+    },
+    {
+      "bytes": 2066,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_delta_sd_selection.md",
+      "sha256": "0ae1deed361d309ca92baa84f49635484cc4149462e3cf4ca06bd190effb1067"
+    },
+    {
+      "bytes": 1985,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_intercept_sd_selection.md",
+      "sha256": "d659f4af541f1eaa2d9e064a96d675e79893c06f7f2dd1aa0d1b7665c85c4790"
+    },
+    {
+      "bytes": 2039,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_slope_sd_selection.md",
+      "sha256": "20c593430c5cac1672454dbd978c222789739f985033c5053235bf5f63aeea0a"
+    },
+    {
+      "bytes": 1902,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_weekly_beta_sd_selection.md",
+      "sha256": "f8fe510c95975fa7aca3b40624ce6c910d566309dd3f300b77a4d906006fd809"
+    },
+    {
+      "bytes": 1900,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_yearly_beta_sd_selection.md",
+      "sha256": "84c3e826022f2f2ffbdd2fbb6991eb982998c67de63b4f8a03c48b68feec565b"
+    }
+  ],
+  "commands": [
+    "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/progress_stocks.json OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/prior_selection/run.py --study stocks",
+    "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/progress_smart_home.json OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/prior_selection/run.py --study smart_home"
+  ],
+  "coverage_rule": "veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto",
+  "data": {
+    "files": [
+      {
+        "path": "fixed_case_studies/smart_home/data/boston_temp_until_20160401.csv",
+        "roles": [
+          "smart_home training frame < 2016-04-01"
+        ],
+        "sha256": "e89f9dbbea35f9ab91524b608114684548386d433619bee20f4432d13640c2e9"
+      },
+      {
+        "path": "fixed_case_studies/smart_home/data/boston_temp_until_20160701.csv",
+        "roles": [
+          "smart_home training frame < 2016-07-01"
+        ],
+        "sha256": "0ae7bdbc8ea87eec17ed07b0011c3a321a09d338ee08f5dd052d9b4135dfe5c2"
+      },
+      {
+        "path": "fixed_case_studies/stocks/data/tickers/_GSPC.csv",
+        "roles": [
+          "stocks training frame < 2013-01-01",
+          "stocks training frame < 2013-02-01",
+          "stocks training frame < 2013-03-01",
+          "stocks training frame < 2013-04-01",
+          "stocks training frame < 2013-05-01",
+          "stocks training frame < 2013-06-01",
+          "stocks training frame < 2013-07-01",
+          "stocks training frame < 2013-08-01",
+          "stocks training frame < 2013-09-01",
+          "stocks training frame < 2013-10-01",
+          "stocks training frame < 2013-11-01",
+          "stocks training frame < 2013-12-01",
+          "stocks training frame < 2014-01-01",
+          "stocks training frame < 2014-02-01",
+          "stocks training frame < 2014-03-01",
+          "stocks training frame < 2014-04-01",
+          "stocks training frame < 2014-05-01",
+          "stocks training frame < 2014-06-01",
+          "stocks training frame < 2014-07-01",
+          "stocks training frame < 2014-08-01",
+          "stocks training frame < 2014-09-01",
+          "stocks training frame < 2014-10-01",
+          "stocks training frame < 2014-11-01",
+          "stocks training frame < 2014-12-01"
+        ],
+        "sha256": "7beae2584c75e45b6fde2875d7e5c1e9c903f5616700c26c40713028b0be7523"
+      }
+    ]
+  },
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "fallbacks": {
+    "smart_home": {},
+    "stocks": {}
+  },
+  "generated_at": "2026-12-06T18:39:18.456175",
+  "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
+  "grid_values_unchanged_since_grid_commit": true,
+  "grids": {
+    "smart_home": {
+      "beta_sd": [
+        1.0,
+        1.5,
+        2.5,
+        5.0
+      ],
+      "intercept_sd": [
+        0.05,
+        0.1,
+        0.25,
+        0.5
+      ]
+    },
+    "stocks": {
+      "delta_sd": [
+        0.01,
+        0.05,
+        0.1,
+        0.25
+      ],
+      "intercept_sd": [
+        1.0,
+        2.5,
+        5.0,
+        10.0
+      ],
+      "slope_sd": [
+        1.0,
+        2.5,
+        5.0,
+        10.0
+      ],
+      "weekly_beta_sd": [
+        2.5,
+        5.0,
+        10.0
+      ],
+      "yearly_beta_sd": [
+        2.5,
+        5.0,
+        10.0
+      ]
+    }
+  },
+  "grids_file_last_commit": "79a7b4c929b663c93adb8f30740dd8d8f7b8ac85",
+  "manifest_commit": "9e9d26e89b24ad562096f5fcce9b6ca6afe14e78",
+  "model_factories": {
+    "smart_home": "fixed_case_studies.smart_home.runner:build_temp_model",
+    "stocks": "fixed_case_studies.stocks.runner:build_source_model"
+  },
+  "n_artifacts": 32,
+  "notes": [
+    "Raw artifacts stay under the gitignored results_prior_selection/; this manifest carries their SHA-256 (known B-11 provenance gap).",
+    "The cache/ directory is intermediate: per-(parameter, candidate, origin) pointwise elpd for resume, not an evidence artifact.",
+    "Selection uses training windows only; no test horizon is read."
+  ],
+  "review_record": {
+    "critic": {
+      "review": "RV-010 critic pass on PR-010 (session a1)",
+      "top_risks": [
+        {
+          "answer": "AC4 requires the raw results_prior_selection/ directory to stay gitignored and the out-of-scope note says to report the B-11 gap rather than fabricate sidecars; the merge gate needs explicit human risk acceptance.",
+          "disposition": "open; brief-mandated B-11 gap",
+          "id": "R1",
+          "risk": "the 32 raw tables are gitignored, so a fresh clone cannot re-run the z values"
+        },
+        {
+          "answer": "Both docstrings cite the current sha; a test binds them.",
+          "disposition": "fixed",
+          "id": "R2",
+          "risk": "the factory docstrings cited a stale MANIFEST sha"
+        },
+        {
+          "answer": "The REPORT's supersession section records the PROGRESS.md movement as direction, not as a selection criterion.",
+          "disposition": "answered by disclosure",
+          "id": "R3",
+          "risk": "superseding T-008 moves downstream development results"
+        },
+        {
+          "answer": "z=1.46 (about 0.07 one-sided) and the conditional-on-veto statement are in the rule section and the limitations.",
+          "disposition": "answered by disclosure",
+          "id": "R4",
+          "risk": "the stocks:intercept_sd change is marginal"
+        },
+        {
+          "answer": "The limitations disclose the cache-key gap and that the earliest cached cell postdates e490bd3.",
+          "disposition": "answered by disclosure",
+          "id": "R5",
+          "risk": "the fit cache has no code/anchor fingerprint"
+        }
+      ]
+    },
+    "gate": {
+      "requested_waivers": [
+        {
+          "gate": "pre-merge:test-diff",
+          "why": "commits ebcd4d6 (4) and 54b070e (1) added 5 pytest.skip markers; 8fe0a6d removed all 5 and 258a391 restructured the evidence tests to fail by default.  The endpoint has no skip and no removed assertion, but the gate scans each commit and history may not be rewritten."
+        },
+        {
+          "gate": "pre-merge:integrity",
+          "why": "19 S1 findings (integrity-scan-head.json), identical locations to RV-009 E10: 8 failure-recording/cache-recovery exception handlers, 6 required constant imports and their uses, 5 test imports/identity asserts; no S0 and no gaming pattern."
+        }
+      ]
+    },
+    "methodologist": {
+      "items": [
+        {
+          "answer": "Re-deciding the 0.05 veto after the tables were viewed is forbidden by AC2 (no coverage-threshold or veto edit after results).  The Monte-Carlo standard error at 400 draws (0.0109 near the floor) and the rounding-level leverage are stated in the limitations; the stocks:intercept_sd=2.5 recommendation is declared conditional on that veto.",
+          "disposition": "declined with disclosure",
+          "id": 1,
+          "requirement": "re-estimate coverage with >= 4000 draws"
+        },
+        {
+          "answer": "The frozen README verifies the screening top two plus the current anchor; that step was executed as written.  The report states that 'best' means best among the verified set and that the ADVI top-1 disagrees with the NUTS top-1 for 5 of 7 parameters, so the verified set is ADVI-chosen.",
+          "disposition": "declined with disclosure",
+          "id": 2,
+          "requirement": "run NUTS on the full eligible grid"
+        },
+        {
+          "answer": "verify_top_k stores only the LOO table, so no NUTS convergence statistic exists to report; the verification is one window per parameter (2 chains x 300 draws).  This is a limitation, not a selection input, and the direction of risk is not established (see the RV-011 record below).",
+          "disposition": "declined with disclosure",
+          "id": 3,
+          "requirement": "store R-hat/ESS/divergences and replicate on a second window"
+        },
+        {
+          "answer": "The cache key has no source-model or anchor fingerprint.  All cached cells postdate the last code change that affects them (e490bd3; earliest entry after it), which is an inference from the metadata, not a proof; RV-011 item 5 is the sharper consequence and is answered below.  Adding the fingerprint would invalidate 876 cache cells and needs a ~3 h refit; it is recorded as a follow-up, not applied mid-study.",
+          "disposition": "declined with disclosure (follow-up)",
+          "id": 4,
+          "requirement": "add an anchor-vector/code fingerprint to the fit cache"
+        },
+        {
+          "answer": "Both docstrings cite the current MANIFEST sha256 and tests/test_prior_selection.py::test_factory_docstrings_cite_the_current_manifest_sha fails if either drifts.",
+          "disposition": "fixed",
+          "id": 5,
+          "requirement": "fix the stale manifest sha in the factory docstrings"
+        },
+        {
+          "answer": "The limitations state the overlapping selection windows (pseudo-replicated screening dse), the unattainable 0.30-0.60 band for the multiplicative stocks model, and that the 0.05 floor is not a per-candidate calibration check.",
+          "disposition": "fixed",
+          "id": 6,
+          "requirement": "state the overlapping-window and calibration limitations"
+        }
+      ],
+      "review": "RV-009 methodologist pass on PR-009 (session a1), repeated by RV-010 item 4 on PR-010",
+      "verdict_at_answer": "changes_required"
+    },
+    "methodologist_latest": {
+      "items": [
+        {
+          "answer": "The same T-008 prior vector is 2735.066 in nuts_stocks_delta_sd.csv and 2733.633 in nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 dse).  The report states the within-table paired estimate (0.789 +- 0.541), the replicated-anchor gap (0.644 nat, 1.19 dse) and that the margin is 1.2-1.5 dse, not a reproducible 1.46; it also states that the replicated level would make the current candidate best, so the comparison is not resolved by the committed material.  No new fit was run, so the human merge decision is asked to accept the narrow claim or require a re-fit of the two anchor cells.",
+          "disposition": "explained and restated; re-fit offered to the human",
+          "id": 1,
+          "requirement": "explain or remove the non-reproducible anchor row"
+        },
+        {
+          "answer": "The report now says 0.159 one-sided per decision (~1.1 over seven if independent), that the seven share one anchor series so the count is illustrative, and that 0.071 is a normal-theory restatement, not a measured tail.",
+          "disposition": "fixed",
+          "id": 2,
+          "requirement": "fix the 0.317 expected-count arithmetic and label the 0.07 as normal-theory"
+        },
+        {
+          "answer": "The limitations now say the direction of risk is not established because no R-hat/ESS/divergence record is stored.",
+          "disposition": "fixed",
+          "id": 3,
+          "requirement": "delete or qualify 'the direction of risk is conservative'"
+        },
+        {
+          "answer": "The limitations cite the measured coverage movement: intercept_sd 10->1 0.0473->0.1442, yearly_beta_sd 10->2.5 0.0530->0.1035, delta_sd 0.0809->0.0804 over 25x, slope_sd 10->1 0.0680->0.0807; coverage cannot screen the latter two.",
+          "disposition": "fixed",
+          "id": 4,
+          "requirement": "replace the asserted heavy-tail mechanism; state that the veto cannot screen delta_sd/slope_sd"
+        },
+        {
+          "answer": "The cache limitation now says a head re-run would default the factories to the recommended values while the cache key omits the anchor vector, so a cached yearly_beta_sd cell fitted with intercept_sd=5.0 would be reused for a head model with 2.5; the bundle is reproducible only at 8fe0a6d.",
+          "disposition": "fixed",
+          "id": 5,
+          "requirement": "state that the bundle is reproducible only at run commit 8fe0a6d"
+        },
+        {
+          "answer": "The limitations quote scoring.loo_elpd_i's silent fallback to the uncorrected pointwise lppd and state that the fallback favours larger scales while both changed values go smaller.",
+          "disposition": "fixed",
+          "id": 6,
+          "requirement": "record that PSIS-LOO may be the raw lppd fallback"
+        }
+      ],
+      "review": "RV-011 methodologist pre-PR pass on attempt 18 (session in the PR body)",
+      "verdict_at_answer": "changes_required"
+    }
+  },
+  "run_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a",
+  "schema": "vangja-prior-selection-manifest/1",
+  "seed": 42,
+  "selection_rule": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale",
+  "supersession_runs": [
+    {
+      "commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8",
+      "confirmation_stage": false,
+      "ok": true,
+      "path": "fixed_case_studies/results/pipeline/t009-supersede-smart-home/manifest.json",
+      "progress": {
+        "baselines": {
+          "completed": 3,
+          "status": "finished",
+          "total": 3
+        },
+        "leaderboard": {
+          "completed": null,
+          "status": "finished",
+          "total": null
+        },
+        "main": {
+          "completed": 33,
+          "status": "finished",
+          "total": 33
+        },
+        "report": {
+          "completed": null,
+          "status": "finished",
+          "total": null
+        }
+      },
+      "run_id": "t009-supersede-smart-home",
+      "sha256": "2eae8182cbe33a31e8769773987f711812d7fca849efcdd0f836f4af525b9ad6",
+      "stages": [
+        {
+          "elapsed_s": 26.6,
+          "exit": 0,
+          "stage": "main",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 13.9,
+          "exit": 0,
+          "stage": "baselines",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 4.4,
+          "exit": 0,
+          "stage": "report",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 2.2,
+          "exit": 0,
+          "stage": "leaderboard",
+          "status": "finished"
+        }
+      ],
+      "status": "finished",
+      "study": "smart_home"
+    },
+    {
+      "commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8",
+      "confirmation_stage": false,
+      "ok": true,
+      "path": "fixed_case_studies/results/pipeline/t009-supersede-stocks/manifest.json",
+      "progress": {
+        "baselines": {
+          "completed": 24,
+          "status": "finished",
+          "total": 24
+        },
+        "development": {
+          "completed": 192,
+          "status": "finished",
+          "total": 192
+        },
+        "leaderboard": {
+          "completed": null,
+          "status": "finished",
+          "total": null
+        },
+        "report": {
+          "completed": null,
+          "status": "finished",
+          "total": null
+        }
+      },
+      "run_id": "t009-supersede-stocks",
+      "sha256": "54f85c7281810114e0cf1c78b546d9eaab953f4ea53bcd14925f542920ad9a6d",
+      "stages": [
+        {
+          "elapsed_s": 9178.4,
+          "exit": 0,
+          "stage": "development",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 5608.0,
+          "exit": 0,
+          "stage": "baselines",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 11.2,
+          "exit": 0,
+          "stage": "report",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 2.1,
+          "exit": 0,
+          "stage": "leaderboard",
+          "status": "finished"
+        }
+      ],
+      "status": "finished",
+      "study": "stocks"
+    }
+  ],
+  "watchdog": {
+    "aborted_cold_block": {
+      "first_block_s": 838.9,
+      "log": "/home/jovan/repos/vangja/.pi/state/local/E-0005/attempt-1.log",
+      "log_line": 412,
+      "measured_live": true,
+      "recorded_first_block_s": 838.9,
+      "run_id": "E-0005",
+      "source": "run-log"
+    },
+    "completed_sweeps": {
+      "smart_home": {
+        "log": "/home/jovan/repos/vangja/.pi/state/local/E-0007/attempt-1.log",
+        "log_line": 120,
+        "max_s": 58.1,
+        "measured_live": true,
+        "recorded_max_s": 58.1,
+        "run_id": "E-0007",
+        "source": "run-log"
+      },
+      "stocks": {
+        "log": "/home/jovan/repos/vangja/.pi/state/local/E-0006/attempt-1.log",
+        "log_line": 1616,
+        "max_s": 193.3,
+        "measured_live": true,
+        "recorded_max_s": 193.3,
+        "run_id": "E-0006",
+        "source": "run-log"
+      }
+    },
+    "in_band_regenerated": {
+      "smart_home": {
+        "cache_hit_regeneration": true,
+        "max_s": 3.9,
+        "run_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a"
+      },
+      "stocks": {
+        "cache_hit_regeneration": true,
+        "max_s": 24.2,
+        "run_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a"
+      }
+    },
+    "limit_over_worst": 4.29,
+    "no_progress_limit_minutes": 60,
+    "no_progress_limit_s": 3600,
+    "why": "run.py ticks once per parameter block; the 60-minute grace is a factor of about 4 over the worst observed block (the cold-cache first block of the failed E-0005 run), and covers a full coverage + ADVI + NUTS block without a false stall cancel.",
+    "worst_observed_s": 838.9
+  }
+}

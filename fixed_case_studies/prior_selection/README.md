@@ -78,6 +78,25 @@ The script writes `progress.json` (watchdog), `loo_<param>.csv`, `coverage.csv`,
 `recommendation.json` and a Markdown report. It is checkpointed per
 (parameter, candidate, origin) and resumes.
 
+### Memory and restart
+
+A full sweep is one long-lived process fitting a new graph shape per origin.
+PyTensor's default linker here is `NumbaLinker`, whose compiled modules are
+native and cannot be unloaded from the running interpreter: releasing each fit
+(`common.release_fit_memory`) only slows the growth. Measured on the stocks
+model at seed 42: **~20 MB/fit without release, ~9 MB/fit with it**, so the
+E-0005 sweep was OOM-killed at 4.8 GB after ~200 ADVI fits.
+
+The driver therefore treats `VANGJA_MEMORY_RESTART_MB` (default **1500**) as a
+high-water mark: after a *newly fitted* cell, if RSS has reached the mark it
+re-execs the identical command (`os.execv`), and the new process resumes from
+the per-cell cache. Cache hits never trigger a restart, so every restart
+follows at least one cached fit and the sweep always makes progress. The
+`restart-smoke-{a,b}` transcripts in `.pi/artifacts/tasks/T-009/` show a
+4-restart smoke run producing byte-identical LOO tables (`elpd`, `se`, `dse`,
+`rank`, `weights`) to the single-process run. Set the variable to `0` to
+disable the guard, or raise it on a host with more memory.
+
 ## What the appendix must say
 
 1. The candidate grid and why those values.

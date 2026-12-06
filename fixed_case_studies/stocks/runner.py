@@ -143,13 +143,34 @@ def rescale_dataset(
 # ---------------------------------------------------------------------------
 
 
-def build_source_model():
+def build_source_model(
+    *,
+    slope_sd: float = 5.0,
+    intercept_sd: float = 2.5,
+    delta_sd: float = 0.05,
+    yearly_beta_sd: float = 5.0,
+    weekly_beta_sd: float = 5.0,
+):
     """The S&P 500 context model: piecewise trend + yearly + weekly
-    seasonality (multiplicative), complete pooling, no transfer."""
+    seasonality (multiplicative), complete pooling, no transfer.
+
+    The keyword priors are the context priors selected by the appendix
+    workflow (``fixed_case_studies/prior_selection/``); the defaults are the
+    frozen study values and a test fails if they drift from
+    ``prior_selection/RECOMMENDATION.json``.  ``intercept_sd=2.5`` is the
+    B-02 recommendation under the pre-registered 1-dse rule (the frozen 5.0
+    is 1.46 dse behind it; review RV-009 / finding F-003), which supersedes
+    the T-008 development run.  Evidence:
+    ``prior_selection/REPORT.md`` and the manifest
+    ``prior_selection/MANIFEST.json`` (sha256
+    ``45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58``),
+    grids pre-registered at commit ``ebcd4d6e63de4d4cc69422a5a162d11313af5b40``.
+    """
     trend = LinearTrend(
         n_changepoints=25,
-        slope_sd=5.0,
-        intercept_sd=5.0,
+        slope_sd=slope_sd,
+        intercept_sd=intercept_sd,
+        delta_sd=delta_sd,
         delta_side="right",
         pool_type="complete",
         delta_pool_type="complete",
@@ -157,11 +178,11 @@ def build_source_model():
         delta_tune_method=None,
     )
     yearly = FourierSeasonality(
-        period=365.25, series_order=6, beta_sd=5.0,
+        period=365.25, series_order=6, beta_sd=yearly_beta_sd,
         pool_type="complete", tune_method=None,
     )
     weekly = FourierSeasonality(
-        period=7, series_order=3, beta_sd=5.0,
+        period=7, series_order=3, beta_sd=weekly_beta_sd,
         pool_type="complete", tune_method=None,
     )
     return trend ** (yearly + weekly)

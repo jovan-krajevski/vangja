@@ -633,8 +633,9 @@ class TestFitSeedsAndSamplerDispatch:
         )
 
     def test_advi_receives_random_seed(self, small_data):
+        fake = _fake_approx()
         with patch(
-            "vangja.time_series.pm.fit", return_value=_fake_approx()
+            "vangja.time_series.pm.fit", return_value=fake
         ) as mock_fit:
             model = FlatTrend()
             model.fit(
@@ -646,6 +647,40 @@ class TestFitSeedsAndSamplerDispatch:
                 progressbar=False,
             )
         assert mock_fit.call_args.kwargs["random_seed"] == 3
+        # The posterior draws must be seeded too: approx.sample() otherwise
+        # uses the global RNG and two "seeded" ADVI fits disagree (the
+        # screening elpd then is not reproducible).
+        assert fake.sample_kwargs["random_seed"] == 3
+
+    def test_advi_posterior_draws_are_reproducible(self, sample_data):
+        """Two seeded ADVI fits must produce identical posterior draws.
+
+        Regression for ``approx.sample(draws=...)`` without a seed: the
+        variational *fit* was seeded but the posterior draws used the global
+        RNG, so the screening elpd of the prior-selection workflow changed
+        between two runs with the same seed.
+        """
+        from vangja import FourierSeasonality
+
+        def fit_once():
+            model = FlatTrend() + FourierSeasonality(7, 1)
+            model.fit(
+                sample_data.copy(),
+                method="advi",
+                n=50,
+                samples=20,
+                random_seed=11,
+                progressbar=False,
+            )
+            return model
+
+        first = fit_once()
+        second = fit_once()
+        for var in first.trace.posterior.data_vars:
+            np.testing.assert_array_equal(
+                first.trace.posterior[var].values,
+                second.trace.posterior[var].values,
+            )
 
     def test_target_accept_default_none_means_no_kwarg(self, small_data):
         with patch(
@@ -719,7 +754,8 @@ def _fake_trace():
 
 def _fake_approx():
     class _A:
-        def sample(self, draws):
+        def sample(self, draws, **kwargs):
+            self.sample_kwargs = kwargs
             return _fake_trace()
 
     return _A()
