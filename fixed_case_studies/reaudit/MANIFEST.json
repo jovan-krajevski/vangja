@@ -3,9 +3,12 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
+  "audited_sha": "245b22051b43d88a22798d8c9aa1fdc67037bae9",
   "head_sha": "245b22051b43d88a22798d8c9aa1fdc67037bae9",
+  "head_sha_semantics": "the code commit the row commands ran at; the bundle is committed as its child, so the file hashes describe the PR-head tree, not this commit",
+  "verify_hashes_at": "the PR head commit that adds fixed_case_studies/reaudit/",
   "branch": "work/T-010-b03-reaudit",
-  "generated_at": "2026-12-06T23:00:49.619207+00:00",
+  "generated_at": "2026-12-06T23:20:28.035907+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -66,8 +69,8 @@
     },
     {
       "path": "fixed_case_studies/reaudit/README.md",
-      "sha256": "b72db4ad031d89065f51d6a78f5265ff695ad5f15c30b693abacae690ac6634e",
-      "bytes": 7799
+      "sha256": "3cc07214c4e037afff4838dada89221f2c26a6f238d1698bcd2c0a80fb5d5fc5",
+      "bytes": 8079
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-11.txt",
@@ -256,20 +259,20 @@
     },
     {
       "path": "fixed_case_studies/reaudit/manifest.json",
-      "sha256": "93fad10f1c2eb6bcfd1e8c8d15da514ce355a5b3779961de402e103cf6c9cd8e",
-      "bytes": 919
+      "sha256": "dab040b317d147f8fe3b094f1b2b3d86d75d8a44dc2796c1dde3906aad8a5524",
+      "bytes": 1057
     },
     {
       "path": "fixed_case_studies/reaudit/run_audit.py",
-      "sha256": "5c8da3cefb65dce3e18379fa6bc5fb3f2db5f03e2e1c13ae14e1a887ead66e92",
-      "bytes": 73776
+      "sha256": "9217811198bfba100f5e24d9423a0ad1c928ce059d8f74b79b814ce9a40fd8a1",
+      "bytes": 74683
     }
   ],
   "n_files": 44,
   "logs": [
     {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/assertion-counts-attempt4.txt",
-      "sha256": "b07aaca4fb30a5f769681607ff068030b296f5686175a3f5704db59776b00c4f",
+      "sha256": "afaacac52df0b3322ed8256c952b1651fb653c10336d21198edbac4db14cf670",
       "bytes": 556
     },
     {
@@ -308,14 +311,19 @@
       "bytes": 5570
     },
     {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/final-verify-attempt4.txt",
+      "sha256": "2d1ea0e4dcf0f74d8434ce42e6571bb7d06334c101c2b3351777b94e31337aec",
+      "bytes": 791
+    },
+    {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/green-after-status-table-attempt4.txt",
       "sha256": "71431204820376067e2f2003a2e19712cc8cc0f58a4abc4d74cd9f2817702de7",
       "bytes": 502
     },
     {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/head-check-attempt4-final.txt",
-      "sha256": "6b60539052e2174d4e5e4db795acae275ae7ad61aa6287a37d68e3df1ebafbbc",
-      "bytes": 607
+      "sha256": "6c0762884f33e5699006e4d139747e875e462398088c89656d9049d61c477695",
+      "bytes": 584
     },
     {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/head-check-attempt4-generation.txt",
@@ -331,6 +339,36 @@
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/head-check-attempt4.txt",
       "sha256": "0741dcc4cab28c539f8ff87ce4a893335f77937ad8daae3c1c97418ba2521f73",
       "bytes": 622
+    },
+    {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/integrity-scan-attempt4-final.err",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/integrity-scan-attempt4-final.json",
+      "sha256": "fe4c895eebae3bf046fa59f08b5c8c9696f84aa622c8fca963fee7352ea1cb74",
+      "bytes": 9981
+    },
+    {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/integrity-scan-attempt4-head.err",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/integrity-scan-attempt4-head.json",
+      "sha256": "1e83bbe3d0fc3d26980029f2dd0bb030b5a9e6effae7316eb4d2589738dc6f45",
+      "bytes": 9981
+    },
+    {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/integrity-scan-attempt4.err",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/integrity-scan-attempt4.json",
+      "sha256": "63656f324c8c9d82c06e9138e25c5cbeac1888c2a568d1af708ca6c8654d6317",
+      "bytes": 9085
     },
     {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/mutation-WS-D-001.txt",
@@ -414,7 +452,7 @@
     },
     {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/pytest-full-attempt4-prhead.txt",
-      "sha256": "2e892a8bb64d4b7c037c7dc2f34c196a5ac30a274e8c408b5556c99367061ea8",
+      "sha256": "3202acee1121eed66ad69c76adf2bc1540c0baa55c2882914f07caae39977f7a",
       "bytes": 4667
     },
     {
@@ -448,8 +486,8 @@
       "bytes": 1124
     }
   ],
-  "n_logs": 36,
-  "bundle_sha256": "fd4e3f47fa96e71a5a7eda7c5662bcc9fd14c2c001c8415c71f67dae65a717bb",
+  "n_logs": 43,
+  "bundle_sha256": "9099e0f16618ee39c8a1db167c01dc6f7642d37af12427e897b704b9ae970ee6",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
     "Raw long logs (pytest tails, mutation/revert transcripts) stay under .pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",

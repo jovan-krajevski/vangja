@@ -20,5 +20,6 @@
     "pytensor": "3.3.8",
     "scikit-learn": "1.9.1"
   },
+  "hashes_verify_at": "the PR head commit that contains fixed_case_studies/reaudit/; the file hashes describe that tree, not commit_sha",
   "reproduction": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/reaudit/run_audit.py --write; sha256sum -c fixed_case_studies/reaudit/SHA256SUMS"
 }
