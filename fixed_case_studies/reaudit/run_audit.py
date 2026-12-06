@@ -543,11 +543,11 @@ ROWS = [
 PRE_FIX = {
     "WS-M-001": (
         "git ls-tree 8028c51 fixed_case_studies/stocks/config.py; "
-        "git show 8028c51:case_studies/stocks/run_vangja.py | "
+        "git show 74962f7:case_studies/stocks/run_vangja.py | "
         "grep -n \"itertools.product\\|for.*param\" | head -5 || true"
     ),
     "WS-M-002": (
-        "git show 8028c51:case_studies/smart_home/run_prophet.py | "
+        "git show 74962f7:case_studies/smart_home/run_prophet.py | "
         "grep -n \"from vangja\" | head -3 || true"
     ),
     "WS-M-003": (
@@ -558,7 +558,7 @@ PRE_FIX = {
         "git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true"
     ),
     "WS-M-005": (
-        "git show 8028c51:case_studies/smart_home/run_vangja.py | "
+        "git show 74962f7:case_studies/smart_home/run_vangja.py | "
         "grep -n \"bootstrap\\|ci_\\|std(\" | head -5 || true"
     ),
     "WS-M-006": (
@@ -569,7 +569,7 @@ PRE_FIX = {
         "git ls-tree 8028c51 fixed_case_studies/run_pipeline.py"
     ),
     "WS-S-006": (
-        "git show 8028c51:case_studies/stocks/run_vangja.py | "
+        "git show 74962f7:case_studies/stocks/run_vangja.py | "
         "grep -n \"method=\\\"mapx\\\"\" | head -3 || true"
     ),
     "WS-S-007": (
@@ -577,7 +577,7 @@ PRE_FIX = {
         "grep -n \"mcmc_diagnostics\" | head -3 || true"
     ),
     "WS-S-008": (
-        "git show 8028c51:case_studies/stocks/run_vangja.py | "
+        "git show 74962f7:case_studies/stocks/run_vangja.py | "
         "grep -n \"method=\\\"advi\\\"\\|method=\\\"nuts\\\"\" | head -3 || true"
     ),
     "WS-R-001": (
@@ -604,7 +604,7 @@ for _row in ROWS:
     if _row["id"] in PRE_FIX:
         _row["command"] = (
             _row["command"]
-            + "; echo '--- pre-fix 8028c51 ---'; "
+            + "; echo '--- pre-fix historical snapshot ---'; "
             + PRE_FIX[_row["id"]]
         )
 
