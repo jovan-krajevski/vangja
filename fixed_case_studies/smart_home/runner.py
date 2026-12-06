@@ -36,8 +36,11 @@ def build_temp_model(*, intercept_sd: float = 0.1, beta_sd: float = 1.5):
     The keyword priors are the context priors selected by the appendix
     workflow (``fixed_case_studies/prior_selection/``); the defaults are the
     frozen study values and a test fails if they drift from
-    ``prior_selection/RECOMMENDATION.json``.  See
-    ``prior_selection/REPORT.md`` for the evidence.
+    ``prior_selection/RECOMMENDATION.json``.  Evidence:
+    ``prior_selection/REPORT.md`` and the manifest
+    ``prior_selection/MANIFEST.json`` (sha256
+    ``922081447aa469fe1da754b51d7fb6e07f80cb7821d20e1fd76152b16cb060c9``),
+    grids pre-registered at commit ``ebcd4d6e63de4d4cc69422a5a162d11313af5b40``.
     """
     return FlatTrend(intercept_mean=0.5, intercept_sd=intercept_sd) + FourierSeasonality(
         period=365.25, series_order=5, beta_sd=beta_sd

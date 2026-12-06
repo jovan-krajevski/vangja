@@ -1,0 +1,294 @@
+{
+  "activity": "B-02 prior selection for the long-context model",
+  "artifacts": [
+    {
+      "bytes": 378,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_smart_home_beta_sd.csv",
+      "sha256": "fa2a80ea1ac87b269538a752c833659058067af9dd95ee7c064839998abe9954"
+    },
+    {
+      "bytes": 316,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_smart_home_intercept_sd.csv",
+      "sha256": "558d0f34cd6b3d155f63861d0001674dd11a6065c60220a057ee51e373e2e6c9"
+    },
+    {
+      "bytes": 402,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_delta_sd.csv",
+      "sha256": "18f3fe4437102f22efe54d02b3fb082890f82d7341d0032956ed3b5042cdf9e5"
+    },
+    {
+      "bytes": 394,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_intercept_sd.csv",
+      "sha256": "bfe539e1a2d917918f5a0e5c8590e240d035a8eec0842f24712c6a56dbda849a"
+    },
+    {
+      "bytes": 399,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_slope_sd.csv",
+      "sha256": "690c4321a0a11e5aee50913ac31deb50794b619d1ed2916cc9c22949db442a06"
+    },
+    {
+      "bytes": 317,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_weekly_beta_sd.csv",
+      "sha256": "cbd24f42916209d92b5177d6a276d2e4a1d23ed8dfc53088976c2e004ab21cce"
+    },
+    {
+      "bytes": 316,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/coverage_stocks_yearly_beta_sd.csv",
+      "sha256": "88767bcab314b8e5de197c2f6db576bb743cd682da1f0ebfb21cb07eefbf8677"
+    },
+    {
+      "bytes": 558,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_smart_home_beta_sd.csv",
+      "sha256": "e1995bec5b6aec62c679d0244ebc9f59845548d31e664d72d187a44abdeb1f65"
+    },
+    {
+      "bytes": 571,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_smart_home_intercept_sd.csv",
+      "sha256": "eb423645934222167c5846df51f8a241acab8412cc8bfecd7ecb6048406a86c4"
+    },
+    {
+      "bytes": 557,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_delta_sd.csv",
+      "sha256": "aad684f3c34e61fa87e09a727c336734146cded003b50d9fbe2f5bde513a10a3"
+    },
+    {
+      "bytes": 441,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_intercept_sd.csv",
+      "sha256": "aac657c7e60dc76c62eeee66acc2c0c73570f306fc7a8339c503dbd4debcf026"
+    },
+    {
+      "bytes": 565,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_slope_sd.csv",
+      "sha256": "839058343ef5688c816c9f7250bae349cd27851a26b99d073493ccb6460bef9e"
+    },
+    {
+      "bytes": 444,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_weekly_beta_sd.csv",
+      "sha256": "365d424c1402bdeceb90f0c4accf07c104509cb23ff26a125cbd856f5a23bfe3"
+    },
+    {
+      "bytes": 446,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/loo_stocks_yearly_beta_sd.csv",
+      "sha256": "56f04159794bb66c466f97593bea601705b5d591ebbe960b25cd4bee09d0819e"
+    },
+    {
+      "bytes": 329,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_smart_home_beta_sd.csv",
+      "sha256": "b1ae05f5fc9c6f0103a7a35c1945f50249b1e2fe532d81d7dfa0076088b5f399"
+    },
+    {
+      "bytes": 346,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_smart_home_intercept_sd.csv",
+      "sha256": "a636397e1ba92695e690e822ab25a3cc7ddc5afeb4537c87b852654f3ab108a7"
+    },
+    {
+      "bytes": 334,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_delta_sd.csv",
+      "sha256": "abfa0ecadc79929ab299a44480dbe52565ba194db66bc62f6d0b01116c5a41d2"
+    },
+    {
+      "bytes": 343,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_intercept_sd.csv",
+      "sha256": "eafe7e11248e6f08f2671360cdb63f1758c3ec8c8f4dc19ad9ea9ba2ba449693"
+    },
+    {
+      "bytes": 335,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_slope_sd.csv",
+      "sha256": "6545c9f50651e840eee33704e163a675c945550ffa50fcf5db99cf7a10a22dde"
+    },
+    {
+      "bytes": 347,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_weekly_beta_sd.csv",
+      "sha256": "ffcf59984d73bf889f0873bf37be81491df227c06cbb5c04748d94b5fd7c9fe8"
+    },
+    {
+      "bytes": 347,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/nuts_stocks_yearly_beta_sd.csv",
+      "sha256": "dc421694643489b0a944509180b1f4a7ee06f1449b7c9e1c01ee0c85aa784158"
+    },
+    {
+      "bytes": 11108,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/recommendation_smart_home.json",
+      "sha256": "c9ef2c1632de5d6fd2eb265b6d7550b6d05c2ca35dc30790d989adadc3a0360f"
+    },
+    {
+      "bytes": 32015,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/recommendation_stocks.json",
+      "sha256": "e611d4c859dfaa885d069011d0cbc4acd7f39b58e9b73ef19d9cf87d4176cb51"
+    },
+    {
+      "bytes": 960,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/frames_smart_home.json",
+      "sha256": "0eea818245613ff41e4aa59ebc4ee7ef1e3ec86b45d148275c01555524972f4a"
+    },
+    {
+      "bytes": 9855,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/frames_stocks.json",
+      "sha256": "94aad6a6ba25759fdfe5e7757bca5256cb849886ef3bbb669904a0fdbc42073a"
+    },
+    {
+      "bytes": 2028,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_beta_sd_selection.md",
+      "sha256": "9bbd77e0ddb7c45a72cd181613ca5d9b83160ddcae8940b1a9973d76b760230a"
+    },
+    {
+      "bytes": 2018,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_intercept_sd_selection.md",
+      "sha256": "04e7d63fae97dd60b6b4adcbb7b389200b946081202b8508c7ea6d4759d98305"
+    },
+    {
+      "bytes": 2116,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_delta_sd_selection.md",
+      "sha256": "bfe8b4acb22f706b51d01f7544a836aeedd6657dc22ee373de31ef7531a4274d"
+    },
+    {
+      "bytes": 2022,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_intercept_sd_selection.md",
+      "sha256": "2ddcf04d7e8a6ca2fb1bb95ee5a1d6f1ad1415a701033a130cd465429532d00a"
+    },
+    {
+      "bytes": 2081,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_slope_sd_selection.md",
+      "sha256": "5fe0881df9a53a59da500bdcfa9ee77fa5426d771e13b9565b738d4bcddbdc06"
+    },
+    {
+      "bytes": 1941,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_weekly_beta_sd_selection.md",
+      "sha256": "2d86609c9d1a8b704ea6815294271054f801e635c2f32ceaea15eb923c5eedd3"
+    },
+    {
+      "bytes": 1938,
+      "path": "fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_yearly_beta_sd_selection.md",
+      "sha256": "7c3d0cf2e44d4a2eb94be2b0b18a0bda7bd9960576f05887d9ea5def64eb46b0"
+    }
+  ],
+  "commands": [
+    "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=fixed_case_studies/prior_selection/results_prior_selection/progress_stocks.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/prior_selection/run.py --study stocks",
+    "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=fixed_case_studies/prior_selection/results_prior_selection/progress_smart_home.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/prior_selection/run.py --study smart_home"
+  ],
+  "coverage_rule": "veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto",
+  "data": {
+    "files": [
+      {
+        "path": "fixed_case_studies/smart_home/data/boston_temp_until_20160401.csv",
+        "roles": [
+          "smart_home training frame < 2016-04-01"
+        ],
+        "sha256": "e89f9dbbea35f9ab91524b608114684548386d433619bee20f4432d13640c2e9"
+      },
+      {
+        "path": "fixed_case_studies/smart_home/data/boston_temp_until_20160701.csv",
+        "roles": [
+          "smart_home training frame < 2016-07-01"
+        ],
+        "sha256": "0ae7bdbc8ea87eec17ed07b0011c3a321a09d338ee08f5dd052d9b4135dfe5c2"
+      },
+      {
+        "path": "fixed_case_studies/stocks/data/tickers/_GSPC.csv",
+        "roles": [
+          "stocks training frame < 2013-01-01",
+          "stocks training frame < 2013-02-01",
+          "stocks training frame < 2013-03-01",
+          "stocks training frame < 2013-04-01",
+          "stocks training frame < 2013-05-01",
+          "stocks training frame < 2013-06-01",
+          "stocks training frame < 2013-07-01",
+          "stocks training frame < 2013-08-01",
+          "stocks training frame < 2013-09-01",
+          "stocks training frame < 2013-10-01",
+          "stocks training frame < 2013-11-01",
+          "stocks training frame < 2013-12-01",
+          "stocks training frame < 2014-01-01",
+          "stocks training frame < 2014-02-01",
+          "stocks training frame < 2014-03-01",
+          "stocks training frame < 2014-04-01",
+          "stocks training frame < 2014-05-01",
+          "stocks training frame < 2014-06-01",
+          "stocks training frame < 2014-07-01",
+          "stocks training frame < 2014-08-01",
+          "stocks training frame < 2014-09-01",
+          "stocks training frame < 2014-10-01",
+          "stocks training frame < 2014-11-01",
+          "stocks training frame < 2014-12-01"
+        ],
+        "sha256": "7beae2584c75e45b6fde2875d7e5c1e9c903f5616700c26c40713028b0be7523"
+      }
+    ]
+  },
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "fallbacks": {
+    "smart_home": {},
+    "stocks": {}
+  },
+  "generated_at": "2026-12-06T11:55:53.817003",
+  "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
+  "grids": {
+    "smart_home": {
+      "beta_sd": [
+        1.0,
+        1.5,
+        2.5,
+        5.0
+      ],
+      "intercept_sd": [
+        0.05,
+        0.1,
+        0.25,
+        0.5
+      ]
+    },
+    "stocks": {
+      "delta_sd": [
+        0.01,
+        0.05,
+        0.1,
+        0.25
+      ],
+      "intercept_sd": [
+        1.0,
+        2.5,
+        5.0,
+        10.0
+      ],
+      "slope_sd": [
+        1.0,
+        2.5,
+        5.0,
+        10.0
+      ],
+      "weekly_beta_sd": [
+        2.5,
+        5.0,
+        10.0
+      ],
+      "yearly_beta_sd": [
+        2.5,
+        5.0,
+        10.0
+      ]
+    }
+  },
+  "manifest_commit": "1b87a705437c18f4077a20fe99d9e9d5157213d4",
+  "model_factories": {
+    "smart_home": "fixed_case_studies.smart_home.runner:build_temp_model",
+    "stocks": "fixed_case_studies.stocks.runner:build_source_model"
+  },
+  "n_artifacts": 32,
+  "notes": [
+    "Raw artifacts stay under the gitignored results_prior_selection/; this manifest carries their SHA-256 (known B-11 provenance gap).",
+    "The cache/ directory is intermediate: per-(parameter, candidate, origin) pointwise elpd for resume, not an evidence artifact.",
+    "Selection uses training windows only; no test horizon is read."
+  ],
+  "run_commit": "1b87a705437c18f4077a20fe99d9e9d5157213d4",
+  "schema": "vangja-prior-selection-manifest/1",
+  "seed": 42,
+  "selection_rule": "keep the frozen value unless the best candidate beats it by more than 1 dse; among values within 1 dse prefer the smaller prior scale"
+}

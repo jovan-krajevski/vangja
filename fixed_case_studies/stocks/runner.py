@@ -157,8 +157,11 @@ def build_source_model(
     The keyword priors are the context priors selected by the appendix
     workflow (``fixed_case_studies/prior_selection/``); the defaults are the
     frozen study values and a test fails if they drift from
-    ``prior_selection/RECOMMENDATION.json``.  See
-    ``prior_selection/REPORT.md`` for the evidence.
+    ``prior_selection/RECOMMENDATION.json``.  Evidence:
+    ``prior_selection/REPORT.md`` and the manifest
+    ``prior_selection/MANIFEST.json`` (sha256
+    ``922081447aa469fe1da754b51d7fb6e07f80cb7821d20e1fd76152b16cb060c9``),
+    grids pre-registered at commit ``ebcd4d6e63de4d4cc69422a5a162d11313af5b40``.
     """
     trend = LinearTrend(
         n_changepoints=25,

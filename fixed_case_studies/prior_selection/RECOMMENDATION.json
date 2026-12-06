@@ -1,0 +1,182 @@
+{
+  "activity": "B-02 prior selection for the long-context model",
+  "changed_params": [],
+  "coverage_rule": "veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto",
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "frozen_at_commit": "1b87a705437c18f4077a20fe99d9e9d5157213d4",
+  "generated_at": "2026-12-06T11:55:53.829770",
+  "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
+  "manifest_path": "fixed_case_studies/prior_selection/MANIFEST.json",
+  "manifest_sha256": "922081447aa469fe1da754b51d7fb6e07f80cb7821d20e1fd76152b16cb060c9",
+  "run_commit": "1b87a705437c18f4077a20fe99d9e9d5157213d4",
+  "schema": "vangja-prior-selection-recommendation/1",
+  "seed": 42,
+  "selection_rule": "keep the frozen value unless the best candidate beats it by more than 1 dse; among values within 1 dse prefer the smaller prior scale",
+  "studies": {
+    "smart_home": {
+      "factory": "fixed_case_studies.smart_home.runner:build_temp_model",
+      "params": {
+        "beta_sd": {
+          "changed": false,
+          "current": 1.5,
+          "justification": "frozen value 1.5 is within 1.0 dse of the best (1, elpd=1237.02); no evidence to change.",
+          "n_origins": 2,
+          "recommended": 1.5,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_beta_sd_selection.md",
+          "source_table": "nuts_verification",
+          "t008_value": 1.5,
+          "top_values": [
+            1.0,
+            1.5
+          ],
+          "verification_error": null,
+          "verified_values": [
+            1.0,
+            1.5
+          ]
+        },
+        "intercept_sd": {
+          "changed": false,
+          "current": 0.1,
+          "justification": "frozen value 0.1 is within 1.0 dse of the best (0.1, elpd=1236.55); no evidence to change.",
+          "n_origins": 2,
+          "recommended": 0.1,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_intercept_sd_selection.md",
+          "source_table": "nuts_verification",
+          "t008_value": 0.1,
+          "top_values": [
+            0.05,
+            0.1
+          ],
+          "verification_error": null,
+          "verified_values": [
+            0.05,
+            0.1
+          ]
+        }
+      }
+    },
+    "stocks": {
+      "factory": "fixed_case_studies.stocks.runner:build_source_model",
+      "params": {
+        "delta_sd": {
+          "changed": false,
+          "current": 0.05,
+          "justification": "frozen value 0.05 is within 1.0 dse of the best (0.05, elpd=2735.07); no evidence to change.",
+          "n_origins": 24,
+          "recommended": 0.05,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_delta_sd_selection.md",
+          "source_table": "nuts_verification",
+          "t008_value": 0.05,
+          "top_values": [
+            0.01,
+            0.05
+          ],
+          "verification_error": null,
+          "verified_values": [
+            0.01,
+            0.05
+          ]
+        },
+        "intercept_sd": {
+          "changed": false,
+          "current": 5.0,
+          "justification": "frozen value 5.0 is within 1.0 dse of the best (2.5, elpd=2734.42); no evidence to change.",
+          "n_origins": 24,
+          "recommended": 5.0,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_intercept_sd_selection.md",
+          "source_table": "nuts_verification",
+          "t008_value": 5.0,
+          "top_values": [
+            5.0,
+            2.5
+          ],
+          "verification_error": null,
+          "verified_values": [
+            5.0,
+            2.5
+          ]
+        },
+        "slope_sd": {
+          "changed": false,
+          "current": 5.0,
+          "justification": "frozen value 5.0 is within 1.0 dse of the best (10, elpd=2735.22); no evidence to change.",
+          "n_origins": 24,
+          "recommended": 5.0,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_slope_sd_selection.md",
+          "source_table": "nuts_verification",
+          "t008_value": 5.0,
+          "top_values": [
+            10.0,
+            5.0
+          ],
+          "verification_error": null,
+          "verified_values": [
+            10.0,
+            5.0
+          ]
+        },
+        "weekly_beta_sd": {
+          "changed": false,
+          "current": 5.0,
+          "justification": "frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to change.",
+          "n_origins": 24,
+          "recommended": 5.0,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_weekly_beta_sd_selection.md",
+          "source_table": "nuts_verification",
+          "t008_value": 5.0,
+          "top_values": [
+            10.0,
+            5.0
+          ],
+          "verification_error": null,
+          "verified_values": [
+            10.0,
+            5.0
+          ]
+        },
+        "yearly_beta_sd": {
+          "changed": false,
+          "current": 5.0,
+          "justification": "frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to change.",
+          "n_origins": 24,
+          "recommended": 5.0,
+          "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_yearly_beta_sd_selection.md",
+          "source_table": "nuts_verification",
+          "t008_value": 5.0,
+          "top_values": [
+            2.5,
+            5.0
+          ],
+          "verification_error": null,
+          "verified_values": [
+            2.5,
+            5.0
+          ]
+        }
+      }
+    }
+  },
+  "supersedes_t008": false,
+  "t008_development_values": {
+    "smart_home": {
+      "beta_sd": 1.5,
+      "intercept_sd": 0.1
+    },
+    "stocks": {
+      "delta_sd": 0.05,
+      "intercept_sd": 5.0,
+      "slope_sd": 5.0,
+      "weekly_beta_sd": 5.0,
+      "yearly_beta_sd": 5.0
+    }
+  }
+}
