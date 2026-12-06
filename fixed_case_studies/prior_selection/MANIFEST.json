@@ -228,7 +228,7 @@
     "smart_home": {},
     "stocks": {}
   },
-  "generated_at": "2026-12-06T18:24:15.418785",
+  "generated_at": "2026-12-06T18:27:36.477364",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "grid_values_unchanged_since_grid_commit": true,
   "grids": {
@@ -278,7 +278,7 @@
     }
   },
   "grids_file_last_commit": "79a7b4c929b663c93adb8f30740dd8d8f7b8ac85",
-  "manifest_commit": "d8ad89b1239e7a4b7b43a858091ba72df8f2dd8e",
+  "manifest_commit": "6dbe2750a16b73b42971a7f60cbbde0ab9ea33c3",
   "model_factories": {
     "smart_home": "fixed_case_studies.smart_home.runner:build_temp_model",
     "stocks": "fixed_case_studies.stocks.runner:build_source_model"
@@ -551,7 +551,8 @@
       "log_line": 412,
       "measured_live": true,
       "recorded_first_block_s": 838.9,
-      "run_id": "E-0005"
+      "run_id": "E-0005",
+      "source": "run-log"
     },
     "completed_sweeps": {
       "smart_home": {
@@ -560,7 +561,8 @@
         "max_s": 58.1,
         "measured_live": true,
         "recorded_max_s": 58.1,
-        "run_id": "E-0007"
+        "run_id": "E-0007",
+        "source": "run-log"
       },
       "stocks": {
         "log": "/home/jovan/repos/vangja/.pi/state/local/E-0006/attempt-1.log",
@@ -568,7 +570,8 @@
         "max_s": 193.3,
         "measured_live": true,
         "recorded_max_s": 193.3,
-        "run_id": "E-0006"
+        "run_id": "E-0006",
+        "source": "run-log"
       }
     },
     "in_band_regenerated": {

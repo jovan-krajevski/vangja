@@ -2,12 +2,14 @@
 
 Appendix evidence for the context-model priors consumed by the two
 development studies.  This is a **prior** decision: no forecast
-horizon was read at any point.
+horizon entered a model at any point.  (The cached ticker CSV holds
+later rows; `stock_frames` truncates every frame strictly before its
+origin, and only the truncated frame is used.)
 
 - **Grid commit (pre-registered, before any full sweep):** `ebcd4d6e63de4d4cc69422a5a162d11313af5b40`
 - **Run commit (both sweeps):** `8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a`
 - **Seed:** 42
-- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `1c5f70fe98a2da7aeb79194457bbc83abf59eb2a407cc9f8968df1d6c41674ca`), 32 raw artifacts hashed
+- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `d6a9f24ee51a93ad70131fb77e2d53163f2516fd944da04ff1aaf547ca60f7f2`), 32 raw artifacts hashed
 - **Environment:** `arviz 1.3.0`, `numpy 2.5.5`, `pandas 3.0.5`, `pymc 6.4.0`, `pytensor 3.3.8`, `scikit-learn 1.9.1`, `vangja 0.3.0`
 - **Selection rule:** keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale.
 - **Coverage rule:** veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto.
