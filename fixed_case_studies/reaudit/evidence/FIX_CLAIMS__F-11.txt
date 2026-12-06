@@ -1,7 +1,7 @@
 # fix_claim: F-11
 # claim: fit() accepts random_seed and target_accept; seeds threaded to MAP/VI/MCMC/predictive; nuts_sampler no longer collides with an explicit step; fit_info records optimizer diagnostics and versions
 # verdict: supported
-# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
+# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "random_seed\|target_accept\|nuts_sampler\|fit_info" src/vangja/time_series.py | head -25; echo '---'; uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q
 # exit_code: 0
@@ -41,4 +41,4 @@ collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.99s ===============================
+============================== 8 passed in 4.00s ===============================

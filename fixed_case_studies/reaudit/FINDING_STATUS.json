@@ -3,7 +3,7 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "5a7ff27f818984444d89bae7786f87ffce8f865d",
+  "audited_sha": "b7526ee1ce9b0b393975e801376eb23308337cb7",
   "branch": "work/T-010-b03-reaudit",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
@@ -55,7 +55,7 @@
       "test": "tests/test_reaudit_findings.py::test_m002_baselines_are_not_vangja_arms",
       "notes": "The replacement study uses model-free/classical baselines (persistence, drift, seasonal naive, rolling mean, ARIMA/Holt-Winters via statsmodels) and drops the legacy 'Prophet'/'TimeSeers' Vangja regressions. The local manuscript still needs the corrected labels -> B-05.",
       "fix_commit": "6c8a5a7",
-      "historical_line": "74962f7:case_studies/smart_home/run_prophet.py:6 (`from vangja import ...`)",
+      "historical_line": "74962f7:case_studies/smart_home/run_prophet.py:5 (`from vangja import ...`)",
       "output_file": "evidence/WS-M-002.txt"
     },
     {
@@ -91,7 +91,7 @@
       "test": "tests/test_fixed_case_studies.py::TestPairedComparison::test_paired_differences_and_bootstrap",
       "notes": "The new suite reports paired per-unit differences, a paired block bootstrap CI, the share of units improved and the negative-transfer rate. The frozen design has no grid, so the multiplicity problem of the original 2,592-config selection is gone.",
       "fix_commit": "6c8a5a7",
-      "historical_line": "74962f7:case_studies/smart_home/run_vangja.py:216 (plain to_csv, no CI)",
+      "historical_line": "74962f7:case_studies/smart_home/run_vangja.py:218 (`to_csv` append, no CI)",
       "output_file": "evidence/WS-M-005.txt"
     },
     {
@@ -103,7 +103,7 @@
       "test": "tests/test_fixed_case_studies.py::TestDenominatorRule::test_near_zero_persistence_excluded",
       "notes": "The study metric is Relative MAE vs persistence with the frozen epsilon=1e-3 denominator exclusion and a median aggregate; near-zero-denominator units are excluded and counted, not turned into inflated MAPEs.",
       "fix_commit": "6c8a5a7",
-      "historical_line": "8028c51:src/vangja/utils.py:320 (`mean_absolute_percentage_error`)",
+      "historical_line": "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)",
       "output_file": "evidence/WS-M-006.txt"
     },
     {
@@ -235,7 +235,7 @@
       "test": "tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator",
       "notes": "The study metric is the epsilon-guarded Relative MAE, not sklearn MAPE; the near-zero denominator is excluded and counted. The legacy metrics() helper still exposes an unguarded MAPE for backward compatibility but is not used for selection or headline numbers in the new suite.",
       "fix_commit": "6c8a5a7",
-      "historical_line": "8028c51:src/vangja/utils.py:320 (`mean_absolute_percentage_error`)",
+      "historical_line": "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)",
       "output_file": "evidence/WS-D-001.txt"
     },
     {
