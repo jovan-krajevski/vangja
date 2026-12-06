@@ -2,10 +2,11 @@
 # title: PyMC not a declared dependency; the sampler stack floats on every install
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_r001_pymc_is_a_declared_dependency -q; echo '---'; grep -n "pymc\|numpy\|numba\|jax" pyproject.toml | head -12; echo '---'; git ls-tree HEAD uv.lock; echo '--- pre-fix historical snapshot ---'; git show 8028c51:pyproject.toml | grep -n "pymc" | head -3 || true
 # exit_code: 0
 # --- output ---
@@ -65,3 +66,9 @@ E    +  where False = any(<generator object test_r001_pymc_is_a_declared_depende
 =========================== short test summary info ============================
 FAILED tests/test_reaudit_findings.py::test_r001_pymc_is_a_declared_dependency
 ============================== 1 failed in 0.08s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'pymc[nutpie]' --oneline -- pyproject.toml
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

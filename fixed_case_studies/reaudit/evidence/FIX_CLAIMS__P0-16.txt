@@ -1,7 +1,7 @@
 # fix_claim: P0-16
 # claim: public get_sp500_tickers_at_date() reconstructs membership at a historical date
 # verdict: supported
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "def get_sp500_tickers_at_date\|def get_sp500_tickers_for_range" -A 4 src/vangja/datasets/stocks.py; echo '---'; uv run pytest tests/test_stocks.py::TestGetSP500ConstituentsAtDate -q
 # exit_code: 0
@@ -27,4 +27,9 @@ collected 3 items
 
 tests/test_stocks.py ...                                                 [100%]
 
-============================== 3 passed in 1.83s ===============================
+============================== 3 passed in 1.84s ===============================
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'get_sp500_tickers_at_date' --oneline -- src/vangja/datasets/stocks.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

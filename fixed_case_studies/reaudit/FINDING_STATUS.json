@@ -3,15 +3,15 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "b7526ee1ce9b0b393975e801376eb23308337cb7",
+  "audited_sha": "b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04",
   "branch": "work/T-010-b03-reaudit",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
     ".pi/audit/calibration/historical-8028c51/ is a harness-calibration register with a different ID space and is not the findings list"
   ],
   "status_counts": {
-    "fixed": 16,
-    "still-open": 11,
+    "fixed": 15,
+    "still-open": 12,
     "refuted": 0,
     "retired": 0
   },
@@ -44,6 +44,9 @@
       "notes": "The fixed_case_studies registry is frozen (MAIN_MATRIX has 8 configs, no grid), development has no selection step, and confirmation may run only SELECTED_CONFIG after --confirmation-approved. The legacy case_studies grid runners remain as history and are not the study entry point. The manuscript must state this -> B-05.",
       "fix_commit": "6c8a5a7",
       "historical_line": "74962f7:case_studies/stocks/run_vangja.py:86 (`params = product(`)",
+      "fix_symbol": "SELECTED_CONFIG",
+      "fix_path": "fixed_case_studies/stocks/config.py",
+      "fix_command": "git log -S'SELECTED_CONFIG' --oneline -- fixed_case_studies/stocks/config.py",
       "output_file": "evidence/WS-M-001.txt"
     },
     {
@@ -56,6 +59,9 @@
       "notes": "The replacement study uses model-free/classical baselines (persistence, drift, seasonal naive, rolling mean, ARIMA/Holt-Winters via statsmodels) and drops the legacy 'Prophet'/'TimeSeers' Vangja regressions. The local manuscript still needs the corrected labels -> B-05.",
       "fix_commit": "6c8a5a7",
       "historical_line": "74962f7:case_studies/smart_home/run_prophet.py:5 (`from vangja import ...`)",
+      "fix_symbol": "statsmodels",
+      "fix_path": "fixed_case_studies/baselines.py",
+      "fix_command": "git log -S'statsmodels' --oneline -- fixed_case_studies/baselines.py",
       "output_file": "evidence/WS-M-002.txt"
     },
     {
@@ -68,6 +74,9 @@
       "notes": "All baselines are scored on the identical unit schema and aggregated with the Vangja arms; the new study cannot report a Vangja headline without the baseline table beside it. The abstract/body text is local-only -> B-05. REVIEW: The study reports the baselines, but the finding's object is the abstract/body text, which is local-only and still omits them; the paper is B-05.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-M-003.txt"
     },
     {
@@ -80,6 +89,9 @@
       "notes": "Each study has one frozen configuration registry and one SELECTED_CONFIG; there is no per-appliance / per-series best table in the new suite. The legacy per-series tables remain in the archive and the local manuscript -> B-05.",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:case_studies/smart_home/metrics.csv:1 (per-series grid table)",
+      "fix_symbol": "MAIN_MATRIX",
+      "fix_path": "fixed_case_studies/smart_home/config.py",
+      "fix_command": "git log -S'MAIN_MATRIX' --oneline -- fixed_case_studies/smart_home/config.py",
       "output_file": "evidence/WS-M-004.txt"
     },
     {
@@ -92,6 +104,9 @@
       "notes": "The new suite reports paired per-unit differences, a paired block bootstrap CI, the share of units improved and the negative-transfer rate. The frozen design has no grid, so the multiplicity problem of the original 2,592-config selection is gone.",
       "fix_commit": "6c8a5a7",
       "historical_line": "74962f7:case_studies/smart_home/run_vangja.py:218 (`to_csv` append, no CI)",
+      "fix_symbol": "paired_transfer_comparison",
+      "fix_path": "fixed_case_studies/common.py",
+      "fix_command": "git log -S'paired_transfer_comparison' --oneline -- fixed_case_studies/common.py",
       "output_file": "evidence/WS-M-005.txt"
     },
     {
@@ -104,6 +119,9 @@
       "notes": "The study metric is Relative MAE vs persistence with the frozen epsilon=1e-3 denominator exclusion and a median aggregate; near-zero-denominator units are excluded and counted, not turned into inflated MAPEs.",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)",
+      "fix_symbol": "REL_MAE_EPSILON",
+      "fix_path": "fixed_case_studies/common.py",
+      "fix_command": "git log -S'REL_MAE_EPSILON' --oneline -- fixed_case_studies/common.py",
       "output_file": "evidence/WS-M-006.txt"
     },
     {
@@ -116,6 +134,9 @@
       "notes": "The pipeline writes a manifest with commit, data hash, environment and per-stage records; dry runs and no-op resumes are refused as evidence. The manuscript claim itself is local-only -> B-05. REVIEW: The study now writes commit/data-hash/manifest provenance, but the finding's object is the paper's reproducibility sentence, which is local-only and unchanged; the paper is B-05 (same claim as WS-R-014).",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-M-007.txt"
     },
     {
@@ -128,6 +149,9 @@
       "notes": "The code documents and uses posterior mean/std (moment matching); the local manuscript still says posterior mode. The project's chosen resolution is to describe parametric transfer as posterior-moment matching (fixed_case_studies/README.md manuscript-corrections item 2), which is a paper change -> B-05. No src change was made; changing the code to a sample mode would change the transfer prior without a statistical justification.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-S-001.txt"
     },
     {
@@ -140,6 +164,9 @@
       "notes": "All three pooling modes now add -loss_factor * sqr(slope - transferred_slope). Discrimination: a mutation that restores the historical +abs / +sqr form makes the cited test fail (transcript in .pi/artifacts/tasks/T-010/logs/).",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:src/vangja/components/linear_trend.py:370 (+abs), :622 (+sqr)",
+      "fix_symbol": "sqr(slope - slope_mean)",
+      "fix_path": "src/vangja/components/linear_trend.py",
+      "fix_command": "git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py",
       "output_file": "evidence/WS-S-002.txt"
     },
     {
@@ -152,6 +179,9 @@
       "notes": "The seasonal potential is the per-grid-point energy difference 1/n_t * min(0, ||old||^2 - ||new||^2), identical in complete/partial/individual pooling. Discrimination: restoring the historical lam is caught by the cited test.",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:src/vangja/components/fourier_seasonality.py:261-263 vs :356-363, :446-453",
+      "fix_symbol": "n_obs_min",
+      "fix_path": "src/vangja/components/fourier_seasonality.py",
+      "fix_command": "git log -S'n_obs_min' --oneline -- src/vangja/components/fourier_seasonality.py",
       "output_file": "evidence/WS-S-003.txt"
     },
     {
@@ -164,6 +194,9 @@
       "notes": "fit(target_accept=...) exists and is threaded to the nuts backend; None keeps the backend default. A pre-fix probe at 8028c51 raises TypeError (archived).",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:src/vangja/time_series.py:295-302 (no target_accept), :441-454",
+      "fix_symbol": "self.target_accept = target_accept",
+      "fix_path": "src/vangja/time_series.py",
+      "fix_command": "git log -S'self.target_accept = target_accept' --oneline -- src/vangja/time_series.py",
       "output_file": "evidence/WS-S-005.txt"
     },
     {
@@ -176,6 +209,9 @@
       "notes": "The study still uses MAP for the target point forecasts, but it says so explicitly and records the MAP optimizer diagnostics in every cell manifest; the behavioural test test_stocks_run_cell_does_not_materialize_dense_inverse_hessian exercises that path. The manuscript must keep the disclosure -> B-05. Calibration numbers are a separate gap (WS-S-010). REVIEW: The study still fits the target with MAP (runner.py:278) and the manuscript must disclose that; the object is the paper's presentation, so the row is still-open + B-05, consistently with WS-S-001.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-S-006.txt"
     },
     {
@@ -188,6 +224,9 @@
       "notes": "This PR adds an mcmc_diagnostics block (R-hat max, ESS bulk/tail min, divergences, tree depth, E-BFMI, chains/draws) to fit_info for every MCMC fit; the cell manifest already copies fit_info. Pre-existing T-008/T-009 runs predate the field and must report diagnostics from the confirmation re-run (T-001/B-05). REVIEW: The mechanism is now in place (mcmc_diagnostics in fit_info, persisted source fit_info, real-nutpie unit trace) but the finding's object \u2014 diagnostics for the case-study models \u2014 needs the study-shape confirmation run; that is T-001/B-05. The code tests do not substitute for the 2x500 source trace.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-S-007.txt"
     },
     {
@@ -200,6 +239,9 @@
       "notes": "Confirmation fits the context with NUTS (nutpie) so the transferred posterior has real covariance; ADVI is confined to development screening and is labelled as such. The confirmation run itself is B-01 / the human confirmation gate.",
       "fix_commit": "6c8a5a7",
       "historical_line": "74962f7:case_studies/stocks/run_vangja.py:312 (`method=\"advi\"`)",
+      "fix_symbol": "source_method",
+      "fix_path": "fixed_case_studies/stocks/runner.py",
+      "fix_command": "git log -S'source_method' --oneline -- fixed_case_studies/stocks/runner.py",
       "output_file": "evidence/WS-S-008.txt"
     },
     {
@@ -212,6 +254,9 @@
       "notes": "The MAP interval branch is still the documented residual-calibrated heuristic, and the calibration/covariance scripts promised by fixed_case_studies/README.md \u00a73.9-3.10 are not implemented (the README now marks them planned). Reporting empirical coverage/CRPS needs a fitted probe and is B-05/B-01 work. The related S2 mismatches are named but not re-adjudicated here: docs/source/uncertainty.md:117 says n is per-group while src/vangja/time_series.py uses pooled len(self.data), and :128 asserts 'Residual-calibrated' without a measurement.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-S-010.txt"
     },
     {
@@ -224,6 +269,9 @@
       "notes": "The transferred quantity is now defined once as the end-of-history slope: raw slope under delta_side='right' (the paper branch's behaviour) and slope + sum(delta) under 'left'. The historical main-only +delta-under-right hack is gone. Discrimination: restoring it makes test_right_side_transfers_base_slope fail.",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:src/vangja/components/linear_trend.py:204 (main-only +delta hack)",
+      "fix_symbol": "end-of-history",
+      "fix_path": "src/vangja/components/linear_trend.py",
+      "fix_command": "git log -S'end-of-history' --oneline -- src/vangja/components/linear_trend.py",
       "output_file": "evidence/WS-S-012.txt"
     },
     {
@@ -236,6 +284,9 @@
       "notes": "The study metric is the epsilon-guarded Relative MAE, not sklearn MAPE; the near-zero denominator is excluded and counted. The legacy metrics() helper still exposes an unguarded MAPE for backward compatibility but is not used for selection or headline numbers in the new suite.",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)",
+      "fix_symbol": "relative_mae",
+      "fix_path": "src/vangja/utils.py",
+      "fix_command": "git log -S'relative_mae' --oneline -- src/vangja/utils.py",
       "output_file": "evidence/WS-D-001.txt"
     },
     {
@@ -248,6 +299,9 @@
       "notes": "The NUTS branch passes nuts_sampler and never an explicit step; metropolis/demetropolisz keep their explicit PyMC step; blackjax is rejected with a clear error because PyMC 6.4's wrapper is incompatible with blackjax>=1.5.",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:src/vangja/time_series.py:441-457 (step + nuts_sampler)",
+      "fix_symbol": "nuts_sampler",
+      "fix_path": "src/vangja/time_series.py",
+      "fix_command": "git log -S'nuts_sampler' --oneline -- src/vangja/time_series.py",
       "output_file": "evidence/WS-I-002.txt"
     },
     {
@@ -255,11 +309,14 @@
       "title": "'Faster than Prophet' README claim not benchmarked against Prophet",
       "status": "still-open",
       "disposition": "routed:B-10",
-      "command": "grep -n \"significantly faster than fitting sequentially with Facebook Prophet\" README.md; echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' fixed_case_studies/ case_studies/ | head; echo '---'; grep -n \"Vangja vs Facebook Prophet\" -A 8 README.md | head -12",
+      "command": "grep -n \"significantly faster than fitting sequentially with Facebook Prophet\" README.md; echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' --exclude-dir=reaudit fixed_case_studies/ case_studies/ | head; echo '---'; grep -n \"Vangja vs Facebook Prophet\" -A 8 README.md | head -12",
       "test": "",
       "notes": "README.md:17/63 still makes the claim and no committed benchmark runs Prophet; the only timing evidence is Vangja-vs-Vangja and CPU-vs-GPU. This is a public README/packaging claim -> B-10.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-I-011.txt"
     },
     {
@@ -272,6 +329,9 @@
       "notes": "pyproject declares pymc[nutpie]~=6.4 plus bounded numpy/numba/jax, and uv.lock is committed as the resolver closure. The historical transitive PyMC with no bound is gone.",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:pyproject.toml:16-20 (no PyMC)",
+      "fix_symbol": "pymc[nutpie]",
+      "fix_path": "pyproject.toml",
+      "fix_command": "git log -S'pymc[nutpie]' --oneline -- pyproject.toml",
       "output_file": "evidence/WS-R-001.txt"
     },
     {
@@ -284,6 +344,9 @@
       "notes": "The Singularity/SLURM HPC entry point is retired for this run (AGENTS.md); the reproduction path is the local run_pipeline.py with the committed uv.lock. The historical .def files remain as archive and still carry the old floating pins, but they are not the current entry point; rebuilding them is not part of this study. REVIEW: The Singularity/SLURM entry point is retired for this run and the current path is the committed uv.lock, but the historical .def files still exist and still float PyMC/JAX; the public packaging check is B-10, not a closed row here.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-R-003.txt"
     },
     {
@@ -296,6 +359,9 @@
       "notes": "fit(random_seed=...) is threaded to MAP/VI/MCMC/predictive paths; the study uses BASE_SEED=42 plus a deterministic per-(origin,config) seed. A pre-fix probe at 8028c51 shows fit() has no random_seed argument (archived).",
       "fix_commit": "6c8a5a7",
       "historical_line": "8028c51:src/vangja/time_series.py:280 (no random_seed), :440-448",
+      "fix_symbol": "random_seed",
+      "fix_path": "src/vangja/time_series.py",
+      "fix_command": "git log -S'random_seed' --oneline -- src/vangja/time_series.py",
       "output_file": "evidence/WS-R-004.txt"
     },
     {
@@ -308,6 +374,9 @@
       "notes": "The SLURM runner now maps vangja/baselines/workflow/prophet/timeseers to scripts that exist on the branch; the historical ablation_fast/full/classical names are gone. (HPC is retired for this run; this is a static consistency check.)",
       "fix_commit": "7274b2d",
       "historical_line": "8028c51:case_studies/submit_ablation.slurm:58-60 (ablation_fast/full/classical)",
+      "fix_symbol": "run_vangja.py",
+      "fix_path": "case_studies/submit_ablation.slurm",
+      "fix_command": "git log -S'run_vangja.py' --oneline -- case_studies/submit_ablation.slurm",
       "output_file": "evidence/WS-R-005.txt"
     },
     {
@@ -320,6 +389,9 @@
       "notes": "The study entry point and the library now live together on the loop branch, so the stocks_use_case branch is no longer the source of truth. The public default branch main still does not contain the study, and the paper does not yet name the branch/commit; the public-repo half is B-10 (the paper citation is covered by B-05/WS-R-014).",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-R-009.txt"
     },
     {
@@ -327,23 +399,29 @@
       "title": "Reproducibility claim not supported as stated",
       "status": "still-open",
       "disposition": "routed:B-05",
-      "command": "git ls-tree 8028c51 paper/; echo '---'; git ls-tree HEAD paper/; echo '---'; grep -n \"^paper/\" .gitignore; echo '---'; P=$(git rev-parse --show-toplevel)/../../../../paper/main/paper.tex; if [ -f \"$P\" ]; then grep -c \"All experiments\" \"$P\"; else echo 'manuscript not present in this checkout'; fi; echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py",
+      "command": "git ls-tree 8028c51 paper/; echo '---'; git ls-tree HEAD paper/; echo '---'; grep -n \"^paper/\" .gitignore; echo '---'; M=$(git rev-parse --path-format=absolute --git-common-dir)/..; P=\"$M/paper/main/paper.tex\"; if [ -f \"$P\" ]; then grep -c \"All experiments\" \"$P\"; else echo 'manuscript not present in this checkout'; fi; echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py",
       "test": "",
       "notes": "The manuscript is local-only (gitignored; git ls-tree is empty at both SHAs), so the reproducibility statement cannot be audited or corrected here. The study itself now writes commit/data-hash/environment manifests (WS-M-007). The paper statement is B-05.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-R-014.txt"
     },
     {
       "id": "WS-R-015",
       "title": "Stocks reproduction structurally non-bit-for-bit: live Wikipedia + revisable yfinance",
-      "status": "fixed",
+      "status": "still-open",
       "disposition": "routed:B-07",
       "command": "uv run pytest tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen -q; echo '---'; grep -n \"oldid=\\|Frozen revision\" src/vangja/datasets/stocks.py | head; echo '---'; ls fixed_case_studies/stocks/data/data_sha256.json 2>&1; echo '---'; git ls-tree HEAD fixed_case_studies/stocks/data/ 2>&1; echo '---'; grep -n \"^data/\" .gitignore; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/datasets/stocks.py | grep -n \"_SP500_WIKI_URL\" | head -3 || true",
-      "test": "tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen",
-      "notes": "The constituent universe is reconstructed from a frozen Wikipedia revision (oldid=1306326561) and every fetched ticker is covered by a SHA-256 sidecar; the T-008 evidence records the 2026-12-05 snapshot. The price snapshot itself is still live yfinance data under a gitignored data/ directory, so an exact archival copy remains -> B-07.",
-      "fix_commit": "6c8a5a7",
-      "historical_line": "8028c51:src/vangja/datasets/stocks.py:24 (live Wikipedia URL)",
+      "test": "",
+      "notes": "Half fixed: the constituent universe is reconstructed from a frozen Wikipedia revision (oldid=1306326561) and the guard test passes. The price half is NOT fixed: no price snapshot is committed (git ls-tree HEAD fixed_case_studies/stocks/data/ is empty; .gitignore:182 `fixed_case_studies/**/data/` ignores the directory, and the generic `data/` rule is line 176), so a fresh clone refetches live yfinance data and the revisable-snapshot defect recurs at HEAD. The exact archival copy is B-07 (routed, waiver required).",
+      "fix_commit": "",
+      "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-R-015.txt"
     },
     {
@@ -351,11 +429,14 @@
       "title": "Smart-home 'best per-series' MAPE != ablation 'reference' MAPE; paper silent",
       "status": "still-open",
       "disposition": "routed:B-05",
-      "command": "uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; echo '---'; grep -rn \"best per-series\\|per-series best\\|ablation reference\" fixed_case_studies/ | head; echo '---'; P=$(git rev-parse --show-toplevel)/../../../../paper/case_studies/tables; if [ -d \"$P\" ]; then ls \"$P\" | head; else echo 'manuscript tables not present in this checkout'; fi; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/; echo '(empty above: fixed_case_studies did not exist at 8028c51)'; git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true",
+      "command": "uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; echo '---'; grep -rn \"best per-series\\|per-series best\\|ablation reference\" --exclude-dir=reaudit fixed_case_studies/ | head; echo '---'; M=$(git rev-parse --path-format=absolute --git-common-dir)/..; P=\"$M/paper/case_studies/tables\"; if [ -d \"$P\" ]; then ls \"$P\" | head; else echo 'manuscript tables not present in this checkout'; fi; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/; echo '(empty above: fixed_case_studies did not exist at 8028c51)'; git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true",
       "test": "",
       "notes": "The new study reports one frozen configuration per study, so the two-table per-series/ablation discrepancy cannot recur; the old tables are local-only manuscript material and are B-05's to remove/replace. REVIEW: The new study has one frozen config, but the finding's object is the two local manuscript tables; removing/replacing them is B-05.",
       "fix_commit": "",
       "historical_line": "",
+      "fix_symbol": "",
+      "fix_path": "",
+      "fix_command": "",
       "output_file": "evidence/WS-H-001.txt"
     }
   ]

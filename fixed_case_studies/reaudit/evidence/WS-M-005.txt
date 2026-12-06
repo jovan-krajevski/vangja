@@ -2,10 +2,11 @@
 # title: No CIs, SDs, paired tests, or multiplicity correction anywhere
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestPairedComparison::test_paired_differences_and_bootstrap -q; echo '---'; grep -n "def paired_transfer_comparison" -A 25 fixed_case_studies/common.py | head -30; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/smart_home/run_vangja.py | grep -c "bootstrap\|ci_\|std(" || true
 # exit_code: 0
 # --- output ---
@@ -18,7 +19,7 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 2.39s ===============================
+============================== 1 passed in 2.40s ===============================
 ---
 632:def paired_transfer_comparison(
 633-    unit_df: pd.DataFrame,
@@ -48,3 +49,9 @@ tests/test_fixed_case_studies.py .                                       [100%]
 657-                "diff_rel_mae",
 --- pre-fix historical snapshot ---
 0
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'paired_transfer_comparison' --oneline -- fixed_case_studies/common.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

@@ -2,10 +2,11 @@
 # title: MAPE has no zero/near-zero safeguard; Furnace MAPEs drive headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator -q; echo '---'; grep -n "mean_absolute_percentage_error" src/vangja/utils.py; grep -n "def relative_mae" -A 10 src/vangja/utils.py | head -14
 # exit_code: 0
 # --- output ---
@@ -66,3 +67,9 @@ E    +    and   1.0 = <function relative_mae at 0x7c7f017b90c0>(array([1.e-06, 0
 =========================== short test summary info ============================
 FAILED tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator
 ============================== 1 failed in 1.80s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'relative_mae' --oneline -- src/vangja/utils.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

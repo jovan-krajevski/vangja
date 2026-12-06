@@ -1,0 +1,24 @@
+{
+  "schema": "vangja-reaudit-provenance/1",
+  "artifact": "fixed_case_studies/reaudit/",
+  "activity": "B-03 re-audit of the 27 historical S1 findings",
+  "task_id": "T-010",
+  "commit_sha": "b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04",
+  "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
+  "branch": "work/T-010-b03-reaudit",
+  "seeds": {
+    "base_seed": null,
+    "used": false,
+    "note": "Static audit: no model is fitted and no random number is drawn. The frozen study seed is unchanged (BASE_SEED=42); it is not consumed by this bundle."
+  },
+  "environment": {
+    "vangja": "0.3.0",
+    "pymc": "6.4.0",
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1"
+  },
+  "reproduction": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/reaudit/run_audit.py --write; sha256sum -c fixed_case_studies/reaudit/SHA256SUMS"
+}

@@ -1,7 +1,7 @@
 # fix_claim: F-4
 # claim: negative quadratic -phi*(w-w_transferred)^2 in all three pooling modes
 # verdict: supported
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestTrendRegularization -q
 # exit_code: 0
@@ -33,4 +33,9 @@ collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.29s ==============================
+============================== 10 passed in 2.27s ==============================
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

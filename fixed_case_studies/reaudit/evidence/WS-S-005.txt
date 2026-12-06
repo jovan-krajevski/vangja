@@ -2,10 +2,11 @@
 # title: fit() exposes no target_accept; NUTS stuck at the default 0.8
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg -q; echo '---'; grep -n "target_accept" src/vangja/time_series.py | head -12
 # exit_code: 0
 # --- output ---
@@ -18,7 +19,7 @@ collected 1 item
 
 tests/test_time_series.py .                                              [100%]
 
-============================== 1 passed in 1.83s ===============================
+============================== 1 passed in 1.82s ===============================
 ---
 405:        target_accept: float | None = None,
 464:        target_accept: float | None
@@ -59,3 +60,9 @@ E    +    where call(10, tune=10, chains=1, cores=1, nuts_sampler='pymc', initva
 =========================== short test summary info ============================
 FAILED tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg
 ============================== 1 failed in 1.85s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'self.target_accept = target_accept' --oneline -- src/vangja/time_series.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

@@ -2,10 +2,11 @@
 # title: No MCMC diagnostics for case-study models; the only NUTS run failed its thresholds
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info -q; echo '---'; grep -n "mcmc_diagnostics\|max_r_hat\|n_divergences" src/vangja/time_series.py | head -12; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "mcmc_diagnostics" || true
 # exit_code: 0
 # --- output ---
@@ -64,3 +65,4 @@ E   KeyError: 'mcmc_diagnostics'
 =========================== short test summary info ============================
 FAILED tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info
 ============================== 1 failed in 1.83s ===============================
+

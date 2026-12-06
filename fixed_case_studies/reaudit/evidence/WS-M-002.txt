@@ -2,10 +2,11 @@
 # title: 'Prophet'/'TimeSeers' baselines are Vangja components, not the packages
 # status: fixed
 # disposition: routed:B-05
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && grep -n "from vangja\|import vangja\|statsmodels\|prophet\|timeseers" fixed_case_studies/baselines.py; echo '---'; grep -n "BASELINE_DESCRIPTIONS" -A 12 fixed_case_studies/baselines.py; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m002_baselines_are_not_vangja_arms -q; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/smart_home/run_prophet.py | grep -n "from vangja" | head -3 || true
 # exit_code: 0
 # --- output ---
@@ -44,3 +45,9 @@ tests/test_reaudit_findings.py .                                         [100%]
 5:from vangja import FlatTrend, FourierSeasonality
 6:from vangja.datasets import load_smart_home_readings
 7:from vangja.utils import metrics
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'statsmodels' --oneline -- fixed_case_studies/baselines.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

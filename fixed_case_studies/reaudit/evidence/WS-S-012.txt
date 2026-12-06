@@ -2,10 +2,11 @@
 # title: main (PyPI) vs stocks_use_case slope transfer formula differ
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestSlopeTransferDefinition -q; echo '---'; grep -n "delta_side == .left.\|sum(axis=-1)\|end-of-history" -B 2 -A 3 src/vangja/components/linear_trend.py | head -30
 # exit_code: 0
 # --- output ---
@@ -18,7 +19,7 @@ collected 4 items
 
 tests/test_regularization.py ....                                        [100%]
 
-============================== 4 passed in 1.80s ===============================
+============================== 4 passed in 1.78s ===============================
 ---
 88-        quadratic potential ``-loss_factor * (slope - slope_transferred)^2``
 89-        (summed over groups in the multi-series pooling modes) that pulls
@@ -80,3 +81,9 @@ E     Expected: 0.25 ± 2.5e-07
 =========================== short test summary info ============================
 FAILED tests/test_regularization.py::TestSlopeTransferDefinition::test_right_side_transfers_base_slope
 ============================== 1 failed in 1.81s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'end-of-history' --oneline -- src/vangja/components/linear_trend.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

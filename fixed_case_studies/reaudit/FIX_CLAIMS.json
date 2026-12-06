@@ -1,7 +1,7 @@
 {
   "schema": "vangja-reaudit-fix-claims/1",
   "activity": "B-03 secondary audit of fixed_case_studies/README.md \u00a72",
-  "audited_sha": "b7526ee1ce9b0b393975e801376eb23308337cb7",
+  "audited_sha": "b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04",
   "claims": [
     {
       "id": "F-4",
@@ -11,6 +11,10 @@
       "test": "tests/test_regularization.py::TestTrendRegularization::test_complete_negative_quadratic_sign_and_form",
       "observed": "three pm.Potential calls with -loss_factor * sqr(...); 13/13 trend tests pass",
       "correction": "",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "sqr(slope - slope_mean)",
+      "fix_path": "src/vangja/components/linear_trend.py",
+      "fix_command": "git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py",
       "output_file": "evidence/FIX_CLAIMS__F-4.txt"
     },
     {
@@ -21,6 +25,10 @@
       "test": "tests/test_regularization.py::TestSeasonalRegularizationScale::test_consistency_across_pooling_modes",
       "observed": "1/n_t in all modes; complete pooling gates on the shortest series (n_obs_min), not per series, because complete pooling shares one curve",
       "correction": "README cell narrowed to 'gated on the shortest series in complete pooling and per series in the hierarchical modes'",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "n_obs_min",
+      "fix_path": "src/vangja/components/fourier_seasonality.py",
+      "fix_command": "git log -S'n_obs_min' --oneline -- src/vangja/components/fourier_seasonality.py",
       "output_file": "evidence/FIX_CLAIMS__F-5.txt"
     },
     {
@@ -31,6 +39,10 @@
       "test": "tests/test_regularization.py::TestChangepointTransferDispatch::test_tune_method_differs_from_delta_tune_method",
       "observed": "delta branches and _get_prior_var_names read delta_tune_method; 11/11 dispatch tests pass",
       "correction": "",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "delta_tune_method",
+      "fix_path": "src/vangja/components/linear_trend.py",
+      "fix_command": "git log -S'delta_tune_method' --oneline -- src/vangja/components/linear_trend.py",
       "output_file": "evidence/FIX_CLAIMS__F-6.txt"
     },
     {
@@ -41,6 +53,10 @@
       "test": "tests/test_regularization.py::TestSlopeTransferDefinition::test_left_side_transfers_end_of_history_slope",
       "observed": "end-of-history adjustment implemented and documented; 4/4 slope-definition tests pass",
       "correction": "",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "end-of-history",
+      "fix_path": "src/vangja/components/linear_trend.py",
+      "fix_command": "git log -S'end-of-history' --oneline -- src/vangja/components/linear_trend.py",
       "output_file": "evidence/FIX_CLAIMS__F-7.txt"
     },
     {
@@ -51,6 +67,10 @@
       "test": "tests/test_stocks.py::TestLoadStockData::test_no_cross_split_leak_with_gap_straddling_split",
       "observed": "train/test split before interpolation; gap-straddling and window-edge tests pass; interpolate default False",
       "correction": "",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "_interpolate_gaps_within_split",
+      "fix_path": "src/vangja/datasets/loaders.py",
+      "fix_command": "git log -S'_interpolate_gaps_within_split' --oneline -- src/vangja/datasets/loaders.py",
       "output_file": "evidence/FIX_CLAIMS__F-9.txt"
     },
     {
@@ -61,6 +81,10 @@
       "test": "tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_nuts_uses_backend_sampler_without_explicit_step",
       "observed": "random_seed/target_accept in the signature and sampling calls; NUTS branch has no explicit step; fit_info carries map_diagnostics and package versions; 6/6 tests pass",
       "correction": "",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "self.target_accept = target_accept",
+      "fix_path": "src/vangja/time_series.py",
+      "fix_command": "git log -S'self.target_accept = target_accept' --oneline -- src/vangja/time_series.py",
       "output_file": "evidence/FIX_CLAIMS__F-11.txt"
     },
     {
@@ -71,6 +95,10 @@
       "test": "tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator",
       "observed": "both functions exist with the epsilon rule; 10/10 tests pass",
       "correction": "",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "relative_mae",
+      "fix_path": "src/vangja/utils.py",
+      "fix_command": "git log -S'relative_mae' --oneline -- src/vangja/utils.py",
       "output_file": "evidence/FIX_CLAIMS__P0-10.txt"
     },
     {
@@ -81,6 +109,10 @@
       "test": "tests/test_time_series.py::TestIncludeSourceInTarget::test_source_appended_as_group",
       "observed": "source_data is appended as a group and the guard test passes",
       "correction": "",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "include_source_in_target",
+      "fix_path": "src/vangja/time_series.py",
+      "fix_command": "git log -S'include_source_in_target' --oneline -- src/vangja/time_series.py",
       "output_file": "evidence/FIX_CLAIMS__P0-13.txt"
     },
     {
@@ -91,6 +123,10 @@
       "test": "tests/test_stocks.py::TestGetSP500ConstituentsAtDate::test_before_addition",
       "observed": "public function exported; membership reconstruction tests pass",
       "correction": "",
+      "fix_commit": "6c8a5a7",
+      "fix_symbol": "get_sp500_tickers_at_date",
+      "fix_path": "src/vangja/datasets/stocks.py",
+      "fix_command": "git log -S'get_sp500_tickers_at_date' --oneline -- src/vangja/datasets/stocks.py",
       "output_file": "evidence/FIX_CLAIMS__P0-16.txt"
     }
   ],

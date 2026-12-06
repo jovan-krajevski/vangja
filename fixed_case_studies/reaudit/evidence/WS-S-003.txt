@@ -2,10 +2,11 @@
 # title: FourierSeasonality lam inconsistent across pooling modes (~22x) & undocumented
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestSeasonalRegularizationScale -q; echo '---'; grep -n "lam = " -A 4 src/vangja/components/fourier_seasonality.py
 # exit_code: 0
 # --- output ---
@@ -18,7 +19,7 @@ collected 9 items
 
 tests/test_regularization.py .........                                   [100%]
 
-============================== 9 passed in 2.72s ===============================
+============================== 9 passed in 2.77s ===============================
 ---
 285:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
 286-                pm.Potential(
@@ -69,3 +70,9 @@ E     ()    | -0.4499999999999829 | -161.9999999999938 ± 1.6e-04
 =========================== short test summary info ============================
 FAILED tests/test_regularization.py::TestSeasonalRegularizationScale::test_consistency_across_pooling_modes
 ============================== 1 failed in 2.25s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'n_obs_min' --oneline -- src/vangja/components/fourier_seasonality.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

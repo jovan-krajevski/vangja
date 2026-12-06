@@ -1,11 +1,12 @@
 # finding: WS-R-015
 # title: Stocks reproduction structurally non-bit-for-bit: live Wikipedia + revisable yfinance
-# status: fixed
+# status: still-open
 # disposition: routed:B-07
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen -q; echo '---'; grep -n "oldid=\|Frozen revision" src/vangja/datasets/stocks.py | head; echo '---'; ls fixed_case_studies/stocks/data/data_sha256.json 2>&1; echo '---'; git ls-tree HEAD fixed_case_studies/stocks/data/ 2>&1; echo '---'; grep -n "^data/" .gitignore; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/datasets/stocks.py | grep -n "_SP500_WIKI_URL" | head -3 || true
 # exit_code: 0
 # --- output ---
@@ -57,3 +58,4 @@ E   AssertionError: assert 'oldid=' in 'https://en.wikipedia.org/w/index.php?tit
 =========================== short test summary info ============================
 FAILED tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen
 ============================== 1 failed in 1.81s ===============================
+

@@ -2,10 +2,11 @@
 # title: Smart-home headlines from per-series test-set selection; best configs differ
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run python -c "from fixed_case_studies.stocks import config as s; from fixed_case_studies.smart_home import config as h; print('stocks MAIN_MATRIX', len(s.MAIN_MATRIX), s.MAIN_MATRIX); print('smart_home MAIN_MATRIX', len(h.MAIN_MATRIX), h.MAIN_MATRIX)"; echo '---'; grep -rn "best per-series\|per-series best\|argmin\|argmax" fixed_case_studies/stocks/*.py fixed_case_studies/smart_home/*.py | head; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; echo '--- pre-fix historical snapshot ---'; git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true
 # exit_code: 0
 # --- output ---
@@ -25,3 +26,9 @@ tests/test_reaudit_findings.py .                                         [100%]
 ============================== 1 passed in 0.02s ===============================
 --- pre-fix historical snapshot ---
 timeseries,start_date,use_temp_df,hierarchical,uniform_constant,tune_method,tune_loss_factor,shrinkage_strength,intercept_sd,beta_sd,scaler,mse,rmse,mae,mape
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'MAIN_MATRIX' --oneline -- fixed_case_studies/smart_home/config.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

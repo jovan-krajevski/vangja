@@ -2,11 +2,12 @@
 # title: Reproducibility claim not supported as stated
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
-# command: cd $(git rev-parse --show-toplevel) && git ls-tree 8028c51 paper/; echo '---'; git ls-tree HEAD paper/; echo '---'; grep -n "^paper/" .gitignore; echo '---'; P=$(git rev-parse --show-toplevel)/../../../../paper/main/paper.tex; if [ -f "$P" ]; then grep -c "All experiments" "$P"; else echo 'manuscript not present in this checkout'; fi; echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && git ls-tree 8028c51 paper/; echo '---'; git ls-tree HEAD paper/; echo '---'; grep -n "^paper/" .gitignore; echo '---'; M=$(git rev-parse --path-format=absolute --git-common-dir)/..; P="$M/paper/main/paper.tex"; if [ -f "$P" ]; then grep -c "All experiments" "$P"; else echo 'manuscript not present in this checkout'; fi; echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py
 # exit_code: 0
 # --- output ---
 ---
@@ -25,3 +26,4 @@
 1
 ---
 100644 blob 3a387ebeecfb0f9dc6032ac975ab3e1aa178e49e	fixed_case_studies/run_pipeline.py
+

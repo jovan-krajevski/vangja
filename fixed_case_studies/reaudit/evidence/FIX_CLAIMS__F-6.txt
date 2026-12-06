@@ -1,7 +1,7 @@
 # fix_claim: F-6
 # claim: reads delta_tune_method (not tune_method) in all pooling modes
 # verdict: supported
-# audited_sha: b7526ee1ce9b0b393975e801376eb23308337cb7
+# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "delta_tune_method" src/vangja/components/linear_trend.py | head; echo '---'; uv run pytest tests/test_regularization.py::TestChangepointTransferDispatch -q
 # exit_code: 0
@@ -27,3 +27,11 @@ collected 12 items
 tests/test_regularization.py ............                                [100%]
 
 ============================== 12 passed in 1.91s ==============================
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'delta_tune_method' --oneline -- src/vangja/components/linear_trend.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)
+7274b2d Stocks use case (#15)
+b2d936f Uncertainty and HPC (#13)
+08b51f9 new code
