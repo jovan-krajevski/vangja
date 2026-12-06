@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import importlib.metadata as metadata
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -30,7 +31,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = Path(__file__).resolve().parent
 EVIDENCE = BUNDLE / "evidence"
-LOGS_DIR = Path("/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs")
+
+
+def _main_worktree() -> Path:
+    """Locate the main checkout from a linked worktree, without a depth guess."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    return Path(common).parent if common else ROOT
+
+
+# Raw long logs are gitignored and live in the main checkout even when the audit
+# is generated from a linked worktree.  ``T010_LOGS_DIR`` overrides the default.
+LOGS_DIR = Path(
+    os.environ.get(
+        "T010_LOGS_DIR", str(_main_worktree() / ".pi" / "artifacts" / "tasks" / "T-010" / "logs")
+    )
+)
 DISCRIMINATION = {
     "WS-S-002": "mutation-WS-S-002.txt",
     "WS-S-003": "mutation-WS-S-003.txt",
@@ -504,7 +524,8 @@ ROWS = [
         "command": (
             "git ls-tree 8028c51 paper/; echo '---'; git ls-tree HEAD paper/; echo '---'; "
             "grep -n \"^paper/\" .gitignore; echo '---'; "
-            "P=$(git rev-parse --show-toplevel)/../../../../paper/main/paper.tex; "
+            "M=$(git rev-parse --path-format=absolute --git-common-dir)/..; "
+            "P=\"$M/paper/main/paper.tex\"; "
             "if [ -f \"$P\" ]; then grep -c \"All experiments\" \"$P\"; else echo 'manuscript not present in this checkout'; fi; "
             "echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py"
         ),
@@ -544,7 +565,8 @@ ROWS = [
             "uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; "
             "echo '---'; grep -rn \"best per-series\\|per-series best\\|ablation reference\" "
             "fixed_case_studies/ | head; echo '---'; "
-            "P=$(git rev-parse --show-toplevel)/../../../../paper/case_studies/tables; "
+            "M=$(git rev-parse --path-format=absolute --git-common-dir)/..; "
+            "P=\"$M/paper/case_studies/tables\"; "
             "if [ -d \"$P\" ]; then ls \"$P\" | head; else echo 'manuscript tables not present in this checkout'; fi"
         ),
         "test": "tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study",
@@ -748,6 +770,45 @@ FIX_CLAIMS = [
     },
 ]
 
+# Every fix claim carries the same `git log -S<symbol>` derivation as a fixed
+# row (RV-012 R2); the raw output is appended to its evidence file.
+FIX_CLAIM_META = {
+    "F-4": (
+        "6c8a5a7",
+        "sqr(slope - slope_mean)",
+        "src/vangja/components/linear_trend.py",
+    ),
+    "F-5": ("6c8a5a7", "n_obs_min", "src/vangja/components/fourier_seasonality.py"),
+    "F-6": ("6c8a5a7", "delta_tune_method", "src/vangja/components/linear_trend.py"),
+    "F-7": ("6c8a5a7", "end-of-history", "src/vangja/components/linear_trend.py"),
+    "F-9": (
+        "6c8a5a7",
+        "_interpolate_gaps_within_split",
+        "src/vangja/datasets/loaders.py",
+    ),
+    "F-11": (
+        "6c8a5a7",
+        "self.target_accept = target_accept",
+        "src/vangja/time_series.py",
+    ),
+    "P0-10": ("6c8a5a7", "relative_mae", "src/vangja/utils.py"),
+    "P0-13": ("6c8a5a7", "include_source_in_target", "src/vangja/time_series.py"),
+    "P0-16": (
+        "6c8a5a7",
+        "get_sp500_tickers_at_date",
+        "src/vangja/datasets/stocks.py",
+    ),
+}
+for _claim in FIX_CLAIMS:
+    (
+        _claim["fix_commit"],
+        _claim["fix_symbol"],
+        _claim["fix_path"],
+    ) = FIX_CLAIM_META[_claim["id"]]
+    _claim["fix_command"] = (
+        f"git log -S'{_claim['fix_symbol']}' --oneline -- {_claim['fix_path']}"
+    )
+
 
 def _run(command: str) -> tuple[int, str]:
     completed = subprocess.run(
@@ -797,6 +858,25 @@ def _write_evidence(rows) -> None:
                 + (LOGS_DIR / log_name).read_text().rstrip("\n")
                 + "\n"
             )
+        fix_derivation = ""
+        if row.get("fix_command"):
+            fix_code, fix_output = _run(row["fix_command"])
+            if fix_code != 0:
+                raise SystemExit(
+                    f"{row['id']}: git log -S derivation failed with exit {fix_code}"
+                )
+            if row["fix_commit"] and row["fix_commit"] not in fix_output:
+                raise SystemExit(
+                    f"{row['id']}: {row['fix_command']} does not return the recorded "
+                    f"fix commit {row['fix_commit']}; output:\n{fix_output}"
+                )
+            fix_derivation = (
+                "\n# --- fix derivation (git log -S) ---\n"
+                f"# fix_command: {row['fix_command']}\n"
+                f"# fix_commit: {row['fix_commit']}\n"
+                + fix_output.rstrip("\n")
+                + "\n"
+            )
         path.write_text(
             "\n".join(
                 [
@@ -808,11 +888,16 @@ def _write_evidence(rows) -> None:
                     f"# base_sha: {BASE_SHA}",
                     f"# branch: {branch}",
                     f"# cwd: {ROOT}",
+                    "# audited_code_note: the diff from base to the next commits is "
+                    "listed in evidence/SHARED__code_diff_vs_base.txt; the test "
+                    "test_audited_code_is_unchanged_since_generation proves no audited "
+                    "code changed after this generation commit",
                     f"# command: cd $(git rev-parse --show-toplevel) && {row['command']}",
                     f"# exit_code: {code}",
                     "# --- output ---",
                     output.rstrip("\n"),
                     discrimination,
+                    fix_derivation,
                 ]
             )
         )
@@ -824,6 +909,16 @@ def _write_evidence(rows) -> None:
     for claim in FIX_CLAIMS:
         code, output = _run(claim["command"])
         path = EVIDENCE / f"FIX_CLAIMS__{claim['id']}.txt"
+        fix_code, fix_output = _run(claim["fix_command"])
+        if fix_code != 0:
+            raise SystemExit(
+                f"{claim['id']}: git log -S derivation failed with exit {fix_code}"
+            )
+        if claim["fix_commit"] not in fix_output:
+            raise SystemExit(
+                f"{claim['id']}: {claim['fix_command']} does not return the recorded "
+                f"fix commit {claim['fix_commit']}; output:\n{fix_output}"
+            )
         path.write_text(
             "\n".join(
                 [
@@ -836,11 +931,164 @@ def _write_evidence(rows) -> None:
                     f"# exit_code: {code}",
                     "# --- output ---",
                     output.rstrip("\n"),
+                    "\n# --- fix derivation (git log -S) ---",
+                    f"# fix_command: {claim['fix_command']}",
+                    f"# fix_commit: {claim['fix_commit']}",
+                    fix_output.rstrip("\n"),
                     "",
                 ]
             )
         )
         claim["output_file"] = f"evidence/FIX_CLAIMS__{claim['id']}.txt"
+
+
+def _write_shared_evidence() -> None:
+    """Record the probes that are shared by every row (frozen/archive checks)."""
+    import shlex
+
+    main = _main_worktree()
+    probes = [
+        (
+            "protected path diff base..HEAD (must be empty)",
+            f"git diff --stat {BASE_SHA}..HEAD -- Vangja-project "
+            "fixed_case_studies/protocol paper AGENTS.md",
+        ),
+        (
+            "archive status in the main checkout (must be empty)",
+            f"git -C {shlex.quote(str(main))} status --porcelain Vangja-project",
+        ),
+        (
+            "archive FINDINGS.md digest",
+            f"sha256sum {shlex.quote(str(main))}/Vangja-project/audit/FINDINGS.md",
+        ),
+        (
+            "calibration-register digests",
+            "sha256sum "
+            f"{shlex.quote(str(main))}/.pi/audit/calibration/historical-8028c51/REPORT.md "
+            f"{shlex.quote(str(main))}/.pi/audit/calibration/historical-8028c51/recall.json",
+        ),
+        (
+            "frozen confirmation origins digest vs sidecar",
+            "cd fixed_case_studies/protocol && sha256sum CONFIRMATION_ORIGINS.csv "
+            "&& cat CONFIRMATION_ORIGINS.sha256",
+        ),
+        (
+            "committed stock price snapshot (empty = not archived)",
+            "git ls-tree HEAD fixed_case_studies/stocks/data/",
+        ),
+        (
+            "the data directory is gitignored",
+            "git check-ignore -v fixed_case_studies/stocks/data/ tmp-data-probe",
+        ),
+        (
+            "frozen metric / config / protocol source diff base..HEAD (must be empty)",
+            f"git diff --name-only {BASE_SHA}..HEAD -- src/vangja/utils.py "
+            "fixed_case_studies/common.py fixed_case_studies/protocol "
+            "fixed_case_studies/stocks/config.py fixed_case_studies/smart_home/config.py",
+        ),
+        (
+            "audited code diff base..HEAD (bundle and its test excluded)",
+            f"git diff --stat {BASE_SHA}..HEAD -- src fixed_case_studies pyproject.toml "
+            "tests ':!fixed_case_studies/reaudit'",
+        ),
+        (
+            "historical snapshots are local git objects",
+            "git cat-file -e 8028c51^{commit} && echo 8028c51 present; "
+            "git cat-file -e 74962f7^{commit} && echo 74962f7 present",
+        ),
+        (
+            "generation state",
+            "git rev-parse HEAD; git rev-parse --abbrev-ref HEAD",
+        ),
+    ]
+    blocks = [
+        "# shared probes — B-03 re-audit",
+        f"# base_sha: {BASE_SHA}",
+        "# Each block is the exact command and its raw output; a row cites this file",
+        "# when the probe is shared (protected paths, archive hashes, frozen files).",
+        "",
+    ]
+    for label, command in probes:
+        code, output = _run(command)
+        blocks += [
+            f"## {label}",
+            f"# command: cd $(git rev-parse --show-toplevel) && {command}",
+            f"# exit_code: {code}",
+            "# --- output ---",
+            output.rstrip("\n"),
+            "",
+        ]
+    (EVIDENCE / "SHARED__code_diff_vs_base.txt").write_text("\n".join(blocks) + "\n")
+
+
+def _evidence_body(text: str) -> str:
+    """Extract the command output from a row evidence file."""
+    body = text.split("# --- output ---\n", 1)[1]
+    for marker in (
+        "\n# --- discrimination transcript ---",
+        "\n# --- fix derivation (git log -S) ---",
+    ):
+        body = body.split(marker, 1)[0]
+    return body.rstrip("\n")
+
+
+def _fix_body(text: str) -> str | None:
+    """Extract the git log -S output from an evidence file, if present."""
+    marker = "# --- fix derivation (git log -S) ---\n"
+    if marker not in text:
+        return None
+    block = text.split(marker, 1)[1].splitlines()
+    return "\n".join(block[2:]).rstrip("\n")
+
+
+def _check(rows) -> int:
+    """Re-run every command at the current head and compare with the evidence."""
+    failures = 0
+    for row in rows:
+        path = EVIDENCE / f"{row['id']}.txt"
+        if not path.exists():
+            print(f"DIFF {row['id']}: missing {path}")
+            failures += 1
+            continue
+        text = path.read_text()
+        code, output = _run(row["command"])
+        same = _evidence_body(text) == output.rstrip("\n")
+        fix_same = True
+        if row.get("fix_command"):
+            _fix_code, fix_output = _run(row["fix_command"])
+            fix_same = _fix_body(text) == fix_output.rstrip("\n")
+        if same and fix_same:
+            print(f"OK   {row['id']}")
+        else:
+            failures += 1
+            print(
+                f"DIFF {row['id']}: command_output_matches={same} "
+                f"fix_derivation_matches={fix_same} (exit {code})"
+            )
+    for claim in FIX_CLAIMS:
+        path = EVIDENCE / f"FIX_CLAIMS__{claim['id']}.txt"
+        if not path.exists():
+            print(f"DIFF {claim['id']}: missing {path}")
+            failures += 1
+            continue
+        text = path.read_text()
+        code, output = _run(claim["command"])
+        _fix_code, fix_output = _run(claim["fix_command"])
+        same = _evidence_body(text) == output.rstrip("\n")
+        fix_same = _fix_body(text) == fix_output.rstrip("\n")
+        if same and fix_same:
+            print(f"OK   {claim['id']}")
+        else:
+            failures += 1
+            print(
+                f"DIFF {claim['id']}: command_output_matches={same} "
+                f"fix_derivation_matches={fix_same} (exit {code})"
+            )
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True
+    ).stdout.strip()
+    print(f"{failures} difference(s) at {head}")
+    return 1 if failures else 0
 
 
 def _write_status(rows) -> None:
@@ -883,10 +1131,12 @@ def _write_status(rows) -> None:
         "> Generated by `fixed_case_studies/reaudit/run_audit.py`; do not hand-edit.",
         f"> Base: `{BASE_SHA}` · Audited: `{head}` · Branch: `{branch}`",
         "",
-        "Statuses: `fixed` (the defect cannot recur at HEAD and a test discriminates it),",
-        "`still-open` (reproduced at HEAD; routed/human-gate if out of scope), `refuted`",
-        "(the claim is not true at HEAD), `retired` (the cited entry point is no longer the",
-        "reproduction path and the replacement is shown). Dispositions: `closed:T-010`,",
+        "Statuses: `fixed` (the defect cannot recur on the current reproduction path and a",
+        "test at HEAD discriminates it; legacy `case_studies/**` is a read-only history and",
+        "not the reproduction path), `still-open` (reproduced at HEAD; routed/human-gate",
+        "if out of scope), `refuted` (the claim is not true at HEAD), `retired` (the cited",
+        "entry point is no longer the reproduction path and the replacement is shown).",
+        "Dispositions: `closed:T-010`,",
         "`routed:B-05` (manuscript), `routed:B-07` (data provenance), `routed:B-10` (public",
         "README/PyPI), `human-gate`.",
         "",
@@ -907,7 +1157,18 @@ def _write_status(rows) -> None:
         )
     lines += ["", "## Row notes", ""]
     for row in rows:
-        lines += [f"### {row['id']} — {row['status']} · {row['disposition']}", "", row["notes"], ""]
+        note = row["notes"]
+        if row["status"] == "fixed" and row.get("fix_command"):
+            note += (
+                f" Fix derivation: `{row['fix_command']}` -> `{row['fix_commit']}` "
+                f"(raw output at the end of `{row['output_file']}`)."
+            )
+        lines += [
+            f"### {row['id']} — {row['status']} · {row['disposition']}",
+            "",
+            note,
+            "",
+        ]
     (BUNDLE / "FINDING_STATUS.md").write_text("\n".join(lines) + "\n")
 
     claims = {
@@ -924,13 +1185,14 @@ def _write_status(rows) -> None:
         "",
         "> Generated by `fixed_case_studies/reaudit/run_audit.py`; do not hand-edit.",
         "",
-        "| Finding | Verdict | Observed at HEAD | Evidence |",
-        "|---|---|---|---|",
+        "| Finding | Verdict | Fix derivation | Observed at HEAD | Evidence |",
+        "|---|---|---|---|---|",
     ]
     for claim in FIX_CLAIMS:
         claim_lines.append(
-            f"| {claim['id']} | {claim['verdict']} | {claim['observed']} | "
-            f"`{claim['output_file']}` |"
+            f"| {claim['id']} | {claim['verdict']} | "
+            f"`{claim['fix_command']}` -> `{claim['fix_commit']}` | "
+            f"{claim['observed']} | `{claim['output_file']}` |"
         )
     claim_lines += [
         "",
@@ -949,6 +1211,36 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
     branch = subprocess.run(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True
     ).stdout.strip()
+    environment = _environment()
+    # Lowercase manifest.json is the provenance shape the pre-merge gate reads
+    # (commit_sha + seeds); MANIFEST.json below is the full audit manifest.  It
+    # deliberately carries no self-referential file list so that it can be
+    # hashed by MANIFEST.json without a cycle.
+    provenance = {
+        "schema": "vangja-reaudit-provenance/1",
+        "artifact": "fixed_case_studies/reaudit/",
+        "activity": "B-03 re-audit of the 27 historical S1 findings",
+        "task_id": "T-010",
+        "commit_sha": head,
+        "base_sha": BASE_SHA,
+        "branch": branch,
+        "seeds": {
+            "base_seed": None,
+            "used": False,
+            "note": (
+                "Static audit: no model is fitted and no random number is drawn. "
+                "The frozen study seed is unchanged (BASE_SEED=42); it is not "
+                "consumed by this bundle."
+            ),
+        },
+        "environment": environment,
+        "reproduction": (
+            "cd $(git rev-parse --show-toplevel) && "
+            "uv run python fixed_case_studies/reaudit/run_audit.py --write; "
+            "sha256sum -c fixed_case_studies/reaudit/SHA256SUMS"
+        ),
+    }
+    (BUNDLE / "manifest.json").write_text(json.dumps(provenance, indent=2) + "\n")
     files = []
     for path in sorted(BUNDLE.rglob("*")):
         if not path.is_file():
@@ -968,7 +1260,7 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
         "head_sha": head,
         "branch": branch,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "environment": _environment(),
+        "environment": environment,
         "n_findings": status["n_findings"],
         "status_counts": status["status_counts"],
         "routed_rows": status["routed_rows"],
@@ -998,10 +1290,14 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             ".pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",
             "The historical snapshots 8028c51 and 74962f7 are local git objects; no network "
             "fetch was used.",
-            "head_sha is the audited code commit; verify the bundle at the PR "
-            "head (the commit that adds fixed_case_studies/reaudit/**). The "
-            "PR head differs from head_sha only in the bundle and test-only "
-            "changes; the F-5 README correction is in commit 8da0850.",
+            "head_sha is the code commit the commands ran at; the bundle is "
+            "committed as its child. tests/test_reaudit_findings.py::"
+            "test_audited_code_is_unchanged_since_generation asserts the diff "
+            "from head_sha to the PR head is confined to fixed_case_studies/reaudit/. "
+            "run_audit.py --check re-runs every command at the PR head and compares "
+            "it with the committed evidence.",
+            "manifest.json (lowercase) is the provenance manifest the pre-merge "
+            "gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
         ],
     }
     (BUNDLE / "MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -1060,33 +1356,140 @@ for _row in ROWS:
         _row["notes"] = _row["notes"].rstrip() + " REVIEW: " + _extra
         _row["test"] = ""
 
+# WS-R-015: the Wikipedia half is fixed, the price half is not.  A status of
+# "fixed" would claim the whole finding cannot recur, but a fresh clone still
+# refetches live yfinance prices because no price snapshot is committed.
+# RV-012 R1.  The disposition stays routed:B-07 (the archive is B-07's job).
+STATUS_REWRITES = {
+    "WS-R-015": (
+        "still-open",
+        "routed:B-07",
+        "Half fixed: the constituent universe is reconstructed from a frozen Wikipedia "
+        "revision (oldid=1306326561) and the guard test passes. The price half is NOT "
+        "fixed: no price snapshot is committed (git ls-tree HEAD "
+        "fixed_case_studies/stocks/data/ is empty; .gitignore:176 ignores data/), so a "
+        "fresh clone refetches live yfinance data and the revisable-snapshot defect "
+        "recurs at HEAD. The exact archival copy is B-07 (routed, waiver required).",
+    ),
+}
+for _row in ROWS:
+    if _row["id"] in STATUS_REWRITES:
+        _row["status"], _row["disposition"], _row["notes"] = STATUS_REWRITES[_row["id"]]
+        _row["test"] = ""
+
 # Fixed-row provenance: the fix commit is the `git log -S<symbol>` result at
 # HEAD (the a562629 branch was squashed into 6c8a5a7); the historical line is
-# the pre-fix location in the 8028c51 or 74962f7 snapshot.
+# the pre-fix location in the 8028c51 or 74962f7 snapshot.  Each row also
+# carries the literal command and its raw output in evidence/<id>.txt.
 FIX_META = {
-    "WS-M-001": ("6c8a5a7", "74962f7:case_studies/stocks/run_vangja.py:86 (`params = product(`)"),
-    "WS-M-002": ("6c8a5a7", "74962f7:case_studies/smart_home/run_prophet.py:5 (`from vangja import ...`)"),
-    "WS-M-004": ("6c8a5a7", "8028c51:case_studies/smart_home/metrics.csv:1 (per-series grid table)"),
-    "WS-M-005": ("6c8a5a7", "74962f7:case_studies/smart_home/run_vangja.py:218 (`to_csv` append, no CI)"),
-    "WS-M-006": ("6c8a5a7", "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)"),
-    "WS-S-002": ("6c8a5a7", "8028c51:src/vangja/components/linear_trend.py:370 (+abs), :622 (+sqr)"),
-    "WS-S-003": ("6c8a5a7", "8028c51:src/vangja/components/fourier_seasonality.py:261-263 vs :356-363, :446-453"),
-    "WS-S-005": ("6c8a5a7", "8028c51:src/vangja/time_series.py:295-302 (no target_accept), :441-454"),
-    "WS-S-008": ("6c8a5a7", "74962f7:case_studies/stocks/run_vangja.py:312 (`method=\"advi\"`)"),
-    "WS-S-012": ("6c8a5a7", "8028c51:src/vangja/components/linear_trend.py:204 (main-only +delta hack)"),
-    "WS-D-001": ("6c8a5a7", "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)"),
-    "WS-I-002": ("6c8a5a7", "8028c51:src/vangja/time_series.py:441-457 (step + nuts_sampler)"),
-    "WS-R-001": ("6c8a5a7", "8028c51:pyproject.toml:16-20 (no PyMC)"),
-    "WS-R-004": ("6c8a5a7", "8028c51:src/vangja/time_series.py:280 (no random_seed), :440-448"),
-    "WS-R-005": ("7274b2d", "8028c51:case_studies/submit_ablation.slurm:58-60 (ablation_fast/full/classical)"),
-    "WS-R-015": ("6c8a5a7", "8028c51:src/vangja/datasets/stocks.py:24 (live Wikipedia URL)"),
+    "WS-M-001": (
+        "6c8a5a7",
+        "74962f7:case_studies/stocks/run_vangja.py:86 (`params = product(`)",
+        "SELECTED_CONFIG",
+        "fixed_case_studies/stocks/config.py",
+    ),
+    "WS-M-002": (
+        "6c8a5a7",
+        "74962f7:case_studies/smart_home/run_prophet.py:5 (`from vangja import ...`)",
+        "statsmodels",
+        "fixed_case_studies/baselines.py",
+    ),
+    "WS-M-004": (
+        "6c8a5a7",
+        "8028c51:case_studies/smart_home/metrics.csv:1 (per-series grid table)",
+        "MAIN_MATRIX",
+        "fixed_case_studies/smart_home/config.py",
+    ),
+    "WS-M-005": (
+        "6c8a5a7",
+        "74962f7:case_studies/smart_home/run_vangja.py:218 (`to_csv` append, no CI)",
+        "paired_transfer_comparison",
+        "fixed_case_studies/common.py",
+    ),
+    "WS-M-006": (
+        "6c8a5a7",
+        "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)",
+        "REL_MAE_EPSILON",
+        "fixed_case_studies/common.py",
+    ),
+    "WS-S-002": (
+        "6c8a5a7",
+        "8028c51:src/vangja/components/linear_trend.py:370 (+abs), :622 (+sqr)",
+        "sqr(slope - slope_mean)",
+        "src/vangja/components/linear_trend.py",
+    ),
+    "WS-S-003": (
+        "6c8a5a7",
+        "8028c51:src/vangja/components/fourier_seasonality.py:261-263 vs :356-363, :446-453",
+        "n_obs_min",
+        "src/vangja/components/fourier_seasonality.py",
+    ),
+    "WS-S-005": (
+        "6c8a5a7",
+        "8028c51:src/vangja/time_series.py:295-302 (no target_accept), :441-454",
+        "self.target_accept = target_accept",
+        "src/vangja/time_series.py",
+    ),
+    "WS-S-008": (
+        "6c8a5a7",
+        "74962f7:case_studies/stocks/run_vangja.py:312 (`method=\"advi\"`)",
+        "source_method",
+        "fixed_case_studies/stocks/runner.py",
+    ),
+    "WS-S-012": (
+        "6c8a5a7",
+        "8028c51:src/vangja/components/linear_trend.py:204 (main-only +delta hack)",
+        "end-of-history",
+        "src/vangja/components/linear_trend.py",
+    ),
+    "WS-D-001": (
+        "6c8a5a7",
+        "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)",
+        "relative_mae",
+        "src/vangja/utils.py",
+    ),
+    "WS-I-002": (
+        "6c8a5a7",
+        "8028c51:src/vangja/time_series.py:441-457 (step + nuts_sampler)",
+        "nuts_sampler",
+        "src/vangja/time_series.py",
+    ),
+    "WS-R-001": (
+        "6c8a5a7",
+        "8028c51:pyproject.toml:16-20 (no PyMC)",
+        "pymc[nutpie]",
+        "pyproject.toml",
+    ),
+    "WS-R-004": (
+        "6c8a5a7",
+        "8028c51:src/vangja/time_series.py:280 (no random_seed), :440-448",
+        "random_seed",
+        "src/vangja/time_series.py",
+    ),
+    "WS-R-005": (
+        "7274b2d",
+        "8028c51:case_studies/submit_ablation.slurm:58-60 (ablation_fast/full/classical)",
+        "run_vangja.py",
+        "case_studies/submit_ablation.slurm",
+    ),
 }
 for _row in ROWS:
     if _row["id"] in FIX_META:
-        _row["fix_commit"], _row["historical_line"] = FIX_META[_row["id"]]
+        (
+            _row["fix_commit"],
+            _row["historical_line"],
+            _row["fix_symbol"],
+            _row["fix_path"],
+        ) = FIX_META[_row["id"]]
+        _row["fix_command"] = (
+            f"git log -S'{_row['fix_symbol']}' --oneline -- {_row['fix_path']}"
+        )
     else:
         _row["fix_commit"] = ""
         _row["historical_line"] = ""
+        _row["fix_symbol"] = ""
+        _row["fix_path"] = ""
+        _row["fix_command"] = ""
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1096,17 +1499,25 @@ def main() -> int:
         action="store_true",
         help="rewrite MANIFEST.json/SHA256SUMS from the existing table (after final logs)",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="re-run every command at the current head and compare with the committed evidence",
+    )
     args = parser.parse_args()
     if args.manifest_only:
         status = json.loads((BUNDLE / "FINDING_STATUS.json").read_text())
         _write_manifest(ROWS, head_override=status["audited_sha"])
         print(f"rewrote the manifest at audited code sha {status['audited_sha']}")
         return 0
+    if args.check:
+        return _check(ROWS)
     if not args.write:
         parser.print_help()
         return 0
     print(f"auditing at {subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()}")
     _write_evidence(ROWS)
+    _write_shared_evidence()
     _write_status(ROWS)
     _write_manifest(ROWS)
     print(f"wrote {len(ROWS)} evidence files and the bundle under {BUNDLE}")

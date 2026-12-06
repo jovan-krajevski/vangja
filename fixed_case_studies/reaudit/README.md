@@ -19,15 +19,23 @@ is the 27 confirmed S1 rows of the authoritative register.
 | `evidence/<id>.txt` | the decisive command + raw output for each row |
 | `evidence/FIX_CLAIMS__<id>.txt` | the same for the nine fix claims |
 | `run_audit.py` | the generator; re-runs every command and rewrites the bundle |
+| `manifest.json` | lowercase provenance manifest read by the pre-merge gate (`commit_sha`, `seeds`) |
 | `MANIFEST.json` | audited SHA, environment, and SHA-256 of every bundle file |
 | `SHA256SUMS` | flat checksum list for `sha256sum -c` |
+| `evidence/SHARED__code_diff_vs_base.txt` | the shared probes (protected paths, archive hashes, frozen files, gitignored price data) |
 
 ## Status vocabulary
 
-- **fixed** — the defect cannot recur at HEAD and a test at HEAD discriminates
-  it. Each fixed row names `path::test` and shows the historical state the test
-  discriminates against (a pre-fix `git show`/`git ls-tree` probe, a revert, or
-  a mutation of the fixed line; mutation transcripts are under
+- **fixed** — the defect cannot recur **on the current reproduction path**
+  (`fixed_case_studies/run_pipeline.py` and the `fixed_case_studies/<study>/`
+  stages) and a test at HEAD discriminates it. Legacy `case_studies/**` is a
+  read-only historical archive: its old grid runners still contain the
+  historical defects by design and are not the reproduction path (running them
+  is out of scope; a row whose only residue is legacy archive code says so in
+  its note). Each fixed row names `path::test`, the `git log -S<symbol>`
+  command and raw output that resolve the fix commit, and the historical state
+  the test discriminates against (a pre-fix `git show`/`git ls-tree` probe, a
+  revert, or a mutation of the fixed line; mutation transcripts are under
   `.pi/artifacts/tasks/T-010/logs/mutation-<id>.txt`).
 - **still-open** — the defect is reproduced at HEAD. Out-of-scope rows carry a
   routing disposition and need a supervisor waiver (`finding:<master-id>`).
@@ -47,13 +55,38 @@ cd $(git rev-parse --show-toplevel)
 uv run python fixed_case_studies/reaudit/run_audit.py --write
 ```
 
-That re-runs all 27 row commands and the nine fix-claim commands. A single row
-can be re-run with the `command` string in `FINDING_STATUS.json`; every row is
-already written as:
+That re-runs all 27 row commands, the nine fix-claim commands and every
+`git log -S<symbol> --oneline -- <path>` derivation. A single row can be re-run
+with the `command` string in `FINDING_STATUS.json`; every row is already
+written as:
 
 ```bash
 cd $(git rev-parse --show-toplevel) && <command>
 ```
+
+At the PR head, verify that the committed output still reproduces without
+rewriting anything:
+
+```bash
+uv run python fixed_case_studies/reaudit/run_audit.py --check
+```
+
+`--check` re-runs every row, every fix claim and every fix derivation, compares
+the raw output with the committed evidence, prints `OK`/`DIFF` per ID and exits
+non-zero on a difference. It writes nothing.
+
+### Which SHA did the commands run at?
+
+`evidence/<id>.txt` header records `audited_sha` (the code commit the commands
+ran at) and `base_sha` (`f95310f6...`). The commit that adds this bundle is a
+child of `audited_sha`; everything committed between the base and
+`audited_sha` is listed by `evidence/SHARED__code_diff_vs_base.txt` (the
+WS-S-007 diagnostics mechanism and its tests, this test module, the F-5 README
+correction and this bundle). `tests/test_reaudit_findings.py::test_audited_code_is_unchanged_since_generation`
+asserts that `git diff audited_sha..HEAD` is confined to
+`fixed_case_studies/reaudit/`, so no audited code can change after the evidence
+was generated without failing the suite. `--check` then re-runs every command
+at the PR head itself.
 
 The historical snapshots are local git objects, never a network fetch:
 
@@ -86,16 +119,35 @@ active, so `paper/**` has no edits.
 ## Provenance notes
 
 - One directory is declared as the evidence artifact: `fixed_case_studies/reaudit/`.
-  `MANIFEST.json` hashes every file in it and
-  `SHA256SUMS` is the flat list. This is a directory-declared artifact; if the
-  pre-merge provenance gate rejects it, that is the known B-11 gap, not a
-  reason to fabricate per-file sidecars.
-- The evidence was generated at the code commit recorded as `head_sha` in
-  `MANIFEST.json`. Verify the bundle at the PR head (the commit that adds
-  `fixed_case_studies/reaudit/**`), not at `head_sha` alone: `head_sha` is
-  the audited code state, and the PR head differs only in this bundle, the
-  F-5 README correction (commit 8da0850) and test-only changes. The PR body
-  states the audited SHA, the PR head and both diffs.
+  `manifest.json` (lowercase) is the gate-shaped provenance manifest
+  (`commit_sha`, `seeds`, environment, reproduction command); `MANIFEST.json`
+  hashes every file in the directory and `SHA256SUMS` is the flat list. The
+  pre-merge provenance check resolves an artifact path against a *base*
+  checkout (`gates.ts` `checkProvenance`), where a directory first added by
+  this PR cannot exist; that is the known B-11 gap, not a reason to fabricate
+  per-file sidecars. The bundle is verified at the head with
+  `sha256sum -c SHA256SUMS` and `run_audit.py --check`.
+- `head_sha` in `MANIFEST.json` is the code commit the commands ran at; the
+  bundle is committed as its child. Verify the bundle at the PR head
+  (the commit that adds `fixed_case_studies/reaudit/**`) with `sha256sum -c`
+  and `--check`; the freshness assertion is described under "Which SHA".
 - Raw long logs (full pytest runs, mutation/revert transcripts, the claims
-  before/after outputs) stay under `.pi/artifacts/tasks/T-010/logs/` (gitignored)
-  and are named in the PR body.
+  before/after outputs) stay under
+  `<main-worktree>/.pi/artifacts/tasks/T-010/logs/` (gitignored) and are named
+  in the PR body. The generator locates the main worktree with
+  `git rev-parse --git-common-dir` (no absolute `/home/...` path and no
+  checkout-depth assumption); `T010_LOGS_DIR` overrides the location. The
+  paper-facing probes resolve `paper/` the same way, so the bundle generates
+  identically from the main checkout and from a linked worktree.
+
+## Integrity-scanner note
+
+The bundle quotes the frozen metric/exclusion/search strings it audits (for
+example the historical `mean_absolute_percentage_error` call and the
+`CONFIRMATION_ORIGINS` sidecar). The lexical pre-merge integrity scanner flags
+those documentation strings as S0/S1 `metric-reassignment`, `exclusion-change`
+or `frozen-split-edit`. They are quotes in evidence, not edits: the frozen
+metric, split, exclusion and config source diff is empty (recorded in
+`evidence/SHARED__code_diff_vs_base.txt`). The PR body requests the
+`pre-merge:integrity` waiver with the per-location triage; deleting the quoted
+evidence to make the scanner green would destroy the audit.

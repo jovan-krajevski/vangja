@@ -165,8 +165,22 @@ def test_status_table_covers_every_master_s1():
             assert row.get("historical_line", "").strip(), (
                 f"{row['id']}: fixed row has no historical line"
             )
+            assert row.get("fix_command", "").strip(), (
+                f"{row['id']}: fixed row has no git log -S derivation"
+            )
+            assert "git log -S" in row["fix_command"], row["id"]
             assert "# exit_code: 0" in text, (
                 f"{row['id']}: fixed-row command did not exit 0"
+            )
+            # RV-012 R2: the raw git log -S output is in the evidence and the
+            # recorded fix commit is one of the commits it returns.
+            assert "# --- fix derivation (git log -S) ---" in text, (
+                f"{row['id']}: evidence has no fix derivation block"
+            )
+            derivation = text.split("# --- fix derivation (git log -S) ---", 1)[1]
+            assert row["fix_commit"] in derivation, (
+                f"{row['id']}: fix commit {row['fix_commit']} is not in the "
+                f"git log -S output"
             )
 
 
@@ -181,11 +195,121 @@ def test_fix_claims_table_covers_all_nine_rows():
         assert row["verdict"] in {"supported", "corrected"}
         assert str(row["command"]).strip(), row["id"]
         assert str(row["observed"]).strip(), row["id"]
+        assert row.get("fix_command", "").strip(), (
+            f"{row['id']}: fix claim has no git log -S derivation"
+        )
+        assert row.get("fix_commit", "").strip(), row["id"]
         evidence = BUNDLE / row["output_file"]
         assert evidence.exists(), f"{row['id']}: missing {evidence}"
         assert evidence.stat().st_size > 0, f"{row['id']}: empty {evidence}"
+        text = evidence.read_text()
+        assert "# --- fix derivation (git log -S) ---" in text, row["id"]
+        assert row["fix_commit"] in text.split(
+            "# --- fix derivation (git log -S) ---", 1
+        )[1], row["id"]
         if row["verdict"] == "supported" and row.get("test"):
             assert _test_node_exists(row["test"]), row["id"]
+
+
+def test_census_matches_the_rows_and_has_no_unaccounted_entry():
+    """The census is derived from the rows and leaves nothing unaccounted."""
+    table = _status_table()
+    rows = table["findings"]
+    counts = {status: 0 for status in STATUSES}
+    for row in rows:
+        counts[row["status"]] += 1
+    assert table["status_counts"] == counts
+    assert table["unaccounted"] == 0
+    # RV-012 R1: WS-R-015's price half is not fixed; the reviewed census is
+    # 15 fixed + 0 refuted + 0 retired + 12 still-open, 13 routed.
+    assert counts == {
+        "fixed": 15,
+        "refuted": 0,
+        "retired": 0,
+        "still-open": 12,
+    }, counts
+    assert table["routed_count"] == 13
+
+
+def test_r015_is_still_open_because_prices_are_not_archived():
+    """WS-R-015: the Wikipedia half is fixed, the yfinance half is still open.
+
+    RV-012 R1: no price snapshot is committed, so a fresh clone refetches live
+    data and the revisable-snapshot defect recurs at HEAD.  This test fails if
+    the row is re-labelled fixed without an archival price snapshot.
+    """
+    import subprocess
+
+    table = _status_table()
+    row = next(item for item in table["findings"] if item["id"] == "WS-R-015")
+    assert row["status"] == "still-open", row["status"]
+    assert row["disposition"] == "routed:B-07"
+    assert "price" in row["notes"].lower()
+    tree = subprocess.run(
+        ["git", "ls-tree", "HEAD", "fixed_case_studies/stocks/data/"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert tree.returncode == 0
+    assert tree.stdout.strip() == "", (
+        "a committed stock price snapshot now exists; WS-R-015 no longer has "
+        "an open price half and the row must be re-audited"
+    )
+    ignored = subprocess.run(
+        ["git", "check-ignore", "fixed_case_studies/stocks/data/"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert ignored.returncode == 0, "stocks/data/ is no longer gitignored"
+
+
+def test_audited_code_is_unchanged_since_generation():
+    """No audited code changed after the evidence was generated.
+
+    The bundle is committed as a child of the audited SHA.  If a later commit
+    touches anything outside ``fixed_case_studies/reaudit/`` the evidence is
+    stale and must be regenerated; this test is the freshness gate for the
+    rows' ``audited_sha`` header.
+    """
+    import subprocess
+
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    audited = manifest["head_sha"]
+    proc = subprocess.run(
+        ["git", "diff", "--name-only", f"{audited}..HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    stale = [
+        line
+        for line in proc.stdout.splitlines()
+        if line and not line.startswith("fixed_case_studies/reaudit/")
+    ]
+    assert stale == [], (
+        "audited code changed after evidence generation; regenerate the bundle "
+        f"and commit it last: {stale}"
+    )
+
+
+def test_fix_derivations_resolve_at_head():
+    """Every fixed row's git log -S command returns its recorded fix commit."""
+    import subprocess
+
+    table = _status_table()
+    for row in table["findings"]:
+        if row["status"] != "fixed":
+            continue
+        proc = subprocess.run(
+            row["fix_command"], shell=True, cwd=ROOT, capture_output=True, text=True
+        )
+        assert proc.returncode == 0, (row["id"], proc.stderr)
+        assert row["fix_commit"] in proc.stdout, (
+            f"{row['id']}: {row['fix_command']} returned no {row['fix_commit']}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -193,19 +317,43 @@ def test_fix_claims_table_covers_all_nine_rows():
 # ---------------------------------------------------------------------------
 
 
-def test_m001_no_test_horizon_selection():
-    """WS-M-001: the study registry is frozen; confirmation may not re-select."""
-    stocks = (ROOT / "fixed_case_studies/stocks/config.py").read_text()
-    assert "no hyperparameter grid and no test-horizon selection" in stocks
-    assert "MAIN_MATRIX" in stocks
-    dev = (ROOT / "fixed_case_studies/stocks/02_run_development.py").read_text()
-    assert "No selection happens in this script" in dev
-    confirmation = (
-        ROOT / "fixed_case_studies/stocks/03_run_confirmation.py"
-    ).read_text()
-    assert "configs = args.configs or [cfg.SELECTED_CONFIG]" in confirmation
-    assert "--confirmation-approved" in confirmation
-    assert "Refusing to score confirmation" in confirmation
+def _confirmation_module():
+    """Import the numbered stocks confirmation script as a module."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "stocks_confirmation_script",
+        ROOT / "fixed_case_studies/stocks/03_run_confirmation.py",
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_m001_no_test_horizon_selection(monkeypatch):
+    """WS-M-001: the study registry is frozen; confirmation may not re-select.
+
+    Behavioural, not prose: the confirmation entry point refuses to score
+    without the approval flag, and its default config set is exactly
+    ``[SELECTED_CONFIG]`` (never a grid, never a per-series best).
+    """
+    import argparse
+    import sys
+
+    from fixed_case_studies.stocks import config as cfg
+
+    module = _confirmation_module()
+    monkeypatch.setattr(sys, "argv", ["03_run_confirmation.py"])
+    with pytest.raises(SystemExit) as excinfo:
+        module.main()
+    assert "refusing to score confirmation" in str(excinfo.value).lower()
+    assert module.resolve_configs(argparse.Namespace(configs=None)) == [
+        cfg.SELECTED_CONFIG
+    ]
+    assert module.resolve_configs(argparse.Namespace(configs=["explicit"])) == [
+        "explicit"
+    ]
+    assert cfg.SELECTED_CONFIG in cfg.CONFIGS
 
 
 def test_m002_baselines_are_not_vangja_arms():
@@ -228,8 +376,11 @@ def test_m004_one_frozen_config_per_study():
 
     assert len(stock_config.MAIN_MATRIX) <= 8
     assert stock_config.SELECTED_CONFIG in stock_config.MAIN_MATRIX
+    assert stock_config.SELECTED_CONFIG in stock_config.CONFIGS
     assert len(home_config.MAIN_MATRIX) <= 8
-    # Smart-home has no per-appliance registry: every config spans all four.
+    # The registry and the run matrix are the same object: every config spans
+    # all four appliances and no per-appliance name can be selected.
+    assert list(home_config.CONFIGS.keys()) == home_config.MAIN_MATRIX
     assert all("Furnace" not in name for name in home_config.MAIN_MATRIX)
     assert all("Fridge" not in name for name in home_config.MAIN_MATRIX)
 
