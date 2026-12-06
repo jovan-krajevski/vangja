@@ -812,6 +812,58 @@ def test_recommendation_records_the_corrected_rule_and_supersession():
     assert n == 7
 
 
+def test_supersession_records_the_development_reruns():
+    """The supersession is evidenced, not just asserted (AC5).
+
+    AC5 requires either equality with the T-008 values or a completed
+    development re-run with a new ``--run-id``, a regenerated ``PROGRESS.md``
+    and the new run manifests cited.  Two priors changed under the dse rule,
+    so the bundle must carry both run manifests by path + SHA-256, the
+    executed stages, the finished progress and the regenerated leaderboard.
+    No confirmation stage may appear.  In a fresh clone only the recorded
+    fields exist, so the hashes are checked when the files are present.
+    """
+    rec = json.loads((PRIOR / "RECOMMENDATION.json").read_text())
+    assert rec["supersedes_t008"] is True
+    supersession = rec["supersession"]
+    assert supersession["equality_with_t008"] is False
+    assert supersession["confirmation_stage_run"] is False
+    assert supersession["changed_params"] == rec["changed_params"]
+    runs = {run["study"]: run for run in supersession["runs"]}
+    assert set(runs) == {"stocks", "smart_home"}
+    for study, run in runs.items():
+        assert run["run_id"].startswith("t009-supersede-")
+        assert run["path"].endswith(f"{run['run_id']}/manifest.json")
+        assert len(run["sha256"]) == 64
+        assert run["commit"] and run["ok"] is True and run["status"] == "finished"
+        assert run["confirmation_stage"] is False
+        stages = {s["stage"]: s for s in run["stages"]}
+        expected_stage = "development" if study == "stocks" else "main"
+        assert stages[expected_stage]["status"] == "finished"
+        assert stages[expected_stage]["exit"] == 0
+        # No confirmation stage in the pipeline run, by name or by flag.
+        assert "confirmation" not in stages
+        assert all("confirm" not in name for name in stages)
+        run_progress = run["progress"][expected_stage]
+        assert run_progress["status"] == "finished"
+        assert run_progress["completed"] == run_progress["total"]
+        assert run_progress["total"] == (192 if study == "stocks" else 33)
+        manifest = Path(run["path"])
+        if manifest.exists():
+            import hashlib as _hashlib
+
+            assert _hashlib.sha256(manifest.read_bytes()).hexdigest() == run["sha256"]
+    progress_md = supersession["progress_md"]
+    assert progress_md["path"] == "PROGRESS.md"
+    assert progress_md["generated_by"].endswith("leaderboard.py")
+    assert len(progress_md["sha256"]) == 64
+    present = ROOT / progress_md["path"]
+    if present.exists():
+        import hashlib as _hashlib
+
+        assert _hashlib.sha256(present.read_bytes()).hexdigest() == progress_md["sha256"]
+
+
 def test_publish_table_drops_the_pseudo_bma_weight():
     """The cited LOO tables must not carry the pseudo-BMA weight (RV-009 F4)."""
     table = _table([(2.5, 10.0), (5.0, 9.9)])
