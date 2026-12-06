@@ -536,6 +536,78 @@ ROWS = [
     },
 ]
 
+# Pre-fix probes at the historical snapshot, appended to the fixed rows so the
+# evidence file shows both the HEAD state and the state the test discriminates
+# against.  ``|| true`` keeps the fixed-row command's exit code zero when the
+# historical file simply lacks the symbol (that empty result is the evidence).
+PRE_FIX = {
+    "WS-M-001": (
+        "git ls-tree 8028c51 fixed_case_studies/stocks/config.py; "
+        "git show 8028c51:case_studies/stocks/run_vangja.py | "
+        "grep -n \"itertools.product\\|for.*param\" | head -5 || true"
+    ),
+    "WS-M-002": (
+        "git show 8028c51:case_studies/smart_home/run_prophet.py | "
+        "grep -n \"from vangja\" | head -3 || true"
+    ),
+    "WS-M-003": (
+        "git ls-tree 8028c51 fixed_case_studies/; "
+        "git show 8028c51:case_studies/smart_home/metrics.csv | head -2 || true"
+    ),
+    "WS-M-004": (
+        "git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true"
+    ),
+    "WS-M-005": (
+        "git show 8028c51:case_studies/smart_home/run_vangja.py | "
+        "grep -n \"bootstrap\\|ci_\\|std(\" | head -5 || true"
+    ),
+    "WS-M-006": (
+        "git show 8028c51:src/vangja/utils.py | "
+        "grep -n \"mean_absolute_percentage_error\" | head -3 || true"
+    ),
+    "WS-M-007": (
+        "git ls-tree 8028c51 fixed_case_studies/run_pipeline.py"
+    ),
+    "WS-S-006": (
+        "git show 8028c51:case_studies/stocks/run_vangja.py | "
+        "grep -n \"method=\\\"mapx\\\"\" | head -3 || true"
+    ),
+    "WS-S-007": (
+        "git show 8028c51:src/vangja/time_series.py | "
+        "grep -n \"mcmc_diagnostics\" | head -3 || true"
+    ),
+    "WS-S-008": (
+        "git show 8028c51:case_studies/stocks/run_vangja.py | "
+        "grep -n \"method=\\\"advi\\\"\\|method=\\\"nuts\\\"\" | head -3 || true"
+    ),
+    "WS-R-001": (
+        "git show 8028c51:pyproject.toml | grep -n \"pymc\" | head -3 || true"
+    ),
+    "WS-R-004": (
+        "git show 8028c51:src/vangja/time_series.py | "
+        "grep -n \"random_seed\" | head -3 || true"
+    ),
+    "WS-R-005": (
+        "git show 8028c51:case_studies/submit_ablation.slurm | "
+        "grep -n \"ablation_fast\\|ablation_full\\|classical_baselines\" | head -5 || true"
+    ),
+    "WS-R-015": (
+        "git show 8028c51:src/vangja/datasets/stocks.py | "
+        "grep -n \"_SP500_WIKI_URL\" | head -3 || true"
+    ),
+    "WS-H-001": (
+        "git ls-tree 8028c51 fixed_case_studies/; "
+        "git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true"
+    ),
+}
+for _row in ROWS:
+    if _row["id"] in PRE_FIX:
+        _row["command"] = (
+            _row["command"]
+            + "; echo '--- pre-fix 8028c51 ---'; "
+            + PRE_FIX[_row["id"]]
+        )
+
 # ---------------------------------------------------------------------------
 # Secondary table: the nine README §2 'what was fixed in src/' claims
 # ---------------------------------------------------------------------------
