@@ -72,7 +72,7 @@ def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
 
     The re-audit found that no case-study run stored R-hat, ESS, divergences,
     tree depth or BFMI.  ``fit_info`` carries a small, JSON-serialisable
-    summary for every MCMC fit, so a manifest cannot silently omit it.  The
+    summary for every MCMC fit, so the study manifest can carry it.  The
     full per-parameter table remains available from
     :meth:`TimeSeriesModel.convergence_summary`.
 

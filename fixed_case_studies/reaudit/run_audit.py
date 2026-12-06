@@ -260,6 +260,7 @@ ROWS = [
         "disposition": "routed:B-05",
         "command": (
             "uv run pytest tests/test_reaudit_findings.py::test_s006_map_estimates_are_labelled -q; "
+            "uv run pytest tests/test_fixed_case_studies.py::test_stocks_run_cell_does_not_materialize_dense_inverse_hessian -q; "
             "echo '---'; grep -n \"MAP is a point estimate\" fixed_case_studies/README.md; "
             "grep -n \"method: str = .mapx.\" fixed_case_studies/stocks/runner.py; "
             "grep -n \"fit_info\" fixed_case_studies/common.py | head"
@@ -267,8 +268,10 @@ ROWS = [
         "test": "tests/test_reaudit_findings.py::test_s006_map_estimates_are_labelled",
         "notes": (
             "The study still uses MAP for the target point forecasts, but it says so explicitly "
-            "and records the MAP optimizer diagnostics in every cell manifest. The manuscript "
-            "must keep the disclosure -> B-05. Calibration numbers are a separate gap (WS-S-010)."
+            "and records the MAP optimizer diagnostics in every cell manifest; the behavioural "
+            "test test_stocks_run_cell_does_not_materialize_dense_inverse_hessian exercises that "
+            "path. The manuscript must keep the disclosure -> B-05. Calibration numbers are a "
+            "separate gap (WS-S-010)."
         ),
     },
     {
@@ -325,9 +328,11 @@ ROWS = [
         "notes": (
             "The MAP interval branch is still the documented residual-calibrated heuristic, and "
             "the calibration/covariance scripts promised by fixed_case_studies/README.md §3.9-3.10 "
-            "are not implemented. Reporting empirical coverage/CRPS needs a fitted probe and is "
-            "B-05/B-01 work; the n_train-per-group discrepancy (WS-H-014, S2) is noted but not "
-            "re-adjudicated here."
+            "are not implemented (the README now marks them planned). Reporting empirical "
+            "coverage/CRPS needs a fitted probe and is B-05/B-01 work. The related S2 mismatches "
+            "are named but not re-adjudicated here: docs/source/uncertainty.md:117 says n is "
+            "per-group while src/vangja/time_series.py uses pooled len(self.data), and :128 "
+            "asserts 'Residual-calibrated' without a measurement."
         ),
     },
     {
@@ -993,6 +998,8 @@ def _write_manifest(rows) -> None:
             ".pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",
             "The historical snapshots 8028c51 and 74962f7 are local git objects; no network "
             "fetch was used.",
+            "head_sha is the audited code commit; the bundle commit adds only "
+            "fixed_case_studies/reaudit/** and the F-5 README correction.",
         ],
     }
     (BUNDLE / "MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n")
