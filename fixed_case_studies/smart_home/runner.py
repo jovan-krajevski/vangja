@@ -30,10 +30,17 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 # ---------------------------------------------------------------------------
 
 
-def build_temp_model():
-    """Boston temperature context model (flat trend + yearly seasonality)."""
-    return FlatTrend(intercept_mean=0.5, intercept_sd=0.1) + FourierSeasonality(
-        period=365.25, series_order=5, beta_sd=1.5
+def build_temp_model(*, intercept_sd: float = 0.1, beta_sd: float = 1.5):
+    """Boston temperature context model (flat trend + yearly seasonality).
+
+    The keyword priors are the context priors selected by the appendix
+    workflow (``fixed_case_studies/prior_selection/``); the defaults are the
+    frozen study values and a test fails if they drift from
+    ``prior_selection/RECOMMENDATION.json``.  See
+    ``prior_selection/REPORT.md`` for the evidence.
+    """
+    return FlatTrend(intercept_mean=0.5, intercept_sd=intercept_sd) + FourierSeasonality(
+        period=365.25, series_order=5, beta_sd=beta_sd
     )
 
 

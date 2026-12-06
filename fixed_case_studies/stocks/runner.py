@@ -143,13 +143,28 @@ def rescale_dataset(
 # ---------------------------------------------------------------------------
 
 
-def build_source_model():
+def build_source_model(
+    *,
+    slope_sd: float = 5.0,
+    intercept_sd: float = 5.0,
+    delta_sd: float = 0.05,
+    yearly_beta_sd: float = 5.0,
+    weekly_beta_sd: float = 5.0,
+):
     """The S&P 500 context model: piecewise trend + yearly + weekly
-    seasonality (multiplicative), complete pooling, no transfer."""
+    seasonality (multiplicative), complete pooling, no transfer.
+
+    The keyword priors are the context priors selected by the appendix
+    workflow (``fixed_case_studies/prior_selection/``); the defaults are the
+    frozen study values and a test fails if they drift from
+    ``prior_selection/RECOMMENDATION.json``.  See
+    ``prior_selection/REPORT.md`` for the evidence.
+    """
     trend = LinearTrend(
         n_changepoints=25,
-        slope_sd=5.0,
-        intercept_sd=5.0,
+        slope_sd=slope_sd,
+        intercept_sd=intercept_sd,
+        delta_sd=delta_sd,
         delta_side="right",
         pool_type="complete",
         delta_pool_type="complete",
@@ -157,11 +172,11 @@ def build_source_model():
         delta_tune_method=None,
     )
     yearly = FourierSeasonality(
-        period=365.25, series_order=6, beta_sd=5.0,
+        period=365.25, series_order=6, beta_sd=yearly_beta_sd,
         pool_type="complete", tune_method=None,
     )
     weekly = FourierSeasonality(
-        period=7, series_order=3, beta_sd=5.0,
+        period=7, series_order=3, beta_sd=weekly_beta_sd,
         pool_type="complete", tune_method=None,
     )
     return trend ** (yearly + weekly)

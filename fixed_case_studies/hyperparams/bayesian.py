@@ -133,11 +133,17 @@ def prior_predictive_sweep(
 def _data_fingerprint(frames: list[tuple[str, pd.DataFrame]]) -> str:
     h = hashlib.sha256()
     for label, df in frames:
+        ordered = df.sort_values(["series", "ds"])
         h.update(label.encode())
         h.update(
-            pd.to_datetime(df["ds"]).sort_values().astype(str).str.cat(sep=",").encode()
+            pd.to_datetime(ordered["ds"]).astype("int64").to_numpy().tobytes()
         )
-        h.update(df["series"].astype(str).sort_values().str.cat(sep=",").encode())
+        # The target values are part of the data identity: keying the cache on
+        # dates only would silently reuse an elpd computed on a previous data
+        # refresh (2026-12-05: the tickers sidecar gained 11 lazily fetched
+        # files without changing the date grid).
+        h.update(np.asarray(ordered["y"], dtype="<f8").tobytes())
+        h.update(ordered["series"].astype(str).str.cat(sep=",").encode())
     return h.hexdigest()[:12]
 
 
@@ -395,11 +401,15 @@ def verify_top_k(
     fit_kwargs: dict,
     seed: int = 42,
     progressbar: bool = False,
+    cache_dir: Path | None = None,
+    cache_tag: str = "nuts",
 ) -> pd.DataFrame:
     """Small-NUTS refit + PSIS-LOO for the top candidates.
 
     ``fit_kwargs`` must select an MCMC method (e.g. ``method="nuts"`` with
-    small ``samples``/``tune`` and ``nuts_sampler="nutpie"``).
+    small ``samples``/``tune`` and ``nuts_sampler="nutpie"``).  Passing
+    ``cache_dir`` checkpoints the per-(candidate, origin) pointwise elpd so an
+    interrupted verification resumes instead of refitting.
 
     Returns
     -------
@@ -413,7 +423,8 @@ def verify_top_k(
         top_values,
         fit_kwargs=fit_kwargs,
         seed=seed,
-        cache_dir=None,
+        cache_dir=cache_dir,
+        cache_tag=cache_tag,
         progressbar=progressbar,
     )
     table["stage"] = "nuts_verification"
