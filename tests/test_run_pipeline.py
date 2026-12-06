@@ -204,6 +204,68 @@ def test_dry_run_manifest_is_written_atomically(monkeypatch, tmp_path):
     assert (run_dir / "manifest.tmp").exists()
 
 
+def test_explicit_run_id_controls_the_run_directory(monkeypatch, tmp_path):
+    """A caller-chosen run id makes checkpoint paths knowable before the job starts.
+
+    The local experiment watchdog declares ``checkpoints.progressFile`` in the
+    record before submission; the timestamped default cannot be predicted.
+    """
+    _patch_runner(monkeypatch, tmp_path)
+    out_root = tmp_path / PIPELINE_DIR
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_pipeline.py",
+            "--study",
+            "smart_home",
+            "--profile",
+            "full",
+            "--dry-run",
+            "--run-id",
+            "t008-fetch",
+            "--out-root",
+            str(out_root),
+        ],
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        run_pipeline.main()
+    assert excinfo.value.code == 0
+
+    manifest_path = out_root / "t008-fetch" / "manifest.json"
+    assert manifest_path.exists(), "--run-id must be the run directory name"
+    payload = json.loads(manifest_path.read_text())
+    assert payload["run_id"] == "t008-fetch"
+    assert payload["dry_run"] is True
+
+
+def test_explicit_run_id_refuses_path_traversal(monkeypatch, tmp_path):
+    """The run id is a directory name, never a path."""
+    _patch_runner(monkeypatch, tmp_path)
+    out_root = tmp_path / PIPELINE_DIR
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_pipeline.py",
+            "--study",
+            "smart_home",
+            "--profile",
+            "full",
+            "--dry-run",
+            "--run-id",
+            "../escape",
+            "--out-root",
+            str(out_root),
+        ],
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        run_pipeline.main()
+    assert excinfo.value.code != 0
+    assert not (tmp_path / "escape").exists()
+    assert not out_root.exists(), "nothing may be created for an invalid run id"
+
+
 def test_dry_run_with_warm_state_is_still_a_plan(monkeypatch, tmp_path):
     """The T-004 contract is unchanged when a resume would skip every stage."""
     _patch_runner(monkeypatch, tmp_path)
@@ -565,3 +627,44 @@ def test_repeated_dry_run_leaves_progress_unchanged(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", ["leaderboard.py", "--out", str(progress)])
     leaderboard.main()
     assert _without_generated(progress.read_text()) == _without_generated(before_file)
+
+
+# ---------------------------------------------------------------------------
+# Consumer: the data provenance line
+# ---------------------------------------------------------------------------
+
+
+def test_data_hash_line_finds_the_stocks_tickers_sidecar(monkeypatch, tmp_path):
+    """The stocks sidecar lives at ``data/data_sha256.json``, not one level up.
+
+    ``common.record_sidecars(TICKERS_PATH)`` writes the manifest next to the
+    tickers directory (``fixed_case_studies/stocks/data/data_sha256.json``).
+    The dashboard looked at ``fixed_case_studies/stocks/data_sha256.json`` and
+    printed "stocks data: **not fetched**" for a study with 405 hashed ticker
+    files, so the availability line contradicted the fitted evidence.
+    """
+    import hashlib
+
+    stocks_files = {"AAPL.csv": "a" * 64, "MSFT.csv": "b" * 64}
+    stocks_sidecar = (
+        tmp_path / "fixed_case_studies" / "stocks" / "data" / "data_sha256.json"
+    )
+    stocks_sidecar.parent.mkdir(parents=True)
+    stocks_sidecar.write_text(json.dumps({"files": stocks_files}))
+    smart_files = {"boston_temp_until_20160401.csv": "c" * 64}
+    smart_sidecar = tmp_path / "fixed_case_studies" / "smart_home" / "data_sha256.json"
+    smart_sidecar.parent.mkdir(parents=True)
+    smart_sidecar.write_text(json.dumps({"files": smart_files}))
+    monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+
+    line = leaderboard.data_hash_line()
+    stocks_digest = hashlib.sha256(
+        json.dumps(stocks_files, sort_keys=True).encode()
+    ).hexdigest()
+    smart_digest = hashlib.sha256(
+        json.dumps(smart_files, sort_keys=True).encode()
+    ).hexdigest()
+
+    assert "stocks data: **not fetched**" not in line
+    assert f"stocks data manifest `{stocks_digest[:12]}…`" in line
+    assert f"smart_home data manifest `{smart_digest[:12]}…`" in line

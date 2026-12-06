@@ -372,6 +372,11 @@ def run_cell(
             traceback_text=traceback.format_exc(),
         )
         raise
+    finally:
+        # JAX caches executables per graph shape; a 192-cell development
+        # stage would otherwise accumulate them and be OOM-killed on the
+        # memory-limited local host (see common.release_fit_memory).
+        common.release_fit_memory()
 
 
 def get_universe_for_origin(origin: str, require_frozen: bool = False) -> list[str]:

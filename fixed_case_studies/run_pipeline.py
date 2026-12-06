@@ -57,6 +57,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -336,6 +337,12 @@ def main() -> None:
         action="store_true",
         help="record the planned stages only; the manifest is marked dry_run and is not evidence",
     )
+    ap.add_argument(
+        "--run-id",
+        default=None,
+        help="explicit run directory name (default: timestamp-commit); the local "
+        "experiment watchdog needs a stable, pre-declarable progress path",
+    )
     ap.add_argument("--force", action="store_true", help="re-run stages recorded as finished")
     ap.add_argument("--stage-timeout-minutes", type=float, default=0.0)
     ap.add_argument("--out-root", type=Path, default=RESULTS / "pipeline")
@@ -348,7 +355,19 @@ def main() -> None:
         raise SystemExit("refusing confirmation with profile=smoke")
 
     os.environ["VANGJA_PROFILE"] = args.profile
-    rid = run_id()
+    if args.run_id is not None:
+        # A caller-chosen run id makes the checkpoint paths (progress files,
+        # stage logs) knowable before the job starts, which is what the local
+        # runner's watchdog and the experiment record require. Keep it a plain
+        # directory name: no separators, no traversal.
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", args.run_id) or args.run_id in {".", ".."}:
+            raise SystemExit(
+                f"invalid --run-id {args.run_id!r}: use only letters, digits, '.', '_' and '-' "
+                "(no path separators or traversal)"
+            )
+        rid = args.run_id
+    else:
+        rid = run_id()
     run_dir = args.out_root / rid
     run_dir.mkdir(parents=True, exist_ok=True)
     state = load_state()

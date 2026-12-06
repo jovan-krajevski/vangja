@@ -20,6 +20,7 @@ from vangja.time_series import (
     MultiplicativeTimeSeries,
     SimpleMultiplicativeTimeSeries,
     TimeSeriesModel,
+    _drop_dense_hess_inv,
 )
 
 
@@ -722,3 +723,29 @@ def _fake_approx():
             return _fake_trace()
 
     return _A()
+
+
+class TestMapOptimizerDiagnostics:
+    """MAP diagnostics must not materialize L-BFGS-B's dense hess_inv."""
+
+    def test_linear_operator_hess_inv_is_dropped(self):
+        from scipy.optimize import OptimizeResult
+        from scipy.sparse.linalg import LinearOperator
+
+        operator = LinearOperator(
+            (4, 4), matvec=lambda v: v, rmatvec=lambda v: v
+        )
+        result = OptimizeResult(x=np.zeros(4), fun=1.0, hess_inv=operator)
+
+        out = _drop_dense_hess_inv(result)
+
+        assert out is result
+        assert out["hess_inv"] is None
+
+    def test_dense_hess_inv_is_left_untouched(self):
+        from scipy.optimize import OptimizeResult
+
+        matrix = np.eye(3)
+        result = OptimizeResult(hess_inv=matrix)
+
+        assert _drop_dense_hess_inv(result)["hess_inv"] is matrix
