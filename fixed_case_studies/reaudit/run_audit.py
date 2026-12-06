@@ -942,8 +942,8 @@ def _write_status(rows) -> None:
     (BUNDLE / "FIX_CLAIMS.md").write_text("\n".join(claim_lines) + "\n")
 
 
-def _write_manifest(rows) -> None:
-    head = subprocess.run(
+def _write_manifest(rows, head_override: str | None = None) -> None:
+    head = head_override or subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True
     ).stdout.strip()
     branch = subprocess.run(
@@ -1063,16 +1063,16 @@ for _row in ROWS:
 # the pre-fix location in the 8028c51 or 74962f7 snapshot.
 FIX_META = {
     "WS-M-001": ("6c8a5a7", "74962f7:case_studies/stocks/run_vangja.py:86 (`params = product(`)"),
-    "WS-M-002": ("6c8a5a7", "74962f7:case_studies/smart_home/run_prophet.py:6 (`from vangja import ...`)"),
+    "WS-M-002": ("6c8a5a7", "74962f7:case_studies/smart_home/run_prophet.py:5 (`from vangja import ...`)"),
     "WS-M-004": ("6c8a5a7", "8028c51:case_studies/smart_home/metrics.csv:1 (per-series grid table)"),
-    "WS-M-005": ("6c8a5a7", "74962f7:case_studies/smart_home/run_vangja.py:216 (plain to_csv, no CI)"),
-    "WS-M-006": ("6c8a5a7", "8028c51:src/vangja/utils.py:320 (`mean_absolute_percentage_error`)"),
+    "WS-M-005": ("6c8a5a7", "74962f7:case_studies/smart_home/run_vangja.py:218 (`to_csv` append, no CI)"),
+    "WS-M-006": ("6c8a5a7", "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)"),
     "WS-S-002": ("6c8a5a7", "8028c51:src/vangja/components/linear_trend.py:370 (+abs), :622 (+sqr)"),
     "WS-S-003": ("6c8a5a7", "8028c51:src/vangja/components/fourier_seasonality.py:261-263 vs :356-363, :446-453"),
     "WS-S-005": ("6c8a5a7", "8028c51:src/vangja/time_series.py:295-302 (no target_accept), :441-454"),
     "WS-S-008": ("6c8a5a7", "74962f7:case_studies/stocks/run_vangja.py:312 (`method=\"advi\"`)"),
     "WS-S-012": ("6c8a5a7", "8028c51:src/vangja/components/linear_trend.py:204 (main-only +delta hack)"),
-    "WS-D-001": ("6c8a5a7", "8028c51:src/vangja/utils.py:320 (`mean_absolute_percentage_error`)"),
+    "WS-D-001": ("6c8a5a7", "8028c51:src/vangja/utils.py:315 (`mean_absolute_percentage_error` call)"),
     "WS-I-002": ("6c8a5a7", "8028c51:src/vangja/time_series.py:441-457 (step + nuts_sampler)"),
     "WS-R-001": ("6c8a5a7", "8028c51:pyproject.toml:16-20 (no PyMC)"),
     "WS-R-004": ("6c8a5a7", "8028c51:src/vangja/time_series.py:280 (no random_seed), :440-448"),
@@ -1089,7 +1089,17 @@ for _row in ROWS:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="run the audit and write the bundle")
+    parser.add_argument(
+        "--manifest-only",
+        action="store_true",
+        help="rewrite MANIFEST.json/SHA256SUMS from the existing table (after final logs)",
+    )
     args = parser.parse_args()
+    if args.manifest_only:
+        status = json.loads((BUNDLE / "FINDING_STATUS.json").read_text())
+        _write_manifest(ROWS, head_override=status["audited_sha"])
+        print(f"rewrote the manifest at audited code sha {status['audited_sha']}")
+        return 0
     if not args.write:
         parser.print_help()
         return 0

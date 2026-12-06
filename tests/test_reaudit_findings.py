@@ -373,3 +373,30 @@ def test_s007_smart_home_temp_fit_info_survives_the_cache(tmp_path, monkeypatch)
     )
     assert first.fit_info["mcmc_diagnostics"]["max_r_hat"] == 1.002
     assert second.fit_info == first.fit_info
+
+
+def test_fixed_rows_name_a_resolvable_historical_line():
+    """Every fixed row's `sha:path:line` must resolve in the local snapshot."""
+    import subprocess
+
+    table = _status_table()
+    for row in table["findings"]:
+        if row["status"] != "fixed":
+            continue
+        match = re.match(
+            r"^(8028c51|74962f7):([^:]+):(\d+)", row["historical_line"]
+        )
+        assert match, f"{row['id']}: unparseable historical_line {row['historical_line']!r}"
+        sha, path, line = match.group(1), match.group(2), int(match.group(3))
+        proc = subprocess.run(
+            ["git", "show", f"{sha}:{path}"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        assert proc.returncode == 0, f"{row['id']}: {sha}:{path} does not exist"
+        lines = proc.stdout.splitlines()
+        assert 1 <= line <= len(lines), (
+            f"{row['id']}: {sha}:{path}:{line} is outside the file "
+            f"({len(lines)} lines)"
+        )
