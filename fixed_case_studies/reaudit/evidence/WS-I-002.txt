@@ -2,7 +2,7 @@
 # title: NUTS dispatch passes both step=pm.NUTS() and nuts_sampler; 3/4 backends unusable
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -18,10 +18,39 @@ collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.99s ===============================
+============================== 8 passed in 4.02s ===============================
 ---
-441:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
-479:                f"{supported_samplers}. The 'blackjax' backend is not supported: "
-480:                "PyMC 6.4's blackjax wrapper is incompatible with blackjax>=1.5 "
-657:                        nuts_sampler=nuts_sampler,
-674:                        step=step,
+467:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
+505:                f"{supported_samplers}. The 'blackjax' backend is not supported: "
+506:                "PyMC 6.4's blackjax wrapper is incompatible with blackjax>=1.5 "
+683:                        nuts_sampler=nuts_sampler,
+700:                        step=step,
+
+# --- discrimination transcript ---
+# discrimination demo: WS-I-002
+# mutated: src/vangja/time_series.py
+# old:                         nuts_sampler=nuts_sampler,
+
+# new:                         nuts_sampler=nuts_sampler,
+                        step=pm.NUTS(),
+
+# test: tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_nuts_uses_backend_sampler_without_explicit_step
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py F                                              [100%]
+
+=================================== FAILURES ===================================
+_ TestFitSeedsAndSamplerDispatch.test_nuts_uses_backend_sampler_without_explicit_step _
+tests/test_time_series.py:575: in test_nuts_uses_backend_sampler_without_explicit_step
+    assert "step" not in kwargs
+E   AssertionError: assert 'step' not in {'tune': 10, 'chains': 1, 'cores': 1, 'nuts_sampler': 'nutpie', ...}
+=========================== short test summary info ============================
+FAILED tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_nuts_uses_backend_sampler_without_explicit_step
+============================== 1 failed in 2.25s ===============================

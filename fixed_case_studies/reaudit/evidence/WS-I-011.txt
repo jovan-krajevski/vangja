@@ -2,7 +2,7 @@
 # title: 'Faster than Prophet' README claim not benchmarked against Prophet
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -11,7 +11,7 @@
 # --- output ---
 17:* 🚀 **Vectorized Multi-Series Fitting** — Fit multiple time series simultaneously with vectorized computations, significantly faster than fitting sequentially with Facebook Prophet
 ---
-fixed_case_studies/reaudit/run_audit.py:378:            "echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' "
+fixed_case_studies/reaudit/run_audit.py:398:            "echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' "
 fixed_case_studies/device_benchmark.py:180:        started = time.perf_counter()
 fixed_case_studies/device_benchmark.py:182:        seconds.append(time.perf_counter() - started)
 fixed_case_studies/baselines.py:314:    (unit_df, forecasts_df, elapsed)

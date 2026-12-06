@@ -1,8 +1,8 @@
 # finding: WS-S-007
 # title: No MCMC diagnostics for case-study models; the only NUTS run failed its thresholds
-# status: fixed
-# disposition: closed:T-010
-# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# status: still-open
+# disposition: routed:B-05
+# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -24,15 +24,43 @@ tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_d
     varsd = varvar / evar / 4
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-========================= 1 passed, 1 warning in 1.83s =========================
+========================= 1 passed, 1 warning in 1.85s =========================
 ---
-65:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
-78:        "max_r_hat": None,
-81:        "n_divergences": None,
-86:        ("r_hat", "max_r_hat"),
-96:                    if target == "max_r_hat"
-102:            out["n_divergences"] = int(np.asarray(stats["diverging"]).sum())
-689:                self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
-691:                self.fit_info["mcmc_diagnostics"] = None
+70:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
+92:        "max_r_hat": None,
+97:        "n_divergences": None,
+103:        ("r_hat", "max_r_hat"),
+113:                    if target == "max_r_hat"
+116:                if target == "max_r_hat":
+128:            out["n_divergences"] = int(np.asarray(stats["diverging"]).sum())
+715:                self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
+717:                self.fit_info["mcmc_diagnostics"] = {
 --- pre-fix historical snapshot ---
 0
+
+# --- discrimination transcript ---
+# discrimination demo: WS-S-007
+# mutated: src/vangja/time_series.py
+# old: self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
+# new: pass  # diagnostics removed by the mutation
+# test: tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py F                                              [100%]
+
+=================================== FAILURES ===================================
+__ TestMcmcDiagnosticsInFitInfo.test_nuts_fit_records_diagnostics_in_fit_info __
+tests/test_time_series.py:905: in test_nuts_fit_records_diagnostics_in_fit_info
+    diag = model.fit_info["mcmc_diagnostics"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'mcmc_diagnostics'
+=========================== short test summary info ============================
+FAILED tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info
+============================== 1 failed in 1.83s ===============================

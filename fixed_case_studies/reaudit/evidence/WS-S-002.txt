@@ -2,7 +2,7 @@
 # title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -18,7 +18,7 @@ collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.30s ==============================
+============================== 10 passed in 2.29s ==============================
 ---
 396:                    f"{slope_key} - loss",
 397-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
@@ -37,3 +37,33 @@ tests/test_regularization.py ..........                                  [100%]
 658-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
 659-                )
 660-
+
+# --- discrimination transcript ---
+# discrimination demo: WS-S-002
+# mutated: src/vangja/components/linear_trend.py
+# old: -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
+# new: self.loss_factor_for_tune * pm.math.abs(slope - slope_mean),
+# test: tests/test_regularization.py::TestTrendRegularization::test_complete_negative_quadratic_sign_and_form
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_regularization.py F                                           [100%]
+
+=================================== FAILURES ===================================
+____ TestTrendRegularization.test_complete_negative_quadratic_sign_and_form ____
+tests/test_regularization.py:129: in test_complete_negative_quadratic_sign_and_form
+    assert at_d1 == pytest.approx(-1.0)
+E   assert array(1.) == -1.0 ± 1.0e-06
+E     
+E     comparison failed
+E     Obtained: 1.0
+E     Expected: -1.0 ± 1.0e-06
+=========================== short test summary info ============================
+FAILED tests/test_regularization.py::TestTrendRegularization::test_complete_negative_quadratic_sign_and_form
+============================== 1 failed in 2.10s ===============================

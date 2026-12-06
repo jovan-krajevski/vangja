@@ -2,7 +2,7 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -18,32 +18,43 @@ collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.99s ===============================
+============================== 8 passed in 3.97s ===============================
 ---
-378:        random_seed: int | np.random.Generator | None = None,
-432:        random_seed: int | np.random.Generator | None
-488:        self.random_seed = random_seed
-492:            "random_seed": (
-493:                random_seed.integers(0, 2**32 - 1)
-494:                if isinstance(random_seed, np.random.Generator)
-495:                else random_seed
-596:                        random_seed=random_seed,
-638:                    random_seed=random_seed,
-642:                    draws=self.samples, random_seed=random_seed
-659:                        random_seed=random_seed,
-676:                        random_seed=random_seed,
-1142:        self, samples: int = 500, random_seed: int | None = None
-1154:        random_seed : int or None, default None
-1181:            return pm.sample_prior_predictive(draws=samples, random_seed=random_seed)
-1184:        self, random_seed: int | None = None
-1194:        random_seed : int or None, default None
-1224:        seed = random_seed if random_seed is not None else self.random_seed
+404:        random_seed: int | np.random.Generator | None = None,
+458:        random_seed: int | np.random.Generator | None
+514:        self.random_seed = random_seed
+518:            "random_seed": (
+519:                random_seed.integers(0, 2**32 - 1)
+520:                if isinstance(random_seed, np.random.Generator)
+521:                else random_seed
+622:                        random_seed=random_seed,
+664:                    random_seed=random_seed,
+668:                    draws=self.samples, random_seed=random_seed
+685:                        random_seed=random_seed,
+702:                        random_seed=random_seed,
+1170:        self, samples: int = 500, random_seed: int | None = None
+1182:        random_seed : int or None, default None
+1209:            return pm.sample_prior_predictive(draws=samples, random_seed=random_seed)
+1212:        self, random_seed: int | None = None
+1222:        random_seed : int or None, default None
+1252:        seed = random_seed if random_seed is not None else self.random_seed
 ---
 fixed_case_studies/common.py:49:BASE_SEED = 42
 fixed_case_studies/common.py:461:    seed: int = BASE_SEED,
 fixed_case_studies/stocks/runner.py:50:    seed: int = common.BASE_SEED,
 fixed_case_studies/stocks/runner.py:349:            seed=source_seed_for(origin),
-fixed_case_studies/stocks/runner.py:426:def source_seed_for(origin: str, base: int = common.BASE_SEED) -> int:
-fixed_case_studies/stocks/runner.py:434:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
+fixed_case_studies/stocks/runner.py:427:def source_seed_for(origin: str, base: int = common.BASE_SEED) -> int:
+fixed_case_studies/stocks/runner.py:435:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
 --- pre-fix historical snapshot ---
 0
+
+# --- discrimination transcript ---
+# pre-fix probe at 8028c51: fit(..., random_seed=...)
+# command: cd historical-8028c51 && PYTHONPATH=$PWD/src <head-venv>/python prefix-probe.py random_seed
+# --- output ---
+vangja file: /home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/historical-8028c51/src/vangja/__init__.py
+Traceback (most recent call last):
+  File "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/prefix-probe.py", line 16, in <module>
+    model.fit(data, method="mapx", random_seed=42, progressbar=False)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: TimeSeriesModel.fit() got an unexpected keyword argument 'random_seed'

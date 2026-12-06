@@ -2,7 +2,7 @@
 # title: Paper case-study code only on un-named stocks_use_case; main/src differ
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -11,7 +11,7 @@
 # --- output ---
 ---
 100644 blob 3a387ebeecfb0f9dc6032ac975ab3e1aa178e49e	fixed_case_studies/run_pipeline.py
-100644 blob d66e6c01288b116011621ad5768ce6d3e614c80e	src/vangja/time_series.py
+100644 blob a9b005b1f978bab817dc78253d9c393491bdd083	src/vangja/time_series.py
 ---
 ---
   main

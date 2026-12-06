@@ -2,7 +2,7 @@
 # title: fit() exposes no target_accept; NUTS stuck at the default 0.8
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -20,11 +20,42 @@ tests/test_time_series.py .                                              [100%]
 
 ============================== 1 passed in 1.82s ===============================
 ---
-379:        target_accept: float | None = None,
-438:        target_accept: float | None
-485:        if target_accept is not None and not (0 < target_accept < 1):
-486:            raise ValueError("target_accept must be in (0, 1)")
-489:        self.target_accept = target_accept
-497:            "target_accept": target_accept,
-650:                    if target_accept is not None:
-651:                        sample_kwargs["nuts"] = {"target_accept": target_accept}
+405:        target_accept: float | None = None,
+464:        target_accept: float | None
+511:        if target_accept is not None and not (0 < target_accept < 1):
+512:            raise ValueError("target_accept must be in (0, 1)")
+515:        self.target_accept = target_accept
+523:            "target_accept": target_accept,
+676:                    if target_accept is not None:
+677:                        sample_kwargs["nuts"] = {"target_accept": target_accept}
+
+# --- discrimination transcript ---
+# discrimination demo: WS-S-005
+# mutated: src/vangja/time_series.py
+# old:                     if target_accept is not None:
+                        sample_kwargs["nuts"] = {"target_accept": target_accept}
+
+# new:                     sample_kwargs["nuts"] = {"target_accept": 0.8}
+
+# test: tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py F                                              [100%]
+
+=================================== FAILURES ===================================
+_ TestFitSeedsAndSamplerDispatch.test_target_accept_default_none_means_no_kwarg _
+tests/test_time_series.py:700: in test_target_accept_default_none_means_no_kwarg
+    assert "nuts" not in mock_sample.call_args.kwargs
+E   AssertionError: assert 'nuts' not in {'tune': 10, 'chains': 1, 'cores': 1, 'nuts_sampler': 'pymc', ...}
+E    +  where {'tune': 10, 'chains': 1, 'cores': 1, 'nuts_sampler': 'pymc', ...} = call(10, tune=10, chains=1, cores=1, nuts_sampler='pymc', initvals={sigma: 1.0, ft_0 - intercept: 0}, random_seed=None, progressbar=False, nuts={'target_accept': 0.8}).kwargs
+E    +    where call(10, tune=10, chains=1, cores=1, nuts_sampler='pymc', initvals={sigma: 1.0, ft_0 - intercept: 0}, random_seed=None, progressbar=False, nuts={'target_accept': 0.8}) = <MagicMock name='sample' id='126242885295408'>.call_args
+=========================== short test summary info ============================
+FAILED tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg
+============================== 1 failed in 1.85s ===============================

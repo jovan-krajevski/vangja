@@ -2,7 +2,7 @@
 # title: FourierSeasonality lam inconsistent across pooling modes (~22x) & undocumented
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# audited_sha: 5a7ff27f818984444d89bae7786f87ffce8f865d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -18,7 +18,7 @@ collected 9 items
 
 tests/test_regularization.py .........                                   [100%]
 
-============================== 9 passed in 2.73s ===============================
+============================== 9 passed in 2.74s ===============================
 ---
 285:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
 286-                pm.Potential(
@@ -37,3 +37,35 @@ tests/test_regularization.py .........                                   [100%]
 472-                        (
 473-                            1.0 / n_t
 474-                            if self.period > 2 * data[self.group == group_code].shape[0]
+
+# --- discrimination transcript ---
+# discrimination demo: WS-S-003
+# mutated: src/vangja/components/fourier_seasonality.py
+# old: lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
+# new: lam = (2 * self.period / data.shape[0]) if self.period > 2 * n_obs_min else 0.0
+# test: tests/test_regularization.py::TestSeasonalRegularizationScale::test_consistency_across_pooling_modes
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_regularization.py F                                           [100%]
+
+=================================== FAILURES ===================================
+____ TestSeasonalRegularizationScale.test_consistency_across_pooling_modes _____
+tests/test_regularization.py:315: in test_consistency_across_pooling_modes
+    assert values["partial"] == pytest.approx(values["complete"])
+E   assert array(-0.45) == approx(-161.9...938 ± 1.6e-04)
+E     
+E     comparison failed. Mismatched elements: 1 / 1:
+E     Max absolute difference: 161.54999999999382
+E     Max relative difference: 358.9999999999999
+E     Index | Obtained            | Expected                    
+E     ()    | -0.4499999999999829 | -161.9999999999938 ± 1.6e-04
+=========================== short test summary info ============================
+FAILED tests/test_regularization.py::TestSeasonalRegularizationScale::test_consistency_across_pooling_modes
+============================== 1 failed in 2.25s ===============================
