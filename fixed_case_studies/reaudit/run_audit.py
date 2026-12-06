@@ -1245,6 +1245,8 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
     for path in sorted(BUNDLE.rglob("*")):
         if not path.is_file():
             continue
+        if "__pycache__" in path.parts or path.suffix == ".pyc":
+            continue
         rel = path.relative_to(ROOT).as_posix()
         if path.name in {"MANIFEST.json", "SHA256SUMS"}:
             continue
@@ -1304,6 +1306,8 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
     sums = []
     for path in sorted(BUNDLE.rglob("*")):
         if not path.is_file() or path.name == "SHA256SUMS":
+            continue
+        if "__pycache__" in path.parts or path.suffix == ".pyc":
             continue
         rel = path.relative_to(ROOT).as_posix()
         sums.append(f"{_sha256(path)}  {rel}")
@@ -1367,9 +1371,11 @@ STATUS_REWRITES = {
         "Half fixed: the constituent universe is reconstructed from a frozen Wikipedia "
         "revision (oldid=1306326561) and the guard test passes. The price half is NOT "
         "fixed: no price snapshot is committed (git ls-tree HEAD "
-        "fixed_case_studies/stocks/data/ is empty; .gitignore:176 ignores data/), so a "
-        "fresh clone refetches live yfinance data and the revisable-snapshot defect "
-        "recurs at HEAD. The exact archival copy is B-07 (routed, waiver required).",
+        "fixed_case_studies/stocks/data/ is empty; .gitignore:182 "
+        "`fixed_case_studies/**/data/` ignores the directory, and the generic `data/` "
+        "rule is line 176), so a fresh clone refetches live yfinance data and the "
+        "revisable-snapshot defect recurs at HEAD. The exact archival copy is B-07 "
+        "(routed, waiver required).",
     ),
 }
 for _row in ROWS:
