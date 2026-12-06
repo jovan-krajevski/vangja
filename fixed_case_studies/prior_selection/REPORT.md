@@ -7,7 +7,7 @@ horizon was read at any point.
 - **Grid commit (pre-registered, before any full sweep):** `ebcd4d6e63de4d4cc69422a5a162d11313af5b40`
 - **Run commit (both sweeps):** `8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a`
 - **Seed:** 42
-- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `0230d02fc07cc327ec76fb548d60325d29271719880d902217c2974b6dc227fd`), 32 raw artifacts hashed
+- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `359033fa3b897a6fb3ec565d6356c2f1daff47a1a3c74670bbcf6c5f666006b9`), 32 raw artifacts hashed
 - **Environment:** `arviz 1.3.0`, `numpy 2.5.5`, `pandas 3.0.5`, `pymc 6.4.0`, `pytensor 3.3.8`, `scikit-learn 1.9.1`, `vangja 0.3.0`
 - **Selection rule:** keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale.
 - **Coverage rule:** veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto.
@@ -31,15 +31,41 @@ cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=/h
 cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/progress_smart_home.json OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1" uv run python fixed_case_studies/prior_selection/run.py --study smart_home
 ```
 
+## Watchdog grace (measured inter-tick gap)
+
+A sweep is queued with `noProgressMinutes=60`,
+not 30, because `run.py` ticks progress once per parameter block
+(coverage + every ADVI fit + the small-NUTS fits).  The measured gaps are:
+
+| run | gap | source |
+|---|---:|---|
+| `stocks` sweep (`E-0006`) | 193.3 s | `/home/jovan/repos/vangja/.pi/state/local/E-0006/attempt-1.log:1616` (driver's own report) |
+| `smart_home` sweep (`E-0007`) | 58.1 s | `/home/jovan/repos/vangja/.pi/state/local/E-0007/attempt-1.log:120` (driver's own report) |
+| `E-0005` aborted cold-cache first block | 838.9 s | `/home/jovan/repos/vangja/.pi/state/local/E-0005/attempt-1.log:412` (first block's elapsed time) |
+
+The worst observed block is 838.9 s, so the 3600-second grace is a factor of 4.29 over it.  `E-0005` was OOM-killed before its
+first tick; the memory guard added afterwards re-execs at the mark and
+resumes from the fit cache (`7e37a75`), which is why the completed sweeps
+never needed the full grace.
+
+The `recommendation_*.json` files in this bundle were regenerated at
+`8fe0a6d` from the fit cache, so their own
+`progress_ticks.max_inter_tick_s` (stocks 24.2 s, smart_home 3.9 s) measure a cache-hit
+replay, not the sweep; they are not the number that justifies the
+grace.
+
 ## Candidate grids and why
 
 The grids are in `fixed_case_studies/prior_selection/grids.py` at the
-grid commit above.  Every grid contains the current frozen value and
-at least one smaller and one larger value; values are log-spaced
-around the frozen default (Prophet's defaults on a y scaled to
-approximately [-1, 1]).  `sigma_sd` is out of scope: it is a
-likelihood scale refit for every target and never enters the
-transferred prior.
+grid commit above.  Every grid contains the **T-008 frozen value at
+pre-registration** (the factory default at `64cd28f`) and at least one
+smaller and one larger value; values are log-spaced around that anchor
+(Prophet's defaults on a y scaled to approximately [-1, 1]).  The anchor
+is the pre-registration value, not the post-freeze factory default: after
+the freeze `smart_home:beta_sd` is 1.0, the grid minimum, and a grid may
+not be re-touched after results were viewed (AC2).  `sigma_sd` is out of
+scope: it is a likelihood scale refit for every target and never enters
+the transferred prior.
 
 ### `stocks` grid
 
@@ -474,3 +500,41 @@ Never re-select on the sensitivity or on confirmation data.
 - The raw tables stay gitignored; this report and the manifest are the
   committed evidence (known B-11 provenance gap).  The supersession run
   manifests are likewise recorded by path + SHA-256 rather than committed.
+
+## Review record (answer set, AC7)
+
+The committed record of every reviewer requirement and its disposition.
+The full reviewer sessions and the verdict on this head are in the PR
+body; this section is the durable copy the appendix cites.
+
+### Methodologist
+
+Review: RV-009 methodologist pass on PR-009 (session a1), repeated by RV-010 item 4 on PR-010.  Verdict when the
+answers were written: `changes_required`.
+
+| # | requirement | disposition | answer |
+|---|---|---|---|
+| 1 | re-estimate coverage with >= 4000 draws | declined with disclosure | Re-deciding the 0.05 veto after the tables were viewed is forbidden by AC2 (no coverage-threshold or veto edit after results).  The Monte-Carlo standard error at 400 draws (0.0109 near the floor) and the rounding-level leverage are stated in the limitations; the stocks:intercept_sd=2.5 recommendation is declared conditional on that veto. |
+| 2 | run NUTS on the full eligible grid | declined with disclosure | The frozen README verifies the screening top two plus the current anchor; that step was executed as written.  The report states that 'best' means best among the verified set and that the ADVI top-1 disagrees with the NUTS top-1 for 5 of 7 parameters, so the verified set is ADVI-chosen. |
+| 3 | store R-hat/ESS/divergences and replicate on a second window | declined with disclosure | verify_top_k stores only the LOO table, so no NUTS convergence statistic exists to report; the verification is one window per parameter (2 chains x 300 draws).  This is a limitation, not a selection input; the direction of risk is conservative (the frozen value is kept unless clearly beaten). |
+| 4 | add an anchor-vector/code fingerprint to the fit cache | declined with disclosure (follow-up) | The cache key has no source-model or anchor fingerprint.  All cached cells postdate the last code change that affects them (e490bd3; earliest entry after it), so this bundle has no mixed regime.  Adding the fingerprint would invalidate 876 cache cells and needs a ~3 h refit; it is recorded as a follow-up, not applied mid-study. |
+| 5 | fix the stale manifest sha in the factory docstrings | fixed | Both docstrings cite the current MANIFEST sha256 and tests/test_prior_selection.py::test_factory_docstrings_cite_the_current_manifest_sha fails if either drifts. |
+| 6 | state the overlapping-window and calibration limitations | fixed | The limitations state the overlapping selection windows (pseudo-replicated screening dse), the unattainable 0.30-0.60 band for the multiplicative stocks model, and that the 0.05 floor is not a per-candidate calibration check. |
+
+### Critic
+
+Review: RV-010 critic pass on PR-010 (session a1).
+
+| risk | disposition | answer |
+|---|---|---|
+| R1: the 32 raw tables are gitignored, so a fresh clone cannot re-run the z values | open; brief-mandated B-11 gap | AC4 requires the raw results_prior_selection/ directory to stay gitignored and the out-of-scope note says to report the B-11 gap rather than fabricate sidecars; the merge gate needs explicit human risk acceptance. |
+| R2: the factory docstrings cited a stale MANIFEST sha | fixed | Both docstrings cite the current sha; a test binds them. |
+| R3: superseding T-008 moves downstream development results | answered by disclosure | The REPORT's supersession section records the PROGRESS.md movement as direction, not as a selection criterion. |
+| R4: the stocks:intercept_sd change is marginal | answered by disclosure | z=1.46 (about 0.07 one-sided) and the conditional-on-veto statement are in the rule section and the limitations. |
+| R5: the fit cache has no code/anchor fingerprint | answered by disclosure | The limitations disclose the cache-key gap and that the earliest cached cell postdates e490bd3. |
+
+### Pre-merge gate waivers requested
+
+- `pre-merge:test-diff` — commits ebcd4d6 and 54b070e added 5 pytest.skip markers; 258a391 removed every one and made the evidence tests fail by default.  The endpoint has no skip and no removed assertion, but the gate scans each commit and history may not be rewritten.
+- `pre-merge:integrity` — 19 S1 findings (integrity-scan-head.json), identical locations to RV-009 E10: 8 failure-recording/cache-recovery exception handlers, 6 required constant imports and their uses, 5 test imports/identity asserts; no S0 and no gaming pattern.
+- `pre-merge:provenance` — the PR declares only untracked .pi/artifacts directories with manifest.json + commit_sha + seeds: the check resolves paths against the base checkout, where the branch's new tracked files do not exist.

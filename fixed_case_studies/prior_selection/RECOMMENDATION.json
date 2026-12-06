@@ -14,17 +14,17 @@
     "scikit-learn": "1.9.1",
     "vangja": "0.3.0"
   },
-  "frozen_at_commit": "4a565532afeda18d37bbd015cb4652171d039a2e",
-  "generated_at": "2026-12-06T17:41:23.467924",
+  "frozen_at_commit": "d3ddb23673e0b5c819ade77123c41e45acc458f7",
+  "generated_at": "2026-12-06T18:09:03.033094",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "manifest_path": "fixed_case_studies/prior_selection/MANIFEST.json",
-  "manifest_sha256": "0230d02fc07cc327ec76fb548d60325d29271719880d902217c2974b6dc227fd",
+  "manifest_sha256": "359033fa3b897a6fb3ec565d6356c2f1daff47a1a3c74670bbcf6c5f666006b9",
   "reading_flips": [],
   "rule": {
     "decision_changed_in_this_pr": true,
     "documented": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale",
     "documented_units": "dse",
-    "implemented_units": "dse: bayesian.recommend compares |elpd_diff|/dse with dse_threshold=1.0 (corrected at 4a565532afeda18d37bbd015cb4652171d039a2e); the first pass compared raw elpd units",
+    "implemented_units": "dse: bayesian.recommend compares |elpd_diff|/dse with dse_threshold=1.0 (corrected at d3ddb23673e0b5c819ade77123c41e45acc458f7); the first pass compared raw elpd units",
     "note": "The pre-registered rule is the dse rule.  The first full sweeps (run commit 8fe0a6d) applied it as a 1.0 raw-elpd threshold because bayesian.recommend never divided by dse (ledger finding F-003).  The unit bug was corrected before this bundle was frozen; the pre-registered grids, the coverage veto and the rule text were NOT edited after the tables were viewed, and no fit was re-run to change a decision (the decision is recomputed from the same tables).  2 decision(s) changed: smart_home:beta_sd, stocks:intercept_sd.  Both were the frozen T-008 values, so the T-008 development artifacts are superseded and the affected development stages are re-run with a new --run-id (no confirmation stage)."
   },
   "rule_history": {
