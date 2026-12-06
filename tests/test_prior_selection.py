@@ -904,6 +904,29 @@ def test_coverage_monte_carlo_error_is_documented_at_the_veto():
     assert abs(selection.COVERAGE_MC_SE_AT_FLOOR - expected) < 1e-3
 
 
+def test_grid_values_survive_a_docstring_edit_but_a_value_change_fails():
+    """The grid-commit guard compares values, not prose (RV-010 F6).
+
+    A docstring fix after pre-registration is allowed when every grid value
+    is byte-identical; changing a value must be detected, because that is a
+    protocol amendment.
+    """
+    from fixed_case_studies.prior_selection import finalize
+
+    source = (PRIOR / "grids.py").read_text()
+    before = finalize._grid_values(source)
+    edited = source.replace(
+        'Design rules (checked by ``tests/test_prior_selection.py``):',
+        'Design rules (checked by ``tests/test_prior_selection.py``) [EDIT]:',
+    )
+    assert edited != source
+    assert finalize._grid_values(edited) == before
+    changed = source.replace(
+        '"slope_sd": [1.0, 2.5, 5.0, 10.0],', '"slope_sd": [1.0, 2.5, 6.0, 10.0],'
+    )
+    assert finalize._grid_values(changed) != before
+
+
 def test_grids_document_the_pre_registration_anchor():
     """The grid docstring names the T-008 pre-registration anchor (RV-010 F6).
 

@@ -569,6 +569,25 @@ def pre_fix_decisions() -> dict[str, float]:
 
 _COMPONENTS = {"LinearTrend", "FourierSeasonality", "FlatTrend"}
 
+# The module-level literals that define the pre-registered protocol.  Only
+# these may not change after the grid commit; comments and docstrings may.
+_GRID_NAMES = {"STOCKS_GRIDS", "SMART_HOME_GRIDS", "GRIDS", "SMART_HOME_CUTOFFS"}
+
+
+def _grid_values(source: str) -> dict:
+    """The pre-registered grid values as literals (docstring-insensitive)."""
+    tree = ast.parse(source)
+    values: dict[str, object] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id in _GRID_NAMES:
+                values[target.id] = ast.literal_eval(node.value)
+    if set(values) != _GRID_NAMES:
+        raise SystemExit(f"grids.py is missing one of {sorted(_GRID_NAMES)}")
+    return values
+
 
 def _component_literals(source: str, func: str) -> list[dict]:
     """Literal keyword values of component calls inside ``func``.
@@ -681,21 +700,36 @@ def main() -> None:
         )
     run_commit = run_commits.pop()
 
-    # The grid commit must be the commit that last touched grids.py.
-    grid_commit = subprocess.run(
+    # The grid commit must be the commit that pre-registered the grid *values*.
+    # A later prose/docstring edit is allowed only when every value is
+    # byte-identical after the AST round-trip; a value change is a protocol
+    # amendment and fails here.
+    grid_file_commit = subprocess.run(
         ["git", "log", "-1", "--format=%H", "--", "fixed_case_studies/prior_selection/grids.py"],
         cwd=REPO,
         check=True,
         capture_output=True,
         text=True,
     ).stdout.strip()
-    if not grid_commit.startswith(args.grid_commit[:12]) and not args.grid_commit.startswith(
+    grid_commit = subprocess.run(
+        ["git", "rev-parse", "--verify", f"{args.grid_commit}^{{commit}}"],
+        cwd=REPO,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    same_commit = grid_file_commit.startswith(
         grid_commit[:12]
-    ):
-        raise SystemExit(
-            f"--grid-commit {args.grid_commit} is not the commit that last "
-            f"touched grids.py ({grid_commit})"
-        )
+    ) or grid_commit.startswith(grid_file_commit[:12])
+    if not same_commit:
+        if _grid_values(_show(grid_commit, _rel(ROOT / "grids.py"))) != _grid_values(
+            (ROOT / "grids.py").read_text()
+        ):
+            raise SystemExit(
+                f"--grid-commit {grid_commit}: the grid values changed after "
+                f"pre-registration (last grids.py commit is {grid_file_commit}); "
+                "that is a protocol amendment, not a doc edit"
+            )
 
     artifacts = _artifacts()
     if not artifacts:
@@ -722,6 +756,8 @@ def main() -> None:
         "activity": "B-02 prior selection for the long-context model",
         "run_commit": run_commit,
         "grid_commit": grid_commit,
+        "grids_file_last_commit": grid_file_commit,
+        "grid_values_unchanged_since_grid_commit": True,
         "manifest_commit": common.commit_sha(REPO),
         "seed": recs["stocks"]["seed"],
         "selection_rule": SELECTION_RULE,
