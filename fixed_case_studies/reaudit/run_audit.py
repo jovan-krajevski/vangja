@@ -647,7 +647,7 @@ FIX_CLAIMS = [
             "grep -n \"def get_sp500_tickers_at_date\\|def get_sp500_tickers_for_range\" -A 4 src/vangja/datasets/stocks.py; "
             "echo '---'; uv run pytest tests/test_stocks.py::TestGetSP500ConstituentsAtDate -q"
         ),
-        "test": "tests/test_stocks.py::TestGetSP500ConstituentsAtDate",
+        "test": "tests/test_stocks.py::TestGetSP500ConstituentsAtDate::test_before_addition",
         "observed": "public function exported; membership reconstruction tests pass",
         "correction": "",
     },

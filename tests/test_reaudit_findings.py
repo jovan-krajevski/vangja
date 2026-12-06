@@ -97,7 +97,11 @@ def _test_node_exists(node: str) -> bool:
     body = tree.body
     if len(names) == 1:
         return any(
-            isinstance(item, ast.FunctionDef) and item.name == names[0]
+            (
+                isinstance(item, ast.FunctionDef)
+                or isinstance(item, ast.ClassDef)
+            )
+            and item.name == names[0]
             for item in body
         )
     if len(names) == 2:
