@@ -574,16 +574,33 @@ _COMPONENTS = {"LinearTrend", "FourierSeasonality", "FlatTrend"}
 _GRID_NAMES = {"STOCKS_GRIDS", "SMART_HOME_GRIDS", "GRIDS", "SMART_HOME_CUTOFFS"}
 
 
+def _literal(node: ast.AST, names: dict[str, object]):
+    """Evaluate a literal that may reference the module's grid constants."""
+    if isinstance(node, ast.Name) and node.id in names:
+        return names[node.id]
+    if isinstance(node, ast.Dict):
+        return {
+            _literal(key, names): _literal(value, names)
+            for key, value in zip(node.keys, node.values)
+        }
+    if isinstance(node, (ast.List, ast.Tuple)):
+        return [_literal(item, names) for item in node.elts]
+    return ast.literal_eval(node)
+
+
 def _grid_values(source: str) -> dict:
     """The pre-registered grid values as literals (docstring-insensitive)."""
     tree = ast.parse(source)
     values: dict[str, object] = {}
     for node in tree.body:
-        if not isinstance(node, ast.Assign):
-            continue
-        for target in node.targets:
-            if isinstance(target, ast.Name) and target.id in _GRID_NAMES:
-                values[target.id] = ast.literal_eval(node.value)
+        target = None
+        value_node = None
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target, value_node = node.targets[0], node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            target, value_node = node.target, node.value
+        if isinstance(target, ast.Name) and target.id in _GRID_NAMES:
+            values[target.id] = _literal(value_node, values)
     if set(values) != _GRID_NAMES:
         raise SystemExit(f"grids.py is missing one of {sorted(_GRID_NAMES)}")
     return values
