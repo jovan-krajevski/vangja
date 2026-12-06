@@ -440,10 +440,13 @@ REVIEW_RECORD = {
                     "nuts_stocks_delta_sd.csv and 2733.633 in "
                     "nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 "
                     "dse).  The report states the within-table paired estimate "
-                    "(0.789 +- 0.541) and that the margin is 1.2-1.5 dse, not a "
-                    "reproducible 1.46; no new fit was run, so the human merge "
-                    "decision is asked to accept the narrow claim or require a "
-                    "re-fit of the two anchor cells."
+                    "(0.789 +- 0.541), the replicated-anchor gap (0.644 nat, "
+                    "1.19 dse) and that the margin is 1.2-1.5 dse, not a "
+                    "reproducible 1.46; it also states that the replicated level "
+                    "would make the current candidate best, so the comparison is "
+                    "not resolved by the committed material.  No new fit was run, "
+                    "so the human merge decision is asked to accept the narrow "
+                    "claim or require a re-fit of the two anchor cells."
                 ),
             },
             {
@@ -658,36 +661,20 @@ _COMPONENTS = {"LinearTrend", "FourierSeasonality", "FlatTrend"}
 _GRID_NAMES = {"STOCKS_GRIDS", "SMART_HOME_GRIDS", "GRIDS", "SMART_HOME_CUTOFFS"}
 
 
-def _literal(node: ast.AST, names: dict[str, object]):
-    """Evaluate a literal that may reference the module's grid constants."""
-    if isinstance(node, ast.Name) and node.id in names:
-        return names[node.id]
-    if isinstance(node, ast.Dict):
-        return {
-            _literal(key, names): _literal(value, names)
-            for key, value in zip(node.keys, node.values)
-        }
-    if isinstance(node, (ast.List, ast.Tuple)):
-        return [_literal(item, names) for item in node.elts]
-    return ast.literal_eval(node)
-
-
 def _grid_values(source: str) -> dict:
-    """The pre-registered grid values as literals (docstring-insensitive)."""
-    tree = ast.parse(source)
-    values: dict[str, object] = {}
-    for node in tree.body:
-        target = None
-        value_node = None
-        if isinstance(node, ast.Assign) and len(node.targets) == 1:
-            target, value_node = node.targets[0], node.value
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            target, value_node = node.target, node.value
-        if isinstance(target, ast.Name) and target.id in _GRID_NAMES:
-            values[target.id] = _literal(value_node, values)
-    if set(values) != _GRID_NAMES:
-        raise SystemExit(f"grids.py is missing one of {sorted(_GRID_NAMES)}")
-    return values
+    """The pre-registered grid values as the module actually executes them.
+
+    The module is constants only (no imports beyond ``__future__`` and no
+    side effects), so executing it is safe and also catches a post-literal
+    mutation that an AST walk would miss.  A missing name is a protocol
+    failure, not a fallback.
+    """
+    namespace: dict[str, object] = {"__name__": "prior_selection.grids"}
+    exec(compile(source, "grids.py", "exec"), namespace)  # noqa: S102 - constants module
+    missing = _GRID_NAMES - set(namespace)
+    if missing:
+        raise SystemExit(f"grids.py is missing one of {sorted(missing)}")
+    return {name: namespace[name] for name in sorted(_GRID_NAMES)}
 
 
 def _component_literals(source: str, func: str) -> list[dict]:
@@ -1113,7 +1100,8 @@ def main() -> None:
         f"{watchdog['no_progress_limit_s']}-second grace is a factor of "
         f"{watchdog['limit_over_worst']} over it.  `E-0005` completed one block",
         "(the 838.9 s start -> first tick gap) and was OOM-killed later at 4.8 GB",
-        "anonymous RSS (E-0005 evidence, 04:28:14 UTC).  The memory guard added",
+        "anonymous RSS (E-0005 experiment evidence: OOM killer 04:28:14 UTC,",
+        "python3 pid 1370 at 4.8 GB).  The memory guard added",
         "afterwards re-execs at the mark and resumes from the fit cache",
         "(`7e37a75`), which is why the completed sweeps did not repeat that growth",
         "and stayed under the grace; the grace itself was not exercised by a false",
@@ -1267,15 +1255,26 @@ def main() -> None:
         "`nuts_stocks_intercept_sd.csv` — a 1.43-nat difference, about 2.6x the",
         "0.541 dse that sets the `intercept_sd` margin.  The four other stocks",
         "anchors and both smart_home anchors are byte-identical across their",
-        "tables.  The within-table paired difference (0.789 +- 0.541, z=1.46) is",
-        "the recorded estimate; under the replicated anchor level the two",
-        "candidates are no longer separated by more than 1 dse and the current",
-        "value could be retained.  `stocks:intercept_sd=2.5` is therefore",
-        "reported as a protocol decision with a **1.2-1.5 dse** margin, not as a",
-        "reproducible 1.46-dse result.  The 600-draw NUTS verification stores no",
-        "convergence record, so the discrepancy cannot be attributed from the",
-        "committed material; the human merge decision is asked to accept this",
-        "narrow claim or require a re-fit of the two anchor cells.",
+        "tables.  The within-table paired difference is 0.789 +- 0.541 (z=1.46);",
+        "at the replicated anchor level the gap is 0.644 nat (1.19 dse).  Both",
+        "exceed the 1-dse cut, but if the replicated level is the current value's",
+        "own elpd then the current becomes the best candidate and the rule keeps",
+        "it, so which candidate is best is **not resolved by the committed",
+        "material**; a re-fit of the two anchor cells would settle it.  The",
+        "recorded table keeps `stocks:intercept_sd=2.5` with a **1.2-1.5 dse**",
+        "margin, reported as a protocol decision rather than a reproducible",
+        "1.46-dse result.  The 600-draw NUTS verification stores no convergence",
+        "record, so the discrepancy cannot be attributed from the bundle; the",
+        "human merge decision is asked to accept this narrow claim or require the",
+        "re-fit.",
+        "",
+        "**Rule reading at a collision.**  The frozen text says both 'keep the",
+        "frozen value when the best beats it by less than 1 dse' and 'among values",
+        "within 1 dse prefer the smaller scale', which can collide when the frozen",
+        "value is neither the best nor preferred.  The implementation keeps the",
+        "frozen value in that case (`fixed_case_studies/hyperparams/bayesian.py:409-415`);",
+        "this is the reading used here and it matters for `yearly_beta_sd` and",
+        "`smart_home:intercept_sd`, which the stricter reading would move.",
         "",
         "The distance of each frozen value from its table's best is:",
         "",

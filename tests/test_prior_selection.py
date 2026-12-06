@@ -925,6 +925,10 @@ def test_grid_values_survive_a_docstring_edit_but_a_value_change_fails():
         '"slope_sd": [1.0, 2.5, 5.0, 10.0],', '"slope_sd": [1.0, 2.5, 6.0, 10.0],'
     )
     assert finalize._grid_values(changed) != before
+    # A post-literal mutation is invisible to an AST-literal walk; the executed
+    # module must catch it (critic RV-011 observation).
+    late = source + '\nSTOCKS_GRIDS["slope_sd"] = [1.0, 2.5, 5.0, 8.0]\n'
+    assert finalize._grid_values(late) != before
 
 
 def test_grids_document_the_pre_registration_anchor():
@@ -955,13 +959,14 @@ def test_manifest_records_the_measured_inter_tick_gaps():
     assert watchdog["no_progress_limit_s"] == 3600
     for study, expected in (("stocks", 193.3), ("smart_home", 58.1)):
         entry = watchdog["completed_sweeps"][study]
-        value = entry.get("max_s", entry["recorded_max_s"])
-        assert value == expected
+        # The committed bundle must carry the live measurement, not the
+        # recorded fallback (critic RV-011 observation).
+        assert entry["measured_live"] is True
+        assert entry["max_s"] == expected
         assert entry["run_id"] in {"E-0006", "E-0007"}
     assert watchdog["aborted_cold_block"]["run_id"] == "E-0005"
-    cold = watchdog["aborted_cold_block"].get(
-        "first_block_s", watchdog["aborted_cold_block"]["recorded_first_block_s"]
-    )
+    assert watchdog["aborted_cold_block"]["measured_live"] is True
+    cold = watchdog["aborted_cold_block"]["first_block_s"]
     assert cold == 838.9
     assert watchdog["worst_observed_s"] == 838.9
     assert watchdog["limit_over_worst"] >= 4.0
@@ -1015,6 +1020,8 @@ def test_report_states_the_measured_methodologist_corrections():
     assert "normal-theory restatement" in report
     assert "anchor row is not reproducible across tables" in report
     assert "1.2-1.5 dse" in report
+    assert "no longer separated by more than 1 dse" not in report
+    assert "0.644 nat (1.19 dse)" in report
     assert "direction of risk is not established" in report
     assert "cannot screen" in report and "delta_sd" in report and "slope_sd" in report
     assert "product of trend" not in report

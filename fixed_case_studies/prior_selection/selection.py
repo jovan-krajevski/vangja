@@ -32,7 +32,9 @@ from fixed_case_studies.hyperparams import bayesian
 # candidate whose prior predictive is almost entirely outside the plausible
 # window is too wide; one that is almost entirely inside is too tight.  The
 # 30-60 % band is a target, not a veto -- the multiplicative stocks model
-# cannot reach it (the product of trend and seasonality is heavy-tailed).
+# cannot reach it: the tables show the level prior drives coverage
+# (intercept_sd 10->1 moves it 0.047->0.144) while delta_sd/slope_sd barely
+# move it, so the veto cannot screen those two (REPORT.md, RV-011 item 4).
 #
 # Monte-Carlo precision (RV-009, methodologist item 3): ``coverage`` is a mean
 # over ``bayesian.PPC_SAMPLES`` (400) prior-predictive draws, so its standard
