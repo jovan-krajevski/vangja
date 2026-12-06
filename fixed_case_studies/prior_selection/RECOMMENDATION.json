@@ -1,6 +1,9 @@
 {
   "activity": "B-02 prior selection for the long-context model",
-  "changed_params": [],
+  "changed_params": [
+    "smart_home:beta_sd",
+    "stocks:intercept_sd"
+  ],
   "coverage_rule": "veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto",
   "environment": {
     "arviz": "1.3.0",
@@ -11,36 +14,59 @@
     "scikit-learn": "1.9.1",
     "vangja": "0.3.0"
   },
-  "frozen_at_commit": "63418e7fbae7ace8d54aacb11c4da38613f39782",
-  "generated_at": "2026-12-06T12:12:45.629996",
+  "frozen_at_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a",
+  "generated_at": "2026-12-06T13:01:04.807921",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "manifest_path": "fixed_case_studies/prior_selection/MANIFEST.json",
-  "manifest_sha256": "cd0038bee543e62960b5838a2d66a6fd6bd498c038b3647476172d07482f94de",
-  "reading_flips": [
-    "stocks:intercept_sd",
-    "smart_home:beta_sd"
-  ],
+  "manifest_sha256": "5367ee07a18318d821bac2990af6d1d5961087196fb167a7c9daa0ac2c6dbec7",
+  "reading_flips": [],
   "rule": {
-    "decision_changed_in_this_pr": false,
-    "documented": "keep the frozen value unless the best candidate beats it by more than 1 dse; among values within 1 dse prefer the smaller prior scale",
+    "decision_changed_in_this_pr": true,
+    "documented": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale",
     "documented_units": "dse",
-    "implemented_units": "raw elpd units: bayesian.recommend compares elpd_diff with dse_threshold=1.0 and never divides by dse",
-    "note": "The recorded decisions were produced by the implementation as it stood at the run commit; no decision was changed after the tables were viewed.  A parameter whose dse reading would differ is listed in reading_flips and in REPORT.md for the protocol-amendment decision (human gate)."
+    "implemented_units": "dse: bayesian.recommend compares |elpd_diff|/dse with dse_threshold=1.0 (corrected at 8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a); the first pass compared raw elpd units",
+    "note": "The pre-registered rule is the dse rule.  The first full sweeps (run commit 8fe0a6d) applied it as a 1.0 raw-elpd threshold because bayesian.recommend never divided by dse (ledger finding F-003).  The unit bug was corrected before this bundle was frozen; the pre-registered grids, the coverage veto and the rule text were NOT edited after the tables were viewed, and no fit was re-run to change a decision (the decision is recomputed from the same tables).  2 decision(s) changed: smart_home:beta_sd, stocks:intercept_sd.  Both were the frozen T-008 values, so the T-008 development artifacts are superseded and the affected development stages are re-run with a new --run-id (no confirmation stage)."
   },
-  "run_commit": "1b87a705437c18f4077a20fe99d9e9d5157213d4",
+  "rule_history": {
+    "changed_after_fix": [
+      "smart_home:beta_sd",
+      "stocks:intercept_sd"
+    ],
+    "corrected_decisions": {
+      "smart_home:beta_sd": 1.0,
+      "smart_home:intercept_sd": 0.1,
+      "stocks:delta_sd": 0.05,
+      "stocks:intercept_sd": 2.5,
+      "stocks:slope_sd": 5.0,
+      "stocks:weekly_beta_sd": 5.0,
+      "stocks:yearly_beta_sd": 5.0
+    },
+    "pre_fix_bundle_commit": "54b070e",
+    "pre_fix_decisions": {
+      "smart_home:beta_sd": 1.5,
+      "smart_home:intercept_sd": 0.1,
+      "stocks:delta_sd": 0.05,
+      "stocks:intercept_sd": 5.0,
+      "stocks:slope_sd": 5.0,
+      "stocks:weekly_beta_sd": 5.0,
+      "stocks:yearly_beta_sd": 5.0
+    },
+    "pre_fix_units": "raw elpd units (|elpd_diff| compared with 1.0)"
+  },
+  "run_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a",
   "schema": "vangja-prior-selection-recommendation/1",
   "seed": 42,
-  "selection_rule": "keep the frozen value unless the best candidate beats it by more than 1 dse; among values within 1 dse prefer the smaller prior scale",
+  "selection_rule": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale",
   "studies": {
     "smart_home": {
       "factory": "fixed_case_studies.smart_home.runner:build_temp_model",
       "params": {
         "beta_sd": {
-          "changed": false,
+          "changed": true,
           "current": 1.5,
-          "justification": "frozen value 1.5 is within 1.0 dse of the best (1, elpd=1237.02); no evidence to change.",
+          "justification": "best candidate by PSIS-LOO: 1 (elpd=1237.02); the frozen value 1.5 is z=4.01 dse behind, beyond the 1.0 dse threshold.",
           "n_origins": 2,
-          "recommended": 1.5,
+          "recommended": 1.0,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_beta_sd_selection.md",
           "rule_reading": {
             "best": "1.0",
@@ -49,7 +75,7 @@
             "current_elpd_gap": -0.4683577999142017,
             "current_z": 4.008786333680522,
             "documented_rule_value": 1.0,
-            "flips_under_documented_rule": true,
+            "flips_under_documented_rule": false,
             "rows": {
               "1.0": {
                 "dse": 0.0,
@@ -81,7 +107,7 @@
         "intercept_sd": {
           "changed": false,
           "current": 0.1,
-          "justification": "frozen value 0.1 is within 1.0 dse of the best (0.1, elpd=1236.55); no evidence to change.",
+          "justification": "frozen value 0.1 is z=0.00 dse from the best (0.1, elpd=1236.55), inside the 1.0 dse threshold; no evidence to change.",
           "n_origins": 2,
           "recommended": 0.1,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_intercept_sd_selection.md",
@@ -129,7 +155,7 @@
         "delta_sd": {
           "changed": false,
           "current": 0.05,
-          "justification": "frozen value 0.05 is within 1.0 dse of the best (0.05, elpd=2735.07); no evidence to change.",
+          "justification": "frozen value 0.05 is z=0.00 dse from the best (0.05, elpd=2735.07), inside the 1.0 dse threshold; no evidence to change.",
           "n_origins": 24,
           "recommended": 0.05,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_delta_sd_selection.md",
@@ -170,11 +196,11 @@
           ]
         },
         "intercept_sd": {
-          "changed": false,
+          "changed": true,
           "current": 5.0,
-          "justification": "frozen value 5.0 is within 1.0 dse of the best (2.5, elpd=2734.42); no evidence to change.",
+          "justification": "best candidate by PSIS-LOO: 2.5 (elpd=2734.42); the frozen value 5.0 is z=1.46 dse behind, beyond the 1.0 dse threshold.",
           "n_origins": 24,
-          "recommended": 5.0,
+          "recommended": 2.5,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_intercept_sd_selection.md",
           "rule_reading": {
             "best": "2.5",
@@ -183,7 +209,7 @@
             "current_elpd_gap": -0.7887713754917058,
             "current_z": 1.4590138148941483,
             "documented_rule_value": 2.5,
-            "flips_under_documented_rule": true,
+            "flips_under_documented_rule": false,
             "rows": {
               "2.5": {
                 "dse": 0.0,
@@ -215,7 +241,7 @@
         "slope_sd": {
           "changed": false,
           "current": 5.0,
-          "justification": "frozen value 5.0 is within 1.0 dse of the best (10, elpd=2735.22); no evidence to change.",
+          "justification": "frozen value 5.0 is z=0.30 dse from the best (10, elpd=2735.22), inside the 1.0 dse threshold; no evidence to change.",
           "n_origins": 24,
           "recommended": 5.0,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_slope_sd_selection.md",
@@ -258,7 +284,7 @@
         "weekly_beta_sd": {
           "changed": false,
           "current": 5.0,
-          "justification": "frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to change.",
+          "justification": "frozen value 5.0 is z=0.00 dse from the best (5, elpd=2735.07), inside the 1.0 dse threshold; no evidence to change.",
           "n_origins": 24,
           "recommended": 5.0,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_weekly_beta_sd_selection.md",
@@ -301,7 +327,7 @@
         "yearly_beta_sd": {
           "changed": false,
           "current": 5.0,
-          "justification": "frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to change.",
+          "justification": "frozen value 5.0 is z=0.00 dse from the best (5, elpd=2735.07), inside the 1.0 dse threshold; no evidence to change.",
           "n_origins": 24,
           "recommended": 5.0,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_yearly_beta_sd_selection.md",
@@ -344,7 +370,7 @@
       }
     }
   },
-  "supersedes_t008": false,
+  "supersedes_t008": true,
   "t008_development_values": {
     "smart_home": {
       "beta_sd": 1.5,

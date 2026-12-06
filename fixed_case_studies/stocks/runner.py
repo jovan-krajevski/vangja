@@ -146,7 +146,7 @@ def rescale_dataset(
 def build_source_model(
     *,
     slope_sd: float = 5.0,
-    intercept_sd: float = 5.0,
+    intercept_sd: float = 2.5,
     delta_sd: float = 0.05,
     yearly_beta_sd: float = 5.0,
     weekly_beta_sd: float = 5.0,
@@ -157,10 +157,13 @@ def build_source_model(
     The keyword priors are the context priors selected by the appendix
     workflow (``fixed_case_studies/prior_selection/``); the defaults are the
     frozen study values and a test fails if they drift from
-    ``prior_selection/RECOMMENDATION.json``.  Evidence:
+    ``prior_selection/RECOMMENDATION.json``.  ``intercept_sd=2.5`` is the
+    B-02 recommendation under the pre-registered 1-dse rule (the frozen 5.0
+    is 1.46 dse behind it; review RV-009 / finding F-003), which supersedes
+    the T-008 development run.  Evidence:
     ``prior_selection/REPORT.md`` and the manifest
     ``prior_selection/MANIFEST.json`` (sha256
-    ``cd0038bee543e62960b5838a2d66a6fd6bd498c038b3647476172d07482f94de``),
+    ``5367ee07a18318d821bac2990af6d1d5961087196fb167a7c9daa0ac2c6dbec7``),
     grids pre-registered at commit ``ebcd4d6e63de4d4cc69422a5a162d11313af5b40``.
     """
     trend = LinearTrend(

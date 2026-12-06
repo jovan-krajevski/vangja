@@ -777,6 +777,41 @@ def test_recommendation_cites_the_manifest_hash():
     assert set(rec["studies"]) == {"stocks", "smart_home"}
 
 
+def test_recommendation_records_the_corrected_rule_and_supersession():
+    """The frozen bundle states the dse rule and the T-008 supersession.
+
+    RV-009 F1 / ledger finding F-003: the first pass compared raw elpd and
+    kept two frozen values that the dse rule rejects.  This test pins the
+    corrected state so the bundle cannot regress to the unit mismatch, and
+    keeps the provenance the methodologist asked for (screening vs
+    verification origins, the pre-fix readings, the changed decisions).
+    """
+    rec = json.loads((PRIOR / "RECOMMENDATION.json").read_text())
+    rule = rec["rule"]
+    assert rule["documented_units"] == "dse"
+    assert rule["implemented_units"].startswith("dse")
+    assert rule["decision_changed_in_this_pr"] is True
+    history = rec["rule_history"]
+    assert history["pre_fix_bundle_commit"] == "54b070e"
+    assert history["changed_after_fix"] == [
+        "smart_home:beta_sd",
+        "stocks:intercept_sd",
+    ]
+    assert rec["reading_flips"] == []
+    assert rec["supersedes_t008"] is True
+    n = 0
+    for study, payload in rec["studies"].items():
+        for param, p in payload["params"].items():
+            n += 1
+            assert p["screening_origins"] == p["n_origins"]
+            expected_origins = 1 if p["source_table"] == "nuts_verification" else 0
+            assert p["verification_origins"] == expected_origins
+            reading = p["rule_reading"]
+            assert reading["table"].endswith(f"{study}_{param}.csv")
+            assert not reading["flips_under_documented_rule"]
+    assert n == 7
+
+
 def test_publish_table_drops_the_pseudo_bma_weight():
     """The cited LOO tables must not carry the pseudo-BMA weight (RV-009 F4)."""
     table = _table([(2.5, 10.0), (5.0, 9.9)])
