@@ -104,7 +104,9 @@ def _supersession_runs() -> list[dict]:
                 "stage": stage.get("stage"),
                 "status": stage.get("status"),
                 "exit": stage.get("exit_code"),
-                "elapsed_s": round(float(stage.get("elapsed_s") or 0.0), 1),
+                "elapsed_s": round(
+                    float(stage.get("elapsed_seconds") or stage.get("elapsed_s") or 0.0), 1
+                ),
             }
             for stage in manifest.get("stages", [])
         ]
@@ -564,7 +566,7 @@ def main() -> None:
             "confirmation_stage_run": any(
                 run["confirmation_stage"] for run in _supersession_runs()
             ),
-            "equality_with_t008": bool(changed),
+            "equality_with_t008": not bool(changed),
         },
         "rule_history": {
             "pre_fix_bundle_commit": PREFIX_BUNDLE_COMMIT,

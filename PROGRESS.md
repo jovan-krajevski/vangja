@@ -5,26 +5,18 @@
 > target x origin units. `< 1` beats persistence; `< best baseline` is the
 > claim the paper will have to defend with the full tables.
 
-- generated: `2026-12-06T02:18:26`
-- commit: `2a10e325355d858c0770ca08b96fe7248b06f885`
+- generated: `2026-12-06T17:28:56`
+- commit: `258a39155ce51a9ac00bf0a77677d4f0c97934a8`
 - data: smart_home data manifest `da2055fe2393…`; stocks data manifest `c9de7eff312d…`
 
-**Last pipeline run** `t008-study-final` (profile `full`, commit `2a10e325355d`, ok=True)
+**Last pipeline run** `t009-supersede-stocks` (profile `full`, commit `258a39155ce5`, ok=True)
 
 | study | stage | status | exit | elapsed s |
 |---|---|---|---:|---:|
-| smart_home | `fetch` | skipped | — | — |
-| smart_home | `main` | skipped | — | — |
-| smart_home | `baselines` | skipped | — | — |
-| smart_home | `report` | skipped | — | — |
-| smart_home | `leaderboard` | skipped | — | — |
-| stocks | `fetch` | skipped | — | — |
-| stocks | `development` | skipped | — | — |
-| stocks | `baselines` | finished | 0 | 3639.1 |
-| stocks | `report` | finished | 0 | 11.1 |
-| stocks | `leaderboard` | finished | 0 | 2.0 |
-
-_Newer runs that executed no stage are ignored: a `--dry-run` plan, a resume with every stage already finished, or a `--stages` filter that matched no stage is not evidence that a stage ran._
+| stocks | `development` | finished | 0 | 9178.4 |
+| stocks | `baselines` | finished | 0 | 5608.0 |
+| stocks | `report` | finished | 0 | 11.2 |
+| stocks | `leaderboard` | finished | 0 | 2.1 |
 
 ## Smart home (retrospective 2016; development evidence only)
 
@@ -32,9 +24,9 @@ _Newer runs that executed no stage are ignored: a `--dry-run` plan, a resume wit
 
 | model | median Rel. MAE vs persistence | units | share < 1 | failed cells |
 |---|---:|---:|---:|---:|
-| `main` | 0.852 | 12 | 83% | 0 |
-| `regularised` | 0.853 | 12 | 67% | 0 |
-| `shrinkage_10` | 0.970 | 12 | 50% | 0 |
+| `main` | 0.851 | 12 | 100% | 0 |
+| `regularised` | 0.854 | 12 | 67% | 0 |
+| `shrinkage_10` | 0.974 | 12 | 50% | 0 |
 | `persistence` | 1.000 | 12 | 0% | 0 |
 | `rolling_30` | 1.074 | 12 | 17% | 0 |
 | `rolling_7` | 1.090 | 12 | 25% | 0 |
@@ -46,7 +38,7 @@ _Newer runs that executed no stage are ignored: a `--dry-run` plan, a resume wit
 | `global_mean` | 1.277 | 12 | 8% | 0 |
 | `snaive_mean_7` | 1.278 | 12 | 8% | 0 |
 | `hw_da_7` | 1.291 | 12 | 0% | 0 |
-| `uniform_constant_off` | 1.342 | 12 | 33% | 0 |
+| `uniform_constant_off` | 1.341 | 12 | 33% | 0 |
 | `arima_best` | 1.502 | 12 | 17% | 0 |
 | `hw_aa_7` | 1.518 | 12 | 17% | 0 |
 | `hw_am_7` | 1.641 | 12 | 0% | 0 |
@@ -64,18 +56,18 @@ _Newer runs that executed no stage are ignored: a `--dry-run` plan, a resume wit
 | development | `global_mean` | 1.131 | 8925 | 32% | 0 |
 | development | `hw_aa_5` | 1.475 | 8925 | 35% | 0 |
 | development | `hw_da_5` | 0.999 | 8925 | 51% | 0 |
-| development | `main` | 1.251 | 8925 | 29% | 0 |
+| development | `main` | 1.255 | 8925 | 29% | 0 |
 | development | `no_transfer` | 2.937 | 8925 | 2% | 0 |
 | development | `persistence` | 1.000 | 8925 | 0% | 0 |
 | development | `rolling_20` | 1.032 | 8925 | 41% | 0 |
 | development | `rolling_5` | 1.006 | 8925 | 45% | 0 |
-| development | `seasonal_reg_on` | 1.200 | 8925 | 33% | 0 |
+| development | `seasonal_reg_on` | 1.251 | 8925 | 30% | 0 |
 | development | `snaive_5` | 1.008 | 8925 | 43% | 0 |
 | development | `snaive_mean_5` | 1.126 | 8925 | 33% | 0 |
 | development | `target_only` | 1.305 | 8925 | 20% | 0 |
-| development | `tight_fs_shrinkage` | 1.193 | 8925 | 32% | 0 |
-| development | `transfer_only` | 1.230 | 8925 | 34% | 0 |
-| development | `trend_reg_off` | 1.298 | 8925 | 30% | 0 |
+| development | `tight_fs_shrinkage` | 1.201 | 8925 | 31% | 0 |
+| development | `transfer_only` | 1.226 | 8925 | 33% | 0 |
+| development | `trend_reg_off` | 1.370 | 8925 | 27% | 0 |
 
 ## Where the detailed tables live
 

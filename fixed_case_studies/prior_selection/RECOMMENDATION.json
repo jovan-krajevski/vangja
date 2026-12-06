@@ -14,17 +14,17 @@
     "scikit-learn": "1.9.1",
     "vangja": "0.3.0"
   },
-  "frozen_at_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a",
-  "generated_at": "2026-12-06T13:01:04.807921",
+  "frozen_at_commit": "eb1463b33abfb23b475eada56198664ea8473771",
+  "generated_at": "2026-12-06T17:33:40.257605",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "manifest_path": "fixed_case_studies/prior_selection/MANIFEST.json",
-  "manifest_sha256": "5367ee07a18318d821bac2990af6d1d5961087196fb167a7c9daa0ac2c6dbec7",
+  "manifest_sha256": "b38b3bf43f6a4b1bf092dd7ef93a5b0b7bfe9182a2c054877999f64020a056a7",
   "reading_flips": [],
   "rule": {
     "decision_changed_in_this_pr": true,
     "documented": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale",
     "documented_units": "dse",
-    "implemented_units": "dse: bayesian.recommend compares |elpd_diff|/dse with dse_threshold=1.0 (corrected at 8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a); the first pass compared raw elpd units",
+    "implemented_units": "dse: bayesian.recommend compares |elpd_diff|/dse with dse_threshold=1.0 (corrected at eb1463b33abfb23b475eada56198664ea8473771); the first pass compared raw elpd units",
     "note": "The pre-registered rule is the dse rule.  The first full sweeps (run commit 8fe0a6d) applied it as a 1.0 raw-elpd threshold because bayesian.recommend never divided by dse (ledger finding F-003).  The unit bug was corrected before this bundle was frozen; the pre-registered grids, the coverage veto and the rule text were NOT edited after the tables were viewed, and no fit was re-run to change a decision (the decision is recomputed from the same tables).  2 decision(s) changed: smart_home:beta_sd, stocks:intercept_sd.  Both were the frozen T-008 values, so the T-008 development artifacts are superseded and the affected development stages are re-run with a new --run-id (no confirmation stage)."
   },
   "rule_history": {
@@ -371,6 +371,138 @@
     }
   },
   "supersedes_t008": true,
+  "supersession": {
+    "changed_params": [
+      "smart_home:beta_sd",
+      "stocks:intercept_sd"
+    ],
+    "confirmation_stage_run": false,
+    "equality_with_t008": false,
+    "progress_md": {
+      "generated_by": "fixed_case_studies/leaderboard.py",
+      "path": "PROGRESS.md",
+      "sha256": "f2803f9948d048e84bdbcedd4ab1efab87ca57fa2cbe3c439a11ea234085595e"
+    },
+    "reason": "the recommended context priors differ from the T-008 development run",
+    "runs": [
+      {
+        "commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8",
+        "confirmation_stage": false,
+        "ok": true,
+        "path": "fixed_case_studies/results/pipeline/t009-supersede-smart-home/manifest.json",
+        "progress": {
+          "baselines": {
+            "completed": 3,
+            "status": "finished",
+            "total": 3
+          },
+          "leaderboard": {
+            "completed": null,
+            "status": "finished",
+            "total": null
+          },
+          "main": {
+            "completed": 33,
+            "status": "finished",
+            "total": 33
+          },
+          "report": {
+            "completed": null,
+            "status": "finished",
+            "total": null
+          }
+        },
+        "run_id": "t009-supersede-smart-home",
+        "sha256": "2eae8182cbe33a31e8769773987f711812d7fca849efcdd0f836f4af525b9ad6",
+        "stages": [
+          {
+            "elapsed_s": 26.6,
+            "exit": 0,
+            "stage": "main",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 13.9,
+            "exit": 0,
+            "stage": "baselines",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 4.4,
+            "exit": 0,
+            "stage": "report",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 2.2,
+            "exit": 0,
+            "stage": "leaderboard",
+            "status": "finished"
+          }
+        ],
+        "status": "finished",
+        "study": "smart_home"
+      },
+      {
+        "commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8",
+        "confirmation_stage": false,
+        "ok": true,
+        "path": "fixed_case_studies/results/pipeline/t009-supersede-stocks/manifest.json",
+        "progress": {
+          "baselines": {
+            "completed": 24,
+            "status": "finished",
+            "total": 24
+          },
+          "development": {
+            "completed": 192,
+            "status": "finished",
+            "total": 192
+          },
+          "leaderboard": {
+            "completed": null,
+            "status": "finished",
+            "total": null
+          },
+          "report": {
+            "completed": null,
+            "status": "finished",
+            "total": null
+          }
+        },
+        "run_id": "t009-supersede-stocks",
+        "sha256": "54f85c7281810114e0cf1c78b546d9eaab953f4ea53bcd14925f542920ad9a6d",
+        "stages": [
+          {
+            "elapsed_s": 9178.4,
+            "exit": 0,
+            "stage": "development",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 5608.0,
+            "exit": 0,
+            "stage": "baselines",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 11.2,
+            "exit": 0,
+            "stage": "report",
+            "status": "finished"
+          },
+          {
+            "elapsed_s": 2.1,
+            "exit": 0,
+            "stage": "leaderboard",
+            "status": "finished"
+          }
+        ],
+        "status": "finished",
+        "study": "stocks"
+      }
+    ]
+  },
   "t008_development_values": {
     "smart_home": {
       "beta_sd": 1.5,

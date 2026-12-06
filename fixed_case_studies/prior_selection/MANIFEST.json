@@ -228,7 +228,7 @@
     "smart_home": {},
     "stocks": {}
   },
-  "generated_at": "2026-12-06T13:01:04.778490",
+  "generated_at": "2026-12-06T17:33:40.229740",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "grids": {
     "smart_home": {
@@ -276,7 +276,7 @@
       ]
     }
   },
-  "manifest_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a",
+  "manifest_commit": "eb1463b33abfb23b475eada56198664ea8473771",
   "model_factories": {
     "smart_home": "fixed_case_studies.smart_home.runner:build_temp_model",
     "stocks": "fixed_case_studies.stocks.runner:build_source_model"
@@ -290,5 +290,123 @@
   "run_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a",
   "schema": "vangja-prior-selection-manifest/1",
   "seed": 42,
-  "selection_rule": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale"
+  "selection_rule": "keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale",
+  "supersession_runs": [
+    {
+      "commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8",
+      "confirmation_stage": false,
+      "ok": true,
+      "path": "fixed_case_studies/results/pipeline/t009-supersede-smart-home/manifest.json",
+      "progress": {
+        "baselines": {
+          "completed": 3,
+          "status": "finished",
+          "total": 3
+        },
+        "leaderboard": {
+          "completed": null,
+          "status": "finished",
+          "total": null
+        },
+        "main": {
+          "completed": 33,
+          "status": "finished",
+          "total": 33
+        },
+        "report": {
+          "completed": null,
+          "status": "finished",
+          "total": null
+        }
+      },
+      "run_id": "t009-supersede-smart-home",
+      "sha256": "2eae8182cbe33a31e8769773987f711812d7fca849efcdd0f836f4af525b9ad6",
+      "stages": [
+        {
+          "elapsed_s": 26.6,
+          "exit": 0,
+          "stage": "main",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 13.9,
+          "exit": 0,
+          "stage": "baselines",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 4.4,
+          "exit": 0,
+          "stage": "report",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 2.2,
+          "exit": 0,
+          "stage": "leaderboard",
+          "status": "finished"
+        }
+      ],
+      "status": "finished",
+      "study": "smart_home"
+    },
+    {
+      "commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8",
+      "confirmation_stage": false,
+      "ok": true,
+      "path": "fixed_case_studies/results/pipeline/t009-supersede-stocks/manifest.json",
+      "progress": {
+        "baselines": {
+          "completed": 24,
+          "status": "finished",
+          "total": 24
+        },
+        "development": {
+          "completed": 192,
+          "status": "finished",
+          "total": 192
+        },
+        "leaderboard": {
+          "completed": null,
+          "status": "finished",
+          "total": null
+        },
+        "report": {
+          "completed": null,
+          "status": "finished",
+          "total": null
+        }
+      },
+      "run_id": "t009-supersede-stocks",
+      "sha256": "54f85c7281810114e0cf1c78b546d9eaab953f4ea53bcd14925f542920ad9a6d",
+      "stages": [
+        {
+          "elapsed_s": 9178.4,
+          "exit": 0,
+          "stage": "development",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 5608.0,
+          "exit": 0,
+          "stage": "baselines",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 11.2,
+          "exit": 0,
+          "stage": "report",
+          "status": "finished"
+        },
+        {
+          "elapsed_s": 2.1,
+          "exit": 0,
+          "stage": "leaderboard",
+          "status": "finished"
+        }
+      ],
+      "status": "finished",
+      "study": "stocks"
+    }
+  ]
 }
