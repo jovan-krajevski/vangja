@@ -11,11 +11,22 @@
     "scikit-learn": "1.9.1",
     "vangja": "0.3.0"
   },
-  "frozen_at_commit": "1b87a705437c18f4077a20fe99d9e9d5157213d4",
-  "generated_at": "2026-12-06T11:55:53.829770",
+  "frozen_at_commit": "63418e7fbae7ace8d54aacb11c4da38613f39782",
+  "generated_at": "2026-12-06T12:12:45.629996",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "manifest_path": "fixed_case_studies/prior_selection/MANIFEST.json",
-  "manifest_sha256": "922081447aa469fe1da754b51d7fb6e07f80cb7821d20e1fd76152b16cb060c9",
+  "manifest_sha256": "cd0038bee543e62960b5838a2d66a6fd6bd498c038b3647476172d07482f94de",
+  "reading_flips": [
+    "stocks:intercept_sd",
+    "smart_home:beta_sd"
+  ],
+  "rule": {
+    "decision_changed_in_this_pr": false,
+    "documented": "keep the frozen value unless the best candidate beats it by more than 1 dse; among values within 1 dse prefer the smaller prior scale",
+    "documented_units": "dse",
+    "implemented_units": "raw elpd units: bayesian.recommend compares elpd_diff with dse_threshold=1.0 and never divides by dse",
+    "note": "The recorded decisions were produced by the implementation as it stood at the run commit; no decision was changed after the tables were viewed.  A parameter whose dse reading would differ is listed in reading_flips and in REPORT.md for the protocol-amendment decision (human gate)."
+  },
   "run_commit": "1b87a705437c18f4077a20fe99d9e9d5157213d4",
   "schema": "vangja-prior-selection-recommendation/1",
   "seed": 42,
@@ -31,6 +42,29 @@
           "n_origins": 2,
           "recommended": 1.5,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_beta_sd_selection.md",
+          "rule_reading": {
+            "best": "1.0",
+            "best_elpd": 1237.016854521807,
+            "current_dse": 0.1168328169499111,
+            "current_elpd_gap": -0.4683577999142017,
+            "current_z": 4.008786333680522,
+            "documented_rule_value": 1.0,
+            "flips_under_documented_rule": true,
+            "rows": {
+              "1.0": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              },
+              "1.5": {
+                "dse": 0.1168328169499111,
+                "elpd_diff": -0.4683577999142017,
+                "z_vs_best": 4.008786333680522
+              }
+            },
+            "table": "nuts_smart_home_beta_sd.csv"
+          },
+          "screening_origins": 2,
           "source_table": "nuts_verification",
           "t008_value": 1.5,
           "top_values": [
@@ -38,6 +72,7 @@
             1.5
           ],
           "verification_error": null,
+          "verification_origins": 1,
           "verified_values": [
             1.0,
             1.5
@@ -50,6 +85,29 @@
           "n_origins": 2,
           "recommended": 0.1,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/smart_home_intercept_sd_selection.md",
+          "rule_reading": {
+            "best": "0.1",
+            "best_elpd": 1236.548496721893,
+            "current_dse": 0.0,
+            "current_elpd_gap": 0.0,
+            "current_z": 0.0,
+            "documented_rule_value": 0.1,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "0.05": {
+                "dse": 0.184850232393481,
+                "elpd_diff": -0.0516456298691991,
+                "z_vs_best": 0.27939174974507924
+              },
+              "0.1": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              }
+            },
+            "table": "nuts_smart_home_intercept_sd.csv"
+          },
+          "screening_origins": 2,
           "source_table": "nuts_verification",
           "t008_value": 0.1,
           "top_values": [
@@ -57,6 +115,7 @@
             0.1
           ],
           "verification_error": null,
+          "verification_origins": 1,
           "verified_values": [
             0.05,
             0.1
@@ -74,6 +133,29 @@
           "n_origins": 24,
           "recommended": 0.05,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_delta_sd_selection.md",
+          "rule_reading": {
+            "best": "0.05",
+            "best_elpd": 2735.066005118375,
+            "current_dse": 0.0,
+            "current_elpd_gap": 0.0,
+            "current_z": 0.0,
+            "documented_rule_value": 0.05,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "0.01": {
+                "dse": 4.675098160012891,
+                "elpd_diff": -20.54633116925652,
+                "z_vs_best": 4.394844870850768
+              },
+              "0.05": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              }
+            },
+            "table": "nuts_stocks_delta_sd.csv"
+          },
+          "screening_origins": 24,
           "source_table": "nuts_verification",
           "t008_value": 0.05,
           "top_values": [
@@ -81,6 +163,7 @@
             0.05
           ],
           "verification_error": null,
+          "verification_origins": 1,
           "verified_values": [
             0.01,
             0.05
@@ -93,6 +176,29 @@
           "n_origins": 24,
           "recommended": 5.0,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_intercept_sd_selection.md",
+          "rule_reading": {
+            "best": "2.5",
+            "best_elpd": 2734.422019283133,
+            "current_dse": 0.5406195386494518,
+            "current_elpd_gap": -0.7887713754917058,
+            "current_z": 1.4590138148941483,
+            "documented_rule_value": 2.5,
+            "flips_under_documented_rule": true,
+            "rows": {
+              "2.5": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              },
+              "5.0": {
+                "dse": 0.5406195386494518,
+                "elpd_diff": -0.7887713754917058,
+                "z_vs_best": 1.4590138148941483
+              }
+            },
+            "table": "nuts_stocks_intercept_sd.csv"
+          },
+          "screening_origins": 24,
           "source_table": "nuts_verification",
           "t008_value": 5.0,
           "top_values": [
@@ -100,6 +206,7 @@
             2.5
           ],
           "verification_error": null,
+          "verification_origins": 1,
           "verified_values": [
             5.0,
             2.5
@@ -112,6 +219,29 @@
           "n_origins": 24,
           "recommended": 5.0,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_slope_sd_selection.md",
+          "rule_reading": {
+            "best": "10.0",
+            "best_elpd": 2735.2189923832075,
+            "current_dse": 0.5146364521465947,
+            "current_elpd_gap": -0.1529872648325181,
+            "current_z": 0.29727250021718155,
+            "documented_rule_value": 5.0,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "10.0": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              },
+              "5.0": {
+                "dse": 0.5146364521465947,
+                "elpd_diff": -0.1529872648325181,
+                "z_vs_best": 0.29727250021718155
+              }
+            },
+            "table": "nuts_stocks_slope_sd.csv"
+          },
+          "screening_origins": 24,
           "source_table": "nuts_verification",
           "t008_value": 5.0,
           "top_values": [
@@ -119,6 +249,7 @@
             5.0
           ],
           "verification_error": null,
+          "verification_origins": 1,
           "verified_values": [
             10.0,
             5.0
@@ -131,6 +262,29 @@
           "n_origins": 24,
           "recommended": 5.0,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_weekly_beta_sd_selection.md",
+          "rule_reading": {
+            "best": "5.0",
+            "best_elpd": 2735.066005118375,
+            "current_dse": 0.0,
+            "current_elpd_gap": 0.0,
+            "current_z": 0.0,
+            "documented_rule_value": 5.0,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "10.0": {
+                "dse": 1.0338097471385543,
+                "elpd_diff": -0.0310863448021336,
+                "z_vs_best": 0.030069695984368962
+              },
+              "5.0": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              }
+            },
+            "table": "nuts_stocks_weekly_beta_sd.csv"
+          },
+          "screening_origins": 24,
           "source_table": "nuts_verification",
           "t008_value": 5.0,
           "top_values": [
@@ -138,6 +292,7 @@
             5.0
           ],
           "verification_error": null,
+          "verification_origins": 1,
           "verified_values": [
             10.0,
             5.0
@@ -150,6 +305,29 @@
           "n_origins": 24,
           "recommended": 5.0,
           "report": "/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/reports/stocks_yearly_beta_sd_selection.md",
+          "rule_reading": {
+            "best": "5.0",
+            "best_elpd": 2735.066005118375,
+            "current_dse": 0.0,
+            "current_elpd_gap": 0.0,
+            "current_z": 0.0,
+            "documented_rule_value": 5.0,
+            "flips_under_documented_rule": false,
+            "rows": {
+              "2.5": {
+                "dse": 0.5021254613197236,
+                "elpd_diff": -0.1452018235841023,
+                "z_vs_best": 0.28917438921036215
+              },
+              "5.0": {
+                "dse": 0.0,
+                "elpd_diff": 0.0,
+                "z_vs_best": 0.0
+              }
+            },
+            "table": "nuts_stocks_yearly_beta_sd.csv"
+          },
+          "screening_origins": 24,
           "source_table": "nuts_verification",
           "t008_value": 5.0,
           "top_values": [
@@ -157,6 +335,7 @@
             5.0
           ],
           "verification_error": null,
+          "verification_origins": 1,
           "verified_values": [
             2.5,
             5.0

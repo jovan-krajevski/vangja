@@ -695,3 +695,48 @@ def test_recommendation_cites_the_manifest_hash():
     assert rec["manifest_sha256"] == hashlib.sha256(manifest_path.read_bytes()).hexdigest()
     assert rec["grid_commit"]
     assert set(rec["studies"]) == {"stocks", "smart_home"}
+
+
+def test_recommendation_discloses_the_rule_reading_and_origin_counts():
+    """The bundle discloses the documented-vs-implemented rule mismatch.
+
+    ``bayesian.recommend`` compares ``elpd_diff`` with 1.0 in raw elpd units,
+    while the frozen rule text says 1 dse.  This test pins the disclosure
+    that makes the mismatch auditable and fails if ``finalize.py`` stops
+    emitting it.  It does not bless the mismatch: every parameter whose
+    retention depends on the unit difference must be listed in
+    ``reading_flips``.
+    """
+    rec_path = PRIOR / "RECOMMENDATION.json"
+    if not rec_path.exists():
+        pytest.skip("evidence bundle not finalized yet")
+    rec = json.loads(rec_path.read_text())
+    assert rec["rule"]["documented_units"] == "dse"
+    assert "elpd" in rec["rule"]["implemented_units"]
+    assert rec["rule"]["decision_changed_in_this_pr"] is False
+
+    flips = set()
+    n = 0
+    for study, payload in rec["studies"].items():
+        for param, p in payload["params"].items():
+            n += 1
+            rr = p["rule_reading"]
+            assert rr["table"].endswith(f"{study}_{param}.csv")
+            assert p["screening_origins"] == p["n_origins"]
+            expected_origins = 1 if p["source_table"] == "nuts_verification" else 0
+            assert p["verification_origins"] == expected_origins
+            if rr["best"] is None:
+                continue
+            # The documented dse reading keeps the current value only when it
+            # is within 1 dse of the best; otherwise it takes the best (or the
+            # smallest value within 1 dse).
+            flips_here = (
+                float(p["recommended"]) == float(p["current"])
+                and float(rr["best"]) != float(p["current"])
+                and rr["current_z"] > 1.0
+            )
+            assert rr["flips_under_documented_rule"] is flips_here
+            if flips_here:
+                flips.add(f"{study}:{param}")
+    assert n == 7
+    assert set(rec["reading_flips"]) == flips

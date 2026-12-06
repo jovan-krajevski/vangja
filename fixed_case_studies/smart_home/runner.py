@@ -39,7 +39,7 @@ def build_temp_model(*, intercept_sd: float = 0.1, beta_sd: float = 1.5):
     ``prior_selection/RECOMMENDATION.json``.  Evidence:
     ``prior_selection/REPORT.md`` and the manifest
     ``prior_selection/MANIFEST.json`` (sha256
-    ``922081447aa469fe1da754b51d7fb6e07f80cb7821d20e1fd76152b16cb060c9``),
+    ``cd0038bee543e62960b5838a2d66a6fd6bd498c038b3647476172d07482f94de``),
     grids pre-registered at commit ``ebcd4d6e63de4d4cc69422a5a162d11313af5b40``.
     """
     return FlatTrend(intercept_mean=0.5, intercept_sd=intercept_sd) + FourierSeasonality(

@@ -98,6 +98,65 @@ def _read_csv(name: str) -> pd.DataFrame | None:
     return pd.read_csv(path) if path.exists() else None
 
 
+def _rule_reading(study: str, param: str, payload: dict) -> dict:
+    """Compare the recorded decision with the documented ``dse`` reading.
+
+    ``bayesian.recommend`` compares ``elpd_diff`` with ``dse_threshold`` in
+    raw elpd units and never divides by ``dse``, while
+    ``fixed_case_studies/HYPERPARAMETER_SELECTION.md`` §2.2 and
+    ``prior_selection/README.md`` step 5 state the rule in ``dse`` units.
+    This helper reports the z distance of the frozen value from the best
+    candidate and what the documented reading would choose.  It changes no
+    decision: changing the rule after the tables were viewed is a protocol
+    amendment (human gate).
+    """
+    prefix = "nuts" if payload["source_table"] == "nuts_verification" else "loo"
+    table = _read_csv(f"{prefix}_{study}_{param}.csv")
+    out = {
+        "table": f"{prefix}_{study}_{param}.csv",
+        "best": None,
+        "best_elpd": None,
+        "current_z": None,
+        "current_dse": None,
+        "current_elpd_gap": None,
+        "documented_rule_value": None,
+        "flips_under_documented_rule": False,
+        "rows": {},
+    }
+    if table is None or table.empty:
+        return out
+    best = table.loc[table["elpd"].idxmax()]
+    out["best"] = str(best["name"]).split("=")[-1]
+    out["best_elpd"] = float(best["elpd"])
+    for _, row in table.iterrows():
+        value = str(row["name"]).split("=")[-1]
+        dse = float(row["dse"])
+        z = 0.0 if dse == 0 else abs(float(row["elpd"]) - out["best_elpd"]) / dse
+        out["rows"][value] = {
+            "elpd_diff": float(row["elpd_diff"]),
+            "dse": dse,
+            "z_vs_best": z,
+        }
+    current = float(payload["current"])
+    for value, row in out["rows"].items():
+        if float(value) == current:
+            out["current_z"] = row["z_vs_best"]
+            out["current_dse"] = row["dse"]
+            out["current_elpd_gap"] = row["elpd_diff"]
+    within = [
+        float(value) for value, row in out["rows"].items() if row["z_vs_best"] <= 1.0
+    ]
+    if out["current_z"] is not None and out["current_z"] <= 1.0:
+        documented = current
+    elif within:
+        documented = min(within)
+    else:
+        documented = float(out["best"])
+    out["documented_rule_value"] = documented
+    out["flips_under_documented_rule"] = documented != float(payload["recommended"])
+    return out
+
+
 # ---------------------------------------------------------------------------
 # T-008 value extraction (the values the merged development run used)
 # ---------------------------------------------------------------------------
@@ -324,6 +383,11 @@ def main() -> None:
                 "top_values": p["top_values"],
                 "verified_values": p["verify_values"],
                 "n_origins": p["n_origins"],
+                "screening_origins": p["n_origins"],
+                "verification_origins": (
+                    1 if p["source_table"] == "nuts_verification" else 0
+                ),
+                "rule_reading": _rule_reading(study, param, p),
                 "verification_error": p.get("verification_error"),
                 "report": p["report"],
             }
@@ -347,6 +411,28 @@ def main() -> None:
         "t008_development_values": t008,
         "changed_params": sorted(set(changed)),
         "supersedes_t008": bool(changed),
+        "rule": {
+            "documented": SELECTION_RULE,
+            "documented_units": "dse",
+            "implemented_units": (
+                "raw elpd units: bayesian.recommend compares elpd_diff with "
+                "dse_threshold=1.0 and never divides by dse"
+            ),
+            "decision_changed_in_this_pr": False,
+            "note": (
+                "The recorded decisions were produced by the implementation "
+                "as it stood at the run commit; no decision was changed after "
+                "the tables were viewed.  A parameter whose dse reading would "
+                "differ is listed in reading_flips and in REPORT.md for the "
+                "protocol-amendment decision (human gate)."
+            ),
+        },
+        "reading_flips": [
+            f"{study}:{param}"
+            for study, payload in studies_payload.items()
+            for param, p in payload["params"].items()
+            if p["rule_reading"]["flips_under_documented_rule"]
+        ],
         "frozen_at_commit": common.commit_sha(REPO),
         "generated_at": datetime.now().isoformat(),
     }
@@ -438,7 +524,8 @@ def main() -> None:
                 f"#### `{param}` — recommended **{p['recommended']}** "
                 f"(current {p['current']}; from `{p['source_table']}`)",
                 "",
-                f"{p['justification']}",
+                f"Recorded justification (implementation wording — the rule",
+                f"disclosure above is authoritative): {p['justification']}",
                 "",
             ]
             if cov is not None:
@@ -480,6 +567,67 @@ def main() -> None:
                     "recommendation was taken from the ADVI table.",
                     "",
                 ]
+
+    lines += [
+        "## Selection rule: documented vs implemented (disclosure)",
+        "",
+        "The pre-registered rule (`HYPERPARAMETER_SELECTION.md` §2.2,",
+        "`prior_selection/README.md` step 5) says: keep the frozen value when the",
+        "best candidate beats it by **less than 1 dse**; among values within",
+        "1 dse prefer the smaller scale; otherwise take the best.",
+        "",
+        "The implementation (`bayesian.recommend`) compares `elpd_diff` with a",
+        "threshold of **1.0 raw elpd unit** and never divides by the candidate's",
+        "`dse`.  Every decision below was produced by that implementation and is",
+        "unchanged by this report.  The table restates each decision under the",
+        "documented `dse` reading, computed from the recorded table:",
+        "",
+        "| study | parameter | recommended | current | best | elpd gap (current-best) | dse | z (dse) | documented-rule value | flips |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---|",
+    ]
+
+    def _fmt(value, digits=4):
+        if value is None:
+            return "—"
+        if isinstance(value, float):
+            return f"{value:.{digits}f}"
+        return str(value)
+
+    for study, payload in recommendation["studies"].items():
+        for param, p in payload["params"].items():
+            rr = p["rule_reading"]
+            lines.append(
+                f"| `{study}` | `{param}` | {p['recommended']} | "
+                f"{p['current']} | {_fmt(rr['best'])} | "
+                f"{_fmt(rr['current_elpd_gap'])} | {_fmt(rr['current_dse'])} | "
+                f"{_fmt(rr['current_z'], 3)} | {_fmt(rr['documented_rule_value'])} | "
+                f"{'**yes**' if rr['flips_under_documented_rule'] else 'no'} |"
+            )
+    lines += [""]
+    flips = recommendation["reading_flips"]
+    if flips:
+        lines += [
+            f"**{len(flips)} of {sum(len(p['params']) for p in recommendation['studies'].values())} "
+            "recommendations would differ under the documented reading:** "
+            + ", ".join(f"`{c}`" for c in flips)
+            + ".",
+            "",
+            "No value was changed on the basis of this comparison.  Changing the",
+            "selection rule after the tables were viewed is a **protocol",
+            "amendment** and needs a human decision:",
+            "",
+            "- **(A)** apply the documented `dse` rule (which changes the values",
+            "  above) and re-run both studies' development stages with a new",
+            "  `--run-id`, superseding the T-008 artifacts; or",
+            "- **(B)** amend the rule text to the implemented 1.0-elpd threshold",
+            "  and keep the frozen T-008 artifacts.",
+            "",
+        ]
+    else:
+        lines += [
+            "No recommendation would differ under the documented reading.",
+            "",
+        ]
 
     lines += [
         "## Frozen values",
@@ -547,13 +695,33 @@ def main() -> None:
         "- The context prior is selected on a finite training window; the",
         "  transferred prior is a posterior, not a calibrated predictive",
         "  distribution, so its misspecification propagates to every target.",
-        "- The multiplicative stocks model's prior predictive is heavy-tailed:",
-        "  its coverage in [-2, 2] is far below the 0.30-0.60 target even for",
-        "  reasonable scales, which is why the target band is a diagnostic and",
-        "  only <0.05 / >0.95 vetoes a candidate.",
-        "- ADVI screening is mean-field; the recommendation is taken from the",
-        "  small-NUTS table when it is available, and the fallback is",
-        "  disclosed per parameter.",
+        "- The prior-predictive coverage is one 400-draw realisation.  With 400",
+        "  draws its Monte-Carlo standard error near the 5 % veto is about",
+        "  sqrt(0.05 * 0.95 / 400) = 0.011, so `stocks:intercept_sd=10.0` at",
+        "  0.0473 is **not distinguishable** from the 0.05 floor.  The veto",
+        "  removed it from the LOO stage; that decision is retained and",
+        "  disclosed, not re-litigated here.  For the multiplicative stocks",
+        "  model every candidate's coverage is 0.05-0.15: the product of trend",
+        "  and seasonality is heavy-tailed, so the band is a diagnostic and the",
+        "  veto is a gross-divergence guard on the joint predictive, not a",
+        "  per-candidate calibration check.",
+        "- The stocks screening windows overlap heavily (monthly origins,",
+        "  1460-day windows), so the pooled screening `dse` is pseudo-replicated",
+        "  and optimistic.  The NUTS verification runs on the primary origin",
+        "  only: `screening_origins` is 24 (stocks) / 2 (smart_home), while",
+        "  `verification_origins` is 1 for every parameter.",
+        "- The `weight` column in the tables is a diagnostic only.  The",
+        "  pseudo-BMA bootstrap averages the pointwise log score over",
+        "  observations before the softmax, so the weights are near-uniform by",
+        "  construction; they are not used by the selection rule.",
+        "- The tables do not record Pareto-khat or NUTS convergence diagnostics",
+        "  (R-hat/ESS/divergences): `verify_top_k` keeps only the LOO table.",
+        "  That is a known gap; the direction of risk is conservative (the",
+        "  frozen value is retained unless clearly beaten).",
+        "- The ADVI screening is mean-field and its ranking is not reliable",
+        "  (for `stocks:delta_sd` it reverses the NUTS order).  Its only role is",
+        "  to pick the top two for NUTS; every recommendation here comes from",
+        "  the NUTS table, and no verification failed (`fallbacks: {}`).",
         "- The raw tables stay gitignored; this report and the manifest are the",
         "  committed evidence (known B-11 provenance gap).",
         "",

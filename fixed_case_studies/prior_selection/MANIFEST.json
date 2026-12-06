@@ -163,8 +163,8 @@
     }
   ],
   "commands": [
-    "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=fixed_case_studies/prior_selection/results_prior_selection/progress_stocks.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/prior_selection/run.py --study stocks",
-    "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=fixed_case_studies/prior_selection/results_prior_selection/progress_smart_home.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/prior_selection/run.py --study smart_home"
+    "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/progress_stocks.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/prior_selection/run.py --study stocks",
+    "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/progress_smart_home.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/prior_selection/run.py --study smart_home"
   ],
   "coverage_rule": "veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto",
   "data": {
@@ -228,7 +228,7 @@
     "smart_home": {},
     "stocks": {}
   },
-  "generated_at": "2026-12-06T11:55:53.817003",
+  "generated_at": "2026-12-06T12:12:45.606561",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "grids": {
     "smart_home": {
@@ -276,7 +276,7 @@
       ]
     }
   },
-  "manifest_commit": "1b87a705437c18f4077a20fe99d9e9d5157213d4",
+  "manifest_commit": "63418e7fbae7ace8d54aacb11c4da38613f39782",
   "model_factories": {
     "smart_home": "fixed_case_studies.smart_home.runner:build_temp_model",
     "stocks": "fixed_case_studies.stocks.runner:build_source_model"

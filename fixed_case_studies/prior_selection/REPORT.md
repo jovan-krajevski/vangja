@@ -7,7 +7,7 @@ horizon was read at any point.
 - **Grid commit (pre-registered, before any full sweep):** `ebcd4d6e63de4d4cc69422a5a162d11313af5b40`
 - **Run commit (both sweeps):** `1b87a705437c18f4077a20fe99d9e9d5157213d4`
 - **Seed:** 42
-- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `922081447aa469fe1da754b51d7fb6e07f80cb7821d20e1fd76152b16cb060c9`), 32 raw artifacts hashed
+- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `cd0038bee543e62960b5838a2d66a6fd6bd498c038b3647476172d07482f94de`), 32 raw artifacts hashed
 - **Environment:** `arviz 1.3.0`, `numpy 2.5.5`, `pandas 3.0.5`, `pymc 6.4.0`, `pytensor 3.3.8`, `scikit-learn 1.9.1`, `vangja 0.3.0`
 - **Selection rule:** keep the frozen value unless the best candidate beats it by more than 1 dse; among values within 1 dse prefer the smaller prior scale.
 - **Coverage rule:** veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto.
@@ -27,8 +27,8 @@ all origins.
 ## Commands
 
 ```bash
-cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=fixed_case_studies/prior_selection/results_prior_selection/progress_stocks.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1" uv run python fixed_case_studies/prior_selection/run.py --study stocks
-cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=fixed_case_studies/prior_selection/results_prior_selection/progress_smart_home.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1" uv run python fixed_case_studies/prior_selection/run.py --study smart_home
+cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/progress_stocks.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1" uv run python fixed_case_studies/prior_selection/run.py --study stocks
+cd /home/jovan/repos/vangja/.pi/state/worktrees/T-009 && VANGJA_PROGRESS_FILE=/home/jovan/repos/vangja/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection/progress_smart_home.json VANGJA_MEMORY_RESTART_MB=1500 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1" uv run python fixed_case_studies/prior_selection/run.py --study smart_home
 ```
 
 ## Candidate grids and why
@@ -102,7 +102,8 @@ transferred prior.
 
 #### `delta_sd` — recommended **0.05** (current 0.05; from `nuts_verification`)
 
-frozen value 0.05 is within 1.0 dse of the best (0.05, elpd=2735.07); no evidence to change.
+Recorded justification (implementation wording — the rule
+disclosure above is authoritative): frozen value 0.05 is within 1.0 dse of the best (0.05, elpd=2735.07); no evidence to change.
 
 **Prior-predictive coverage** (`coverage_stocks_delta_sd.csv`, sha256 `18f3fe4437102f22efe54d02b3fb082890f82d7341d0032956ed3b5042cdf9e5`)
 
@@ -131,7 +132,8 @@ frozen value 0.05 is within 1.0 dse of the best (0.05, elpd=2735.07); no evidenc
 
 #### `intercept_sd` — recommended **5.0** (current 5.0; from `nuts_verification`)
 
-frozen value 5.0 is within 1.0 dse of the best (2.5, elpd=2734.42); no evidence to change.
+Recorded justification (implementation wording — the rule
+disclosure above is authoritative): frozen value 5.0 is within 1.0 dse of the best (2.5, elpd=2734.42); no evidence to change.
 
 **Prior-predictive coverage** (`coverage_stocks_intercept_sd.csv`, sha256 `bfe539e1a2d917918f5a0e5c8590e240d035a8eec0842f24712c6a56dbda849a`)
 
@@ -159,7 +161,8 @@ frozen value 5.0 is within 1.0 dse of the best (2.5, elpd=2734.42); no evidence 
 
 #### `slope_sd` — recommended **5.0** (current 5.0; from `nuts_verification`)
 
-frozen value 5.0 is within 1.0 dse of the best (10, elpd=2735.22); no evidence to change.
+Recorded justification (implementation wording — the rule
+disclosure above is authoritative): frozen value 5.0 is within 1.0 dse of the best (10, elpd=2735.22); no evidence to change.
 
 **Prior-predictive coverage** (`coverage_stocks_slope_sd.csv`, sha256 `690c4321a0a11e5aee50913ac31deb50794b619d1ed2916cc9c22949db442a06`)
 
@@ -188,7 +191,8 @@ frozen value 5.0 is within 1.0 dse of the best (10, elpd=2735.22); no evidence t
 
 #### `weekly_beta_sd` — recommended **5.0** (current 5.0; from `nuts_verification`)
 
-frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to change.
+Recorded justification (implementation wording — the rule
+disclosure above is authoritative): frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to change.
 
 **Prior-predictive coverage** (`coverage_stocks_weekly_beta_sd.csv`, sha256 `cbd24f42916209d92b5177d6a276d2e4a1d23ed8dfc53088976c2e004ab21cce`)
 
@@ -215,7 +219,8 @@ frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to
 
 #### `yearly_beta_sd` — recommended **5.0** (current 5.0; from `nuts_verification`)
 
-frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to change.
+Recorded justification (implementation wording — the rule
+disclosure above is authoritative): frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to change.
 
 **Prior-predictive coverage** (`coverage_stocks_yearly_beta_sd.csv`, sha256 `88767bcab314b8e5de197c2f6db576bb743cd682da1f0ebfb21cb07eefbf8677`)
 
@@ -244,7 +249,8 @@ frozen value 5.0 is within 1.0 dse of the best (5, elpd=2735.07); no evidence to
 
 #### `beta_sd` — recommended **1.5** (current 1.5; from `nuts_verification`)
 
-frozen value 1.5 is within 1.0 dse of the best (1, elpd=1237.02); no evidence to change.
+Recorded justification (implementation wording — the rule
+disclosure above is authoritative): frozen value 1.5 is within 1.0 dse of the best (1, elpd=1237.02); no evidence to change.
 
 **Prior-predictive coverage** (`coverage_smart_home_beta_sd.csv`, sha256 `fa2a80ea1ac87b269538a752c833659058067af9dd95ee7c064839998abe9954`)
 
@@ -273,7 +279,8 @@ frozen value 1.5 is within 1.0 dse of the best (1, elpd=1237.02); no evidence to
 
 #### `intercept_sd` — recommended **0.1** (current 0.1; from `nuts_verification`)
 
-frozen value 0.1 is within 1.0 dse of the best (0.1, elpd=1236.55); no evidence to change.
+Recorded justification (implementation wording — the rule
+disclosure above is authoritative): frozen value 0.1 is within 1.0 dse of the best (0.1, elpd=1236.55); no evidence to change.
 
 **Prior-predictive coverage** (`coverage_smart_home_intercept_sd.csv`, sha256 `558d0f34cd6b3d155f63861d0001674dd11a6065c60220a057ee51e373e2e6c9`)
 
@@ -299,6 +306,41 @@ frozen value 0.1 is within 1.0 dse of the best (0.1, elpd=1236.55); no evidence 
 | --- | --- | --- | --- | --- | --- | --- |
 | intercept_sd=0.1 | 1236.5485 | 29.2721 | 0.0000 | 0.0000 | 1.1848 | 12 |
 | intercept_sd=0.05 | 1236.4969 | 29.2921 | -0.0516 | 0.1849 | 3.4803 | 12 |
+
+## Selection rule: documented vs implemented (disclosure)
+
+The pre-registered rule (`HYPERPARAMETER_SELECTION.md` §2.2,
+`prior_selection/README.md` step 5) says: keep the frozen value when the
+best candidate beats it by **less than 1 dse**; among values within
+1 dse prefer the smaller scale; otherwise take the best.
+
+The implementation (`bayesian.recommend`) compares `elpd_diff` with a
+threshold of **1.0 raw elpd unit** and never divides by the candidate's
+`dse`.  Every decision below was produced by that implementation and is
+unchanged by this report.  The table restates each decision under the
+documented `dse` reading, computed from the recorded table:
+
+| study | parameter | recommended | current | best | elpd gap (current-best) | dse | z (dse) | documented-rule value | flips |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `stocks` | `delta_sd` | 0.05 | 0.05 | 0.05 | 0.0000 | 0.0000 | 0.000 | 0.0500 | no |
+| `stocks` | `intercept_sd` | 5.0 | 5.0 | 2.5 | -0.7888 | 0.5406 | 1.459 | 2.5000 | **yes** |
+| `stocks` | `slope_sd` | 5.0 | 5.0 | 10.0 | -0.1530 | 0.5146 | 0.297 | 5.0000 | no |
+| `stocks` | `weekly_beta_sd` | 5.0 | 5.0 | 5.0 | 0.0000 | 0.0000 | 0.000 | 5.0000 | no |
+| `stocks` | `yearly_beta_sd` | 5.0 | 5.0 | 5.0 | 0.0000 | 0.0000 | 0.000 | 5.0000 | no |
+| `smart_home` | `beta_sd` | 1.5 | 1.5 | 1.0 | -0.4684 | 0.1168 | 4.009 | 1.0000 | **yes** |
+| `smart_home` | `intercept_sd` | 0.1 | 0.1 | 0.1 | 0.0000 | 0.0000 | 0.000 | 0.1000 | no |
+
+**2 of 7 recommendations would differ under the documented reading:** `stocks:intercept_sd`, `smart_home:beta_sd`.
+
+No value was changed on the basis of this comparison.  Changing the
+selection rule after the tables were viewed is a **protocol
+amendment** and needs a human decision:
+
+- **(A)** apply the documented `dse` rule (which changes the values
+  above) and re-run both studies' development stages with a new
+  `--run-id`, superseding the T-008 artifacts; or
+- **(B)** amend the rule text to the implemented 1.0-elpd threshold
+  and keep the frozen T-008 artifacts.
 
 ## Frozen values
 
@@ -346,13 +388,33 @@ Never re-select on the sensitivity or on confirmation data.
 - The context prior is selected on a finite training window; the
   transferred prior is a posterior, not a calibrated predictive
   distribution, so its misspecification propagates to every target.
-- The multiplicative stocks model's prior predictive is heavy-tailed:
-  its coverage in [-2, 2] is far below the 0.30-0.60 target even for
-  reasonable scales, which is why the target band is a diagnostic and
-  only <0.05 / >0.95 vetoes a candidate.
-- ADVI screening is mean-field; the recommendation is taken from the
-  small-NUTS table when it is available, and the fallback is
-  disclosed per parameter.
+- The prior-predictive coverage is one 400-draw realisation.  With 400
+  draws its Monte-Carlo standard error near the 5 % veto is about
+  sqrt(0.05 * 0.95 / 400) = 0.011, so `stocks:intercept_sd=10.0` at
+  0.0473 is **not distinguishable** from the 0.05 floor.  The veto
+  removed it from the LOO stage; that decision is retained and
+  disclosed, not re-litigated here.  For the multiplicative stocks
+  model every candidate's coverage is 0.05-0.15: the product of trend
+  and seasonality is heavy-tailed, so the band is a diagnostic and the
+  veto is a gross-divergence guard on the joint predictive, not a
+  per-candidate calibration check.
+- The stocks screening windows overlap heavily (monthly origins,
+  1460-day windows), so the pooled screening `dse` is pseudo-replicated
+  and optimistic.  The NUTS verification runs on the primary origin
+  only: `screening_origins` is 24 (stocks) / 2 (smart_home), while
+  `verification_origins` is 1 for every parameter.
+- The `weight` column in the tables is a diagnostic only.  The
+  pseudo-BMA bootstrap averages the pointwise log score over
+  observations before the softmax, so the weights are near-uniform by
+  construction; they are not used by the selection rule.
+- The tables do not record Pareto-khat or NUTS convergence diagnostics
+  (R-hat/ESS/divergences): `verify_top_k` keeps only the LOO table.
+  That is a known gap; the direction of risk is conservative (the
+  frozen value is retained unless clearly beaten).
+- The ADVI screening is mean-field and its ranking is not reliable
+  (for `stocks:delta_sd` it reverses the NUTS order).  Its only role is
+  to pick the top two for NUTS; every recommendation here comes from
+  the NUTS table, and no verification failed (`fallbacks: {}`).
 - The raw tables stay gitignored; this report and the manifest are the
   committed evidence (known B-11 provenance gap).
 
