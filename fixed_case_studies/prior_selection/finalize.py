@@ -204,11 +204,18 @@ def _inter_tick_evidence() -> dict:
             hit = _log_max_inter_tick(log)
             entry["log"] = str(log)
             if hit:
+                if abs(hit[1] - entry["recorded_max_s"]) > 0.6:
+                    raise SystemExit(
+                        f"{run_id}: the run log reports {hit[1]} s but the "
+                        f"recorded value is {entry['recorded_max_s']} s; the "
+                        "watchdog evidence would be transcribed, not measured"
+                    )
                 entry.update(
                     {
                         "measured_live": True,
                         "max_s": hit[1],
                         "log_line": hit[0],
+                        "source": "run-log",
                     }
                 )
         runs[study] = entry
@@ -219,11 +226,18 @@ def _inter_tick_evidence() -> dict:
         hit = _log_first_block(log)
         cold["log"] = str(log)
         if hit:
+            if abs(hit[1] - cold["recorded_first_block_s"]) > 0.6:
+                raise SystemExit(
+                    f"E-0005: the run log reports {hit[1]} s but the recorded "
+                    f"value is {cold['recorded_first_block_s']} s; the watchdog "
+                    "evidence would be transcribed, not measured"
+                )
             cold.update(
                 {
                     "measured_live": True,
                     "first_block_s": hit[1],
                     "log_line": hit[0],
+                    "source": "run-log",
                 }
             )
 
@@ -1035,7 +1049,9 @@ def main() -> None:
         "",
         "Appendix evidence for the context-model priors consumed by the two",
         "development studies.  This is a **prior** decision: no forecast",
-        "horizon was read at any point.",
+        "horizon entered a model at any point.  (The cached ticker CSV holds",
+        "later rows; `stock_frames` truncates every frame strictly before its",
+        "origin, and only the truncated frame is used.)",
         "",
         f"- **Grid commit (pre-registered, before any full sweep):** `{grid_commit}`",
         f"- **Run commit (both sweeps):** `{run_commit}`",
