@@ -1245,6 +1245,10 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             ),
         },
         "environment": environment,
+        "hashes_verify_at": (
+            "the PR head commit that contains fixed_case_studies/reaudit/; "
+            "the file hashes describe that tree, not commit_sha"
+        ),
         "reproduction": (
             "cd $(git rev-parse --show-toplevel) && "
             "uv run python fixed_case_studies/reaudit/run_audit.py --write; "
@@ -1270,7 +1274,16 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
         "activity": "B-03 re-audit of the 27 historical S1 findings",
         "task_id": "T-010",
         "base_sha": BASE_SHA,
+        "audited_sha": head,
         "head_sha": head,
+        "head_sha_semantics": (
+            "the code commit the row commands ran at; the bundle is committed "
+            "as its child, so the file hashes describe the PR-head tree, not "
+            "this commit"
+        ),
+        "verify_hashes_at": (
+            "the PR head commit that adds fixed_case_studies/reaudit/"
+        ),
         "branch": branch,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "environment": environment,
@@ -1291,9 +1304,20 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
                 "sha256": _sha256(path),
                 "bytes": path.stat().st_size,
             }
-            for path in sorted(LOGS_DIR.glob("*.txt"))
+            for path in sorted(LOGS_DIR.glob("*"))
+            if path.is_file()
+            and path.suffix in {".txt", ".json", ".err", ".log"}
+            and ".bak" not in path.name
         ],
-        "n_logs": len(list(LOGS_DIR.glob("*.txt"))),
+        "n_logs": len(
+            [
+                path
+                for path in LOGS_DIR.glob("*")
+                if path.is_file()
+                and path.suffix in {".txt", ".json", ".err", ".log"}
+                and ".bak" not in path.name
+            ]
+        ),
         "bundle_sha256": hashlib.sha256(
             "".join(f"{item['sha256']}  {item['path']}\n" for item in files).encode()
         ).hexdigest(),

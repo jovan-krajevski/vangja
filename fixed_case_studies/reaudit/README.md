@@ -127,10 +127,14 @@ active, so `paper/**` has no edits.
   this PR cannot exist; that is the known B-11 gap, not a reason to fabricate
   per-file sidecars. The bundle is verified at the head with
   `sha256sum -c SHA256SUMS` and `run_audit.py --check`.
-- `head_sha` in `MANIFEST.json` is the code commit the commands ran at; the
-  bundle is committed as its child. Verify the bundle at the PR head
-  (the commit that adds `fixed_case_studies/reaudit/**`) with `sha256sum -c`
-  and `--check`; the freshness assertion is described under "Which SHA".
+- `head_sha`/`audited_sha` in `MANIFEST.json` is the code commit the commands
+  ran at; the bundle is committed as its child. The file hashes describe the
+  **PR-head tree**, not that commit (`head_sha_semantics` and
+  `verify_hashes_at` say so in the manifest). Verify at the PR head — the
+  commit that adds `fixed_case_studies/reaudit/**` — with `sha256sum -c` and
+  `--check`; the freshness assertion is described under "Which SHA". A
+  verifier who checks out `head_sha` and runs `sha256sum -c` will see the
+  pre-bundle tree; that is expected, not a hash mismatch.
 - Raw long logs (full pytest runs, mutation/revert transcripts, the claims
   before/after outputs) stay under
   `<main-worktree>/.pi/artifacts/tasks/T-010/logs/` (gitignored) and are named
