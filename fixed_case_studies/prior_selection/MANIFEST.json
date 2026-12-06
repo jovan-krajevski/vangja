@@ -228,7 +228,7 @@
     "smart_home": {},
     "stocks": {}
   },
-  "generated_at": "2026-12-06T18:27:36.477364",
+  "generated_at": "2026-12-06T18:39:18.456175",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "grid_values_unchanged_since_grid_commit": true,
   "grids": {
@@ -278,7 +278,7 @@
     }
   },
   "grids_file_last_commit": "79a7b4c929b663c93adb8f30740dd8d8f7b8ac85",
-  "manifest_commit": "6dbe2750a16b73b42971a7f60cbbde0ab9ea33c3",
+  "manifest_commit": "9e9d26e89b24ad562096f5fcce9b6ca6afe14e78",
   "model_factories": {
     "smart_home": "fixed_case_studies.smart_home.runner:build_temp_model",
     "stocks": "fixed_case_studies.stocks.runner:build_source_model"
@@ -382,7 +382,7 @@
     "methodologist_latest": {
       "items": [
         {
-          "answer": "The same T-008 prior vector is 2735.066 in nuts_stocks_delta_sd.csv and 2733.633 in nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 dse).  The report states the within-table paired estimate (0.789 +- 0.541) and that the margin is 1.2-1.5 dse, not a reproducible 1.46; no new fit was run, so the human merge decision is asked to accept the narrow claim or require a re-fit of the two anchor cells.",
+          "answer": "The same T-008 prior vector is 2735.066 in nuts_stocks_delta_sd.csv and 2733.633 in nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 dse).  The report states the within-table paired estimate (0.789 +- 0.541), the replicated-anchor gap (0.644 nat, 1.19 dse) and that the margin is 1.2-1.5 dse, not a reproducible 1.46; it also states that the replicated level would make the current candidate best, so the comparison is not resolved by the committed material.  No new fit was run, so the human merge decision is asked to accept the narrow claim or require a re-fit of the two anchor cells.",
           "disposition": "explained and restated; re-fit offered to the human",
           "id": 1,
           "requirement": "explain or remove the non-reproducible anchor row"

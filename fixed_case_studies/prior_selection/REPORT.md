@@ -9,7 +9,7 @@ origin, and only the truncated frame is used.)
 - **Grid commit (pre-registered, before any full sweep):** `ebcd4d6e63de4d4cc69422a5a162d11313af5b40`
 - **Run commit (both sweeps):** `8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a`
 - **Seed:** 42
-- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `d6a9f24ee51a93ad70131fb77e2d53163f2516fd944da04ff1aaf547ca60f7f2`), 32 raw artifacts hashed
+- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58`), 32 raw artifacts hashed
 - **Environment:** `arviz 1.3.0`, `numpy 2.5.5`, `pandas 3.0.5`, `pymc 6.4.0`, `pytensor 3.3.8`, `scikit-learn 1.9.1`, `vangja 0.3.0`
 - **Selection rule:** keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale.
 - **Coverage rule:** veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto.
@@ -47,7 +47,8 @@ not 30, because `run.py` ticks progress once per parameter block
 
 The worst observed block is 838.9 s, so the 3600-second grace is a factor of 4.29 over it.  `E-0005` completed one block
 (the 838.9 s start -> first tick gap) and was OOM-killed later at 4.8 GB
-anonymous RSS (E-0005 evidence, 04:28:14 UTC).  The memory guard added
+anonymous RSS (E-0005 experiment evidence: OOM killer 04:28:14 UTC,
+python3 pid 1370 at 4.8 GB).  The memory guard added
 afterwards re-execs at the mark and resumes from the fit cache
 (`7e37a75`), which is why the completed sweeps did not repeat that growth
 and stayed under the grace; the grace itself was not exercised by a false
@@ -377,15 +378,26 @@ the `intercept_sd=5.0` anchor at 2733.633 in
 `nuts_stocks_intercept_sd.csv` — a 1.43-nat difference, about 2.6x the
 0.541 dse that sets the `intercept_sd` margin.  The four other stocks
 anchors and both smart_home anchors are byte-identical across their
-tables.  The within-table paired difference (0.789 +- 0.541, z=1.46) is
-the recorded estimate; under the replicated anchor level the two
-candidates are no longer separated by more than 1 dse and the current
-value could be retained.  `stocks:intercept_sd=2.5` is therefore
-reported as a protocol decision with a **1.2-1.5 dse** margin, not as a
-reproducible 1.46-dse result.  The 600-draw NUTS verification stores no
-convergence record, so the discrepancy cannot be attributed from the
-committed material; the human merge decision is asked to accept this
-narrow claim or require a re-fit of the two anchor cells.
+tables.  The within-table paired difference is 0.789 +- 0.541 (z=1.46);
+at the replicated anchor level the gap is 0.644 nat (1.19 dse).  Both
+exceed the 1-dse cut, but if the replicated level is the current value's
+own elpd then the current becomes the best candidate and the rule keeps
+it, so which candidate is best is **not resolved by the committed
+material**; a re-fit of the two anchor cells would settle it.  The
+recorded table keeps `stocks:intercept_sd=2.5` with a **1.2-1.5 dse**
+margin, reported as a protocol decision rather than a reproducible
+1.46-dse result.  The 600-draw NUTS verification stores no convergence
+record, so the discrepancy cannot be attributed from the bundle; the
+human merge decision is asked to accept this narrow claim or require the
+re-fit.
+
+**Rule reading at a collision.**  The frozen text says both 'keep the
+frozen value when the best beats it by less than 1 dse' and 'among values
+within 1 dse prefer the smaller scale', which can collide when the frozen
+value is neither the best nor preferred.  The implementation keeps the
+frozen value in that case (`fixed_case_studies/hyperparams/bayesian.py:409-415`);
+this is the reading used here and it matters for `yearly_beta_sd` and
+`smart_home:intercept_sd`, which the stricter reading would move.
 
 The distance of each frozen value from its table's best is:
 
@@ -569,7 +581,7 @@ body; this section is the durable copy the appendix cites.
 
 | # | requirement | disposition | answer |
 |---|---|---|---|
-| 1 | explain or remove the non-reproducible anchor row | explained and restated; re-fit offered to the human | The same T-008 prior vector is 2735.066 in nuts_stocks_delta_sd.csv and 2733.633 in nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 dse).  The report states the within-table paired estimate (0.789 +- 0.541) and that the margin is 1.2-1.5 dse, not a reproducible 1.46; no new fit was run, so the human merge decision is asked to accept the narrow claim or require a re-fit of the two anchor cells. |
+| 1 | explain or remove the non-reproducible anchor row | explained and restated; re-fit offered to the human | The same T-008 prior vector is 2735.066 in nuts_stocks_delta_sd.csv and 2733.633 in nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 dse).  The report states the within-table paired estimate (0.789 +- 0.541), the replicated-anchor gap (0.644 nat, 1.19 dse) and that the margin is 1.2-1.5 dse, not a reproducible 1.46; it also states that the replicated level would make the current candidate best, so the comparison is not resolved by the committed material.  No new fit was run, so the human merge decision is asked to accept the narrow claim or require a re-fit of the two anchor cells. |
 | 2 | fix the 0.317 expected-count arithmetic and label the 0.07 as normal-theory | fixed | The report now says 0.159 one-sided per decision (~1.1 over seven if independent), that the seven share one anchor series so the count is illustrative, and that 0.071 is a normal-theory restatement, not a measured tail. |
 | 3 | delete or qualify 'the direction of risk is conservative' | fixed | The limitations now say the direction of risk is not established because no R-hat/ESS/divergence record is stored. |
 | 4 | replace the asserted heavy-tail mechanism; state that the veto cannot screen delta_sd/slope_sd | fixed | The limitations cite the measured coverage movement: intercept_sd 10->1 0.0473->0.1442, yearly_beta_sd 10->2.5 0.0530->0.1035, delta_sd 0.0809->0.0804 over 25x, slope_sd 10->1 0.0680->0.0807; coverage cannot screen the latter two. |

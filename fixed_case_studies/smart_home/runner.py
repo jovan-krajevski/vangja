@@ -42,7 +42,7 @@ def build_temp_model(*, intercept_sd: float = 0.1, beta_sd: float = 1.0):
     T-008 development run.  Evidence:
     ``prior_selection/REPORT.md`` and the manifest
     ``prior_selection/MANIFEST.json`` (sha256
-    ``d6a9f24ee51a93ad70131fb77e2d53163f2516fd944da04ff1aaf547ca60f7f2``),
+    ``45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58``),
     grids pre-registered at commit ``ebcd4d6e63de4d4cc69422a5a162d11313af5b40``.
     """
     return FlatTrend(intercept_mean=0.5, intercept_sd=intercept_sd) + FourierSeasonality(
