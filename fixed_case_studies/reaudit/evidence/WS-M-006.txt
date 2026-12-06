@@ -1,0 +1,47 @@
+# finding: WS-M-006
+# title: Furnace MAPEs 85%-391% degenerate; drive the '78% reduction' headline + selection
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestDenominatorRule::test_near_zero_persistence_excluded -q; echo '---'; grep -n "epsilon\|relative_mae\|median" fixed_case_studies/common.py | head -15; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/utils.py | grep -n "mean_absolute_percentage_error" | head -3 || true
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_fixed_case_studies.py .                                       [100%]
+
+============================== 1 passed in 0.75s ===============================
+---
+8:  the *scaled* target (the scale used for fitting). Aggregates: median
+390:    epsilon: float = REL_MAE_EPSILON,
+429:        excluded = bool(pers_mae_s < epsilon)
+459:    epsilon: float = REL_MAE_EPSILON,
+522:        excluded = bool(pers_mae_s < epsilon)
+546:    """Primary aggregate: median Relative MAE across target x origin units."""
+550:            "median": None,
+561:        "median": float(vals.median()),
+609:    median paired difference each iteration, and returns percentile CIs.
+614:    medians = []
+621:        medians.append(float(sub[diff_col].median()))
+622:    medians = np.asarray(medians)
+624:        "n_iter": int(len(medians)),
+625:        "median_diff": float(np.median(medians)),
+626:        "ci_2p5": float(np.percentile(medians, 2.5)),
+--- pre-fix historical snapshot ---
+39:    mean_absolute_percentage_error,
+315:        metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'REL_MAE_EPSILON' --oneline -- fixed_case_studies/common.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

@@ -1,0 +1,68 @@
+# finding: WS-S-007
+# title: No MCMC diagnostics for case-study models; the only NUTS run failed its thresholds
+# status: still-open
+# disposition: routed:B-05
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info -q; echo '---'; grep -n "mcmc_diagnostics\|max_r_hat\|n_divergences" src/vangja/time_series.py | head -12; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "mcmc_diagnostics" || true
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py .                                              [100%]
+
+=============================== warnings summary ===============================
+tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info
+  /home/jovan/repos/vangja/.pi/state/worktrees/T-010/.venv/lib/python3.14/site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value encountered in scalar divide
+    varsd = varvar / evar / 4
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 1 passed, 1 warning in 1.84s =========================
+---
+70:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
+92:        "max_r_hat": None,
+97:        "n_divergences": None,
+103:        ("r_hat", "max_r_hat"),
+113:                    if target == "max_r_hat"
+116:                if target == "max_r_hat":
+128:            out["n_divergences"] = int(np.asarray(stats["diverging"]).sum())
+715:                self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
+717:                self.fit_info["mcmc_diagnostics"] = {
+--- pre-fix historical snapshot ---
+0
+
+# --- discrimination transcript ---
+# discrimination demo: WS-S-007
+# mutated: src/vangja/time_series.py
+# old: self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
+# new: pass  # diagnostics removed by the mutation
+# test: tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py F                                              [100%]
+
+=================================== FAILURES ===================================
+__ TestMcmcDiagnosticsInFitInfo.test_nuts_fit_records_diagnostics_in_fit_info __
+tests/test_time_series.py:905: in test_nuts_fit_records_diagnostics_in_fit_info
+    diag = model.fit_info["mcmc_diagnostics"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'mcmc_diagnostics'
+=========================== short test summary info ============================
+FAILED tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info
+============================== 1 failed in 1.83s ===============================
+

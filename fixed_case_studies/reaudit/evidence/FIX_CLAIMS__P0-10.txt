@@ -1,0 +1,39 @@
+# fix_claim: P0-10
+# claim: relative_mae() (with denominator threshold) and persistence_forecast() added
+# verdict: supported
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# command: cd $(git rev-parse --show-toplevel) && grep -n "def relative_mae\|def persistence_forecast" -A 6 src/vangja/utils.py; echo '---'; uv run pytest tests/test_utils.py::TestRelativeMAE tests/test_utils.py::TestPersistenceForecast -q
+# exit_code: 0
+# --- output ---
+325:def relative_mae(
+326-    y_true,
+327-    y_pred,
+328-    y_persistence,
+329-    epsilon: float | None = None,
+330-) -> float:
+331-    """Relative MAE of a forecast against the persistence forecast.
+--
+383:def persistence_forecast(train_df: pd.DataFrame, test_df: pd.DataFrame) -> pd.DataFrame:
+384-    """Build the persistence forecast (last observed value carried forward).
+385-
+386-    The persistence forecast for each series is its last training value
+387-    repeated over the test horizon. This is the denominator of the Relative
+388-    MAE metric and the primary study baseline.
+389-
+---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 9 items
+
+tests/test_utils.py .........                                            [100%]
+
+============================== 9 passed in 1.83s ===============================
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'relative_mae' --oneline -- src/vangja/utils.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

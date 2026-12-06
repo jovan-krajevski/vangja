@@ -1,0 +1,46 @@
+# finding: WS-M-001
+# title: Test-set config selection, no validation split; Vangja pool ~1,296x the baseline's
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && grep -n "no hyperparameter grid\|no test-horizon\|SELECTED_CONFIG\|MAIN_MATRIX" fixed_case_studies/stocks/config.py | head -20; echo '---'; grep -n "No selection happens\|SELECTED_CONFIG\|confirmation-approved" fixed_case_studies/stocks/02_run_development.py fixed_case_studies/stocks/03_run_confirmation.py; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m001_no_test_horizon_selection -q; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/stocks/config.py; echo '(empty above: fixed_case_studies did not exist at 8028c51)'; git show 74962f7:case_studies/stocks/run_vangja.py | grep -n "from itertools import product\|^params = product" | head -5 || true
+# exit_code: 0
+# --- output ---
+5:    There is **no hyperparameter grid and no test-horizon selection**.
+253:SELECTED_CONFIG = "seasonal_reg_on"
+260:MAIN_MATRIX = [
+---
+fixed_case_studies/stocks/02_run_development.py:10:No selection happens in this script: the selected configuration is frozen in
+fixed_case_studies/stocks/02_run_development.py:11:``config.SELECTED_CONFIG`` on the strength of the development evidence, and
+fixed_case_studies/stocks/03_run_confirmation.py:3:    python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved
+fixed_case_studies/stocks/03_run_confirmation.py:12:3. ``--confirmation-approved`` must be passed explicitly.  The conductor
+fixed_case_studies/stocks/03_run_confirmation.py:15:4. Only ``config.SELECTED_CONFIG`` runs by default.  The origin universe is
+fixed_case_studies/stocks/03_run_confirmation.py:42:    ap.add_argument("--confirmation-approved", action="store_true")
+fixed_case_studies/stocks/03_run_confirmation.py:54:    """Only the frozen SELECTED_CONFIG runs unless the caller names configs.
+fixed_case_studies/stocks/03_run_confirmation.py:59:    return args.configs or [cfg.SELECTED_CONFIG]
+fixed_case_studies/stocks/03_run_confirmation.py:66:            "Refusing to score confirmation without --confirmation-approved. "
+---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py .                                         [100%]
+
+============================== 1 passed in 1.87s ===============================
+--- pre-fix historical snapshot ---
+(empty above: fixed_case_studies did not exist at 8028c51)
+1:from itertools import product
+86:params = product(
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'SELECTED_CONFIG' --oneline -- fixed_case_studies/stocks/config.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

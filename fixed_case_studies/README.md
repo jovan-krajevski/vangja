@@ -9,8 +9,8 @@ correction plan):
    seasonal regularisation scale, wrong changepoint-transfer dispatch,
    inconsistent slope-transfer definition, interpolation leakage, missing
    seeds / `target_accept`, broken NUTS dispatch. These were fixed in
-   `src/` (commit a562629 and the changes in this working tree) and are
-   covered by `tests/test_regularization.py`, `tests/test_stocks.py`,
+   `src/` (commit 6c8a5a7, which squashes the original a562629 branch) and
+   are covered by `tests/test_regularization.py`, `tests/test_stocks.py`,
    `tests/test_time_series.py` and `tests/test_utils.py`.
 2. **Foundational design problems** — a ~2,500-configuration grid whose best
    entry was selected *on the test horizon*, MAPE as the selection metric,
@@ -53,7 +53,7 @@ choices are defended explicitly below, value by value.
 | Finding | Fix | Where |
 |---|---|---|
 | F-4 / P0-2 trend regularisation sign+form | negative quadratic `−φ·(w−w_transferred)²` in **all three** pooling modes | `src/vangja/components/linear_trend.py`, `tests/test_regularization.py` |
-| F-5 / P0-3 seasonal regularisation scale | one per-grid-point normalization `(1/n_t)·min(0, ‖f_old‖²−‖f_new‖²)`, identical across pooling modes, gated per series on `period > 2·n_obs` | `src/vangja/components/fourier_seasonality.py`, `tests/test_regularization.py` |
+| F-5 / P0-3 seasonal regularisation scale | one per-grid-point normalization `(1/n_t)·min(0, ‖f_old‖²−‖f_new‖²)`, identical across pooling modes, gated on the shortest series in complete pooling and per series in the hierarchical modes (`period > 2·n_obs`) | `src/vangja/components/fourier_seasonality.py`, `tests/test_regularization.py` |
 | F-6 / P0-4 changepoint-transfer dispatch | reads `delta_tune_method` (not `tune_method`) in all pooling modes | `linear_trend.py`, `tests/test_regularization.py` |
 | F-7 / P0-5 slope-transfer definition | the transferred slope is the **end-of-history slope** (`slope + Σδ` under `delta_side="left"`; raw slope under `"right"`), implemented and documented | `linear_trend.py`, `tests/test_regularization.py` |
 | F-9 / P0-7 interpolation leak | `load_stock_data` now splits **first** and interpolates (only if requested) within each split using only that split's observations; default is trading-day data, no synthetic weekend rows at window edges | `src/vangja/datasets/loaders.py`, `tests/test_stocks.py` |
@@ -228,7 +228,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `target_accept=0.9`, seeded), so the transferred `prior_from_idata`
   prior carries genuine covariance. ADVI is allowed for development
   screening only and is never used as covariance evidence.
-- `stocks/06_covariance_transfer.py` saves the source posterior, its
+- A planned `stocks/06_covariance_transfer.py` (not yet implemented) will save the source posterior, its
   covariance/correlation matrices, and directly compares **joint transfer**
   (`prior_from_idata`) with **marginal moment matching** (`parametric`) on
   forecasting performance. The result determines how the paper presents the
@@ -237,7 +237,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 ### 3.10 Uncertainty & calibration (F-15, P1-2, P1-4)
 
-- MAP is a point estimate; `stocks/07_calibration.py` records multi-start
+- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
   optimizer diagnostics (status, objective, gradient norm, parameter spread)
   for the finalists.
 - Empirical coverage/width of the MAP residual-based intervals on the test
@@ -421,9 +421,9 @@ MAP target fits; finalists × 3 seeds).
 | seeds/target_accept/NUTS dispatch (F-11) | §3.11 + `fit()` fix + tests |
 | Relative MAE primary metric (F-13) | §3.2 + `utils.relative_mae` + tests |
 | honest baselines (F-14) | §3.4, §3.5 — relabelled arms; no Prophet claim |
-| calibrated uncertainty (F-15) | §3.10 + `07_calibration.py` |
+| calibrated uncertainty (F-15) | §3.10 + planned `07_calibration.py` (not yet implemented) |
 | transfer vs hierarchy attribution (F-16) | §3.4 four-arm design |
-| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + `06_covariance_transfer.py` |
+| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + planned `06_covariance_transfer.py` (not yet implemented) |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
 | dependence-aware inference (P0-18) | §3.8 + `common.two_way_block_bootstrap` |
 

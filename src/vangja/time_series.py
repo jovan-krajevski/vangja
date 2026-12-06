@@ -62,6 +62,86 @@ def _drop_dense_hess_inv(result):
     return result
 
 
+# Project thresholds (see .pi/skills/bayesian-workflow/references/thresholds.md).
+R_HAT_LIMIT = 1.01
+ESS_BULK_LIMIT = 400
+
+
+def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
+    """Summarise MCMC convergence for the fit manifest (review WS-S-007).
+
+    The re-audit found that no case-study run stored R-hat, ESS, divergences,
+    tree depth or BFMI.  ``fit_info`` carries a small, JSON-serialisable
+    summary for every MCMC fit, so the study manifest can carry it.  The
+    full per-parameter table remains available from
+    :meth:`TimeSeriesModel.convergence_summary`.
+
+    The aggregation follows the project's own gates: max-over-parameters of
+    rank-normalised split R-hat, min-over-parameters of bulk/tail ESS, the
+    count of parameters above/below the R-hat/ESS thresholds, divergences,
+    the observed tree depth and the count of max-depth hits, and ArviZ's
+    per-chain E-BFMI (``az.bfmi``).  A one-chain trace has no defined split
+    R-hat; the value is reported as ``None`` and ``rhat_defined`` is False.
+    """
+    summary = az.summary(trace)
+    out: dict = {
+        "n_chains": int(trace.posterior.sizes["chain"]),
+        "n_draws": int(trace.posterior.sizes["draw"]),
+        "n_params": int(len(summary)),
+        "rhat_defined": False,
+        "max_r_hat": None,
+        "min_ess_bulk": None,
+        "min_ess_tail": None,
+        "n_params_r_hat_above_1.01": None,
+        "n_params_ess_bulk_below_400": None,
+        "n_divergences": None,
+        "max_tree_depth": None,
+        "n_max_tree_depth_hits": None,
+        "min_bfmi": None,
+    }
+    for source, target in (
+        ("r_hat", "max_r_hat"),
+        ("ess_bulk", "min_ess_bulk"),
+        ("ess_tail", "min_ess_tail"),
+    ):
+        if source in summary:
+            values = summary[source].to_numpy(dtype=float)
+            finite = values[np.isfinite(values)]
+            if finite.size:
+                out[target] = (
+                    float(finite.max())
+                    if target == "max_r_hat"
+                    else float(finite.min())
+                )
+                if target == "max_r_hat":
+                    out["rhat_defined"] = True
+                    out["n_params_r_hat_above_1.01"] = int(
+                        (finite > R_HAT_LIMIT).sum()
+                    )
+                elif target == "min_ess_bulk":
+                    out["n_params_ess_bulk_below_400"] = int(
+                        (finite < ESS_BULK_LIMIT).sum()
+                    )
+    if "sample_stats" in trace:
+        stats = trace.sample_stats
+        if "diverging" in stats:
+            out["n_divergences"] = int(np.asarray(stats["diverging"]).sum())
+        for depth_key in ("tree_depth", "depth"):
+            if depth_key in stats:
+                out["max_tree_depth"] = int(np.asarray(stats[depth_key]).max())
+                break
+        if "maxdepth_reached" in stats:
+            out["n_max_tree_depth_hits"] = int(
+                np.asarray(stats["maxdepth_reached"]).sum()
+            )
+        if "energy" in stats:
+            bfmi = np.asarray(az.bfmi(trace)["energy"].values, dtype=float)
+            finite = bfmi[np.isfinite(bfmi)]
+            if finite.size:
+                out["min_bfmi"] = float(finite.min())
+    return out
+
+
 class TimeSeriesModel:
     """Base class for time series model components.
 
@@ -626,6 +706,17 @@ class TimeSeriesModel:
                 raise NotImplementedError(
                     f"Method {self.method} is not supported at the moment!"
                 )
+
+        if (
+            self.method in ("nuts", "metropolis", "demetropolisz")
+            and self.trace is not None
+        ):
+            try:
+                self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
+            except Exception as exc:  # diagnostics never break a fit, but say so
+                self.fit_info["mcmc_diagnostics"] = {
+                    "error": f"{type(exc).__name__}: {exc}"
+                }
 
     def _make_future_df(self, horizon: int, freq: FreqStr = "D"):
         """

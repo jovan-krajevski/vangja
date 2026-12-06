@@ -1,0 +1,82 @@
+# shared probes — B-03 re-audit
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# Each block is the exact command and its raw output; a row cites this file
+# when the probe is shared (protected paths, archive hashes, frozen files).
+
+## protected path diff base..HEAD (must be empty)
+# command: cd $(git rev-parse --show-toplevel) && git diff --stat f95310f609e9431e6ba17487bedd250be6f5e5e1..HEAD -- Vangja-project fixed_case_studies/protocol paper AGENTS.md
+# exit_code: 0
+# --- output ---
+
+
+## archive status in the main checkout (must be empty)
+# command: cd $(git rev-parse --show-toplevel) && git -C /home/jovan/repos/vangja status --porcelain Vangja-project
+# exit_code: 0
+# --- output ---
+
+
+## archive FINDINGS.md digest
+# command: cd $(git rev-parse --show-toplevel) && sha256sum /home/jovan/repos/vangja/Vangja-project/audit/FINDINGS.md
+# exit_code: 0
+# --- output ---
+61ccd3f9825f1a251e37bf9e77ac23692ee6786524ba18cef8775b91a0b2b8c2  /home/jovan/repos/vangja/Vangja-project/audit/FINDINGS.md
+
+## calibration-register digests
+# command: cd $(git rev-parse --show-toplevel) && sha256sum /home/jovan/repos/vangja/.pi/audit/calibration/historical-8028c51/REPORT.md /home/jovan/repos/vangja/.pi/audit/calibration/historical-8028c51/recall.json
+# exit_code: 0
+# --- output ---
+f4717048857c4f021783f6fb729985465d6fb40731a142a0447259d7e47de7c9  /home/jovan/repos/vangja/.pi/audit/calibration/historical-8028c51/REPORT.md
+de2359d1b13558e320b707c3ff5e7e4e456e3f265ac91892634788b35ee6f2c4  /home/jovan/repos/vangja/.pi/audit/calibration/historical-8028c51/recall.json
+
+## frozen confirmation origins digest vs sidecar
+# command: cd $(git rev-parse --show-toplevel) && cd fixed_case_studies/protocol && sha256sum CONFIRMATION_ORIGINS.csv && cat CONFIRMATION_ORIGINS.sha256
+# exit_code: 0
+# --- output ---
+ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0  CONFIRMATION_ORIGINS.csv
+ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0
+
+## committed stock price snapshot (empty = not archived)
+# command: cd $(git rev-parse --show-toplevel) && git ls-tree HEAD fixed_case_studies/stocks/data/
+# exit_code: 0
+# --- output ---
+
+
+## the data directory is gitignored
+# command: cd $(git rev-parse --show-toplevel) && git check-ignore -v fixed_case_studies/stocks/data/ tmp-data-probe
+# exit_code: 0
+# --- output ---
+.gitignore:182:fixed_case_studies/**/data/	fixed_case_studies/stocks/data/
+
+## frozen metric / config / protocol source diff base..HEAD (must be empty)
+# command: cd $(git rev-parse --show-toplevel) && git diff --name-only f95310f609e9431e6ba17487bedd250be6f5e5e1..HEAD -- src/vangja/utils.py fixed_case_studies/common.py fixed_case_studies/protocol fixed_case_studies/stocks/config.py fixed_case_studies/smart_home/config.py
+# exit_code: 0
+# --- output ---
+
+
+## audited code diff base..HEAD (bundle and its test excluded)
+# command: cd $(git rev-parse --show-toplevel) && git diff --stat f95310f609e9431e6ba17487bedd250be6f5e5e1..HEAD -- src fixed_case_studies pyproject.toml tests ':!fixed_case_studies/reaudit'
+# exit_code: 0
+# --- output ---
+ fixed_case_studies/README.md                     |  14 +-
+ fixed_case_studies/smart_home/runner.py          |   6 +
+ fixed_case_studies/stocks/03_run_confirmation.py |  11 +-
+ fixed_case_studies/stocks/runner.py              |  22 +-
+ src/vangja/time_series.py                        |  91 ++++
+ tests/test_reaudit_findings.py                   | 567 +++++++++++++++++++++++
+ tests/test_time_series.py                        | 162 +++++++
+ 7 files changed, 863 insertions(+), 10 deletions(-)
+
+## historical snapshots are local git objects
+# command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
+# exit_code: 0
+# --- output ---
+8028c51 present
+74962f7 present
+
+## generation state
+# command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
+# exit_code: 0
+# --- output ---
+245b22051b43d88a22798d8c9aa1fdc67037bae9
+work/T-010-b03-reaudit
+

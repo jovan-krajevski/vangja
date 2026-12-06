@@ -50,6 +50,15 @@ def parse_args() -> argparse.Namespace:
     return ap.parse_args()
 
 
+def resolve_configs(args: argparse.Namespace) -> list[str]:
+    """Only the frozen SELECTED_CONFIG runs unless the caller names configs.
+
+    Kept as a function so the WS-M-001 invariant (no re-selection on the
+    confirmation data) is testable behaviourally, not by grepping prose.
+    """
+    return args.configs or [cfg.SELECTED_CONFIG]
+
+
 def main() -> None:
     args = parse_args()
     if not args.confirmation_approved:
@@ -71,7 +80,7 @@ def main() -> None:
             "must be frozen on development evidence before confirmation is scored."
         )
 
-    configs = args.configs or [cfg.SELECTED_CONFIG]
+    configs = resolve_configs(args)
     out_dir = RESULTS_ROOT / "confirmation"
     frames = []
     for oi, origin in enumerate(origins):

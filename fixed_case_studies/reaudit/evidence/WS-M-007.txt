@@ -1,0 +1,53 @@
+# finding: WS-M-007
+# title: 'All experiments reproducible' claim not supported as stated (paper angle)
+# status: still-open
+# disposition: routed:B-05
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_run_pipeline.py::test_executed_stage_is_evidence -q; echo '---'; grep -n "commit\|data_hash\|environment\|manifest" fixed_case_studies/run_pipeline.py | head -20; echo '---'; grep -n "commit\|data_hash" fixed_case_studies/common.py | head -10; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/run_pipeline.py; echo '(empty above: run_pipeline.py did not exist at 8028c51)'
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_run_pipeline.py .                                             [100%]
+
+============================== 1 passed in 0.63s ===============================
+---
+9:* checkpoints at two levels — every study cell has its own manifest and is
+14:* hashes every produced output and writes a run manifest with the commit,
+16:  manifest is marked ``dry_run: true`` with ``ok: false``, because a plan is
+30:full   the frozen matrices as committed.
+46:    # Show what would run, without running anything (the manifest is a plan,
+249:            # caller's environment wins (see DEVICE_BENCHMARK.md).
+338:        help="record the planned stages only; the manifest is marked dry_run and is not evidence",
+343:        help="explicit run directory name (default: timestamp-commit); the local "
+374:    manifest: dict = {
+378:        "commit": common.commit_sha(ROOT),
+379:        "environment": common.environment_info(),
+399:                manifest["stages"].append({"study": study, **state[key], "skipped": True})
+416:                manifest["stages"].append(record)
+434:            manifest["stages"].append(record)
+443:    manifest["finished_at"] = datetime.now().isoformat()
+451:        for stage in manifest["stages"]
+457:        manifest["status"] = "dry_run"
+459:        manifest["status"] = "no_op"
+461:        manifest["status"] = "finished" if rc_total == 0 else "failed"
+462:    manifest["executed_stages"] = len(executed)
+---
+13:- **Provenance.** Every artifact records the producing commit SHA, package
+257:def commit_sha(repo_root: Path | None = None) -> str:
+258:    """Return the producing commit SHA (or 'unknown' if not in a git repo)."""
+719:    with provenance (commit, versions, seeds, fit diagnostics, aggregate).
+737:        "commit": commit_sha(),
+811:            "modified after being committed. Refusing to score confirmation."
+--- pre-fix historical snapshot ---
+(empty above: run_pipeline.py did not exist at 8028c51)
+

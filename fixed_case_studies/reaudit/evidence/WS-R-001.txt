@@ -1,0 +1,74 @@
+# finding: WS-R-001
+# title: PyMC not a declared dependency; the sampler stack floats on every install
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_r001_pymc_is_a_declared_dependency -q; echo '---'; grep -n "pymc\|numpy\|numba\|jax" pyproject.toml | head -12; echo '---'; git ls-tree HEAD uv.lock; echo '--- pre-fix historical snapshot ---'; git show 8028c51:pyproject.toml | grep -n "pymc" | head -3 || true
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py .                                         [100%]
+
+============================== 1 passed in 0.02s ===============================
+---
+17: "pymc[nutpie]~=6.4",
+19: "pymc-extras~=0.17",
+20: # jax is required by the MAP path (pymc-extras find_MAP with the JAX
+22: "jax>=0.5",
+23: # numba is a transitive dependency (via preliz). 0.63.0b1 crashes on import
+24: # with numpy>=2.0 (np.trapz); numba 0.68.1 caps numpy at <2.6 and pytensor
+25: # 3.3 caps numba at <=0.68.1. Keep the triple in this window.
+26: "numba>=0.68.0",
+27: "numpy>=2.0,<2.6",
+47:    # JAX CUDA plugin for GPU compilation (MAP) and the numpyro NUTS backend.
+51:    "jax[cuda12]>=0.5",
+52:    "numpyro>=0.19",
+---
+100644 blob b073c22d9f62c80ed23df86e201a2bafe169b53b	uv.lock
+--- pre-fix historical snapshot ---
+18: "pymc-extras==0.7.0",
+
+# --- discrimination transcript ---
+# discrimination demo: WS-R-001
+# mutated: pyproject.toml
+# old:  "pymc[nutpie]~=6.4",
+
+# new: 
+# test: tests/test_reaudit_findings.py::test_r001_pymc_is_a_declared_dependency
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py F                                         [100%]
+
+=================================== FAILURES ===================================
+___________________ test_r001_pymc_is_a_declared_dependency ____________________
+tests/test_reaudit_findings.py:266: in test_r001_pymc_is_a_declared_dependency
+    assert any("pymc[nutpie]~=6.4" == dep for dep in deps), deps
+E   AssertionError: ['scikit-learn~=1.9', 'pymc-extras~=0.17', 'jax>=0.5', 'numba>=0.68.0', 'numpy>=2.0,<2.6']
+E   assert False
+E    +  where False = any(<generator object test_r001_pymc_is_a_declared_dependency.<locals>.<genexpr> at 0x7d2ab6f3f920>)
+=========================== short test summary info ============================
+FAILED tests/test_reaudit_findings.py::test_r001_pymc_is_a_declared_dependency
+============================== 1 failed in 0.08s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'pymc[nutpie]' --oneline -- pyproject.toml
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

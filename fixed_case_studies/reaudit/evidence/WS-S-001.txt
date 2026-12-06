@@ -1,0 +1,41 @@
+# finding: WS-S-001
+# title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
+# status: still-open
+# disposition: routed:B-05
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && grep -n "slope_mean = slope_samples.mean()\|beta_mean =\|mu = float" src/vangja/components/linear_trend.py src/vangja/components/fourier_seasonality.py src/vangja/components/flat_trend.py | head -12; echo '---'; grep -n "posterior mean\|posterior-moment matching\|MAP" src/vangja/components/linear_trend.py fixed_case_studies/README.md | head -10
+# exit_code: 0
+# --- output ---
+src/vangja/components/linear_trend.py:237:            slope_mean = slope_samples.mean()
+src/vangja/components/fourier_seasonality.py:161:        self.beta_mean = beta_mean
+src/vangja/components/fourier_seasonality.py:211:            beta_mean = self.override_beta_mean_for_tune
+src/vangja/components/fourier_seasonality.py:213:            beta_mean = idata["posterior"][beta_key].to_numpy().mean(axis=(1, 0))
+src/vangja/components/flat_trend.py:141:        mu = float(idata["posterior"][key].to_numpy().mean())
+---
+src/vangja/components/linear_trend.py:70:        - "parametric": Use posterior mean/std as new priors
+src/vangja/components/linear_trend.py:394:                # (manuscript: -phi * (w - w_MAP)^2).
+src/vangja/components/linear_trend.py:654:                # (manuscript: -phi * (w - w_MAP)^2).
+fixed_case_studies/README.md:16:   entry was selected *on the test horizon*, MAPE as the selection metric,
+fixed_case_studies/README.md:60:| F-11 / P0-8 seeds & NUTS dispatch | `fit()` accepts `random_seed` and `target_accept`; seeds are threaded to MAP/VI/MCMC/predictive sampling; `nuts_sampler` no longer collides with an explicit `step`; `fit_info` records optimizer diagnostics and versions | `src/vangja/time_series.py`, `tests/test_time_series.py` |
+fixed_case_studies/README.md:113:- **Secondary metrics** (continuity only): MAE, RMSE, safeguarded MAPE
+fixed_case_studies/README.md:240:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
+fixed_case_studies/README.md:243:- Empirical coverage/width of the MAP residual-based intervals on the test
+fixed_case_studies/README.md:246:- The paper must disclose that the MAP interval path is a residual
+fixed_case_studies/README.md:257:  `fit_info` (incl. MAP optimizer diagnostics), the aggregate, availability
+
+# --- discrimination transcript ---
+# WS-S-001 paper-vs-code comparison (no src fix; paper is B-05)
+# code (HEAD):
+237:            slope_mean = slope_samples.mean()
+70:        - "parametric": Use posterior mean/std as new priors
+# paper (local, gitignored, protected):
+482:In Vangja, unlike the approach of Tim Radtke, the prior distribution of \(w_i\) does not have to be centered around the expectation of the posterior distribution of \(w_1\) - it can be centered around any value. Given that the posterior distribution of the trend slope of the long time series almost surely does not follow a Gaussian distribution, its expectation itself can be a realization with very low probability density. Therefore, we choose to center the prior distribution of \(w_i\) around the realization of \(w_1\) with the highest probability density—the mode. For the prior distribution of \(w_i\) we thus obtain:\[
+# project resolution (fixed_case_studies/README.md):
+439:2. "Parametric transfer" described as **posterior-moment matching**, not MAP.
+# sha256 of the local manuscript:
+989133ff05295edd1e72a1eb923da6a7c191f391949592a27aa0a11079ff5d66  paper/main/paper.tex
+

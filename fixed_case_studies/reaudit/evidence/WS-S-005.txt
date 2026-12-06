@@ -1,0 +1,68 @@
+# finding: WS-S-005
+# title: fit() exposes no target_accept; NUTS stuck at the default 0.8
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg -q; echo '---'; grep -n "target_accept" src/vangja/time_series.py | head -12
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py .                                              [100%]
+
+============================== 1 passed in 1.83s ===============================
+---
+405:        target_accept: float | None = None,
+464:        target_accept: float | None
+511:        if target_accept is not None and not (0 < target_accept < 1):
+512:            raise ValueError("target_accept must be in (0, 1)")
+515:        self.target_accept = target_accept
+523:            "target_accept": target_accept,
+676:                    if target_accept is not None:
+677:                        sample_kwargs["nuts"] = {"target_accept": target_accept}
+
+# --- discrimination transcript ---
+# discrimination demo: WS-S-005
+# mutated: src/vangja/time_series.py
+# old:                     if target_accept is not None:
+                        sample_kwargs["nuts"] = {"target_accept": target_accept}
+
+# new:                     sample_kwargs["nuts"] = {"target_accept": 0.8}
+
+# test: tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py F                                              [100%]
+
+=================================== FAILURES ===================================
+_ TestFitSeedsAndSamplerDispatch.test_target_accept_default_none_means_no_kwarg _
+tests/test_time_series.py:700: in test_target_accept_default_none_means_no_kwarg
+    assert "nuts" not in mock_sample.call_args.kwargs
+E   AssertionError: assert 'nuts' not in {'tune': 10, 'chains': 1, 'cores': 1, 'nuts_sampler': 'pymc', ...}
+E    +  where {'tune': 10, 'chains': 1, 'cores': 1, 'nuts_sampler': 'pymc', ...} = call(10, tune=10, chains=1, cores=1, nuts_sampler='pymc', initvals={sigma: 1.0, ft_0 - intercept: 0}, random_seed=None, progressbar=False, nuts={'target_accept': 0.8}).kwargs
+E    +    where call(10, tune=10, chains=1, cores=1, nuts_sampler='pymc', initvals={sigma: 1.0, ft_0 - intercept: 0}, random_seed=None, progressbar=False, nuts={'target_accept': 0.8}) = <MagicMock name='sample' id='126242885295408'>.call_args
+=========================== short test summary info ============================
+FAILED tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg
+============================== 1 failed in 1.85s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'self.target_accept = target_accept' --oneline -- src/vangja/time_series.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

@@ -1,0 +1,66 @@
+# finding: WS-I-002
+# title: NUTS dispatch passes both step=pm.NUTS() and nuts_sampler; 3/4 backends unusable
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "nuts_sampler=nuts_sampler\|step=step\|nuts_sampler_kwargs\|blackjax" src/vangja/time_series.py | head -12
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 8 items
+
+tests/test_time_series.py ........                                       [100%]
+
+============================== 8 passed in 4.01s ===============================
+---
+467:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
+505:                f"{supported_samplers}. The 'blackjax' backend is not supported: "
+506:                "PyMC 6.4's blackjax wrapper is incompatible with blackjax>=1.5 "
+683:                        nuts_sampler=nuts_sampler,
+700:                        step=step,
+
+# --- discrimination transcript ---
+# discrimination demo: WS-I-002
+# mutated: src/vangja/time_series.py
+# old:                         nuts_sampler=nuts_sampler,
+
+# new:                         nuts_sampler=nuts_sampler,
+                        step=pm.NUTS(),
+
+# test: tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_nuts_uses_backend_sampler_without_explicit_step
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py F                                              [100%]
+
+=================================== FAILURES ===================================
+_ TestFitSeedsAndSamplerDispatch.test_nuts_uses_backend_sampler_without_explicit_step _
+tests/test_time_series.py:575: in test_nuts_uses_backend_sampler_without_explicit_step
+    assert "step" not in kwargs
+E   AssertionError: assert 'step' not in {'tune': 10, 'chains': 1, 'cores': 1, 'nuts_sampler': 'nutpie', ...}
+=========================== short test summary info ============================
+FAILED tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_nuts_uses_backend_sampler_without_explicit_step
+============================== 1 failed in 2.25s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'nuts_sampler' --oneline -- src/vangja/time_series.py
+# fix_commit: 6c8a5a7
+1ba8642 prep: local pipeline, device benchmark, package updates, local watchdog
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)
+08b51f9 new code
+c3e84ab Fix publishing

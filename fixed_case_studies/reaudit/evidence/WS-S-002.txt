@@ -1,0 +1,76 @@
+# finding: WS-S-002
+# title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestTrendRegularization -q; echo '---'; grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 10 items
+
+tests/test_regularization.py ..........                                  [100%]
+
+============================== 10 passed in 2.29s ==============================
+---
+396:                    f"{slope_key} - loss",
+397-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
+398-                )
+399-
+400-            return trend
+--
+571:                    f"{slope_key} - loss",
+572-                    -self.loss_factor_for_tune
+573-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
+574-                )
+575-
+--
+656:                    f"{slope_key} - loss",
+657-                    -self.loss_factor_for_tune
+658-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
+659-                )
+660-
+
+# --- discrimination transcript ---
+# discrimination demo: WS-S-002
+# mutated: src/vangja/components/linear_trend.py
+# old: -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
+# new: self.loss_factor_for_tune * pm.math.abs(slope - slope_mean),
+# test: tests/test_regularization.py::TestTrendRegularization::test_complete_negative_quadratic_sign_and_form
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_regularization.py F                                           [100%]
+
+=================================== FAILURES ===================================
+____ TestTrendRegularization.test_complete_negative_quadratic_sign_and_form ____
+tests/test_regularization.py:129: in test_complete_negative_quadratic_sign_and_form
+    assert at_d1 == pytest.approx(-1.0)
+E   assert array(1.) == -1.0 ± 1.0e-06
+E     
+E     comparison failed
+E     Obtained: 1.0
+E     Expected: -1.0 ± 1.0e-06
+=========================== short test summary info ============================
+FAILED tests/test_regularization.py::TestTrendRegularization::test_complete_negative_quadratic_sign_and_form
+============================== 1 failed in 2.10s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

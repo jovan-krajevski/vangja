@@ -1,0 +1,78 @@
+# finding: WS-S-003
+# title: FourierSeasonality lam inconsistent across pooling modes (~22x) & undocumented
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestSeasonalRegularizationScale -q; echo '---'; grep -n "lam = " -A 4 src/vangja/components/fourier_seasonality.py
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 9 items
+
+tests/test_regularization.py .........                                   [100%]
+
+============================== 9 passed in 2.75s ===============================
+---
+285:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
+286-                pm.Potential(
+287-                    f"{beta_key} - loss",
+288-                    self.loss_factor_for_tune
+289-                    * lam
+--
+378:                lam = np.array(
+379-                    [
+380-                        (
+381-                            1.0 / n_t
+382-                            if self.period > 2 * data[self.group == group_code].shape[0]
+--
+470:                lam = np.array(
+471-                    [
+472-                        (
+473-                            1.0 / n_t
+474-                            if self.period > 2 * data[self.group == group_code].shape[0]
+
+# --- discrimination transcript ---
+# discrimination demo: WS-S-003
+# mutated: src/vangja/components/fourier_seasonality.py
+# old: lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
+# new: lam = (2 * self.period / data.shape[0]) if self.period > 2 * n_obs_min else 0.0
+# test: tests/test_regularization.py::TestSeasonalRegularizationScale::test_consistency_across_pooling_modes
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_regularization.py F                                           [100%]
+
+=================================== FAILURES ===================================
+____ TestSeasonalRegularizationScale.test_consistency_across_pooling_modes _____
+tests/test_regularization.py:315: in test_consistency_across_pooling_modes
+    assert values["partial"] == pytest.approx(values["complete"])
+E   assert array(-0.45) == approx(-161.9...938 ± 1.6e-04)
+E     
+E     comparison failed. Mismatched elements: 1 / 1:
+E     Max absolute difference: 161.54999999999382
+E     Max relative difference: 358.9999999999999
+E     Index | Obtained            | Expected                    
+E     ()    | -0.4499999999999829 | -161.9999999999938 ± 1.6e-04
+=========================== short test summary info ============================
+FAILED tests/test_regularization.py::TestSeasonalRegularizationScale::test_consistency_across_pooling_modes
+============================== 1 failed in 2.25s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'n_obs_min' --oneline -- src/vangja/components/fourier_seasonality.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

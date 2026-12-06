@@ -1,0 +1,75 @@
+# finding: WS-D-001
+# title: MAPE has no zero/near-zero safeguard; Furnace MAPEs drive headline + selection
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator -q; echo '---'; grep -n "mean_absolute_percentage_error" src/vangja/utils.py; grep -n "def relative_mae" -A 10 src/vangja/utils.py | head -14
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_utils.py .                                                    [100%]
+
+============================== 1 passed in 1.81s ===============================
+---
+39:    mean_absolute_percentage_error,
+320:        metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)
+325:def relative_mae(
+326-    y_true,
+327-    y_pred,
+328-    y_persistence,
+329-    epsilon: float | None = None,
+330-) -> float:
+331-    """Relative MAE of a forecast against the persistence forecast.
+332-
+333-    Computes ``MAE(y_true, y_pred) / MAE(y_true, y_persistence)`` for one
+334-    forecast unit (one target series over one forecast origin). Values
+335-    below 1 mean the model beats persistence; values above 1 mean it is
+
+# --- discrimination transcript ---
+# discrimination demo: WS-D-001
+# mutated: src/vangja/utils.py
+# old:     if epsilon is not None and denom < epsilon:
+        return float("nan")
+
+# new:     if False:
+        return float("nan")
+
+# test: tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator
+# exit_code: 1 (expected non-zero)
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_utils.py F                                                    [100%]
+
+=================================== FAILURES ===================================
+_________ TestRelativeMAE.test_epsilon_excludes_near_zero_denominator __________
+tests/test_utils.py:154: in test_epsilon_excludes_near_zero_denominator
+    assert np.isnan(relative_mae(y_true, y_pred, y_pers, epsilon=1e-3))
+E   AssertionError: assert np.False_
+E    +  where np.False_ = <ufunc 'isnan'>(1.0)
+E    +    where <ufunc 'isnan'> = np.isnan
+E    +    and   1.0 = <function relative_mae at 0x7c7f017b90c0>(array([1.e-06, 0.e+00, 0.e+00]), array([0., 0., 0.]), array([0., 0., 0.]), epsilon=0.001)
+=========================== short test summary info ============================
+FAILED tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator
+============================== 1 failed in 1.80s ===============================
+
+
+# --- fix derivation (git log -S) ---
+# fix_command: git log -S'relative_mae' --oneline -- src/vangja/utils.py
+# fix_commit: 6c8a5a7
+6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)
