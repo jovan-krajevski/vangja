@@ -998,8 +998,10 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             ".pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",
             "The historical snapshots 8028c51 and 74962f7 are local git objects; no network "
             "fetch was used.",
-            "head_sha is the audited code commit; the bundle commit adds only "
-            "fixed_case_studies/reaudit/** and the F-5 README correction.",
+            "head_sha is the audited code commit; verify the bundle at the PR "
+            "head (the commit that adds fixed_case_studies/reaudit/**). The "
+            "PR head differs from head_sha only in the bundle and test-only "
+            "changes; the F-5 README correction is in commit 8da0850.",
         ],
     }
     (BUNDLE / "MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n")

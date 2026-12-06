@@ -5,7 +5,7 @@
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "head_sha": "b7526ee1ce9b0b393975e801376eb23308337cb7",
   "branch": "work/T-010-b03-reaudit",
-  "generated_at": "2026-12-06T22:02:22.062309+00:00",
+  "generated_at": "2026-12-06T22:02:38.030388+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -66,8 +66,8 @@
     },
     {
       "path": "fixed_case_studies/reaudit/README.md",
-      "sha256": "68d506a7224ca2aeb6bfd112875722be6556ba3cd0fee47300d81707eec7dfb3",
-      "bytes": 4577
+      "sha256": "07d8d7619e9ca1e8b36de88b89f9d761d095c75107c74d07a67848ab5b3c03cf",
+      "bytes": 4673
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-11.txt",
@@ -251,8 +251,8 @@
     },
     {
       "path": "fixed_case_studies/reaudit/run_audit.py",
-      "sha256": "01febf98fac2e12d7bfa83d54c69fd82d787ec196e313a3b9bf56cf855e10ae7",
-      "bytes": 55330
+      "sha256": "0b8f57ad8b258b35b0f77bd612496302093950495a2547c652fc0235ef82710c",
+      "bytes": 55482
     }
   ],
   "n_files": 42,
@@ -364,11 +364,11 @@
     }
   ],
   "n_logs": 21,
-  "bundle_sha256": "c7154362a529a1acb09e53bd5c8541234811cc8f44ddcc06b35900f3e1c5f8d6",
+  "bundle_sha256": "34ea017d93f3ba894f002dc1005a8942373c09c95475e661f81737263ef2011c",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
     "Raw long logs (pytest tails, mutation/revert transcripts) stay under .pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",
     "The historical snapshots 8028c51 and 74962f7 are local git objects; no network fetch was used.",
-    "head_sha is the audited code commit; the bundle commit adds only fixed_case_studies/reaudit/** and the F-5 README correction."
+    "head_sha is the audited code commit; verify the bundle at the PR head (the commit that adds fixed_case_studies/reaudit/**). The PR head differs from head_sha only in the bundle and test-only changes; the F-5 README correction is in commit 8da0850."
   ]
 }

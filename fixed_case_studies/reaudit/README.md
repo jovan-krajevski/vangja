@@ -91,10 +91,11 @@ active, so `paper/**` has no edits.
   pre-merge provenance gate rejects it, that is the known B-11 gap, not a
   reason to fabricate per-file sidecars.
 - The evidence was generated at the code commit recorded as `head_sha` in
-  `MANIFEST.json`; the commit that adds this bundle changes only
-  `fixed_case_studies/reaudit/**` and `fixed_case_studies/README.md` (the F-5
-  claim correction), so the audited code state is the parent of the bundle
-  commit. The PR body states both SHAs.
+  `MANIFEST.json`. Verify the bundle at the PR head (the commit that adds
+  `fixed_case_studies/reaudit/**`), not at `head_sha` alone: `head_sha` is
+  the audited code state, and the PR head differs only in this bundle, the
+  F-5 README correction (commit 8da0850) and test-only changes. The PR body
+  states the audited SHA, the PR head and both diffs.
 - Raw long logs (full pytest runs, mutation/revert transcripts, the claims
   before/after outputs) stay under `.pi/artifacts/tasks/T-010/logs/` (gitignored)
   and are named in the PR body.
