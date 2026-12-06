@@ -163,7 +163,7 @@ def build_source_model(
     the T-008 development run.  Evidence:
     ``prior_selection/REPORT.md`` and the manifest
     ``prior_selection/MANIFEST.json`` (sha256
-    ``5367ee07a18318d821bac2990af6d1d5961087196fb167a7c9daa0ac2c6dbec7``),
+    ``0230d02fc07cc327ec76fb548d60325d29271719880d902217c2974b6dc227fd``),
     grids pre-registered at commit ``ebcd4d6e63de4d4cc69422a5a162d11313af5b40``.
     """
     trend = LinearTrend(

@@ -864,6 +864,24 @@ def test_supersession_records_the_development_reruns():
         assert _hashlib.sha256(present.read_bytes()).hexdigest() == progress_md["sha256"]
 
 
+def test_factory_docstrings_cite_the_current_manifest_sha():
+    """The evidence comment names the manifest that exists at this head.
+
+    RV-009/critic R2: the bundle was regenerated after the first freeze, and
+    the two factory docstrings kept citing the previous MANIFEST sha256.
+    A stale provenance comment is a false claim, so bind the two.
+    """
+    manifest = PRIOR / "MANIFEST.json"
+    sha = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    for name, factory in (
+        ("stocks/runner.py", stock_runner.build_source_model),
+        ("smart_home/runner.py", smart_runner.build_temp_model),
+    ):
+        doc = factory.__doc__ or ""
+        assert sha in doc, f"{name}: docstring does not cite the current manifest sha256 {sha}"
+        assert "prior_selection/MANIFEST.json" in doc
+
+
 def test_publish_table_drops_the_pseudo_bma_weight():
     """The cited LOO tables must not carry the pseudo-BMA weight (RV-009 F4)."""
     table = _table([(2.5, 10.0), (5.0, 9.9)])

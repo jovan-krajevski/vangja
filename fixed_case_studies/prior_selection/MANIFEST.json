@@ -228,7 +228,7 @@
     "smart_home": {},
     "stocks": {}
   },
-  "generated_at": "2026-12-06T17:33:40.229740",
+  "generated_at": "2026-12-06T17:41:23.436807",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "grids": {
     "smart_home": {
@@ -276,7 +276,7 @@
       ]
     }
   },
-  "manifest_commit": "eb1463b33abfb23b475eada56198664ea8473771",
+  "manifest_commit": "4a565532afeda18d37bbd015cb4652171d039a2e",
   "model_factories": {
     "smart_home": "fixed_case_studies.smart_home.runner:build_temp_model",
     "stocks": "fixed_case_studies.stocks.runner:build_source_model"
