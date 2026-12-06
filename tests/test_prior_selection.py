@@ -1010,13 +1010,14 @@ def test_report_states_the_measured_methodologist_corrections():
     old wording.
     """
     report = (PRIOR / "REPORT.md").read_text()
-    assert "0.159 one-sided" in report and "0.317" not in report
+    assert "0.159 one-sided" in report
+    assert "expected number of changes under a null is ~1.1 (0.317 per decision)" not in report
     assert "normal-theory restatement" in report
     assert "anchor row is not reproducible across tables" in report
     assert "1.2-1.5 dse" in report
     assert "direction of risk is not established" in report
     assert "cannot screen" in report and "delta_sd" in report and "slope_sd" in report
-    assert "heavy-tailed" not in report
+    assert "product of trend" not in report
     assert "reproducible only at run commit" in report
     assert "raw lppd fallback" in report
     assert "scoring.py:40-48" in report

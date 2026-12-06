@@ -7,7 +7,7 @@ horizon was read at any point.
 - **Grid commit (pre-registered, before any full sweep):** `ebcd4d6e63de4d4cc69422a5a162d11313af5b40`
 - **Run commit (both sweeps):** `8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a`
 - **Seed:** 42
-- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `359033fa3b897a6fb3ec565d6356c2f1daff47a1a3c74670bbcf6c5f666006b9`), 32 raw artifacts hashed
+- **Manifest:** `fixed_case_studies/prior_selection/MANIFEST.json` (sha256 `1c5f70fe98a2da7aeb79194457bbc83abf59eb2a407cc9f8968df1d6c41674ca`), 32 raw artifacts hashed
 - **Environment:** `arviz 1.3.0`, `numpy 2.5.5`, `pandas 3.0.5`, `pymc 6.4.0`, `pytensor 3.3.8`, `scikit-learn 1.9.1`, `vangja 0.3.0`
 - **Selection rule:** keep the frozen value unless the best candidate beats it by more than 1 dse (the standard error of the elpd difference); among values within 1 dse prefer the smaller prior scale.
 - **Coverage rule:** veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 (too tight); the 0.30-0.60 band is a diagnostic target, not a veto.
@@ -41,12 +41,15 @@ not 30, because `run.py` ticks progress once per parameter block
 |---|---:|---|
 | `stocks` sweep (`E-0006`) | 193.3 s | `/home/jovan/repos/vangja/.pi/state/local/E-0006/attempt-1.log:1616` (driver's own report) |
 | `smart_home` sweep (`E-0007`) | 58.1 s | `/home/jovan/repos/vangja/.pi/state/local/E-0007/attempt-1.log:120` (driver's own report) |
-| `E-0005` aborted cold-cache first block | 838.9 s | `/home/jovan/repos/vangja/.pi/state/local/E-0005/attempt-1.log:412` (first block's elapsed time) |
+| `E-0005` failed cold-cache first block | 838.9 s | `/home/jovan/repos/vangja/.pi/state/local/E-0005/attempt-1.log:412` (first block's elapsed time) |
 
-The worst observed block is 838.9 s, so the 3600-second grace is a factor of 4.29 over it.  `E-0005` was OOM-killed before its
-first tick; the memory guard added afterwards re-execs at the mark and
-resumes from the fit cache (`7e37a75`), which is why the completed sweeps
-never needed the full grace.
+The worst observed block is 838.9 s, so the 3600-second grace is a factor of 4.29 over it.  `E-0005` completed one block
+(the 838.9 s start -> first tick gap) and was OOM-killed later at 4.8 GB
+anonymous RSS (E-0005 evidence, 04:28:14 UTC).  The memory guard added
+afterwards re-execs at the mark and resumes from the fit cache
+(`7e37a75`), which is why the completed sweeps did not repeat that growth
+and stayed under the grace; the grace itself was not exercised by a false
+stall.
 
 The `recommendation_*.json` files in this bundle were regenerated at
 `8fe0a6d` from the fit cache, so their own
@@ -351,16 +354,36 @@ are re-run with a new `--run-id` (never the confirmation stage) and
 disclosed in the PR with the new run manifest path and SHA-256.
 
 **Operating characteristics (a 1 dse cut is a convention, not a
-significance test).**  `z=1.46` (`stocks:intercept_sd`) is about a 0.07
-one-sided tail probability; with seven decisions and a 1 dse cut the
-expected number of changes under a null is ~1.1 (0.317 per decision).
-The two changed values are therefore reported as a protocol decision
-(D-009: apply the pre-registered rule) and not as proof that the T-008
-value was wrong.  'Best' below means the best among the **verified**
-candidates (screening top two plus the current anchor): ADVI's top-1
-disagrees with the NUTS top-1 for 5 of 7 parameters
-(`advi-vs-nuts-rank-probe.txt` in the PR evidence), so the verified set
-is ADVI-chosen even though the decision is taken from the NUTS table.
+significance test).**  `z=1.46` (`stocks:intercept_sd`) is a
+normal-theory restatement: about 0.071 one-sided, and 0.159 one-sided
+per decision is the tail the `z>1` cut selects.  Seven decisions give a
+nominal ~1.1 changes under a null *if they were independent*; they share
+one anchor series and a few hundred draws, so the expected count is
+illustrative, not a calibrated rate.  The two changed values are
+therefore reported as a protocol decision (D-009: apply the
+pre-registered rule) and not as proof that the T-008 value was wrong.
+'Best' below means the best among the **verified** candidates (screening
+top two plus the current anchor): ADVI's top-1 disagrees with the NUTS
+top-1 for 5 of 7 parameters (`advi-vs-nuts-rank-probe.txt` in the PR
+evidence), so the verified set is ADVI-chosen even though the decision
+is taken from the NUTS table.
+
+**The anchor row is not reproducible across tables.**  The same T-008
+prior vector (intercept/slope/yearly/weekly 5.0, delta 0.05) is the
+`delta_sd=0.05` anchor at elpd 2735.066 in `nuts_stocks_delta_sd.csv` and
+the `intercept_sd=5.0` anchor at 2733.633 in
+`nuts_stocks_intercept_sd.csv` — a 1.43-nat difference, about 2.6x the
+0.541 dse that sets the `intercept_sd` margin.  The four other stocks
+anchors and both smart_home anchors are byte-identical across their
+tables.  The within-table paired difference (0.789 +- 0.541, z=1.46) is
+the recorded estimate; under the replicated anchor level the two
+candidates are no longer separated by more than 1 dse and the current
+value could be retained.  `stocks:intercept_sd=2.5` is therefore
+reported as a protocol decision with a **1.2-1.5 dse** margin, not as a
+reproducible 1.46-dse result.  The 600-draw NUTS verification stores no
+convergence record, so the discrepancy cannot be attributed from the
+committed material; the human merge decision is asked to accept this
+narrow claim or require a re-fit of the two anchor cells.
 
 The distance of each frozen value from its table's best is:
 
@@ -444,16 +467,23 @@ Never re-select on the sensitivity or on confirmation data.
 - The context prior is selected on a finite training window; the
   transferred prior is a posterior, not a calibrated predictive
   distribution, so its misspecification propagates to every target.
-- The prior-predictive coverage is one 400-draw realisation.  With 400
-  draws its Monte-Carlo standard error near the 5 % veto is about
-  sqrt(0.05 * 0.95 / 400) = 0.011, so `stocks:intercept_sd=10.0` at
-  0.0473 is **not distinguishable** from the 0.05 floor.  The veto
-  removed it from the LOO stage; that decision is retained and
-  disclosed, not re-litigated here.  For the multiplicative stocks
-  model every candidate's coverage is 0.05-0.15: the product of trend
-  and seasonality is heavy-tailed, so the band is a diagnostic and the
-  veto is a gross-divergence guard on the joint predictive, not a
-  per-candidate calibration check.
+- The prior-predictive coverage is one 400-draw realisation on the
+  primary window.  With 400 draws its Monte-Carlo standard error near
+  the 5 % veto is about sqrt(0.05 * 0.95 / 400) = 0.011, so
+  `stocks:intercept_sd=10.0` at 0.0473 is **not distinguishable** from
+  the 0.05 floor.  The veto removed it from the LOO stage; that decision
+  is retained and disclosed, not re-litigated here.
+- **Coverage is driven by the level prior, not the product tail.**  The
+  tables measure it: `intercept_sd` 10.0 -> 1.0 moves coverage
+  0.0473 -> 0.1442, `yearly_beta_sd` 10.0 -> 2.5 moves 0.0530 -> 0.1035,
+  while `delta_sd` across its full 25x range moves 0.0809 -> 0.0804 and
+  `slope_sd` 10 -> 1 moves 0.0680 -> 0.0807.  Coverage is therefore a
+  diagnostic for the level/amplitude priors and **cannot screen
+  `delta_sd` or `slope_sd`**; the 0.30-0.60 band is unattainable for
+  every multiplicative-stocks candidate, so the veto is a
+  gross-divergence guard, not a per-candidate calibration check.  The
+  earlier 'heavy-tailed product' explanation was asserted, not measured;
+  this is the measured version.
 - The stocks screening windows overlap heavily (monthly origins,
   1460-day windows), so the pooled screening `dse` is pseudo-replicated
   and optimistic.  The NUTS verification runs on the primary origin
@@ -467,8 +497,15 @@ Never re-select on the sensitivity or on confirmation data.
   the model-averaging helpers that need it.
 - The tables do not record Pareto-khat or NUTS convergence diagnostics
   (R-hat/ESS/divergences): `verify_top_k` keeps only the LOO table.
-  That is a known gap; the direction of risk is conservative (the
-  frozen value is retained unless clearly beaten).
+  That is a known gap, so **the direction of risk is not established**:
+  it is not known whether the 600 draws over- or under-state the
+  differences; the record is disclosed rather than called conservative.
+- **`PSIS-LOO` may be the raw lppd fallback.**  `scoring.loo_elpd_i`
+  falls back silently to the uncorrected pointwise lppd when `model.loo()`
+  is unavailable (`fixed_case_studies/hyperparams/scoring.py:40-48`),
+  and no flag is stored, so a table labelled PSIS-LOO could be the
+  fallback.  The fallback favours larger scales and both changed values
+  go smaller, but this is disclosed, not corrected.
 - The ADVI screening is mean-field and its ranking is not reliable
   (for `stocks:delta_sd` it reverses the NUTS order).  Its only role is
   to pick the top two for NUTS; every recommendation here comes from
@@ -486,17 +523,23 @@ Never re-select on the sensitivity or on confirmation data.
   pseudo-replicated and the report makes no independence claim; the NUTS
   verification uses one window per parameter.
 - **The 0.30-0.60 coverage band is unattainable for the stocks model.**
-  Every candidate in every stocks grid has coverage 0.047-0.144 (a
-  multiplicative trend x seasonality predictive is heavy-tailed), so
+  Every candidate in every stocks grid has coverage 0.047-0.144, and the
+  level prior is what moves it (see the measured coverage bullet), so
   coverage here is a gross-divergence guard, not per-candidate
   calibration; no selected stocks value is calibrated by it.
 - **The fit cache has no code or anchor fingerprint.**  The cache key
   encodes the data fingerprint, settings, seed, parameter, value and
   origin, but not the source-model code or the anchor prior vector.
   All cached cells postdate the last code change that affects them
-  (`e490bd3`; the earliest entry is after it), so there is no mixed
-  regime in this bundle; `run_commit` names the bundle regeneration
-  commit, not each fit's commit.
+  (`e490bd3`; the earliest entry is after it), which is an inference from
+  the cache metadata, not a proof of no mixed regime.  In particular the
+  documented re-run at this head would not reproduce the recorded run: the
+  factories now default to the recommended values, and a cache hit on
+  `yearly_beta_sd` (for example) would silently reuse a cell fitted with
+  the T-008 `intercept_sd=5.0` anchor under the head model's
+  `intercept_sd=2.5`.  The bundle is reproducible only at run commit
+  `8fe0a6d`; `run_commit` names the bundle regeneration commit, not each
+  fit's commit.
 - The raw tables stay gitignored; this report and the manifest are the
   committed evidence (known B-11 provenance gap).  The supersession run
   manifests are likewise recorded by path + SHA-256 rather than committed.
@@ -509,17 +552,27 @@ body; this section is the durable copy the appendix cites.
 
 ### Methodologist
 
-Review: RV-009 methodologist pass on PR-009 (session a1), repeated by RV-010 item 4 on PR-010.  Verdict when the
-answers were written: `changes_required`.
+**RV-009 / RV-010 items.**  Review: RV-009 methodologist pass on PR-009 (session a1), repeated by RV-010 item 4 on PR-010.  Verdict when the answers were written: `changes_required`.
 
 | # | requirement | disposition | answer |
 |---|---|---|---|
 | 1 | re-estimate coverage with >= 4000 draws | declined with disclosure | Re-deciding the 0.05 veto after the tables were viewed is forbidden by AC2 (no coverage-threshold or veto edit after results).  The Monte-Carlo standard error at 400 draws (0.0109 near the floor) and the rounding-level leverage are stated in the limitations; the stocks:intercept_sd=2.5 recommendation is declared conditional on that veto. |
 | 2 | run NUTS on the full eligible grid | declined with disclosure | The frozen README verifies the screening top two plus the current anchor; that step was executed as written.  The report states that 'best' means best among the verified set and that the ADVI top-1 disagrees with the NUTS top-1 for 5 of 7 parameters, so the verified set is ADVI-chosen. |
-| 3 | store R-hat/ESS/divergences and replicate on a second window | declined with disclosure | verify_top_k stores only the LOO table, so no NUTS convergence statistic exists to report; the verification is one window per parameter (2 chains x 300 draws).  This is a limitation, not a selection input; the direction of risk is conservative (the frozen value is kept unless clearly beaten). |
-| 4 | add an anchor-vector/code fingerprint to the fit cache | declined with disclosure (follow-up) | The cache key has no source-model or anchor fingerprint.  All cached cells postdate the last code change that affects them (e490bd3; earliest entry after it), so this bundle has no mixed regime.  Adding the fingerprint would invalidate 876 cache cells and needs a ~3 h refit; it is recorded as a follow-up, not applied mid-study. |
+| 3 | store R-hat/ESS/divergences and replicate on a second window | declined with disclosure | verify_top_k stores only the LOO table, so no NUTS convergence statistic exists to report; the verification is one window per parameter (2 chains x 300 draws).  This is a limitation, not a selection input, and the direction of risk is not established (see the RV-011 record below). |
+| 4 | add an anchor-vector/code fingerprint to the fit cache | declined with disclosure (follow-up) | The cache key has no source-model or anchor fingerprint.  All cached cells postdate the last code change that affects them (e490bd3; earliest entry after it), which is an inference from the metadata, not a proof; RV-011 item 5 is the sharper consequence and is answered below.  Adding the fingerprint would invalidate 876 cache cells and needs a ~3 h refit; it is recorded as a follow-up, not applied mid-study. |
 | 5 | fix the stale manifest sha in the factory docstrings | fixed | Both docstrings cite the current MANIFEST sha256 and tests/test_prior_selection.py::test_factory_docstrings_cite_the_current_manifest_sha fails if either drifts. |
 | 6 | state the overlapping-window and calibration limitations | fixed | The limitations state the overlapping selection windows (pseudo-replicated screening dse), the unattainable 0.30-0.60 band for the multiplicative stocks model, and that the 0.05 floor is not a per-candidate calibration check. |
+
+**RV-011 pre-PR items.**  Review: RV-011 methodologist pre-PR pass on attempt 18 (session in the PR body).  Verdict when the answers were written: `changes_required`.
+
+| # | requirement | disposition | answer |
+|---|---|---|---|
+| 1 | explain or remove the non-reproducible anchor row | explained and restated; re-fit offered to the human | The same T-008 prior vector is 2735.066 in nuts_stocks_delta_sd.csv and 2733.633 in nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 dse).  The report states the within-table paired estimate (0.789 +- 0.541) and that the margin is 1.2-1.5 dse, not a reproducible 1.46; no new fit was run, so the human merge decision is asked to accept the narrow claim or require a re-fit of the two anchor cells. |
+| 2 | fix the 0.317 expected-count arithmetic and label the 0.07 as normal-theory | fixed | The report now says 0.159 one-sided per decision (~1.1 over seven if independent), that the seven share one anchor series so the count is illustrative, and that 0.071 is a normal-theory restatement, not a measured tail. |
+| 3 | delete or qualify 'the direction of risk is conservative' | fixed | The limitations now say the direction of risk is not established because no R-hat/ESS/divergence record is stored. |
+| 4 | replace the asserted heavy-tail mechanism; state that the veto cannot screen delta_sd/slope_sd | fixed | The limitations cite the measured coverage movement: intercept_sd 10->1 0.0473->0.1442, yearly_beta_sd 10->2.5 0.0530->0.1035, delta_sd 0.0809->0.0804 over 25x, slope_sd 10->1 0.0680->0.0807; coverage cannot screen the latter two. |
+| 5 | state that the bundle is reproducible only at run commit 8fe0a6d | fixed | The cache limitation now says a head re-run would default the factories to the recommended values while the cache key omits the anchor vector, so a cached yearly_beta_sd cell fitted with intercept_sd=5.0 would be reused for a head model with 2.5; the bundle is reproducible only at 8fe0a6d. |
+| 6 | record that PSIS-LOO may be the raw lppd fallback | fixed | The limitations quote scoring.loo_elpd_i's silent fallback to the uncorrected pointwise lppd and state that the fallback favours larger scales while both changed values go smaller. |
 
 ### Critic
 
@@ -535,6 +588,5 @@ Review: RV-010 critic pass on PR-010 (session a1).
 
 ### Pre-merge gate waivers requested
 
-- `pre-merge:test-diff` — commits ebcd4d6 and 54b070e added 5 pytest.skip markers; 258a391 removed every one and made the evidence tests fail by default.  The endpoint has no skip and no removed assertion, but the gate scans each commit and history may not be rewritten.
+- `pre-merge:test-diff` — commits ebcd4d6 (4) and 54b070e (1) added 5 pytest.skip markers; 8fe0a6d removed all 5 and 258a391 restructured the evidence tests to fail by default.  The endpoint has no skip and no removed assertion, but the gate scans each commit and history may not be rewritten.
 - `pre-merge:integrity` — 19 S1 findings (integrity-scan-head.json), identical locations to RV-009 E10: 8 failure-recording/cache-recovery exception handlers, 6 required constant imports and their uses, 5 test imports/identity asserts; no S0 and no gaming pattern.
-- `pre-merge:provenance` — the PR declares only untracked .pi/artifacts directories with manifest.json + commit_sha + seeds: the check resolves paths against the base checkout, where the branch's new tracked files do not exist.

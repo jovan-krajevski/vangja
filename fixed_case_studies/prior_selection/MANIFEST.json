@@ -228,7 +228,7 @@
     "smart_home": {},
     "stocks": {}
   },
-  "generated_at": "2026-12-06T18:09:02.998290",
+  "generated_at": "2026-12-06T18:24:15.418785",
   "grid_commit": "ebcd4d6e63de4d4cc69422a5a162d11313af5b40",
   "grid_values_unchanged_since_grid_commit": true,
   "grids": {
@@ -278,7 +278,7 @@
     }
   },
   "grids_file_last_commit": "79a7b4c929b663c93adb8f30740dd8d8f7b8ac85",
-  "manifest_commit": "d3ddb23673e0b5c819ade77123c41e45acc458f7",
+  "manifest_commit": "d8ad89b1239e7a4b7b43a858091ba72df8f2dd8e",
   "model_factories": {
     "smart_home": "fixed_case_studies.smart_home.runner:build_temp_model",
     "stocks": "fixed_case_studies.stocks.runner:build_source_model"
@@ -329,15 +329,11 @@
       "requested_waivers": [
         {
           "gate": "pre-merge:test-diff",
-          "why": "commits ebcd4d6 and 54b070e added 5 pytest.skip markers; 258a391 removed every one and made the evidence tests fail by default.  The endpoint has no skip and no removed assertion, but the gate scans each commit and history may not be rewritten."
+          "why": "commits ebcd4d6 (4) and 54b070e (1) added 5 pytest.skip markers; 8fe0a6d removed all 5 and 258a391 restructured the evidence tests to fail by default.  The endpoint has no skip and no removed assertion, but the gate scans each commit and history may not be rewritten."
         },
         {
           "gate": "pre-merge:integrity",
           "why": "19 S1 findings (integrity-scan-head.json), identical locations to RV-009 E10: 8 failure-recording/cache-recovery exception handlers, 6 required constant imports and their uses, 5 test imports/identity asserts; no S0 and no gaming pattern."
-        },
-        {
-          "gate": "pre-merge:provenance",
-          "why": "the PR declares only untracked .pi/artifacts directories with manifest.json + commit_sha + seeds: the check resolves paths against the base checkout, where the branch's new tracked files do not exist."
         }
       ]
     },
@@ -356,13 +352,13 @@
           "requirement": "run NUTS on the full eligible grid"
         },
         {
-          "answer": "verify_top_k stores only the LOO table, so no NUTS convergence statistic exists to report; the verification is one window per parameter (2 chains x 300 draws).  This is a limitation, not a selection input; the direction of risk is conservative (the frozen value is kept unless clearly beaten).",
+          "answer": "verify_top_k stores only the LOO table, so no NUTS convergence statistic exists to report; the verification is one window per parameter (2 chains x 300 draws).  This is a limitation, not a selection input, and the direction of risk is not established (see the RV-011 record below).",
           "disposition": "declined with disclosure",
           "id": 3,
           "requirement": "store R-hat/ESS/divergences and replicate on a second window"
         },
         {
-          "answer": "The cache key has no source-model or anchor fingerprint.  All cached cells postdate the last code change that affects them (e490bd3; earliest entry after it), so this bundle has no mixed regime.  Adding the fingerprint would invalidate 876 cache cells and needs a ~3 h refit; it is recorded as a follow-up, not applied mid-study.",
+          "answer": "The cache key has no source-model or anchor fingerprint.  All cached cells postdate the last code change that affects them (e490bd3; earliest entry after it), which is an inference from the metadata, not a proof; RV-011 item 5 is the sharper consequence and is answered below.  Adding the fingerprint would invalidate 876 cache cells and needs a ~3 h refit; it is recorded as a follow-up, not applied mid-study.",
           "disposition": "declined with disclosure (follow-up)",
           "id": 4,
           "requirement": "add an anchor-vector/code fingerprint to the fit cache"
@@ -381,6 +377,48 @@
         }
       ],
       "review": "RV-009 methodologist pass on PR-009 (session a1), repeated by RV-010 item 4 on PR-010",
+      "verdict_at_answer": "changes_required"
+    },
+    "methodologist_latest": {
+      "items": [
+        {
+          "answer": "The same T-008 prior vector is 2735.066 in nuts_stocks_delta_sd.csv and 2733.633 in nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 dse).  The report states the within-table paired estimate (0.789 +- 0.541) and that the margin is 1.2-1.5 dse, not a reproducible 1.46; no new fit was run, so the human merge decision is asked to accept the narrow claim or require a re-fit of the two anchor cells.",
+          "disposition": "explained and restated; re-fit offered to the human",
+          "id": 1,
+          "requirement": "explain or remove the non-reproducible anchor row"
+        },
+        {
+          "answer": "The report now says 0.159 one-sided per decision (~1.1 over seven if independent), that the seven share one anchor series so the count is illustrative, and that 0.071 is a normal-theory restatement, not a measured tail.",
+          "disposition": "fixed",
+          "id": 2,
+          "requirement": "fix the 0.317 expected-count arithmetic and label the 0.07 as normal-theory"
+        },
+        {
+          "answer": "The limitations now say the direction of risk is not established because no R-hat/ESS/divergence record is stored.",
+          "disposition": "fixed",
+          "id": 3,
+          "requirement": "delete or qualify 'the direction of risk is conservative'"
+        },
+        {
+          "answer": "The limitations cite the measured coverage movement: intercept_sd 10->1 0.0473->0.1442, yearly_beta_sd 10->2.5 0.0530->0.1035, delta_sd 0.0809->0.0804 over 25x, slope_sd 10->1 0.0680->0.0807; coverage cannot screen the latter two.",
+          "disposition": "fixed",
+          "id": 4,
+          "requirement": "replace the asserted heavy-tail mechanism; state that the veto cannot screen delta_sd/slope_sd"
+        },
+        {
+          "answer": "The cache limitation now says a head re-run would default the factories to the recommended values while the cache key omits the anchor vector, so a cached yearly_beta_sd cell fitted with intercept_sd=5.0 would be reused for a head model with 2.5; the bundle is reproducible only at 8fe0a6d.",
+          "disposition": "fixed",
+          "id": 5,
+          "requirement": "state that the bundle is reproducible only at run commit 8fe0a6d"
+        },
+        {
+          "answer": "The limitations quote scoring.loo_elpd_i's silent fallback to the uncorrected pointwise lppd and state that the fallback favours larger scales while both changed values go smaller.",
+          "disposition": "fixed",
+          "id": 6,
+          "requirement": "record that PSIS-LOO may be the raw lppd fallback"
+        }
+      ],
+      "review": "RV-011 methodologist pre-PR pass on attempt 18 (session in the PR body)",
       "verdict_at_answer": "changes_required"
     }
   },
@@ -548,7 +586,7 @@
     "limit_over_worst": 4.29,
     "no_progress_limit_minutes": 60,
     "no_progress_limit_s": 3600,
-    "why": "run.py ticks once per parameter block; the 60-minute grace is a factor of about 4 over the worst observed block (the cold-cache first block of the aborted E-0005 run), and covers a full coverage + ADVI + NUTS block without a false stall cancel.",
+    "why": "run.py ticks once per parameter block; the 60-minute grace is a factor of about 4 over the worst observed block (the cold-cache first block of the failed E-0005 run), and covers a full coverage + ADVI + NUTS block without a false stall cancel.",
     "worst_observed_s": 838.9
   }
 }
