@@ -584,7 +584,9 @@ class TimeSeriesModel:
                     random_seed=random_seed,
                     progressbar=progressbar,
                 )
-                self.trace = approx.sample(draws=self.samples)
+                self.trace = approx.sample(
+                    draws=self.samples, random_seed=random_seed
+                )
             elif self.method in ["nuts", "metropolis", "demetropolisz"]:
                 if self.method == "nuts":
                     # Use the backend NUTS sampler; never pass an explicit
