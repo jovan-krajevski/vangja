@@ -431,6 +431,10 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
             cache_tag=spec.cache_tag(seed),
             memory_limit_mb=memory_limit_mb(),
         )
+        # Publishing drops the pseudo-BMA ``weight`` column (pseudo-replicated
+        # over overlapping monthly-origin windows; RV-009 F4).  The cited
+        # tables keep elpd/elpd_diff/dse only; no decision uses the weight.
+        screening = selection.publish_table(screening)
         screening.to_csv(out / f"loo_{study}_{param}.csv", index=False)
         _log(f"{param}: screening\n{screening.to_string(index=False)}")
 
@@ -454,6 +458,7 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
                     cache_tag=f"{spec.cache_tag(seed)}-nuts",
                     memory_limit_mb=memory_limit_mb(),
                 )
+                nuts_table = selection.publish_table(nuts_table)
                 nuts_table.to_csv(out / f"nuts_{study}_{param}.csv", index=False)
                 _log(
                     f"{param}: NUTS verification on "

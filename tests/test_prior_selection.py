@@ -3,7 +3,11 @@
 Pure logic with fake tables (no sampling) for the selection rule, plus
 structural tests for the single-source-of-truth factories, the
 pre-registered grids, and the training-window bounds.  The evidence
-integrity tests skip when the (gitignored) raw artifacts are absent.
+integrity tests always run: the committed bundle (MANIFEST.json +
+SHA256SUMS + RECOMMENDATION.json + REPORT.md) must verify in a fresh
+clone, and every raw artifact that *is* present must hash to its manifest
+entry (the raw tables are gitignored, so their absence is declared by the
+manifest rather than skipped over silently).
 """
 
 from __future__ import annotations
@@ -65,6 +69,29 @@ def _table(ranked, param="p", dse=1.0):
             "weight": [1.0 / len(ranked)] * len(ranked),
             "wall_time_s": [1.0] * len(ranked),
             "n_params": [10] * len(ranked),
+        }
+    )
+
+
+def _table_dse(rows, param="p"):
+    """``rows``: [(value, elpd, dse), ...] in ranked order (best first).
+
+    Unlike :func:`_table`, every row carries its own *standard error of the
+    elpd difference*, so a test can make the elpd gap and the dse disagree.
+    The best row has ``dse == 0`` by construction (``scoring.loo_table``),
+    which is exactly the case the threshold must not divide by.
+    """
+    best = max(e for _, e, _ in rows)
+    return pd.DataFrame(
+        {
+            "name": [f"{param}={v}" for v, _, _ in rows],
+            "elpd": [e for _, e, _ in rows],
+            "se": [1.0] * len(rows),
+            "elpd_diff": [e - best for _, e, _ in rows],
+            "dse": [d for _, _, d in rows],
+            "weight": [1.0 / len(rows)] * len(rows),
+            "wall_time_s": [1.0] * len(rows),
+            "n_params": [10] * len(rows),
         }
     )
 
@@ -182,7 +209,9 @@ def test_one_dse_rule_keeps_current_on_verification_table(tmp_path):
     nuts = _table([(2.5, 10.0), (5.0, 9.4)], param="p", dse=1.0)
     result = _select(tmp_path, screening=screening, nuts=nuts, current=5.0)
     assert result.recommended == 5.0
-    assert "within 1.0 dse" in result.justification
+    # The justification must state the distance in dse, not only the verdict.
+    assert "inside the 1.0 dse threshold" in result.justification
+    assert "z=" in result.justification
 
 
 def test_one_dse_rule_changes_when_current_is_far_behind(tmp_path):
@@ -191,6 +220,32 @@ def test_one_dse_rule_changes_when_current_is_far_behind(tmp_path):
     result = _select(tmp_path, screening=screening, nuts=nuts, current=5.0)
     assert result.recommended == 2.5
     assert result.recommended != 5.0
+
+
+def test_one_dse_rule_is_measured_in_standard_errors_not_elpd_units():
+    """RV-009 F2: the threshold must divide by ``dse``, not compare raw elpd.
+
+    ``HYPERPARAMETER_SELECTION.md`` §2.2 and ``prior_selection/README.md``
+    step 5 define the rule as *1 dse*, i.e. one standard error of the elpd
+    difference.  Fixtures whose ``dse`` is 1.0 cannot tell that reading
+    apart from a raw 1.0-elpd threshold, so these two cases make the gap and
+    the dse disagree in both directions.
+    """
+    # 0.8 elpd gap with dse 0.5 -> 1.6 dse: beyond the threshold, so the
+    # frozen value is NOT kept even though the raw gap is below 1.0 elpd.
+    decision, why = bayesian.recommend(
+        _table_dse([(2.5, 10.0, 0.0), (5.0, 9.2, 0.5)]), "p", 5.0
+    )
+    assert decision == 2.5, why
+    assert "1.6" in why, why
+
+    # 2.0 elpd gap with dse 4.0 -> 0.5 dse: inside the threshold, so the
+    # frozen value is kept even though the raw gap is 2.0 elpd.
+    decision, why = bayesian.recommend(
+        _table_dse([(2.5, 10.0, 0.0), (5.0, 8.0, 4.0)]), "p", 5.0
+    )
+    assert decision == 5.0, why
+    assert "0.5" in why, why
 
 
 # ---------------------------------------------------------------------------
@@ -293,15 +348,21 @@ def test_stocks_factory_routes_the_two_fourier_priors_separately(monkeypatch):
 
 
 def test_grids_anchor_the_frozen_value_with_both_directions():
-    for study, factory in (
-        ("stocks", stock_runner.build_source_model),
-        ("smart_home", smart_runner.build_temp_model),
-    ):
-        params = inspect.signature(factory).parameters
+    """The grids were pre-registered around the values T-008 used.
+
+    The anchor is the *T-008 frozen value* (recorded in
+    ``RECOMMENDATION.json`` from the T-008 commit via git), not the current
+    factory default: after the dse-rule correction the recommended value can
+    legitimately become the smallest candidate, and the grid must not be
+    re-touched after results were viewed.
+    """
+    rec = json.loads((PRIOR / "RECOMMENDATION.json").read_text())
+    for study in ("stocks", "smart_home"):
         grid = grids.GRIDS[study]
+        t008 = rec["t008_development_values"][study]
         for param, values in grid.items():
-            current = params[param].default
-            assert current in values, f"{study}:{param} missing frozen {current}"
+            current = t008[param]
+            assert current in values, f"{study}:{param} missing anchored {current}"
             assert any(v < current for v in values), f"{study}:{param} has no smaller value"
             assert any(v > current for v in values), f"{study}:{param} has no larger value"
             assert values == sorted(values)
@@ -322,10 +383,8 @@ def test_run_module_imports_the_shared_study_constants():
 def test_factory_defaults_match_recommendation():
     rec_path = PRIOR / "RECOMMENDATION.json"
     manifest_path = PRIOR / "MANIFEST.json"
-    if not rec_path.exists():
-        if manifest_path.exists():
-            pytest.fail("MANIFEST.json exists but RECOMMENDATION.json is missing")
-        pytest.skip("prior selection not finalized yet (grid-commit stage)")
+    assert rec_path.exists(), "the evidence bundle must be committed with the freeze"
+    assert manifest_path.exists(), "MANIFEST.json must be committed with the freeze"
     rec = json.loads(rec_path.read_text())
     for study, factory in (
         ("stocks", stock_runner.build_source_model),
@@ -674,69 +733,67 @@ def test_cache_fingerprint_includes_target_values():
 
 
 def test_manifest_hashes_every_listed_artifact():
+    """Hash every artifact the manifest lists, and account for the ones absent.
+
+    The raw tables are gitignored (known B-11 provenance gap).  This test
+    must never pass silently: in a fresh clone it asserts that the manifest
+    *declares* the raw directory gitignored, and in the worktree it hashes
+    every listed artifact and refuses a partial raw run.
+    """
     manifest_path = PRIOR / "MANIFEST.json"
-    if not manifest_path.exists():
-        pytest.skip("evidence bundle not finalized yet")
+    assert manifest_path.exists(), "MANIFEST.json must be committed"
     manifest = json.loads(manifest_path.read_text())
     assert manifest["n_artifacts"] == len(manifest["artifacts"])
+    raw_dir = PRIOR / "results_prior_selection"
+    present = 0
     for item in manifest["artifacts"]:
         path = ROOT / item["path"]
         if not path.exists():
-            pytest.skip(f"raw artifact {path} is not present (gitignored)")
-        assert hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"]
+            continue
+        present += 1
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"], item[
+            "path"
+        ]
+    if not raw_dir.exists():
+        assert present == 0, "raw artifacts present without a raw directory"
+        assert "gitignored" in " ".join(manifest.get("notes", [])), (
+            "a fresh clone has no raw tables; the manifest must declare that "
+            "they are gitignored instead of leaving their absence unexplained"
+        )
+    else:
+        assert present == len(manifest["artifacts"]), (
+            f"only {present}/{len(manifest['artifacts'])} manifest artifacts are "
+            "present; the raw run is incomplete and the bundle is stale"
+        )
 
 
 def test_recommendation_cites_the_manifest_hash():
     rec_path = PRIOR / "RECOMMENDATION.json"
     manifest_path = PRIOR / "MANIFEST.json"
-    if not rec_path.exists() or not manifest_path.exists():
-        pytest.skip("evidence bundle not finalized yet")
+    assert rec_path.exists() and manifest_path.exists(), "the bundle must be committed"
     rec = json.loads(rec_path.read_text())
     assert rec["manifest_sha256"] == hashlib.sha256(manifest_path.read_bytes()).hexdigest()
     assert rec["grid_commit"]
     assert set(rec["studies"]) == {"stocks", "smart_home"}
 
 
-def test_recommendation_discloses_the_rule_reading_and_origin_counts():
-    """The bundle discloses the documented-vs-implemented rule mismatch.
+def test_publish_table_drops_the_pseudo_bma_weight():
+    """The cited LOO tables must not carry the pseudo-BMA weight (RV-009 F4)."""
+    table = _table([(2.5, 10.0), (5.0, 9.9)])
+    assert "weight" in table.columns
+    published = selection.publish_table(table)
+    assert "weight" not in published.columns
+    assert list(published["elpd"]) == list(table["elpd"])
+    assert list(published["dse"]) == list(table["dse"])
+    # Idempotent: a table that already lacks the column is returned unchanged.
+    assert "weight" not in selection.publish_table(published).columns
 
-    ``bayesian.recommend`` compares ``elpd_diff`` with 1.0 in raw elpd units,
-    while the frozen rule text says 1 dse.  This test pins the disclosure
-    that makes the mismatch auditable and fails if ``finalize.py`` stops
-    emitting it.  It does not bless the mismatch: every parameter whose
-    retention depends on the unit difference must be listed in
-    ``reading_flips``.
-    """
-    rec_path = PRIOR / "RECOMMENDATION.json"
-    if not rec_path.exists():
-        pytest.skip("evidence bundle not finalized yet")
-    rec = json.loads(rec_path.read_text())
-    assert rec["rule"]["documented_units"] == "dse"
-    assert "elpd" in rec["rule"]["implemented_units"]
-    assert rec["rule"]["decision_changed_in_this_pr"] is False
 
-    flips = set()
-    n = 0
-    for study, payload in rec["studies"].items():
-        for param, p in payload["params"].items():
-            n += 1
-            rr = p["rule_reading"]
-            assert rr["table"].endswith(f"{study}_{param}.csv")
-            assert p["screening_origins"] == p["n_origins"]
-            expected_origins = 1 if p["source_table"] == "nuts_verification" else 0
-            assert p["verification_origins"] == expected_origins
-            if rr["best"] is None:
-                continue
-            # The documented dse reading keeps the current value only when it
-            # is within 1 dse of the best; otherwise it takes the best (or the
-            # smallest value within 1 dse).
-            flips_here = (
-                float(p["recommended"]) == float(p["current"])
-                and float(rr["best"]) != float(p["current"])
-                and rr["current_z"] > 1.0
-            )
-            assert rr["flips_under_documented_rule"] is flips_here
-            if flips_here:
-                flips.add(f"{study}:{param}")
-    assert n == 7
-    assert set(rec["reading_flips"]) == flips
+def test_coverage_monte_carlo_error_is_documented_at_the_veto():
+    """The 5 % floor's Monte-Carlo standard error is recorded, not implied."""
+    expected = np.sqrt(
+        selection.COVERAGE_HARD_LOW
+        * (1 - selection.COVERAGE_HARD_LOW)
+        / selection.COVERAGE_MC_SAMPLES
+    )
+    assert abs(selection.COVERAGE_MC_SE_AT_FLOOR - expected) < 1e-3

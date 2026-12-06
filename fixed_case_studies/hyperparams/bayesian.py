@@ -428,20 +428,43 @@ def recommend(
         v = float(str(name).split("=")[-1])
         return int(v) if v.is_integer() else v
 
+    def _z(row) -> float:
+        """Distance from the best candidate in standard errors.
+
+        ``scoring.loo_table`` gives every row the standard error of its
+        *difference* from the best (``dse``); the best row has ``dse == 0``
+        by construction.  The frozen rule is stated in those units, so the
+        threshold must divide by ``dse`` -- comparing ``elpd_diff`` with
+        ``dse_threshold`` directly measured raw elpd and contradicted
+        ``HYPERPARAMETER_SELECTION.md`` §2.2 (RV-009 F1/F-003).
+        """
+        dse = float(row["dse"])
+        gap = abs(float(row["elpd_diff"]))
+        if dse <= 0:
+            return 0.0 if gap == 0.0 else float("inf")
+        return gap / dse
+
     best = table.loc[table["elpd"].idxmax()]
     best_value = _val(best)
     best_elpd = float(best["elpd"])
-    # Statistically indistinguishable set (elpd within dse_threshold of best).
-    contenders = table[table["elpd_diff"] >= -dse_threshold]
+    z = table.apply(_z, axis=1)
+    # Statistically indistinguishable set (within dse_threshold dse of best).
+    contenders = table[z <= dse_threshold]
     if contenders.empty:
         contenders = table.iloc[:1]
     contender_values = contenders["name"].map(_val)
+    current_rows = table[np.isclose(table["name"].map(_val), current)]
+    current_z = _z(current_rows.iloc[0]) if not current_rows.empty else None
+    current_note = (
+        f"z={current_z:.2f} dse" if current_z is not None else "not on the table"
+    )
 
     # Rule 1: keep the frozen value if it is in the indistinguishable set.
     if any(np.isclose(contender_values, current)):
         return current, (
-            f"frozen value {current} is within {dse_threshold} dse of the best "
-            f"({best_value}, elpd={best_elpd:.2f}); no evidence to change."
+            f"frozen value {current} is {current_note} from the best "
+            f"({best_value}, elpd={best_elpd:.2f}), inside the "
+            f"{dse_threshold} dse threshold; no evidence to change."
         )
 
     # Rule 2: smallest value among the indistinguishable set (only when the
@@ -450,14 +473,16 @@ def recommend(
         smallest = contenders.loc[contender_values.idxmin()]
         return _val(smallest), (
             f"best={best_value} (elpd={best_elpd:.2f}); candidates within "
-            f"{dse_threshold} dse are indistinguishable, choosing the smallest "
-            f"value {_val(smallest)} (parsimony / sampling speed)."
+            f"{dse_threshold} dse are indistinguishable (z<=1), choosing the "
+            f"smallest value {_val(smallest)} (parsimony / sampling speed); "
+            f"the frozen value {current} is {current_note} behind."
         )
 
     # Rule 3: clear winner.
     return best_value, (
-        f"best candidate by PSIS-LOO: {best_value} (elpd={best_elpd:.2f}), "
-        f"beating the frozen value by more than {dse_threshold} dse."
+        f"best candidate by PSIS-LOO: {best_value} (elpd={best_elpd:.2f}); "
+        f"the frozen value {current} is {current_note} behind, beyond the "
+        f"{dse_threshold} dse threshold."
     )
 
 

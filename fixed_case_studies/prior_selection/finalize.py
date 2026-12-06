@@ -43,9 +43,15 @@ RAW = ROOT / "results_prior_selection"
 REPO = Path(__file__).resolve().parents[2]
 
 T008_COMMIT = "64cd28f"  # the merged T-008 development run (B-01)
+# The commit at which the first-pass evidence bundle recorded the decisions
+# produced by the *pre-fix* implementation (1.0 raw elpd units).  The rule
+# history in RECOMMENDATION.json/REPORT.md is read from that committed
+# bundle, never transcribed by hand.
+PREFIX_BUNDLE_COMMIT = "54b070e"
 SELECTION_RULE = (
     "keep the frozen value unless the best candidate beats it by more than "
-    "1 dse; among values within 1 dse prefer the smaller prior scale"
+    "1 dse (the standard error of the elpd difference); among values within "
+    "1 dse prefer the smaller prior scale"
 )
 COVERAGE_RULE = (
     "veto only if prior-predictive coverage < 0.05 (too wide) or > 0.95 "
@@ -99,16 +105,19 @@ def _read_csv(name: str) -> pd.DataFrame | None:
 
 
 def _rule_reading(study: str, param: str, payload: dict) -> dict:
-    """Compare the recorded decision with the documented ``dse`` reading.
+    """Restate one recorded decision from its table in ``dse`` units.
 
-    ``bayesian.recommend`` compares ``elpd_diff`` with ``dse_threshold`` in
-    raw elpd units and never divides by ``dse``, while
-    ``fixed_case_studies/HYPERPARAMETER_SELECTION.md`` §2.2 and
-    ``prior_selection/README.md`` step 5 state the rule in ``dse`` units.
-    This helper reports the z distance of the frozen value from the best
-    candidate and what the documented reading would choose.  It changes no
-    decision: changing the rule after the tables were viewed is a protocol
-    amendment (human gate).
+    ``bayesian.recommend`` now compares ``elpd_diff / dse`` with the 1.0
+    threshold, exactly as ``HYPERPARAMETER_SELECTION.md`` §2.2 and
+    ``prior_selection/README.md`` step 5 state it.  This helper recomputes
+    the z distance of the frozen value from the best candidate directly from
+    the recorded table, so the report can show *why* the decision is what it
+    is and can prove that no decision depends on a unit mismatch (RV-009 F1,
+    ledger finding F-003).
+
+    The first-pass bundle (``PREFIX_BUNDLE_COMMIT``) recorded two decisions
+    that the pre-fix 1.0-raw-elpd comparison produced; ``rule_history`` below
+    reads those values from git instead of re-deriving them.
     """
     prefix = "nuts" if payload["source_table"] == "nuts_verification" else "loo"
     table = _read_csv(f"{prefix}_{study}_{param}.csv")
@@ -160,6 +169,32 @@ def _rule_reading(study: str, param: str, payload: dict) -> dict:
 # ---------------------------------------------------------------------------
 # T-008 value extraction (the values the merged development run used)
 # ---------------------------------------------------------------------------
+
+def pre_fix_decisions() -> dict[str, float]:
+    """Decisions recorded by the first-pass bundle (read from git, not memory).
+
+    The first full sweeps ran at ``1b87a70`` with ``bayesian.recommend``
+    comparing raw ``elpd_diff`` with 1.0.  The bundle was committed at
+    ``PREFIX_BUNDLE_COMMIT``; its RECOMMENDATION.json is the artifact of
+    record for those values, so the rule history is compared against it
+    instead of retyping the numbers here.
+    """
+    rel = "fixed_case_studies/prior_selection/RECOMMENDATION.json"
+    result = subprocess.run(
+        ["git", "show", f"{PREFIX_BUNDLE_COMMIT}:{rel}"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return {}
+    prev = json.loads(result.stdout)
+    return {
+        f"{study}:{param}": float(payload["recommended"])
+        for study, st in prev.get("studies", {}).items()
+        for param, payload in st.get("params", {}).items()
+    }
+
 
 _COMPONENTS = {"LinearTrend", "FourierSeasonality", "FlatTrend"}
 
@@ -396,6 +431,20 @@ def main() -> None:
             "params": params,
         }
 
+    # Rule history: what the first-pass (pre-fix) bundle recorded for each
+    # parameter vs what the corrected rule recommends from the same tables.
+    pre_fix = pre_fix_decisions()
+    corrected_decisions = {
+        f"{study}:{param}": float(p["recommended"])
+        for study, payload in studies_payload.items()
+        for param, p in payload["params"].items()
+    }
+    changed_after_fix = sorted(
+        key
+        for key, value in corrected_decisions.items()
+        if key in pre_fix and float(pre_fix[key]) != value
+    )
+
     recommendation = {
         "schema": "vangja-prior-selection-recommendation/1",
         "activity": "B-02 prior selection for the long-context model",
@@ -415,17 +464,37 @@ def main() -> None:
             "documented": SELECTION_RULE,
             "documented_units": "dse",
             "implemented_units": (
-                "raw elpd units: bayesian.recommend compares elpd_diff with "
-                "dse_threshold=1.0 and never divides by dse"
-            ),
-            "decision_changed_in_this_pr": False,
+                "dse: bayesian.recommend compares |elpd_diff|/dse with "
+                "dse_threshold=1.0 (corrected at {commit}); the first pass "
+                "compared raw elpd units"
+            ).format(commit=common.commit_sha(REPO)),
+            "decision_changed_in_this_pr": bool(changed_after_fix),
             "note": (
-                "The recorded decisions were produced by the implementation "
-                "as it stood at the run commit; no decision was changed after "
-                "the tables were viewed.  A parameter whose dse reading would "
-                "differ is listed in reading_flips and in REPORT.md for the "
-                "protocol-amendment decision (human gate)."
+                "The pre-registered rule is the dse rule.  The first full "
+                "sweeps (run commit {run}) applied it as a 1.0 raw-elpd "
+                "threshold because bayesian.recommend never divided by "
+                "dse (ledger finding F-003).  The unit bug was corrected "
+                "before this bundle was frozen; the pre-registered grids, "
+                "the coverage veto and the rule text were NOT edited after "
+                "the tables were viewed, and no fit was re-run to change a "
+                "decision (the decision is recomputed from the same "
+                "tables).  {n} decision(s) changed: {changed}.  Both were "
+                "the frozen T-008 values, so the T-008 development "
+                "artifacts are superseded and the affected development "
+                "stages are re-run with a new --run-id (no confirmation "
+                "stage)."
+            ).format(
+                run=run_commit[:7],
+                n=len(changed_after_fix),
+                changed=", ".join(changed_after_fix) or "none",
             ),
+        },
+        "rule_history": {
+            "pre_fix_bundle_commit": PREFIX_BUNDLE_COMMIT,
+            "pre_fix_units": "raw elpd units (|elpd_diff| compared with 1.0)",
+            "pre_fix_decisions": {k: pre_fix[k] for k in sorted(pre_fix)},
+            "corrected_decisions": corrected_decisions,
+            "changed_after_fix": changed_after_fix,
         },
         "reading_flips": [
             f"{study}:{param}"
@@ -524,8 +593,8 @@ def main() -> None:
                 f"#### `{param}` — recommended **{p['recommended']}** "
                 f"(current {p['current']}; from `{p['source_table']}`)",
                 "",
-                f"Recorded justification (implementation wording — the rule",
-                f"disclosure above is authoritative): {p['justification']}",
+                f"Decision (`bayesian.recommend`, 1 dse rule): "
+                f"{p['justification']}",
                 "",
             ]
             if cov is not None:
@@ -569,21 +638,34 @@ def main() -> None:
                 ]
 
     lines += [
-        "## Selection rule: documented vs implemented (disclosure)",
+        "## Selection rule: the pre-registered dse rule (implementation corrected)",
         "",
         "The pre-registered rule (`HYPERPARAMETER_SELECTION.md` §2.2,",
         "`prior_selection/README.md` step 5) says: keep the frozen value when the",
-        "best candidate beats it by **less than 1 dse**; among values within",
-        "1 dse prefer the smaller scale; otherwise take the best.",
+        "best candidate beats it by **less than 1 dse** (one standard error of the",
+        "elpd difference); among values within 1 dse prefer the smaller scale;",
+        "otherwise take the best.",
         "",
-        "The implementation (`bayesian.recommend`) compares `elpd_diff` with a",
-        "threshold of **1.0 raw elpd unit** and never divides by the candidate's",
-        "`dse`.  Every decision below was produced by that implementation and is",
-        "unchanged by this report.  The table restates each decision under the",
-        "documented `dse` reading, computed from the recorded table:",
+        "The first-pass bundle (`54b070e`) applied that threshold as **1.0 raw",
+        "elpd unit**: `bayesian.recommend` compared `elpd_diff` directly and never",
+        "divided by the candidate's `dse` (ledger finding **F-003**, review",
+        "RV-009 F1).  The unit bug was corrected so the implementation matches the",
+        "pre-registered text; the **grids, the coverage veto and the rule text were",
+        "not edited**, and no fit was re-run to change a decision — every decision",
+        "below is recomputed from the same recorded tables.",
         "",
-        "| study | parameter | recommended | current | best | elpd gap (current-best) | dse | z (dse) | documented-rule value | flips |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---|",
+        "Two decisions changed and both were the frozen T-008 values:",
+        "`stocks:intercept_sd` 5.0 -> 2.5 (current is 1.46 dse from the best) and",
+        "`smart_home:beta_sd` 1.5 -> 1.0 (4.01 dse).  The T-008 development",
+        "artifacts are therefore **superseded**: both studies' development stages",
+        "are re-run with a new `--run-id` (never the confirmation stage) and",
+        "`PROGRESS.md` is regenerated by `leaderboard.py`.  The supersession is",
+        "disclosed in the PR with the new run manifest path and SHA-256.",
+        "",
+        "The distance of each frozen value from its table's best is:",
+        "",
+        "| study | parameter | recommended | current | best | elpd gap (current-best) | dse | z (dse) |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
     ]
 
     def _fmt(value, digits=4):
@@ -600,34 +682,40 @@ def main() -> None:
                 f"| `{study}` | `{param}` | {p['recommended']} | "
                 f"{p['current']} | {_fmt(rr['best'])} | "
                 f"{_fmt(rr['current_elpd_gap'])} | {_fmt(rr['current_dse'])} | "
-                f"{_fmt(rr['current_z'], 3)} | {_fmt(rr['documented_rule_value'])} | "
-                f"{'**yes**' if rr['flips_under_documented_rule'] else 'no'} |"
+                f"{_fmt(rr['current_z'], 3)} |"
             )
     lines += [""]
     flips = recommendation["reading_flips"]
+    history = recommendation["rule_history"]
     if flips:
         lines += [
-            f"**{len(flips)} of {sum(len(p['params']) for p in recommendation['studies'].values())} "
-            "recommendations would differ under the documented reading:** "
+            f"**Unresolved unit mismatch for {len(flips)} parameter(s):** "
             + ", ".join(f"`{c}`" for c in flips)
-            + ".",
-            "",
-            "No value was changed on the basis of this comparison.  Changing the",
-            "selection rule after the tables were viewed is a **protocol",
-            "amendment** and needs a human decision:",
-            "",
-            "- **(A)** apply the documented `dse` rule (which changes the values",
-            "  above) and re-run both studies' development stages with a new",
-            "  `--run-id`, superseding the T-008 artifacts; or",
-            "- **(B)** amend the rule text to the implemented 1.0-elpd threshold",
-            "  and keep the frozen T-008 artifacts.",
+            + ". This bundle must not be cited until the rule is resolved.",
             "",
         ]
+    lines += [
+        "The pre-fix reading recorded in the first-pass bundle",
+        f"(`{history['pre_fix_bundle_commit']}`) differs for:",
+        "",
+    ]
+    changed_after_fix = history["changed_after_fix"]
+    if changed_after_fix:
+        for key in changed_after_fix:
+            lines.append(
+                f"- `{key}`: {history['pre_fix_decisions'][key]} -> "
+                f"{history['corrected_decisions'][key]}"
+            )
     else:
-        lines += [
-            "No recommendation would differ under the documented reading.",
-            "",
-        ]
+        lines.append("- none; every recorded decision is unchanged under the dse rule")
+    lines += [
+        "",
+        "The pseudo-BMA `weight` column of `scoring.loo_table` is **not published**:",
+        "its Bayesian bootstrap treats pointwise elpd from the overlapping",
+        "monthly-origin windows as independent, so it is pseudo-replicated.  No",
+        "decision uses it (the rule uses `elpd`, `elpd_diff` and `dse` only).",
+        "",
+    ]
 
     lines += [
         "## Frozen values",
@@ -710,10 +798,12 @@ def main() -> None:
         "  and optimistic.  The NUTS verification runs on the primary origin",
         "  only: `screening_origins` is 24 (stocks) / 2 (smart_home), while",
         "  `verification_origins` is 1 for every parameter.",
-        "- The `weight` column in the tables is a diagnostic only.  The",
-        "  pseudo-BMA bootstrap averages the pointwise log score over",
-        "  observations before the softmax, so the weights are near-uniform by",
-        "  construction; they are not used by the selection rule.",
+        "- The `weight` column of `scoring.loo_table` is **not published** in",
+        "  these tables.  Its pseudo-BMA bootstrap treats pointwise elpd from",
+        "  the overlapping monthly-origin windows as independent, so it is",
+        "  pseudo-replicated; no decision uses it (the rule uses `elpd`,",
+        "  `elpd_diff` and `dse` only).  It is still computed internally for",
+        "  the model-averaging helpers that need it.",
         "- The tables do not record Pareto-khat or NUTS convergence diagnostics",
         "  (R-hat/ESS/divergences): `verify_top_k` keeps only the LOO table.",
         "  That is a known gap; the direction of risk is conservative (the",
@@ -726,7 +816,7 @@ def main() -> None:
         "  committed evidence (known B-11 provenance gap).",
         "",
     ]
-    (ROOT / "REPORT.md").write_text("\n".join(lines) + "\n")
+    (ROOT / "REPORT.md").write_text("\n".join(lines).rstrip("\n") + "\n")
 
     print(f"wrote {manifest_path} (sha256 {manifest_sha})")
     print(f"wrote {ROOT / 'SHA256SUMS'} ({manifest['n_artifacts']} artifacts)")

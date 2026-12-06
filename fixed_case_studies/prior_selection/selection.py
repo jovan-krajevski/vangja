@@ -12,7 +12,9 @@ unit-tested with fake tables (no sampling):
    conservative 1-dse keep-current rule can actually be evaluated on the
    verification table;
 4. the recommendation: NUTS table when it is non-empty, else the screening
-   table with the fallback disclosed (``bayesian.recommend``);
+   table with the fallback disclosed (``bayesian.recommend``); the threshold
+   is measured in ``dse`` (standard errors of the elpd difference), not in
+   raw elpd units;
 5. the per-parameter Markdown report (``bayesian.write_selection_report``).
 """
 
@@ -31,9 +33,20 @@ from fixed_case_studies.hyperparams import bayesian
 # window is too wide; one that is almost entirely inside is too tight.  The
 # 30-60 % band is a target, not a veto -- the multiplicative stocks model
 # cannot reach it (the product of trend and seasonality is heavy-tailed).
+#
+# Monte-Carlo precision (RV-009, methodologist item 3): ``coverage`` is a mean
+# over ``bayesian.PPC_SAMPLES`` (400) prior-predictive draws, so its standard
+# error at the 5 % floor is sqrt(p(1-p)/n) ~= 0.011.  A value within ~1 MC SE
+# of a threshold is "at the threshold", not a precise rejection: the recorded
+# stocks intercept_sd=10.0 coverage of 0.0473 is 0.0027 below COVERAGE_HARD_LOW
+# (< 0.25 MC SE), so the veto there is a rounding-level call and the REPORT
+# must say so.  The veto is never the decision source: a vetoed candidate is
+# simply not fitted, and the small-NUTS table decides among the survivors.
 COVERAGE_HARD_LOW = 0.05
 COVERAGE_HARD_HIGH = 0.95
 COVERAGE_TARGET = (0.30, 0.60)
+COVERAGE_MC_SAMPLES = 400
+COVERAGE_MC_SE_AT_FLOOR = 0.011
 
 
 def coverage_veto(coverage: float) -> tuple[bool, str]:
@@ -72,6 +85,25 @@ def eligible_candidates(coverage_table: pd.DataFrame, param: str) -> list[float]
     """Candidate values that survived the prior-predictive veto."""
     kept = coverage_table[~coverage_table["veto"]]
     return [float(v) for v in kept[param]]
+
+
+def publish_table(table: pd.DataFrame) -> pd.DataFrame:
+    """Drop the pseudo-BMA ``weight`` column from a cited LOO table.
+
+    ``scoring.loo_table`` adds a pseudo-BMA weight whose Bayesian bootstrap
+    treats every *pointwise* elpd entry as an independent observation.  The
+    prior-selection screening concatenates pointwise elpd from overlapping
+    monthly-origin windows on the same series, so those entries are
+    pseudo-replicated; the weight is not used by any decision (the rule uses
+    ``elpd``/``elpd_diff``/``dse`` only) and must not be published as if it
+    were (RV-009 F4, methodologist item 4).
+
+    Returns a copy without the column; a table that has no ``weight`` column
+    is returned unchanged.
+    """
+    if "weight" not in table.columns:
+        return table.copy()
+    return table.drop(columns=["weight"]).copy()
 
 
 def _same(a, b) -> bool:
