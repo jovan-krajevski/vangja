@@ -5,7 +5,7 @@
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "head_sha": "b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04",
   "branch": "work/T-010-b03-reaudit",
-  "generated_at": "2026-12-06T22:44:02.197966+00:00",
+  "generated_at": "2026-12-06T22:47:16.338206+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -313,6 +313,11 @@
       "bytes": 502
     },
     {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/head-check-attempt4-prhead.txt",
+      "sha256": "aebd7129092396ec4151442cf1d1d74d7c739fe34c1ff0e883d45b93422aced8",
+      "bytes": 585
+    },
+    {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/head-check-attempt4.txt",
       "sha256": "0741dcc4cab28c539f8ff87ce4a893335f77937ad8daae3c1c97418ba2521f73",
       "bytes": 622
@@ -393,6 +398,11 @@
       "bytes": 4667
     },
     {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/pytest-full-attempt4-prhead.txt",
+      "sha256": "73c2fec0bd391af9a3d42aa448613c63ea7e073aa715f0df928ef0033a17c1c4",
+      "bytes": 4071
+    },
+    {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/pytest-full-head.txt",
       "sha256": "1c480de2a82f14d1382e8da9912eb05568809076b5e15cabe8e261ba7a44f9dc",
       "bytes": 4569
@@ -401,6 +411,11 @@
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/pytest-full-prhead.txt",
       "sha256": "8594461cd0fbcb918650ebeba2a05a109c216348578385f8a1294882a77debd4",
       "bytes": 4078
+    },
+    {
+      "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/pytest-reaudit-attempt4.txt",
+      "sha256": "0a9d558935a4ca4f1d3611417f93069ca1e77f7b7372d1766016b11d79c3bd0b",
+      "bytes": 441
     },
     {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/red-before-status-table-attempt4.txt",
@@ -418,7 +433,7 @@
       "bytes": 1124
     }
   ],
-  "n_logs": 30,
+  "n_logs": 33,
   "bundle_sha256": "802aed97e16d6460eb6a7b7dc78c99508ffb742a28b98634425e27c278fd201d",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
