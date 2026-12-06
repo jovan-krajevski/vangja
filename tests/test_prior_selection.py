@@ -612,6 +612,50 @@ def test_memory_mark_is_never_reported_as_a_nuts_failure(monkeypatch):
     assert restarted == ["1600 MB >= 1500 MB"]
 
 
+def test_truncated_cache_entry_is_refitted_not_fatal(monkeypatch, tmp_path):
+    """A writer killed mid-save (E-0005 OOM) must not crash the resume."""
+    fitted: list[str] = []
+
+    def fake_fit_once(factory, df, param, value, kwargs, seed, progressbar):
+        fitted.append(df["origin"].iloc[0])
+        return object(), 0.5, 10
+
+    monkeypatch.setattr(bayesian, "_fit_once", fake_fit_once)
+    monkeypatch.setattr(bayesian, "loo_elpd_i", lambda model: np.zeros(4))
+
+    frame = pd.DataFrame(
+        {
+            "ds": pd.date_range("2020-01-01", periods=3),
+            "y": [1.0, 2.0, 3.0],
+            "series": "s",
+            "origin": ["o1"] * 3,
+        }
+    )
+    cache = tmp_path / "cache"
+    kwargs = dict(
+        frames=[("o1", frame)],
+        param="slope_sd",
+        candidates=[5.0],
+        fit_kwargs={"method": "advi"},
+        cache_dir=cache,
+        cache_tag="t-broken",
+    )
+    bayesian.run_loo_selection(lambda **kw: None, **kwargs)
+    metas = list(cache.glob("meta_*.json"))
+    assert len(metas) == 1
+    assert fitted == ["o1"]
+
+    # Simulate a kill between the npz and the sidecar write.
+    metas[0].write_text('{"wall_time": 0.5')
+    fitted.clear()
+    table, _ = bayesian.run_loo_selection(lambda **kw: None, **kwargs)
+
+    assert fitted == ["o1"], "the truncated cell must be refitted, not trusted"
+    assert table["elpd"].notna().all()
+    # The refit replaced the broken entry with a complete one.
+    assert json.loads(metas[0].read_text())["fitted"] is True
+
+
 # ---------------------------------------------------------------------------
 # Cache identity and evidence integrity
 # ---------------------------------------------------------------------------

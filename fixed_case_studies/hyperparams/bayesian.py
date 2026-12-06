@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -160,6 +161,21 @@ def _data_fingerprint(frames: list[tuple[str, pd.DataFrame]]) -> str:
     return h.hexdigest()[:12]
 
 
+def _atomic_savez(path: Path, **arrays) -> None:
+    """Write an ``.npz`` through a temp file so a kill cannot truncate it."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "wb") as fh:
+        np.savez(fh, **arrays)
+    os.replace(tmp, path)
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    """Write a small sidecar atomically (temp file + rename)."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
 def _fit_once(
     model_factory,
     data: pd.DataFrame,
@@ -268,11 +284,20 @@ def run_loo_selection(
                     npz = cache_dir / f"elpd_{key}.npz"
                     meta = cache_dir / f"meta_{key}.json"
                     if npz.exists() and meta.exists():
-                        pointwise_parts.append(np.load(npz)["elpd_i"])
-                        m = json.loads(meta.read_text())
-                        wall_total += m["wall_time"]
-                        n_params = m["n_params"]
-                        cached = True
+                        try:
+                            elpd_i = np.load(npz)["elpd_i"]
+                            m = json.loads(meta.read_text())
+                        except Exception:
+                            # A writer killed mid-save can leave a truncated
+                            # entry (E-0005 was OOM-killed).  Treat it as a
+                            # miss and refit instead of crashing the resume.
+                            npz.unlink(missing_ok=True)
+                            meta.unlink(missing_ok=True)
+                        else:
+                            pointwise_parts.append(elpd_i)
+                            wall_total += m["wall_time"]
+                            n_params = m["n_params"]
+                            cached = True
                 if not cached:
                     try:
                         model, wall, n_params = _fit_once(
@@ -287,15 +312,16 @@ def run_loo_selection(
                         pointwise_parts.append(elpd_i)
                         wall_total += wall
                         if cache_dir is not None:
-                            np.savez(npz, elpd_i=elpd_i)
-                            meta.write_text(
+                            _atomic_savez(npz, elpd_i=elpd_i)
+                            _atomic_write_text(
+                                meta,
                                 json.dumps(
                                     {
                                         "wall_time": wall,
                                         "n_params": n_params,
                                         "fitted": True,
                                     }
-                                )
+                                ),
                             )
                     except Exception as err:
                         fitted = False
