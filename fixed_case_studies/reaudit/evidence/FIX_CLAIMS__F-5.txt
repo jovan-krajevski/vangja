@@ -1,7 +1,7 @@
 # fix_claim: F-5
 # claim: one per-grid-point normalization (1/n_t)*min(0,||f_old||^2-||f_new||^2), identical across pooling modes, gated per series on period>2*n_obs
 # verdict: corrected
-# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "lam = \|n_t = len(reg_ds)\|n_obs_min" -A 3 src/vangja/components/fourier_seasonality.py; echo '---'; uv run pytest tests/test_regularization.py::TestSeasonalRegularizationScale -q
 # exit_code: 0
@@ -34,7 +34,7 @@ collected 9 items
 
 tests/test_regularization.py .........                                   [100%]
 
-============================== 9 passed in 2.73s ===============================
+============================== 9 passed in 2.74s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'n_obs_min' --oneline -- src/vangja/components/fourier_seasonality.py

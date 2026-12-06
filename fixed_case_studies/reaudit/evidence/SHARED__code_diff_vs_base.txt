@@ -62,9 +62,9 @@ ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0
  fixed_case_studies/stocks/03_run_confirmation.py |  11 +-
  fixed_case_studies/stocks/runner.py              |  22 +-
  src/vangja/time_series.py                        |  91 ++++
- tests/test_reaudit_findings.py                   | 564 +++++++++++++++++++++++
+ tests/test_reaudit_findings.py                   | 567 +++++++++++++++++++++++
  tests/test_time_series.py                        | 162 +++++++
- 7 files changed, 860 insertions(+), 10 deletions(-)
+ 7 files changed, 863 insertions(+), 10 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -77,6 +77,6 @@ ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
+245b22051b43d88a22798d8c9aa1fdc67037bae9
 work/T-010-b03-reaudit
 

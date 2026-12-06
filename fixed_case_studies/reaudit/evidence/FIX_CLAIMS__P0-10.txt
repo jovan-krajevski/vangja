@@ -1,7 +1,7 @@
 # fix_claim: P0-10
 # claim: relative_mae() (with denominator threshold) and persistence_forecast() added
 # verdict: supported
-# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "def relative_mae\|def persistence_forecast" -A 6 src/vangja/utils.py; echo '---'; uv run pytest tests/test_utils.py::TestRelativeMAE tests/test_utils.py::TestPersistenceForecast -q
 # exit_code: 0
@@ -31,7 +31,7 @@ collected 9 items
 
 tests/test_utils.py .........                                            [100%]
 
-============================== 9 passed in 1.84s ===============================
+============================== 9 passed in 1.83s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'relative_mae' --oneline -- src/vangja/utils.py

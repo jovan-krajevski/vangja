@@ -2,7 +2,7 @@
 # title: Stocks reproduction structurally non-bit-for-bit: live Wikipedia + revisable yfinance
 # status: still-open
 # disposition: routed:B-07
-# audited_sha: b97c222eb1cadaca46a20f94f6ebb3e25bfe7a04
+# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-010-b03-reaudit
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_reaudit_findings.py .                                         [100%]
 
-============================== 1 passed in 1.80s ===============================
+============================== 1 passed in 1.81s ===============================
 ---
 25:    "&oldid=1306326561"
 27:"""Frozen revision of the S&P 500 companies page.
