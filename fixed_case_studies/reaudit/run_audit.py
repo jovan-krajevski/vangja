@@ -543,8 +543,9 @@ ROWS = [
 PRE_FIX = {
     "WS-M-001": (
         "git ls-tree 8028c51 fixed_case_studies/stocks/config.py; "
+        "echo '(empty above: fixed_case_studies did not exist at 8028c51)'; "
         "git show 74962f7:case_studies/stocks/run_vangja.py | "
-        "grep -n \"itertools.product\\|for.*param\" | head -5 || true"
+        "grep -n \"from itertools import product\\|^params = product\" | head -5 || true"
     ),
     "WS-M-002": (
         "git show 74962f7:case_studies/smart_home/run_prophet.py | "
@@ -559,14 +560,15 @@ PRE_FIX = {
     ),
     "WS-M-005": (
         "git show 74962f7:case_studies/smart_home/run_vangja.py | "
-        "grep -n \"bootstrap\\|ci_\\|std(\" | head -5 || true"
+        "grep -c \"bootstrap\\|ci_\\|std(\" || true"
     ),
     "WS-M-006": (
         "git show 8028c51:src/vangja/utils.py | "
         "grep -n \"mean_absolute_percentage_error\" | head -3 || true"
     ),
     "WS-M-007": (
-        "git ls-tree 8028c51 fixed_case_studies/run_pipeline.py"
+        "git ls-tree 8028c51 fixed_case_studies/run_pipeline.py; "
+        "echo '(empty above: run_pipeline.py did not exist at 8028c51)'"
     ),
     "WS-S-006": (
         "git show 74962f7:case_studies/stocks/run_vangja.py | "
@@ -574,7 +576,7 @@ PRE_FIX = {
     ),
     "WS-S-007": (
         "git show 8028c51:src/vangja/time_series.py | "
-        "grep -n \"mcmc_diagnostics\" | head -3 || true"
+        "grep -c \"mcmc_diagnostics\" || true"
     ),
     "WS-S-008": (
         "git show 74962f7:case_studies/stocks/run_vangja.py | "
@@ -585,7 +587,7 @@ PRE_FIX = {
     ),
     "WS-R-004": (
         "git show 8028c51:src/vangja/time_series.py | "
-        "grep -n \"random_seed\" | head -3 || true"
+        "grep -c \"random_seed\" || true"
     ),
     "WS-R-005": (
         "git show 8028c51:case_studies/submit_ablation.slurm | "
@@ -597,6 +599,7 @@ PRE_FIX = {
     ),
     "WS-H-001": (
         "git ls-tree 8028c51 fixed_case_studies/; "
+        "echo '(empty above: fixed_case_studies did not exist at 8028c51)'; "
         "git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true"
     ),
 }
