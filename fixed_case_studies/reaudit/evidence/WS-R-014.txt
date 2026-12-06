@@ -1,0 +1,27 @@
+# finding: WS-R-014
+# title: Reproducibility claim not supported as stated
+# status: still-open
+# disposition: routed:B-05
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && git ls-tree 8028c51 paper/; echo '---'; git ls-tree HEAD paper/; echo '---'; grep -n "^paper/" .gitignore; echo '---'; P=$(git rev-parse --show-toplevel)/../../../../paper/main/paper.tex; if [ -f "$P" ]; then grep -c "All experiments" "$P"; else echo 'manuscript not present in this checkout'; fi; echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py
+# exit_code: 0
+# --- output ---
+---
+---
+187:paper/
+188:paper/**/*.aux
+189:paper/**/*.log
+190:paper/**/*.fls
+191:paper/**/*.fdb_latexmk
+192:paper/**/*.out
+193:paper/**/*.bbl
+194:paper/**/*.blg
+195:paper/**/*.pdf
+196:paper/**/*.synctex.gz
+---
+1
+---
+100644 blob 3a387ebeecfb0f9dc6032ac975ab3e1aa178e49e	fixed_case_studies/run_pipeline.py

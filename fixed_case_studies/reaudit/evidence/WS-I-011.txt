@@ -1,0 +1,33 @@
+# finding: WS-I-011
+# title: 'Faster than Prophet' README claim not benchmarked against Prophet
+# status: still-open
+# disposition: routed:B-10
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && grep -n "significantly faster than fitting sequentially with Facebook Prophet" README.md; echo '---'; grep -rn "perf_counter\|timeit\|elapsed\|import prophet" --include='*.py' fixed_case_studies/ case_studies/ | head; echo '---'; grep -n "Vangja vs Facebook Prophet" -A 8 README.md | head -12
+# exit_code: 0
+# --- output ---
+17:* 🚀 **Vectorized Multi-Series Fitting** — Fit multiple time series simultaneously with vectorized computations, significantly faster than fitting sequentially with Facebook Prophet
+---
+fixed_case_studies/reaudit/run_audit.py:378:            "echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' "
+fixed_case_studies/device_benchmark.py:180:        started = time.perf_counter()
+fixed_case_studies/device_benchmark.py:182:        seconds.append(time.perf_counter() - started)
+fixed_case_studies/baselines.py:314:    (unit_df, forecasts_df, elapsed)
+fixed_case_studies/baselines.py:317:        ``baseline``, ``yhat``); ``elapsed`` per-baseline wall seconds.
+fixed_case_studies/baselines.py:321:    elapsed: dict[str, float] = {}
+fixed_case_studies/baselines.py:325:        t0 = time.perf_counter()
+fixed_case_studies/baselines.py:345:        elapsed[code] = time.perf_counter() - t0
+fixed_case_studies/baselines.py:374:    return unit_df, forecasts_df, elapsed
+fixed_case_studies/baselines.py:405:    unit_df, forecasts_df, elapsed = evaluate_baselines(
+---
+375:### Vangja vs Facebook Prophet vs TimeSeers
+376-
+377-| Feature | Facebook Prophet | TimeSeers | Vangja |
+378-|---------|------------------|-----------|--------|
+379-| Single time series | ✅ | ✅ | ✅ |
+380-| Vectorized multi-series | ❌ | ✅ | ✅ |
+381-| Hierarchical Bayesian | ❌ | ✅ | ✅ |
+382-| Per-component pooling | ❌ | ❌ | ✅ |
+383-| Bidirectional changepoints | ❌ | ❌ | ✅ |

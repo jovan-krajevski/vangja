@@ -1,0 +1,27 @@
+# finding: WS-M-004
+# title: Smart-home headlines from per-series test-set selection; best configs differ
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run python -c "from fixed_case_studies.stocks import config as s; from fixed_case_studies.smart_home import config as h; print('stocks MAIN_MATRIX', len(s.MAIN_MATRIX), s.MAIN_MATRIX); print('smart_home MAIN_MATRIX', len(h.MAIN_MATRIX), h.MAIN_MATRIX)"; echo '---'; grep -rn "best per-series\|per-series best\|argmin\|argmax" fixed_case_studies/stocks/*.py fixed_case_studies/smart_home/*.py | head; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; echo '--- pre-fix historical snapshot ---'; git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true
+# exit_code: 0
+# --- output ---
+stocks MAIN_MATRIX 8 ['main', 'transfer_only', 'no_transfer', 'target_only', 'context_group', 'trend_reg_off', 'seasonal_reg_on', 'tight_fs_shrinkage']
+smart_home MAIN_MATRIX 7 ['main', 'no_transfer', 'target_only', 'context_group', 'regularised', 'uniform_constant_off', 'shrinkage_10']
+---
+---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py .                                         [100%]
+
+============================== 1 passed in 0.02s ===============================
+--- pre-fix historical snapshot ---
+timeseries,start_date,use_temp_df,hierarchical,uniform_constant,tune_method,tune_loss_factor,shrinkage_strength,intercept_sd,beta_sd,scaler,mse,rmse,mae,mape

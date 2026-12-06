@@ -1,0 +1,38 @@
+# finding: WS-S-007
+# title: No MCMC diagnostics for case-study models; the only NUTS run failed its thresholds
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info -q; echo '---'; grep -n "mcmc_diagnostics\|max_r_hat\|n_divergences" src/vangja/time_series.py | head -12; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "mcmc_diagnostics" || true
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_time_series.py .                                              [100%]
+
+=============================== warnings summary ===============================
+tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_diagnostics_in_fit_info
+  /home/jovan/repos/vangja/.pi/state/worktrees/T-010/.venv/lib/python3.14/site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value encountered in scalar divide
+    varsd = varvar / evar / 4
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 1 passed, 1 warning in 1.83s =========================
+---
+65:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
+78:        "max_r_hat": None,
+81:        "n_divergences": None,
+86:        ("r_hat", "max_r_hat"),
+96:                    if target == "max_r_hat"
+102:            out["n_divergences"] = int(np.asarray(stats["diverging"]).sum())
+689:                self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
+691:                self.fit_info["mcmc_diagnostics"] = None
+--- pre-fix historical snapshot ---
+0

@@ -1,0 +1,39 @@
+# finding: WS-S-002
+# title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestTrendRegularization -q; echo '---'; grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 10 items
+
+tests/test_regularization.py ..........                                  [100%]
+
+============================== 10 passed in 2.30s ==============================
+---
+396:                    f"{slope_key} - loss",
+397-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
+398-                )
+399-
+400-            return trend
+--
+571:                    f"{slope_key} - loss",
+572-                    -self.loss_factor_for_tune
+573-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
+574-                )
+575-
+--
+656:                    f"{slope_key} - loss",
+657-                    -self.loss_factor_for_tune
+658-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
+659-                )
+660-

@@ -1,0 +1,52 @@
+# finding: WS-S-012
+# title: main (PyPI) vs stocks_use_case slope transfer formula differ
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestSlopeTransferDefinition -q; echo '---'; grep -n "delta_side == .left.\|sum(axis=-1)\|end-of-history" -B 2 -A 3 src/vangja/components/linear_trend.py | head -30
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 4 items
+
+tests/test_regularization.py ....                                        [100%]
+
+============================== 4 passed in 1.80s ===============================
+---
+88-        quadratic potential ``-loss_factor * (slope - slope_transferred)^2``
+89-        (summed over groups in the multi-series pooling modes) that pulls
+90:        the slope toward the transferred end-of-history slope from the
+91-        source model. ``0`` disables regularization.
+92-
+93-    Attributes
+--
+205-        parameter from a provided posterior sample.
+206-
+207:        The transferred slope quantity is the **end-of-history slope** of the
+208-        source model — the slope of the trend at the end of the source's
+209-        training range, which is the value that extrapolation continues from.
+210-        With ``delta_side="right"`` (``A = (t <= s)``) the ``slope`` parameter
+211:        already equals the end-of-history slope, so the raw posterior is used.
+212-        With ``delta_side="left"`` (``A = (t > s)``) every changepoint precedes
+213:        the end of history, so the end-of-history slope is ``slope + sum(delta)``
+214-        and the cumulative changepoint deltas are added to the posterior before
+215-        computing the prior parameters.  This assumes the source and target
+216-        models share the same ``delta_side`` convention, as they do throughout
+--
+226-        slope_samples = idata["posterior"][slope_key].to_numpy()
+227-
+228:        if self.n_changepoints > 0 and self.delta_side == "left":
+229-            delta_key = f"lt_{self.model_idx} - delta"
+230-            if delta_key in idata["posterior"]:
+231-                delta = idata["posterior"][delta_key].to_numpy()
+232:                slope_samples = slope_samples + delta.sum(axis=-1)
+233-
+234-        if self.override_slope_mean_for_tune is not None:
+235-            slope_mean = self.override_slope_mean_for_tune

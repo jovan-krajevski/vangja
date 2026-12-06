@@ -1,0 +1,30 @@
+# finding: WS-R-003
+# title: Singularity container pins Docker+Python but NOT PyMC or JAX
+# status: retired
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && git ls-tree 8028c51 case_studies/singularity.def case_studies/singularity_gpu.def; echo '---'; git ls-tree HEAD case_studies/singularity.def case_studies/singularity_gpu.def; echo '---'; grep -n "pymc\|jax" case_studies/singularity.def case_studies/singularity_gpu.def | head; echo '---'; grep -n "HPC/Singularity is retired" AGENTS.md; echo '---'; git ls-tree HEAD uv.lock
+# exit_code: 0
+# --- output ---
+100644 blob 77881d35f7b50b01551d9153b0e83f7943f7daec	case_studies/singularity.def
+---
+100644 blob 77881d35f7b50b01551d9153b0e83f7943f7daec	case_studies/singularity.def
+100644 blob 5c08c387a31ff32a9e818608f6195b0c8350843c	case_studies/singularity_gpu.def
+---
+case_studies/singularity.def:28:    conda create -y -c conda-forge -n pymc_env python=3.13 "pymc>=5.27.1"
+case_studies/singularity.def:32:    /bin/bash -c "source activate pymc_env && \
+case_studies/singularity.def:37:    export PATH="/opt/conda/envs/pymc_env/bin:$PATH"
+case_studies/singularity.def:38:    export CONDA_DEFAULT_ENV=pymc_env
+case_studies/singularity.def:39:    export CONDA_PREFIX="/opt/conda/envs/pymc_env"
+case_studies/singularity.def:57:    python -c "import pymc; print(f'PyMC {pymc.__version__} OK')"
+case_studies/singularity_gpu.def:28:    conda create -y -c conda-forge -n pymc_env python=3.13 "pymc>=5.27.1"
+case_studies/singularity_gpu.def:32:    /bin/bash -c "source activate pymc_env && \
+case_studies/singularity_gpu.def:33:        pip install jax[cuda12] && \
+case_studies/singularity_gpu.def:38:    export PATH="/opt/conda/envs/pymc_env/bin:$PATH"
+---
+35:HPC/Singularity is retired for this run; `case_studies/` remains as history.
+---
+100644 blob b073c22d9f62c80ed23df86e201a2bafe169b53b	uv.lock

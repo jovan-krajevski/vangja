@@ -1,0 +1,27 @@
+# finding: WS-S-006
+# title: Headline numbers are MAP point estimates, not Bayesian posteriors
+# status: fixed
+# disposition: routed:B-05
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_s006_map_estimates_are_labelled -q; echo '---'; grep -n "MAP is a point estimate" fixed_case_studies/README.md; grep -n "method: str = .mapx." fixed_case_studies/stocks/runner.py; grep -n "fit_info" fixed_case_studies/common.py | head; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/stocks/run_vangja.py | grep -n "method=\"mapx\"" | head -3 || true
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py .                                         [100%]
+
+============================== 1 passed in 0.02s ===============================
+---
+240:- MAP is a point estimate; `stocks/07_calibration.py` records multi-start
+278:    method: str = "mapx",
+740:        "fit_info": getattr(model, "fit_info", {}),
+--- pre-fix historical snapshot ---
+383:            method="mapx",

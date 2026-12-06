@@ -1,0 +1,42 @@
+# finding: WS-R-005
+# title: main's submit_ablation.slurm references 3 non-existent scripts; every mode aborts
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_r005_slurm_pipeline_scripts_exist -q; echo '---'; grep -n "PIPELINE=\|SCRIPT=\"" case_studies/submit_ablation.slurm; echo '---'; ls case_studies/smart_home/*.py case_studies/stocks/*.py; echo '--- pre-fix historical snapshot ---'; git show 8028c51:case_studies/submit_ablation.slurm | grep -n "ablation_fast\|ablation_full\|classical_baselines" | head -5 || true
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py .                                         [100%]
+
+============================== 1 passed in 0.02s ===============================
+---
+36:PIPELINE="${2:-vangja}"
+60:    vangja)    SCRIPT="run_vangja.py" ;;
+61:    baselines) SCRIPT="run_baselines.py" ;;
+62:    workflow)  SCRIPT="run_bayesian_workflow.py" ;;
+63:    prophet)   SCRIPT="run_prophet.py" ;;
+64:    timeseers) SCRIPT="run_timeseers.py" ;;
+---
+case_studies/smart_home/run_baselines.py
+case_studies/smart_home/run_prophet.py
+case_studies/smart_home/run_timeseers.py
+case_studies/smart_home/run_vangja.py
+case_studies/stocks/run_baselines.py
+case_studies/stocks/run_bayesian_workflow.py
+case_studies/stocks/run_prophet.py
+case_studies/stocks/run_timeseers.py
+case_studies/stocks/run_vangja.py
+--- pre-fix historical snapshot ---
+58:    fast)      SCRIPT="ablation_fast.py" ;;
+59:    full)      SCRIPT="ablation_full.py" ;;
+60:    classical) SCRIPT="classical_baselines.py" ;;

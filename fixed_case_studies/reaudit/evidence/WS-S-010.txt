@@ -1,0 +1,21 @@
+# finding: WS-S-010
+# title: MAP 'uncertainty' is a Prophet-style heuristic; no calibration reported
+# status: still-open
+# disposition: routed:B-05
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && grep -n "n_train = len(self.data)\|MAP / MAPX: residual-calibrated" src/vangja/time_series.py docs/source/uncertainty.md; echo '---'; ls fixed_case_studies/stocks/06_covariance_transfer.py fixed_case_studies/stocks/07_calibration.py 2>&1; echo '---'; grep -n "07_calibration\|06_covariance" fixed_case_studies/README.md
+# exit_code: 0
+# --- output ---
+src/vangja/time_series.py:866:            # --- MAP / MAPX: residual-calibrated intervals ---
+src/vangja/time_series.py:880:            n_train = len(self.data)
+---
+ls: cannot access 'fixed_case_studies/stocks/06_covariance_transfer.py': No such file or directory
+ls: cannot access 'fixed_case_studies/stocks/07_calibration.py': No such file or directory
+---
+231:- `stocks/06_covariance_transfer.py` saves the source posterior, its
+240:- MAP is a point estimate; `stocks/07_calibration.py` records multi-start
+424:| calibrated uncertainty (F-15) | §3.10 + `07_calibration.py` |
+426:| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + `06_covariance_transfer.py` |

@@ -1,0 +1,39 @@
+# finding: WS-S-003
+# title: FourierSeasonality lam inconsistent across pooling modes (~22x) & undocumented
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestSeasonalRegularizationScale -q; echo '---'; grep -n "lam = " -A 4 src/vangja/components/fourier_seasonality.py
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 9 items
+
+tests/test_regularization.py .........                                   [100%]
+
+============================== 9 passed in 2.73s ===============================
+---
+285:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
+286-                pm.Potential(
+287-                    f"{beta_key} - loss",
+288-                    self.loss_factor_for_tune
+289-                    * lam
+--
+378:                lam = np.array(
+379-                    [
+380-                        (
+381-                            1.0 / n_t
+382-                            if self.period > 2 * data[self.group == group_code].shape[0]
+--
+470:                lam = np.array(
+471-                    [
+472-                        (
+473-                            1.0 / n_t
+474-                            if self.period > 2 * data[self.group == group_code].shape[0]

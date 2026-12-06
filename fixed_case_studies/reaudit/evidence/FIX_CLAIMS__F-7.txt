@@ -1,0 +1,70 @@
+# fix_claim: F-7
+# claim: transferred slope is the end-of-history slope (slope + sum(delta) under delta_side=left; raw slope under right)
+# verdict: supported
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# command: cd $(git rev-parse --show-toplevel) && grep -n "sum(axis=-1)\|delta_side == .left." -B 3 -A 3 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestSlopeTransferDefinition -q
+# exit_code: 0
+# --- output ---
+225-
+226-        slope_samples = idata["posterior"][slope_key].to_numpy()
+227-
+228:        if self.n_changepoints > 0 and self.delta_side == "left":
+229-            delta_key = f"lt_{self.model_idx} - delta"
+230-            if delta_key in idata["posterior"]:
+231-                delta = idata["posterior"][delta_key].to_numpy()
+232:                slope_samples = slope_samples + delta.sum(axis=-1)
+233-
+234-        if self.override_slope_mean_for_tune is not None:
+235-            slope_mean = self.override_slope_mean_for_tune
+--
+377-                    .astype(int)
+378-                )
+379-                self.s = np.array(data.iloc[cp_indexes]["t"].tail(-1))
+380:                if self.delta_side == "left":
+381-                    A = (t[:, None] > self.s) * 1
+382-                else:
+383-                    A = (t[:, None] <= self.s) * 1
+--
+439-                .astype(int)
+440-            )
+441-            self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
+442:            if self.delta_side == "left":
+443-                A = (t[:, None] > self.s) * 1
+444-            else:
+445-                A = (t[:, None] <= self.s) * 1
+--
+621-                .astype(int)
+622-            )
+623-            self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
+624:            if self.delta_side == "left":
+625-                A = (t[:, None] > self.s) * 1
+626-            else:
+627-                A = (t[:, None] <= self.s) * 1
+--
+807-            slope_correction = 0
+808-            intercept_correction = 0
+809-            if self.n_changepoints > 0:
+810:                if self.delta_side == "left":
+811-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
+812-                else:
+813-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
+--
+887-                delta_key = f"prior_{delta_key}"
+888-
+889-            if delta_key in trace["posterior"]:
+890:                if self.delta_side == "left":
+891-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
+892-                else:
+893-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
+---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 4 items
+
+tests/test_regularization.py ....                                        [100%]
+
+============================== 4 passed in 1.79s ===============================

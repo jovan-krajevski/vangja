@@ -1,0 +1,49 @@
+# finding: WS-R-004
+# title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "random_seed" src/vangja/time_series.py | head -18; echo '---'; grep -rn "BASE_SEED\|seed_for" fixed_case_studies/common.py fixed_case_studies/stocks/runner.py | head; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "random_seed" || true
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 8 items
+
+tests/test_time_series.py ........                                       [100%]
+
+============================== 8 passed in 3.99s ===============================
+---
+378:        random_seed: int | np.random.Generator | None = None,
+432:        random_seed: int | np.random.Generator | None
+488:        self.random_seed = random_seed
+492:            "random_seed": (
+493:                random_seed.integers(0, 2**32 - 1)
+494:                if isinstance(random_seed, np.random.Generator)
+495:                else random_seed
+596:                        random_seed=random_seed,
+638:                    random_seed=random_seed,
+642:                    draws=self.samples, random_seed=random_seed
+659:                        random_seed=random_seed,
+676:                        random_seed=random_seed,
+1142:        self, samples: int = 500, random_seed: int | None = None
+1154:        random_seed : int or None, default None
+1181:            return pm.sample_prior_predictive(draws=samples, random_seed=random_seed)
+1184:        self, random_seed: int | None = None
+1194:        random_seed : int or None, default None
+1224:        seed = random_seed if random_seed is not None else self.random_seed
+---
+fixed_case_studies/common.py:49:BASE_SEED = 42
+fixed_case_studies/common.py:461:    seed: int = BASE_SEED,
+fixed_case_studies/stocks/runner.py:50:    seed: int = common.BASE_SEED,
+fixed_case_studies/stocks/runner.py:349:            seed=source_seed_for(origin),
+fixed_case_studies/stocks/runner.py:426:def source_seed_for(origin: str, base: int = common.BASE_SEED) -> int:
+fixed_case_studies/stocks/runner.py:434:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
+--- pre-fix historical snapshot ---
+0

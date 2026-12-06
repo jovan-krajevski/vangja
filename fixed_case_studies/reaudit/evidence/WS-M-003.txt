@@ -1,0 +1,41 @@
+# finding: WS-M-003
+# title: Abstract omits classical baseline beats Vangja on stocks; 'persistence' framing inaccurate
+# status: fixed
+# disposition: routed:B-05
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestBaselineUnitMetrics::test_schema_matches_unit_metrics -q; echo '---'; grep -n "baseline\|baselines" fixed_case_studies/stocks/05_report.py | head -12; echo '---'; grep -n "baselines" fixed_case_studies/README.md | head -6; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/; git show 8028c51:case_studies/smart_home/metrics.csv | head -2 || true
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_fixed_case_studies.py .                                       [100%]
+
+============================== 1 passed in 0.74s ===============================
+---
+6:``03_run_confirmation.py`` and ``04_run_baselines.py``:
+13:* the selected configuration against the best classical baseline on the
+30:from fixed_case_studies import baselines, common
+54:    return baselines.BASELINE_DESCRIPTIONS.get(name, "")
+126:    # Selected configuration vs best classical baseline, per stage.
+132:        baselines_rows = s[~s["config"].isin(cfg.CONFIGS)]
+135:            baselines_rows.sort_values("median").iloc[0] if not baselines_rows.empty else None
+149:                f"- best classical baseline: {best_base['config']} "
+153:            lines.append("- classical baselines: not run yet")
+---
+160:  by the classical-baseline scripts (`smart_home/04_run_baselines.py`,
+161:  `stocks/05_run_baselines.py`, shared model code in
+162:  `fixed_case_studies/baselines.py`) on the identical processed data — the
+319:# the classical baselines additionally need statsmodels:
+340:# 5. Classical baselines (persistence, drift, seasonal naive, ARIMA,
+343:python fixed_case_studies/stocks/05_run_baselines.py
+--- pre-fix historical snapshot ---
+timeseries,start_date,use_temp_df,hierarchical,uniform_constant,tune_method,tune_loss_factor,shrinkage_strength,intercept_sd,beta_sd,scaler,mse,rmse,mae,mape
+Boston,2013-01-01,with_temp_df,partial,False,parametric,0,1,0.1,0.5,maxabs,10.909671905103618,3.3029792468472485,2.5775342570406052,0.4179247552627533

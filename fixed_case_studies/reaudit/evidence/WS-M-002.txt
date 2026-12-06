@@ -1,0 +1,46 @@
+# finding: WS-M-002
+# title: 'Prophet'/'TimeSeers' baselines are Vangja components, not the packages
+# status: fixed
+# disposition: routed:B-05
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && grep -n "from vangja\|import vangja\|statsmodels\|prophet\|timeseers" fixed_case_studies/baselines.py; echo '---'; grep -n "BASELINE_DESCRIPTIONS" -A 12 fixed_case_studies/baselines.py; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m002_baselines_are_not_vangja_arms -q; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/smart_home/run_prophet.py | grep -n "from vangja" | head -3 || true
+# exit_code: 0
+# --- output ---
+24:Requires ``statsmodels`` (``uv sync --extra reproducibility``).
+41:    from statsmodels.tsa.arima.model import ARIMA
+42:    from statsmodels.tsa.holtwinters import ExponentialSmoothing
+49:            "statsmodels is required for the classical baselines. "
+112:# ARIMA (statsmodels)
+202:# Holt-Winters (statsmodels)
+---
+248:BASELINE_DESCRIPTIONS: dict[str, str] = {
+249-    # Generic codes (fallback descriptions).
+250-    "persistence": "Random-walk persistence (last training value; the Relative-MAE denominator)",
+251-    "drift": "Random walk with linear drift estimated from the training window",
+252-    "snaive": "Seasonal naive (repeat the last observed cycle)",
+253-    "snaive_mean": "Seasonal naive (cycle averaged over the training window)",
+254-    "rolling": "Constant forecast = mean of the last k training values",
+255-    "global_mean": "Constant forecast = mean of the whole training window",
+256-    "arima": "Fixed-order ARIMA",
+257-    "arima_best": "ARIMA/SARIMA selected by AIC over a small frozen candidate set",
+258-    "hw": "Holt-Winters exponential smoothing",
+259-    # Smart home (daily, period 7).
+260-    "snaive_7": "Seasonal naive, 7-day cycle",
+---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py .                                         [100%]
+
+============================== 1 passed in 0.02s ===============================
+--- pre-fix historical snapshot ---
+5:from vangja import FlatTrend, FourierSeasonality
+6:from vangja.datasets import load_smart_home_readings
+7:from vangja.utils import metrics

@@ -1,0 +1,30 @@
+# fix_claim: P0-13
+# claim: fit(include_source_in_target=True, source_data=...) appends the context as a hierarchical group
+# verdict: supported
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# command: cd $(git rev-parse --show-toplevel) && grep -n "include_source_in_target\|source_data" src/vangja/time_series.py | head -15; echo '---'; uv run pytest tests/test_time_series.py::TestIncludeSourceInTarget -q
+# exit_code: 0
+# --- output ---
+380:        include_source_in_target: bool = False,
+381:        source_data: pd.DataFrame | None = None,
+442:        include_source_in_target: bool
+443:            If True and ``source_data`` is provided, the source series is
+450:        source_data: pd.DataFrame | None
+452:            ``y``). Required when ``include_source_in_target=True``.
+454:        if include_source_in_target:
+455:            if source_data is None:
+457:                    "include_source_in_target=True requires source_data "
+460:            source_df = source_data[["ds", "y"]].dropna().copy()
+498:            "include_source_in_target": include_source_in_target,
+---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 2 items
+
+tests/test_time_series.py ..                                             [100%]
+
+============================== 2 passed in 2.53s ===============================

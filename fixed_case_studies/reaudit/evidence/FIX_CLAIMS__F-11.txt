@@ -1,0 +1,44 @@
+# fix_claim: F-11
+# claim: fit() accepts random_seed and target_accept; seeds threaded to MAP/VI/MCMC/predictive; nuts_sampler no longer collides with an explicit step; fit_info records optimizer diagnostics and versions
+# verdict: supported
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# command: cd $(git rev-parse --show-toplevel) && grep -n "random_seed\|target_accept\|nuts_sampler\|fit_info" src/vangja/time_series.py | head -25; echo '---'; uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q
+# exit_code: 0
+# --- output ---
+69:    tree depth or BFMI.  ``fit_info`` now carries a small, JSON-serialisable
+375:        nuts_sampler: NutsSampler = "pymc",
+378:        random_seed: int | np.random.Generator | None = None,
+379:        target_accept: float | None = None,
+423:        nuts_sampler: NutsSampler
+432:        random_seed: int | np.random.Generator | None
+438:        target_accept: float | None
+441:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
+476:        if nuts_sampler not in supported_samplers:
+478:                f"Unsupported nuts_sampler {nuts_sampler!r}; choose one of "
+485:        if target_accept is not None and not (0 < target_accept < 1):
+486:            raise ValueError("target_accept must be in (0, 1)")
+488:        self.random_seed = random_seed
+489:        self.target_accept = target_accept
+490:        self.fit_info: dict = {
+492:            "random_seed": (
+493:                random_seed.integers(0, 2**32 - 1)
+494:                if isinstance(random_seed, np.random.Generator)
+495:                else random_seed
+497:            "target_accept": target_accept,
+506:                    self.fit_info[f"{_pkg}_version"] = _im.version(_pkg)
+508:                    self.fit_info[f"{_pkg}_version"] = None
+509:            self.fit_info["fit_started_at"] = _dt.now().isoformat()
+596:                        random_seed=random_seed,
+623:                    self.fit_info["map_diagnostics"] = diag
+---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 8 items
+
+tests/test_time_series.py ........                                       [100%]
+
+============================== 8 passed in 3.99s ===============================

@@ -1,0 +1,35 @@
+# finding: WS-D-001
+# title: MAPE has no zero/near-zero safeguard; Furnace MAPEs drive headline + selection
+# status: fixed
+# disposition: closed:T-010
+# audited_sha: c501353116988bcd0e74900047e1da2955f94b60
+# base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
+# branch: work/T-010-b03-reaudit
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator -q; echo '---'; grep -n "mean_absolute_percentage_error" src/vangja/utils.py; grep -n "def relative_mae" -A 10 src/vangja/utils.py | head -14
+# exit_code: 0
+# --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_utils.py .                                                    [100%]
+
+============================== 1 passed in 1.82s ===============================
+---
+39:    mean_absolute_percentage_error,
+320:        metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)
+325:def relative_mae(
+326-    y_true,
+327-    y_pred,
+328-    y_persistence,
+329-    epsilon: float | None = None,
+330-) -> float:
+331-    """Relative MAE of a forecast against the persistence forecast.
+332-
+333-    Computes ``MAE(y_true, y_pred) / MAE(y_true, y_persistence)`` for one
+334-    forecast unit (one target series over one forecast origin). Values
+335-    below 1 mean the model beats persistence; values above 1 mean it is
