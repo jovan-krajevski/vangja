@@ -23,6 +23,7 @@ import hashlib
 import importlib.metadata as metadata
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -416,7 +417,7 @@ ROWS = [
         "command": (
             "grep -n \"significantly faster than fitting sequentially with Facebook Prophet\" README.md; "
             "echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' "
-            "fixed_case_studies/ case_studies/ | head; echo '---'; "
+            "--exclude-dir=reaudit fixed_case_studies/ case_studies/ | head; echo '---'; "
             "grep -n \"Vangja vs Facebook Prophet\" -A 8 README.md | head -12"
         ),
         "test": "",
@@ -564,7 +565,7 @@ ROWS = [
         "command": (
             "uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; "
             "echo '---'; grep -rn \"best per-series\\|per-series best\\|ablation reference\" "
-            "fixed_case_studies/ | head; echo '---'; "
+            "--exclude-dir=reaudit fixed_case_studies/ | head; echo '---'; "
             "M=$(git rev-parse --path-format=absolute --git-common-dir)/..; "
             "P=\"$M/paper/case_studies/tables\"; "
             "if [ -d \"$P\" ]; then ls \"$P\" | head; else echo 'manuscript tables not present in this checkout'; fi"
@@ -1021,6 +1022,14 @@ def _write_shared_evidence() -> None:
     (EVIDENCE / "SHARED__code_diff_vs_base.txt").write_text("\n".join(blocks) + "\n")
 
 
+_PYTEST_TIME = re.compile(r" in \d+\.\d+s")
+
+
+def _normalize(text: str) -> str:
+    """Strip volatile pytest wall-clock durations from a comparison."""
+    return _PYTEST_TIME.sub(" in <TIME>s", text)
+
+
 def _evidence_body(text: str) -> str:
     """Extract the command output from a row evidence file."""
     body = text.split("# --- output ---\n", 1)[1]
@@ -1052,7 +1061,7 @@ def _check(rows) -> int:
             continue
         text = path.read_text()
         code, output = _run(row["command"])
-        same = _evidence_body(text) == output.rstrip("\n")
+        same = _normalize(_evidence_body(text)) == _normalize(output.rstrip("\n"))
         fix_same = True
         if row.get("fix_command"):
             _fix_code, fix_output = _run(row["fix_command"])
@@ -1074,7 +1083,7 @@ def _check(rows) -> int:
         text = path.read_text()
         code, output = _run(claim["command"])
         _fix_code, fix_output = _run(claim["fix_command"])
-        same = _evidence_body(text) == output.rstrip("\n")
+        same = _normalize(_evidence_body(text)) == _normalize(output.rstrip("\n"))
         fix_same = _fix_body(text) == fix_output.rstrip("\n")
         if same and fix_same:
             print(f"OK   {claim['id']}")
