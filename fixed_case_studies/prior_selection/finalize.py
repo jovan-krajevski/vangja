@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -135,6 +136,315 @@ def _supersession_runs() -> list[dict]:
             }
         )
     return out
+
+
+# ---------------------------------------------------------------------------
+# Watchdog grace (measured inter-tick gap)
+# ---------------------------------------------------------------------------
+
+# The brief set resources.noProgressMinutes=60 for a sweep, not 30, because
+# run.py ticks once per parameter block (coverage + all ADVI fits + the small
+# NUTS fits).  The measured gaps that justify it are read from the local run
+# logs when they are present (they live outside the repository); the values
+# recorded below are the fallback so a fresh clone still carries the record.
+WATCHDOG_LIMIT_MINUTES = 60
+WATCHDOG_RECORDED_MAX_S = {"stocks": 193.3, "smart_home": 58.1}
+WATCHDOG_COLD_RECORDED_S = 838.9
+
+
+def _state_local_dir() -> Path | None:
+    """Locate ``.pi/state/local`` from the worktree (or the repository root)."""
+    for candidate in (REPO, *REPO.parents):
+        path = candidate / ".pi" / "state" / "local"
+        if path.is_dir():
+            return path
+    return None
+
+
+def _log_max_inter_tick(log: Path) -> tuple[int, float] | None:
+    """Return (line number, seconds) of the run's own max inter-tick report."""
+    for number, line in enumerate(log.read_text(errors="replace").splitlines(), 1):
+        match = re.search(r"max inter-tick gap ([\d.]+) s", line)
+        if match:
+            return number, float(match.group(1))
+    return None
+
+
+def _log_first_block(log: Path) -> tuple[int, float] | None:
+    """Return (line number, seconds) of the first parameter block's elapsed."""
+    for number, line in enumerate(log.read_text(errors="replace").splitlines(), 1):
+        match = re.search(r"done in ([\d.]+)s \(started", line)
+        if match:
+            return number, float(match.group(1))
+    return None
+
+
+def _inter_tick_evidence() -> dict:
+    """The measured inter-tick gaps behind the 60-minute watchdog grace.
+
+    For each completed sweep the driver prints its own maximum gap; the
+    number is verified from the run log when the log is reachable and is
+    otherwise the recorded value.  The aborted E-0005 run supplies the
+    worst cold-cache block (its first parameter needed 838.9 s before the
+    process was OOM-killed), which is the bound the grace must cover.
+    Returns a JSON-able block committed in ``MANIFEST.json`` and quoted in
+    ``REPORT.md``.
+    """
+    local = _state_local_dir()
+    runs = {}
+    for study, run_id in (("stocks", "E-0006"), ("smart_home", "E-0007")):
+        entry = {
+            "run_id": run_id,
+            "recorded_max_s": WATCHDOG_RECORDED_MAX_S[study],
+            "measured_live": False,
+        }
+        log = local / run_id / "attempt-1.log" if local else None
+        if log is not None and log.exists():
+            hit = _log_max_inter_tick(log)
+            entry["log"] = str(log)
+            if hit:
+                entry.update(
+                    {
+                        "measured_live": True,
+                        "max_s": hit[1],
+                        "log_line": hit[0],
+                    }
+                )
+        runs[study] = entry
+
+    cold = {"run_id": "E-0005", "recorded_first_block_s": WATCHDOG_COLD_RECORDED_S}
+    log = local / "E-0005" / "attempt-1.log" if local else None
+    if log is not None and log.exists():
+        hit = _log_first_block(log)
+        cold["log"] = str(log)
+        if hit:
+            cold.update(
+                {
+                    "measured_live": True,
+                    "first_block_s": hit[1],
+                    "log_line": hit[0],
+                }
+            )
+
+    # What the *regenerated* bundle's recommendation files report.  They were
+    # recomputed from the fit cache (no fit ran), so their gaps are smaller
+    # than the sweeps' and must not be read as the sweep measurement.
+    in_band = {}
+    for study in ("stocks", "smart_home"):
+        path = RAW / f"recommendation_{study}.json"
+        if path.exists():
+            rec = _load(path)
+            in_band[study] = {
+                "max_s": rec.get("progress_ticks", {}).get("max_inter_tick_s"),
+                "run_commit": rec.get("commit"),
+                "cache_hit_regeneration": True,
+            }
+
+    limit_s = WATCHDOG_LIMIT_MINUTES * 60
+    observed = [
+        value
+        for value in (
+            runs["stocks"].get("max_s", runs["stocks"]["recorded_max_s"]),
+            runs["smart_home"].get("max_s", runs["smart_home"]["recorded_max_s"]),
+            cold.get("first_block_s", cold["recorded_first_block_s"]),
+        )
+    ]
+    worst = max(observed)
+    return {
+        "no_progress_limit_minutes": WATCHDOG_LIMIT_MINUTES,
+        "no_progress_limit_s": limit_s,
+        "completed_sweeps": runs,
+        "aborted_cold_block": cold,
+        "in_band_regenerated": in_band,
+        "worst_observed_s": worst,
+        "limit_over_worst": round(limit_s / worst, 2) if worst else None,
+        "why": (
+            "run.py ticks once per parameter block; the 60-minute grace is a "
+            "factor of about 4 over the worst observed block (the cold-cache "
+            "first block of the aborted E-0005 run), and covers a full "
+            "coverage + ADVI + NUTS block without a false stall cancel."
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Review record (durable answers, AC7)
+# ---------------------------------------------------------------------------
+
+# RV-009's methodologist asked for six changes; the reviewer's items and the
+# disposition at this head are recorded in the committed bundle so the
+# appendix carries the answer set, not just the PR commentary.  Items 1-4 are
+# answered by disclosure because executing them would re-decide a frozen
+# choice or add evidence that cannot enter the decision (see each answer).
+REVIEW_RECORD = {
+    "methodologist": {
+        "review": (
+            "RV-009 methodologist pass on PR-009 (session a1), repeated by "
+            "RV-010 item 4 on PR-010"
+        ),
+        "verdict_at_answer": "changes_required",
+        "items": [
+            {
+                "id": 1,
+                "requirement": "re-estimate coverage with >= 4000 draws",
+                "disposition": "declined with disclosure",
+                "answer": (
+                    "Re-deciding the 0.05 veto after the tables were viewed "
+                    "is forbidden by AC2 (no coverage-threshold or veto edit "
+                    "after results).  The Monte-Carlo standard error at 400 "
+                    "draws (0.0109 near the floor) and the rounding-level "
+                    "leverage are stated in the limitations; the "
+                    "stocks:intercept_sd=2.5 recommendation is declared "
+                    "conditional on that veto."
+                ),
+            },
+            {
+                "id": 2,
+                "requirement": "run NUTS on the full eligible grid",
+                "disposition": "declined with disclosure",
+                "answer": (
+                    "The frozen README verifies the screening top two plus "
+                    "the current anchor; that step was executed as written.  "
+                    "The report states that 'best' means best among the "
+                    "verified set and that the ADVI top-1 disagrees with the "
+                    "NUTS top-1 for 5 of 7 parameters, so the verified set is "
+                    "ADVI-chosen."
+                ),
+            },
+            {
+                "id": 3,
+                "requirement": "store R-hat/ESS/divergences and replicate on a second window",
+                "disposition": "declined with disclosure",
+                "answer": (
+                    "verify_top_k stores only the LOO table, so no NUTS "
+                    "convergence statistic exists to report; the verification "
+                    "is one window per parameter (2 chains x 300 draws).  This "
+                    "is a limitation, not a selection input; the direction of "
+                    "risk is conservative (the frozen value is kept unless "
+                    "clearly beaten)."
+                ),
+            },
+            {
+                "id": 4,
+                "requirement": "add an anchor-vector/code fingerprint to the fit cache",
+                "disposition": "declined with disclosure (follow-up)",
+                "answer": (
+                    "The cache key has no source-model or anchor fingerprint.  "
+                    "All cached cells postdate the last code change that "
+                    "affects them (e490bd3; earliest entry after it), so this "
+                    "bundle has no mixed regime.  Adding the fingerprint "
+                    "would invalidate 876 cache cells and needs a ~3 h refit; "
+                    "it is recorded as a follow-up, not applied mid-study."
+                ),
+            },
+            {
+                "id": 5,
+                "requirement": "fix the stale manifest sha in the factory docstrings",
+                "disposition": "fixed",
+                "answer": (
+                    "Both docstrings cite the current MANIFEST sha256 and "
+                    "tests/test_prior_selection.py::"
+                    "test_factory_docstrings_cite_the_current_manifest_sha "
+                    "fails if either drifts."
+                ),
+            },
+            {
+                "id": 6,
+                "requirement": "state the overlapping-window and calibration limitations",
+                "disposition": "fixed",
+                "answer": (
+                    "The limitations state the overlapping selection windows "
+                    "(pseudo-replicated screening dse), the unattainable "
+                    "0.30-0.60 band for the multiplicative stocks model, and "
+                    "that the 0.05 floor is not a per-candidate calibration "
+                    "check."
+                ),
+            },
+        ],
+    },
+    "critic": {
+        "review": "RV-010 critic pass on PR-010 (session a1)",
+        "top_risks": [
+            {
+                "id": "R1",
+                "risk": "the 32 raw tables are gitignored, so a fresh clone cannot re-run the z values",
+                "disposition": "open; brief-mandated B-11 gap",
+                "answer": (
+                    "AC4 requires the raw results_prior_selection/ directory to "
+                    "stay gitignored and the out-of-scope note says to report "
+                    "the B-11 gap rather than fabricate sidecars; the merge "
+                    "gate needs explicit human risk acceptance."
+                ),
+            },
+            {
+                "id": "R2",
+                "risk": "the factory docstrings cited a stale MANIFEST sha",
+                "disposition": "fixed",
+                "answer": "Both docstrings cite the current sha; a test binds them.",
+            },
+            {
+                "id": "R3",
+                "risk": "superseding T-008 moves downstream development results",
+                "disposition": "answered by disclosure",
+                "answer": (
+                    "The REPORT's supersession section records the PROGRESS.md "
+                    "movement as direction, not as a selection criterion."
+                ),
+            },
+            {
+                "id": "R4",
+                "risk": "the stocks:intercept_sd change is marginal",
+                "disposition": "answered by disclosure",
+                "answer": (
+                    "z=1.46 (about 0.07 one-sided) and the conditional-on-veto "
+                    "statement are in the rule section and the limitations."
+                ),
+            },
+            {
+                "id": "R5",
+                "risk": "the fit cache has no code/anchor fingerprint",
+                "disposition": "answered by disclosure",
+                "answer": (
+                    "The limitations disclose the cache-key gap and that the "
+                    "earliest cached cell postdates e490bd3."
+                ),
+            },
+        ],
+    },
+    "gate": {
+        "requested_waivers": [
+            {
+                "gate": "pre-merge:test-diff",
+                "why": (
+                    "commits ebcd4d6 and 54b070e added 5 pytest.skip markers; "
+                    "258a391 removed every one and made the evidence tests "
+                    "fail by default.  The endpoint has no skip and no removed "
+                    "assertion, but the gate scans each commit and history may "
+                    "not be rewritten."
+                ),
+            },
+            {
+                "gate": "pre-merge:integrity",
+                "why": (
+                    "19 S1 findings (integrity-scan-head.json), identical "
+                    "locations to RV-009 E10: 8 failure-recording/cache-recovery "
+                    "exception handlers, 6 required constant imports and their "
+                    "uses, 5 test imports/identity asserts; no S0 and no gaming "
+                    "pattern."
+                ),
+            },
+            {
+                "gate": "pre-merge:provenance",
+                "why": (
+                    "the PR declares only untracked .pi/artifacts directories "
+                    "with manifest.json + commit_sha + seeds: the check resolves "
+                    "paths against the base checkout, where the branch's new "
+                    "tracked files do not exist."
+                ),
+            },
+        ]
+    },
+}
 
 
 def _artifacts() -> list[Path]:
@@ -437,6 +747,8 @@ def main() -> None:
             for study, rec in recs.items()
         },
         "supersession_runs": _supersession_runs(),
+        "watchdog": _inter_tick_evidence(),
+        "review_record": REVIEW_RECORD,
         "notes": [
             "Raw artifacts stay under the gitignored results_prior_selection/; "
             "this manifest carries their SHA-256 (known B-11 provenance gap).",
@@ -587,6 +899,13 @@ def main() -> None:
     rec_path = ROOT / "RECOMMENDATION.json"
     common.save_json(rec_path, recommendation)
 
+    watchdog = manifest["watchdog"]
+    in_band_text = ", ".join(
+        f"{study} {entry['max_s']} s"
+        for study, entry in watchdog["in_band_regenerated"].items()
+        if entry.get("max_s") is not None
+    )
+
     # REPORT.md — appendix-ready, tables verbatim from the artifacts.
     lines = [
         "# B-02 — Prior selection for the long-context models",
@@ -624,15 +943,58 @@ def main() -> None:
         *args.command,
         "```",
         "",
+        "## Watchdog grace (measured inter-tick gap)",
+        "",
+        f"A sweep is queued with `noProgressMinutes={watchdog['no_progress_limit_minutes']}`,",
+        "not 30, because `run.py` ticks progress once per parameter block",
+        "(coverage + every ADVI fit + the small-NUTS fits).  The measured gaps are:",
+        "",
+        "| run | gap | source |",
+        "|---|---:|---|",
+    ]
+    for study, entry in watchdog["completed_sweeps"].items():
+        if entry.get("measured_live"):
+            value = f"{entry['max_s']:.1f} s"
+            source = f"`{entry['log']}:{entry['log_line']}` (driver's own report)"
+        else:
+            value = f"{entry['recorded_max_s']:.1f} s (recorded)"
+            source = f"run log `{entry['run_id']}` (not reachable here)"
+        lines.append(f"| `{study}` sweep (`{entry['run_id']}`) | {value} | {source} |")
+    cold = watchdog["aborted_cold_block"]
+    if cold.get("measured_live"):
+        cold_value = f"{cold['first_block_s']:.1f} s"
+        cold_source = f"`{cold['log']}:{cold['log_line']}` (first block's elapsed time)"
+    else:
+        cold_value = f"{cold['recorded_first_block_s']:.1f} s (recorded)"
+        cold_source = f"run log `{cold['run_id']}` (not reachable here)"
+    lines += [
+        f"| `{cold['run_id']}` aborted cold-cache first block | {cold_value} | {cold_source} |",
+        "",
+        f"The worst observed block is {watchdog['worst_observed_s']:.1f} s, so the "
+        f"{watchdog['no_progress_limit_s']}-second grace is a factor of "
+        f"{watchdog['limit_over_worst']} over it.  `E-0005` was OOM-killed before its",
+        "first tick; the memory guard added afterwards re-execs at the mark and",
+        "resumes from the fit cache (`7e37a75`), which is why the completed sweeps",
+        "never needed the full grace.",
+        "",
+        "The `recommendation_*.json` files in this bundle were regenerated at",
+        f"`{run_commit[:7]}` from the fit cache, so their own",
+        f"`progress_ticks.max_inter_tick_s` ({in_band_text}) measure a cache-hit",
+        "replay, not the sweep; they are not the number that justifies the",
+        "grace.",
+        "",
         "## Candidate grids and why",
         "",
         "The grids are in `fixed_case_studies/prior_selection/grids.py` at the",
-        "grid commit above.  Every grid contains the current frozen value and",
-        "at least one smaller and one larger value; values are log-spaced",
-        "around the frozen default (Prophet's defaults on a y scaled to",
-        "approximately [-1, 1]).  `sigma_sd` is out of scope: it is a",
-        "likelihood scale refit for every target and never enters the",
-        "transferred prior.",
+        "grid commit above.  Every grid contains the **T-008 frozen value at",
+        "pre-registration** (the factory default at `64cd28f`) and at least one",
+        "smaller and one larger value; values are log-spaced around that anchor",
+        "(Prophet's defaults on a y scaled to approximately [-1, 1]).  The anchor",
+        "is the pre-registration value, not the post-freeze factory default: after",
+        "the freeze `smart_home:beta_sd` is 1.0, the grid minimum, and a grid may",
+        "not be re-touched after results were viewed (AC2).  `sigma_sd` is out of",
+        "scope: it is a likelihood scale refit for every target and never enters",
+        "the transferred prior.",
         "",
     ]
     for study, rec in recs.items():
@@ -977,7 +1339,47 @@ def main() -> None:
         "  committed evidence (known B-11 provenance gap).  The supersession run",
         "  manifests are likewise recorded by path + SHA-256 rather than committed.",
         "",
+        "## Review record (answer set, AC7)",
+        "",
+        "The committed record of every reviewer requirement and its disposition.",
+        "The full reviewer sessions and the verdict on this head are in the PR",
+        "body; this section is the durable copy the appendix cites.",
+        "",
+        "### Methodologist",
+        "",
+        f"Review: {REVIEW_RECORD['methodologist']['review']}.  Verdict when the",
+        f"answers were written: `{REVIEW_RECORD['methodologist']['verdict_at_answer']}`.",
+        "",
+        "| # | requirement | disposition | answer |",
+        "|---|---|---|---|",
     ]
+    for item in REVIEW_RECORD["methodologist"]["items"]:
+        answer = item["answer"].replace("|", "\\|").replace("\n", " ")
+        lines.append(
+            f"| {item['id']} | {item['requirement']} | {item['disposition']} | {answer} |"
+        )
+    lines += [
+        "",
+        "### Critic",
+        "",
+        f"Review: {REVIEW_RECORD['critic']['review']}.",
+        "",
+        "| risk | disposition | answer |",
+        "|---|---|---|",
+    ]
+    for item in REVIEW_RECORD["critic"]["top_risks"]:
+        answer = item["answer"].replace("|", "\\|").replace("\n", " ")
+        lines.append(
+            f"| {item['id']}: {item['risk']} | {item['disposition']} | {answer} |"
+        )
+    lines += [
+        "",
+        "### Pre-merge gate waivers requested",
+        "",
+    ]
+    for item in REVIEW_RECORD["gate"]["requested_waivers"]:
+        lines.append(f"- `{item['gate']}` — {item['why']}")
+    lines += [""]
     (ROOT / "REPORT.md").write_text("\n".join(lines).rstrip("\n") + "\n")
 
     print(f"wrote {manifest_path} (sha256 {manifest_sha})")

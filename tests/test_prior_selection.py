@@ -902,3 +902,76 @@ def test_coverage_monte_carlo_error_is_documented_at_the_veto():
         / selection.COVERAGE_MC_SAMPLES
     )
     assert abs(selection.COVERAGE_MC_SE_AT_FLOOR - expected) < 1e-3
+
+
+def test_grids_document_the_pre_registration_anchor():
+    """The grid docstring names the T-008 pre-registration anchor (RV-010 F6).
+
+    After the dse-rule freeze ``smart_home:beta_sd`` is 1.0, the grid
+    minimum, so 'anchored on the current factory default' is false for the
+    shipped default.  The docstring must say the anchor is the T-008 value
+    at pre-registration, which is also what the grid test checks.
+    """
+    doc = grids.__doc__ or ""
+    assert "pre-registration" in doc
+    assert "64cd28f" in doc
+    assert "current frozen value** (the factory" not in doc
+
+
+def test_manifest_records_the_measured_inter_tick_gaps():
+    """AC3/Objective: the 60-minute sweep grace is backed by a measurement.
+
+    The completed sweeps reported their own max gap (stocks 193.3 s,
+    smart_home 58.1 s); the aborted E-0005 run supplies the worst cold block
+    (838.9 s).  The bundle's regenerated recommendation files only replay the
+    fit cache and must not be read as the sweep measurement.
+    """
+    manifest = json.loads((PRIOR / "MANIFEST.json").read_text())
+    watchdog = manifest["watchdog"]
+    assert watchdog["no_progress_limit_minutes"] == 60
+    assert watchdog["no_progress_limit_s"] == 3600
+    for study, expected in (("stocks", 193.3), ("smart_home", 58.1)):
+        entry = watchdog["completed_sweeps"][study]
+        value = entry.get("max_s", entry["recorded_max_s"])
+        assert value == expected
+        assert entry["run_id"] in {"E-0006", "E-0007"}
+    assert watchdog["aborted_cold_block"]["run_id"] == "E-0005"
+    cold = watchdog["aborted_cold_block"].get(
+        "first_block_s", watchdog["aborted_cold_block"]["recorded_first_block_s"]
+    )
+    assert cold == 838.9
+    assert watchdog["worst_observed_s"] == 838.9
+    assert watchdog["limit_over_worst"] >= 4.0
+    # The cache-hit replay is disclosed, not used as the measurement.
+    for study in ("stocks", "smart_home"):
+        assert watchdog["in_band_regenerated"][study]["cache_hit_regeneration"] is True
+    report = (PRIOR / "REPORT.md").read_text()
+    assert "Watchdog grace (measured inter-tick gap)" in report
+    assert "cache-hit" in report
+
+
+def test_bundle_records_the_review_answer_set():
+    """AC7: the reviewer requirements and their dispositions are durable.
+
+    RV-010 F4: the methodologist's verdict was `changes_required` and the
+    answers lived only in the PR body.  The committed bundle must carry the
+    six items, the critic's top risks and the requested gate waivers.
+    """
+    manifest = json.loads((PRIOR / "MANIFEST.json").read_text())
+    record = manifest["review_record"]
+    items = record["methodologist"]["items"]
+    assert [item["id"] for item in items] == [1, 2, 3, 4, 5, 6]
+    assert all(item["answer"].strip() for item in items)
+    assert all(item["disposition"] for item in items)
+    risks = record["critic"]["top_risks"]
+    assert [risk["id"] for risk in risks] == ["R1", "R2", "R3", "R4", "R5"]
+    gates = {item["gate"] for item in record["gate"]["requested_waivers"]}
+    assert gates == {
+        "pre-merge:test-diff",
+        "pre-merge:integrity",
+        "pre-merge:provenance",
+    }
+    report = (PRIOR / "REPORT.md").read_text()
+    assert "Review record (answer set, AC7)" in report
+    for item in items:
+        assert item["requirement"] in report

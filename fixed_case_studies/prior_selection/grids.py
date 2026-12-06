@@ -7,8 +7,12 @@ value here after a sweep result has been viewed is a protocol amendment
 
 Design rules (checked by ``tests/test_prior_selection.py``):
 
-- every grid contains the model's **current frozen value** (the factory
-  default), so "keep the current value" is always an available decision;
+- every grid contains the **T-008 frozen value at pre-registration** (the
+  factory default at commit ``64cd28f``), so "keep the current value" is an
+  available decision for the study the grids were registered against.  This
+  is a pre-registration anchor, not the post-freeze factory default: after
+  the B-02 freeze ``smart_home:beta_sd`` is ``1.0``, the grid minimum, and a
+  grid may not be re-touched after results were viewed (AC2);
 - every grid has **at least one smaller and one larger** value than the
   current one (a one-sided grid cannot detect over-regularisation);
 - grids are small and a-priori plausible (4 values at most); the audit's F-1
@@ -18,9 +22,11 @@ Design rules (checked by ``tests/test_prior_selection.py``):
   because it is a likelihood scale refit for every target and never enters the
   transferred prior.
 
-The current values live in the factory signatures
-(``stocks/runner.py:build_source_model`` and
-``smart_home/runner.py:build_temp_model``); they are not duplicated here.
+The pre-registration anchor values live in the factory signatures at the
+T-008 commit (``git show 64cd28f:fixed_case_studies/stocks/runner.py`` and
+``.../smart_home/runner.py``); ``tests/test_prior_selection.py`` reads them
+back from the committed ``RECOMMENDATION.json: t008_development_values``
+rather than duplicating them here.
 """
 
 from __future__ import annotations
