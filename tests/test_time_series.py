@@ -21,6 +21,7 @@ from vangja.time_series import (
     SimpleMultiplicativeTimeSeries,
     TimeSeriesModel,
     _drop_dense_hess_inv,
+    _mcmc_diagnostics,
 )
 
 
@@ -759,6 +760,84 @@ def _fake_approx():
             return _fake_trace()
 
     return _A()
+
+
+class TestMcmcDiagnosticsInFitInfo:
+    """Review WS-S-007: every MCMC fit must record its convergence summary."""
+
+    def test_summary_reports_rhat_ess_and_divergences(self):
+        rng = np.random.default_rng(0)
+        trace = az.from_dict(
+            {
+                "posterior": {
+                    "a": rng.normal(size=(2, 20)),
+                    "b": rng.normal(size=(2, 20)),
+                },
+                "sample_stats": {
+                    "diverging": np.zeros((2, 20), dtype=int),
+                    "tree_depth": np.full((2, 20), 4),
+                    "energy": rng.normal(size=(2, 20)),
+                },
+            }
+        )
+        diag = _mcmc_diagnostics(trace)
+        assert diag["n_chains"] == 2
+        assert diag["n_draws"] == 20
+        assert np.isfinite(diag["max_r_hat"])
+        assert np.isfinite(diag["min_ess_bulk"])
+        assert np.isfinite(diag["min_ess_tail"])
+        assert diag["n_divergences"] == 0
+        assert diag["max_tree_depth"] == 4
+        assert 0.0 <= diag["min_bfmi"] <= 3.0
+
+    def test_nuts_fit_records_diagnostics_in_fit_info(self):
+        rng = np.random.default_rng(0)
+        trace = az.from_dict(
+            {
+                "posterior": {
+                    "ft_0 - intercept": rng.normal(size=(1, 10)),
+                    "sigma": np.ones((1, 10)),
+                },
+                "sample_stats": {
+                    "diverging": np.zeros((1, 10), dtype=int),
+                    "tree_depth": np.full((1, 10), 3),
+                    "energy": rng.normal(size=(1, 10)),
+                },
+            }
+        )
+        dates = pd.date_range("2020-01-01", periods=30)
+        data = pd.DataFrame(
+            {"ds": dates, "y": np.sin(2 * np.pi * np.arange(30) / 7), "series": "s"}
+        )
+        with patch("vangja.time_series.pm.sample", return_value=trace):
+            model = FlatTrend()
+            model.fit(
+                data,
+                method="nuts",
+                samples=10,
+                tune=10,
+                chains=1,
+                cores=1,
+                random_seed=7,
+                progressbar=False,
+            )
+        diag = model.fit_info["mcmc_diagnostics"]
+        assert diag["n_chains"] == 1
+        assert diag["n_draws"] == 10
+        assert diag["n_divergences"] == 0
+        assert diag["max_tree_depth"] == 3
+
+    def test_map_fit_does_not_record_mcmc_diagnostics(self):
+        dates = pd.date_range("2020-01-01", periods=30)
+        data = pd.DataFrame(
+            {"ds": dates, "y": np.zeros(30), "series": "s"}
+        )
+        with patch(
+            "vangja.time_series.pmx.find_MAP", return_value=_fake_map_result()
+        ):
+            model = FlatTrend()
+            model.fit(data, method="mapx", progressbar=False)
+        assert "mcmc_diagnostics" not in model.fit_info
 
 
 class TestMapOptimizerDiagnostics:

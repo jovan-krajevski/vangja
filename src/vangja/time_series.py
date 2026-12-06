@@ -62,6 +62,60 @@ def _drop_dense_hess_inv(result):
     return result
 
 
+def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
+    """Summarise MCMC convergence for the fit manifest (review WS-S-007).
+
+    The re-audit found that no case-study run stored R-hat, ESS, divergences,
+    tree depth or BFMI.  ``fit_info`` now carries a small, JSON-serialisable
+    summary for every MCMC fit so a manifest can never omit it again.  The
+    full per-parameter table remains available from
+    :meth:`TimeSeriesModel.convergence_summary`.
+    """
+    summary = az.summary(trace)
+    out: dict = {
+        "n_chains": int(trace.posterior.sizes["chain"]),
+        "n_draws": int(trace.posterior.sizes["draw"]),
+        "max_r_hat": None,
+        "min_ess_bulk": None,
+        "min_ess_tail": None,
+        "n_divergences": None,
+        "max_tree_depth": None,
+        "min_bfmi": None,
+    }
+    for source, target in (
+        ("r_hat", "max_r_hat"),
+        ("ess_bulk", "min_ess_bulk"),
+        ("ess_tail", "min_ess_tail"),
+    ):
+        if source in summary:
+            values = summary[source].to_numpy(dtype=float)
+            finite = values[np.isfinite(values)]
+            if finite.size:
+                out[target] = (
+                    float(finite.max())
+                    if target == "max_r_hat"
+                    else float(finite.min())
+                )
+    if "sample_stats" in trace:
+        stats = trace.sample_stats
+        if "diverging" in stats:
+            out["n_divergences"] = int(np.asarray(stats["diverging"]).sum())
+        if "tree_depth" in stats:
+            out["max_tree_depth"] = int(np.asarray(stats["tree_depth"]).max())
+        try:
+            energy = np.asarray(stats["energy"], dtype=float)
+            if energy.ndim == 2:
+                # E-BFMI per chain: within-chain energy variance over the
+                # total energy variance (Betancourt 2016).
+                numerator = ((energy - energy.mean(axis=1, keepdims=True)) ** 2).sum(axis=1)
+                denominator = ((energy - energy.mean()) ** 2).sum()
+                if denominator > 0:
+                    out["min_bfmi"] = float((numerator / denominator).min())
+        except Exception:  # pragma: no cover - older/absent energy statistic
+            out["min_bfmi"] = None
+    return out
+
+
 class TimeSeriesModel:
     """Base class for time series model components.
 
@@ -626,6 +680,15 @@ class TimeSeriesModel:
                 raise NotImplementedError(
                     f"Method {self.method} is not supported at the moment!"
                 )
+
+        if (
+            self.method in ("nuts", "metropolis", "demetropolisz")
+            and self.trace is not None
+        ):
+            try:
+                self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
+            except Exception:  # pragma: no cover - diagnostics never break a fit
+                self.fit_info["mcmc_diagnostics"] = None
 
     def _make_future_df(self, horizon: int, freq: FreqStr = "D"):
         """
