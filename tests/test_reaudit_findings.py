@@ -168,6 +168,9 @@ def test_status_table_covers_every_master_s1():
             assert row.get("fix_command", "").strip(), (
                 f"{row['id']}: fixed row has no git log -S derivation"
             )
+            assert row.get("discrimination", "").strip(), (
+                f"{row['id']}: fixed row does not say how the test discriminates"
+            )
             assert "git log -S" in row["fix_command"], row["id"]
             assert "# exit_code: 0" in text, (
                 f"{row['id']}: fixed-row command did not exit 0"

@@ -1172,6 +1172,8 @@ def _write_status(rows) -> None:
                 f" Fix derivation: `{row['fix_command']}` -> `{row['fix_commit']}` "
                 f"(raw output at the end of `{row['output_file']}`)."
             )
+        if row["status"] == "fixed" and row.get("discrimination"):
+            note += f" Discrimination: {row['discrimination']}."
         lines += [
             f"### {row['id']} — {row['status']} · {row['disposition']}",
             "",
@@ -1391,6 +1393,63 @@ for _row in ROWS:
     if _row["id"] in STATUS_REWRITES:
         _row["status"], _row["disposition"], _row["notes"] = STATUS_REWRITES[_row["id"]]
         _row["test"] = ""
+
+# How each fixed row's test discriminates the defect.  A mutation transcript is
+# the strongest evidence; for study-design rows the historical file at the
+# cited snapshot is the pre-fix probe and the cited test imports a module or
+# function that did not exist there (it fails, not passes, on the old tree).
+DISCRIMINATION_NOTE = {
+    "WS-M-001": (
+        "pre-fix probe 74962f7:case_studies/stocks/run_vangja.py:86 selects a grid "
+        "(`params = product(`) and fixed_case_studies/ did not exist at 8028c51; "
+        "the test calls the new confirmation guard (SystemExit without the flag) "
+        "and resolve_configs(None) == [SELECTED_CONFIG]"
+    ),
+    "WS-M-002": (
+        "pre-fix probe 74962f7:case_studies/smart_home/run_prophet.py imports "
+        "vangja; the test asserts fixed_case_studies/baselines.py has no vangja "
+        "import and uses statsmodels"
+    ),
+    "WS-M-004": (
+        "pre-fix probe 8028c51:case_studies/smart_home/metrics.csv:1 is a "
+        "per-series table; the test imports both registries and asserts one "
+        "frozen matrix per study"
+    ),
+    "WS-M-005": (
+        "pre-fix probe 74962f7:case_studies/smart_home/run_vangja.py:218 appends "
+        "rows with no CI; the test exercises the paired block bootstrap"
+    ),
+    "WS-M-006": (
+        "pre-fix probe 8028c51:src/vangja/utils.py:315 calls sklearn MAPE; the "
+        "test exercises the epsilon exclusion and the median aggregate"
+    ),
+    "WS-S-002": "mutation of the fixed line (mutation-WS-S-002.txt)",
+    "WS-S-003": "mutation of the fixed line (mutation-WS-S-003.txt)",
+    "WS-S-005": (
+        "mutation of the fixed line (mutation-WS-S-005.txt) plus the 8028c51 "
+        "pre-fix TypeError probe (prefix-target_accept-8028c51.txt)"
+    ),
+    "WS-S-008": (
+        "pre-fix probe 74962f7:case_studies/stocks/run_vangja.py:312 fits the "
+        "source with ADVI; the test asserts the confirmation default is nuts and "
+        "the runner fits nuts/nutpie"
+    ),
+    "WS-S-012": "mutation of the fixed line (mutation-WS-S-012.txt)",
+    "WS-D-001": "mutation of the fixed line (mutation-WS-D-001.txt)",
+    "WS-I-002": "mutation of the fixed line (mutation-WS-I-002.txt)",
+    "WS-R-001": "mutation of the fixed line (mutation-WS-R-001.txt)",
+    "WS-R-004": (
+        "8028c51 pre-fix TypeError probe (prefix-random_seed-8028c51.txt)"
+    ),
+    "WS-R-005": "mutation of the fixed line (mutation-WS-R-005.txt)",
+    "WS-H-001": (
+        "pre-fix probe 8028c51:case_studies/smart_home/metrics.csv:1 is the "
+        "per-series/ablation two-table layout; the test asserts one frozen "
+        "config and no per-series registry"
+    ),
+}
+for _row in ROWS:
+    _row["discrimination"] = DISCRIMINATION_NOTE.get(_row["id"], "")
 
 # Fixed-row provenance: the fix commit is the `git log -S<symbol>` result at
 # HEAD (the a562629 branch was squashed into 6c8a5a7); the historical line is
