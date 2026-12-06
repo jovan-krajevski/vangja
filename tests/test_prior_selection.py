@@ -405,6 +405,214 @@ def test_frozen_cutoffs_match_the_study_configuration():
 
 
 # ---------------------------------------------------------------------------
+# Fit-loop memory release (B-02/E-0005 OOM regression)
+# ---------------------------------------------------------------------------
+
+
+def _record_release(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(
+        bayesian.common, "release_fit_memory", lambda: calls.append("release")
+    )
+    return calls
+
+
+def test_run_loo_selection_releases_memory_after_every_fit(monkeypatch, tmp_path):
+    """One long sweep fitting a new graph per origin must release each fit."""
+    calls = _record_release(monkeypatch)
+    fitted = []
+
+    def fake_fit_once(factory, df, param, value, kwargs, seed, progressbar):
+        fitted.append((param, value, df["origin"].iloc[0]))
+        return object(), 0.5, 10
+
+    monkeypatch.setattr(bayesian, "_fit_once", fake_fit_once)
+    monkeypatch.setattr(bayesian, "loo_elpd_i", lambda model: np.zeros(4))
+
+    frames = [
+        ("o1", pd.DataFrame({"origin": ["o1"]})),
+        ("o2", pd.DataFrame({"origin": ["o2"]})),
+    ]
+    table, evidence = bayesian.run_loo_selection(
+        lambda **kw: None,
+        frames,
+        "slope_sd",
+        [1.0, 5.0],
+        fit_kwargs={"method": "advi"},
+    )
+
+    assert len(fitted) == 4
+    # One release per (candidate, origin), after the model is dropped.
+    assert calls == ["release"] * 4
+    assert len(table) == 2
+    assert evidence["slope_sd=1.0"].fitted
+
+
+def test_run_loo_selection_releases_memory_after_a_failed_fit(monkeypatch):
+    """A failed fit must not leave its partial graph in the next cell."""
+    calls = _record_release(monkeypatch)
+
+    def fake_fit_once(factory, df, param, value, kwargs, seed, progressbar):
+        if value == 1.0 and df["origin"].iloc[0] == "o2":
+            raise RuntimeError("advi exploded")
+        return object(), 0.5, 10
+
+    monkeypatch.setattr(bayesian, "_fit_once", fake_fit_once)
+    monkeypatch.setattr(bayesian, "loo_elpd_i", lambda model: np.zeros(4))
+
+    frames = [
+        ("o1", pd.DataFrame({"origin": ["o1"]})),
+        ("o2", pd.DataFrame({"origin": ["o2"]})),
+    ]
+    table, evidence = bayesian.run_loo_selection(
+        lambda **kw: None,
+        frames,
+        "slope_sd",
+        [1.0, 5.0],
+        fit_kwargs={"method": "advi"},
+    )
+
+    # Both the successful and the failed fits released memory.
+    assert calls == ["release"] * 4
+    # The candidate with a failed origin is excluded (its evidence says so);
+    # the complete candidate still yields a table row.
+    assert evidence["slope_sd=1.0"].fitted is False
+    assert "advi exploded" in evidence["slope_sd=1.0"].error
+    assert list(table["name"]) == ["slope_sd=5.0"]
+
+
+def test_prior_predictive_sweep_releases_memory_per_candidate(monkeypatch):
+    """The coverage sweep holds one fit at a time, then releases it."""
+    calls = _record_release(monkeypatch)
+
+    class _Model:
+        def fit(self, data, **kwargs):
+            return None
+
+        def sample_prior_predictive(self, samples, random_seed):
+            return object()
+
+    monkeypatch.setattr(bayesian, "prior_predictive_coverage", lambda ppc, a, b: 0.4)
+
+    table = bayesian.prior_predictive_sweep(
+        lambda **kw: _Model(),
+        pd.DataFrame({"ds": [pd.Timestamp("2020-01-01")], "y": [1.0]}),
+        "slope_sd",
+        [1.0, 2.5, 5.0],
+    )
+
+    assert calls == ["release"] * 3
+    assert list(table["coverage"]) == [0.4, 0.4, 0.4]
+
+
+# ---------------------------------------------------------------------------
+# Resident-memory guard (a release cannot unload the native compile cache)
+# ---------------------------------------------------------------------------
+
+
+def test_memory_guard_raises_at_the_mark():
+    import fixed_case_studies.common as common
+
+    assert common.maybe_restart_for_memory(None) is None
+    # The helper reads the live RSS; pin it so the assertion is exact.
+    original = common.current_rss_mb
+    try:
+        common.current_rss_mb = lambda: 1600.0
+        with pytest.raises(common.MemoryRestartRequired, match="restart mark"):
+            common.maybe_restart_for_memory(1500)
+        common.current_rss_mb = lambda: 1499.9
+        assert common.maybe_restart_for_memory(1500) is None
+    finally:
+        common.current_rss_mb = original
+    assert (common.current_rss_mb() or 0) > 0
+
+
+def test_memory_restart_limit_env_parsing(monkeypatch):
+    from fixed_case_studies.prior_selection import run as run_module
+
+    monkeypatch.delenv("VANGJA_MEMORY_RESTART_MB", raising=False)
+    assert run_module.memory_limit_mb() == run_module.MEMORY_RESTART_MB
+    monkeypatch.setenv("VANGJA_MEMORY_RESTART_MB", "2000")
+    assert run_module.memory_limit_mb() == 2000
+    monkeypatch.setenv("VANGJA_MEMORY_RESTART_MB", "0")
+    assert run_module.memory_limit_mb() is None
+    monkeypatch.setenv("VANGJA_MEMORY_RESTART_MB", "not-a-number")
+    assert run_module.memory_limit_mb() == run_module.MEMORY_RESTART_MB
+
+
+def test_run_loo_selection_restarts_at_the_mark_and_resumes_from_cache(
+    monkeypatch, tmp_path
+):
+    """The cache is written before the mark check, so a re-exec loses no fit."""
+    import fixed_case_studies.common as common
+
+    fitted: list[tuple[float, str]] = []
+
+    def fake_fit_once(factory, df, param, value, kwargs, seed, progressbar):
+        fitted.append((value, df["origin"].iloc[0]))
+        return object(), 0.5, 10
+
+    monkeypatch.setattr(bayesian, "_fit_once", fake_fit_once)
+    monkeypatch.setattr(bayesian, "loo_elpd_i", lambda model: np.zeros(4))
+
+    cache = tmp_path / "cache"
+    # The cache fingerprint needs the real data columns (ds/y/series).
+    frames = [
+        (
+            label,
+            pd.DataFrame(
+                {
+                    "ds": pd.date_range("2020-01-01", periods=3),
+                    "y": [1.0, 2.0, 3.0],
+                    "series": "s",
+                    "origin": [label] * 3,
+                }
+            ),
+        )
+        for label in ("o1", "o2")
+    ]
+    kwargs = dict(
+        frames=frames,
+        param="slope_sd",
+        candidates=[1.0, 5.0],
+        fit_kwargs={"method": "advi"},
+        cache_dir=cache,
+        cache_tag="t-test",
+        memory_limit_mb=1500,
+    )
+
+    # First fit writes the cache, then the mark stops the process.
+    monkeypatch.setattr(common, "current_rss_mb", lambda: 1600.0)
+    with pytest.raises(common.MemoryRestartRequired):
+        bayesian.run_loo_selection(lambda **kw: None, **kwargs)
+    assert fitted == [(1.0, "o1")]
+
+    # The re-exec recomputes the same command: the cached cell is not refit
+    # and the remaining three fits complete the table.
+    monkeypatch.setattr(common, "current_rss_mb", lambda: 700.0)
+    table, evidence = bayesian.run_loo_selection(lambda **kw: None, **kwargs)
+    assert fitted == [(1.0, "o1"), (1.0, "o2"), (5.0, "o1"), (5.0, "o2")]
+    assert sorted(table["name"]) == ["slope_sd=1.0", "slope_sd=5.0"]
+    assert evidence["slope_sd=1.0"].pointwise.size == 8
+
+
+def test_memory_mark_is_never_reported_as_a_nuts_failure(monkeypatch):
+    """The driver re-execs instead of silently falling back to ADVI."""
+    from fixed_case_studies import common
+    from fixed_case_studies.prior_selection import run as run_module
+
+    restarted: list[str] = []
+    monkeypatch.setattr(run_module, "_restart_process", restarted.append)
+
+    def boom(**kwargs):
+        raise common.MemoryRestartRequired("1600 MB >= 1500 MB")
+
+    with pytest.raises(common.MemoryRestartRequired):
+        run_module._guarded(boom, study="stocks")
+    assert restarted == ["1600 MB >= 1500 MB"]
+
+
+# ---------------------------------------------------------------------------
 # Cache identity and evidence integrity
 # ---------------------------------------------------------------------------
 

@@ -20,7 +20,12 @@ by ``smart_home/01_fetch_data.py``.
 
 The script is checkpointed per (parameter, candidate, origin) for both the
 ADVI screening and the NUTS verification, and resumes from
-``results_prior_selection/cache``.
+``results_prior_selection/cache``.  Each fit releases its Python/JAX memory,
+and at ``VANGJA_MEMORY_RESTART_MB`` (default 1500 MiB) the driver re-execs
+itself in a fresh interpreter; the cache is written before the check, so the
+restart resumes instead of refitting and the tables are identical.  The guard
+exists because PyTensor's numba compilation cache is native and grows with the
+graph count: E-0005 was OOM-killed at 4.8 GB after ~200 ADVI fits.
 
     uv run python fixed_case_studies/prior_selection/run.py --study stocks
     uv run python fixed_case_studies/prior_selection/run.py --study smart_home
@@ -295,6 +300,59 @@ def _log(message: str) -> None:
     print(f"[{datetime.now().isoformat(timespec='seconds')}] {message}", flush=True)
 
 
+# Per-process high-water mark (MiB).  PyTensor's numba compilation cache is
+# native and cannot be unloaded from a running interpreter, so ``release_fit_memory``
+# only slows the growth (measured ~9 MB/fit at the stocks scale).  At this mark
+# the driver re-execs itself; the per-(parameter, candidate, origin) cache is
+# already written, so the new process resumes and produces identical tables.
+MEMORY_RESTART_MB = 1500
+# Every restart follows at least one newly cached fit, so the count is bounded
+# by the number of cells (~430 for both studies).  The cap only stops a
+# pathological mark that forces a restart after every single fit.
+MAX_RESTARTS = 200
+
+
+def memory_limit_mb() -> int | None:
+    """The restart mark: ``VANGJA_MEMORY_RESTART_MB`` or the 1500 MiB default.
+
+    A value of ``0`` (or a negative value) disables the guard for a debugging
+    run; an unparsable value keeps the default.
+    """
+    raw = os.environ.get("VANGJA_MEMORY_RESTART_MB", "").strip()
+    if not raw:
+        return MEMORY_RESTART_MB
+    try:
+        value = int(raw)
+    except ValueError:
+        return MEMORY_RESTART_MB
+    return value if value > 0 else None
+
+
+def _restart_process(reason: str) -> None:
+    """Re-exec the identical command in a fresh interpreter (cache preserved)."""
+    count = int(os.environ.get("VANGJA_RESTART_COUNT", "0")) + 1
+    if count > MAX_RESTARTS:
+        raise RuntimeError(
+            f"{count} memory restarts without finishing; "
+            f"VANGJA_MEMORY_RESTART_MB={memory_limit_mb()} is too low for this "
+            "model (raise it or disable with 0)"
+        )
+    os.environ["VANGJA_RESTART_COUNT"] = str(count)
+    _log(f"restarting the sweep in a fresh process (restart {count}): {reason}")
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
+def _guarded(call, **kwargs):
+    """Run a fit loop; on the memory mark, re-exec and resume from the cache."""
+    try:
+        return call(**kwargs)
+    except common.MemoryRestartRequired as exc:
+        _restart_process(str(exc))
+        raise  # unreachable in production; keeps a stubbed-execv test honest
+
+
 def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
     spec = SPECS[study]
     frames, frames_meta = study_frames(study, smoke=smoke)
@@ -361,15 +419,17 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
             )
 
         # Step 2 — ADVI + PSIS-LOO screening, training windows only.
-        screening, evidence = bayesian.run_loo_selection(
-            spec.factory,
-            frames,
-            param,
-            eligible,
+        screening, evidence = _guarded(
+            bayesian.run_loo_selection,
+            model_factory=spec.factory,
+            frames=frames,
+            param=param,
+            candidates=eligible,
             fit_kwargs=dict(spec.screening_kwargs),
             seed=seed,
             cache_dir=out / "cache",
             cache_tag=spec.cache_tag(seed),
+            memory_limit_mb=memory_limit_mb(),
         )
         screening.to_csv(out / f"loo_{study}_{param}.csv", index=False)
         _log(f"{param}: screening\n{screening.to_string(index=False)}")
@@ -382,21 +442,27 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
         nuts_error = None
         if verify:
             try:
-                nuts_table = bayesian.verify_top_k(
-                    spec.factory,
-                    frames[:1],
-                    param,
-                    verify_values,
+                nuts_table = _guarded(
+                    bayesian.verify_top_k,
+                    model_factory=spec.factory,
+                    frames=frames[:1],
+                    param=param,
+                    top_values=verify_values,
                     fit_kwargs=dict(spec.nuts_kwargs),
                     seed=seed,
                     cache_dir=out / "cache",
                     cache_tag=f"{spec.cache_tag(seed)}-nuts",
+                    memory_limit_mb=memory_limit_mb(),
                 )
                 nuts_table.to_csv(out / f"nuts_{study}_{param}.csv", index=False)
                 _log(
                     f"{param}: NUTS verification on "
                     f"{frames[0][0]}\n{nuts_table.to_string(index=False)}"
                 )
+            except common.MemoryRestartRequired:
+                # The guard must never be reported as a NUTS failure: after the
+                # re-exec the verification resumes from its cache.
+                raise
             except Exception as err:  # disclosed fallback, never silent
                 nuts_error = f"{type(err).__name__}: {err}"
                 _log(f"{param}: NUTS verification failed: {nuts_error}")
@@ -463,6 +529,13 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
         "grids": candidate_grids,
         "params": results,
         "progress_ticks": tick_stats,
+        "memory_guard": {
+            "restart_mb": memory_limit_mb(),
+            "restarts": int(os.environ.get("VANGJA_RESTART_COUNT", "0")),
+            "rss_mb_at_finish": round(common.current_rss_mb() or 0.0, 1),
+            "note": "the driver re-execs at restart_mb and resumes from the "
+            "fit cache; the process restarts count is cumulative",
+        },
         "data": frames_payload,
         "notes": [
             "Selection uses training windows only; no test horizon is read.",
@@ -472,6 +545,9 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
             "(too tight); 0.30-0.60 is a diagnostic target, not a veto.",
             "sigma_sd is not a context prior: it is refit for every target "
             "and never enters the transferred prior.",
+            "memory guard: each fit releases Python/JAX memory and the process "
+            "re-execs at VANGJA_MEMORY_RESTART_MB, resuming from the fit cache "
+            "(same tables; only the process boundary differs).",
         ],
     }
     common.save_json(out / f"recommendation_{study}.json", payload)
