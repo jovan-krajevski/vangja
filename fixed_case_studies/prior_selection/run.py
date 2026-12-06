@@ -325,7 +325,8 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
         f"smoke={smoke}, seed={seed}"
     )
 
-    tick_wall: list[float] = []
+    tick_wall: list[float] = [pd.Timestamp.now().timestamp()]
+    run_started = pd.Timestamp.now().isoformat()
     results: dict[str, dict] = {}
     for param in params:
         started = datetime.now()
@@ -427,6 +428,9 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
             },
         )
         results[param] = result.as_dict()
+        # The workflow's parameters are continuous scale parameters; keep the
+        # JSON value a float even when recommend() round-trips 5.0 as int 5.
+        results[param]["recommended"] = float(results[param]["recommended"])
         common.progress_tick(param)
         tick_wall.append(pd.Timestamp.now().timestamp())
         _log(
@@ -451,6 +455,8 @@ def run_study(study: str, *, seed: int, smoke: bool, verify: bool) -> dict:
         "seed": seed,
         "smoke": smoke,
         "commit": common.commit_sha(),
+        "started_at": run_started,
+        "finished_at": pd.Timestamp.now().isoformat(),
         "environment": common.environment_info(),
         "model_factory": f"{spec.factory.__module__}:{spec.factory.__qualname__}",
         "grid_commit": os.environ.get("VANGJA_GRID_COMMIT", "recorded-by-finalize"),
