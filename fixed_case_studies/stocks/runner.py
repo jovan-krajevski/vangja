@@ -371,6 +371,7 @@ def run_cell(
             extra={
                 "availability": availability,
                 "source_method": source_method,
+                "source_fit_info": getattr(source_model, "fit_info", {}),
                 "context": (
                     NEGATIVE_CONTROL_TICKER
                     if cfg.negative_control
@@ -462,10 +463,17 @@ def _load_t_scale(text: str) -> dict:
 
 @dataclass
 class SourceRef:
-    """Lightweight handle to a cached source fit."""
+    """Lightweight handle to a cached source fit.
+
+    ``fit_info`` carries the source model's provenance and (for NUTS) the
+    ``mcmc_diagnostics`` block, so the cell manifest can report the context
+    convergence even though the context fit is cached separately from the
+    target MAP fit (review WS-S-007).
+    """
 
     trace: az.InferenceData
     t_scale_params: dict
+    fit_info: dict
 
 
 def load_or_fit_source(
@@ -481,12 +489,17 @@ def load_or_fit_source(
     tag = f"source__{origin}__{method}__seed{seed}".replace("/", "_")
     pkl_path = cache_dir / f"{tag}.pkl"
     json_path = cache_dir / f"{tag}.json"
+    fit_info_path = cache_dir / f"{tag}.fit_info.json"
     if pkl_path.exists() and json_path.exists():
         with open(pkl_path, "rb") as fh:
             trace = pickle.load(fh)
+        fit_info = (
+            common.load_json(fit_info_path) if fit_info_path.exists() else {}
+        )
         return SourceRef(
             trace=trace,
             t_scale_params=_load_t_scale(json_path.read_text()),
+            fit_info=fit_info,
         )
     model = fit_source(
         smp_train, method=method, seed=seed, progressbar=progressbar
@@ -494,4 +507,9 @@ def load_or_fit_source(
     with open(pkl_path, "wb") as fh:
         pickle.dump(model.trace, fh)
     json_path.write_text(_dump_t_scale(model.t_scale_params))
-    return SourceRef(trace=model.trace, t_scale_params=model.t_scale_params)
+    common.save_json(fit_info_path, getattr(model, "fit_info", {}))
+    return SourceRef(
+        trace=model.trace,
+        t_scale_params=model.t_scale_params,
+        fit_info=getattr(model, "fit_info", {}),
+    )

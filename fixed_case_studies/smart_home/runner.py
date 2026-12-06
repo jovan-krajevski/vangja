@@ -102,12 +102,16 @@ def load_or_fit_temp_model(
     tag = f"temp__{split_label}__seed{seed}"
     pkl_path = cache_dir / f"{tag}.pkl"
     json_path = cache_dir / f"{tag}.json"
+    fit_info_path = cache_dir / f"{tag}.fit_info.json"
     if pkl_path.exists() and json_path.exists():
         model = build_temp_model()
         # Rehydrate only the attributes the target fit consumes.
         with open(pkl_path, "rb") as fh:
             model.trace = pickle.load(fh)
         model.t_scale_params = _load(json_path.read_text())
+        model.fit_info = (
+            common.load_json(fit_info_path) if fit_info_path.exists() else {}
+        )
         return model
     model = fit_temp_model(
         temp_train, scaler=scaler, seed=seed, progressbar=progressbar
@@ -115,6 +119,7 @@ def load_or_fit_temp_model(
     with open(pkl_path, "wb") as fh:
         pickle.dump(model.trace, fh)
     json_path.write_text(_dump(model.t_scale_params))
+    common.save_json(fit_info_path, getattr(model, "fit_info", {}))
     return model
 
 
@@ -245,6 +250,7 @@ def run_cell(
                 "split": split,
                 "temp_context_end": temp_train["ds"].max().strftime("%Y-%m-%d"),
                 "horizon": horizon,
+                "source_fit_info": getattr(temp_model, "fit_info", {}),
             },
         )
         common.progress_tick(tag)

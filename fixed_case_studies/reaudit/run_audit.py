@@ -30,6 +30,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = Path(__file__).resolve().parent
 EVIDENCE = BUNDLE / "evidence"
+LOGS_DIR = Path("/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs")
+DISCRIMINATION = {
+    "WS-S-002": "mutation-WS-S-002.txt",
+    "WS-S-003": "mutation-WS-S-003.txt",
+    "WS-S-005": "mutation-WS-S-005.txt",
+    "WS-S-007": "mutation-WS-S-007.txt",
+    "WS-S-012": "mutation-WS-S-012.txt",
+    "WS-S-001": "s001-paper-vs-code.txt",
+    "WS-D-001": "mutation-WS-D-001.txt",
+    "WS-I-002": "mutation-WS-I-002.txt",
+    "WS-R-001": "mutation-WS-R-001.txt",
+    "WS-R-004": "prefix-random_seed-8028c51.txt",
+    "WS-R-005": "mutation-WS-R-005.txt",
+    "WS-R-015": "mutation-WS-R-015.txt",
+}
 BASE_SHA = "f95310f609e9431e6ba17487bedd250be6f5e5e1"
 
 # ---------------------------------------------------------------------------
@@ -769,6 +784,14 @@ def _write_evidence(rows) -> None:
     for row in rows:
         code, output = _run(row["command"])
         path = EVIDENCE / f"{row['id']}.txt"
+        discrimination = ""
+        log_name = DISCRIMINATION.get(row["id"])
+        if log_name and (LOGS_DIR / log_name).exists():
+            discrimination = (
+                "\n# --- discrimination transcript ---\n"
+                + (LOGS_DIR / log_name).read_text().rstrip("\n")
+                + "\n"
+            )
         path.write_text(
             "\n".join(
                 [
@@ -784,7 +807,7 @@ def _write_evidence(rows) -> None:
                     f"# exit_code: {code}",
                     "# --- output ---",
                     output.rstrip("\n"),
-                    "",
+                    discrimination,
                 ]
             )
         )
@@ -866,14 +889,16 @@ def _write_status(rows) -> None:
         f"{counts['retired']} retired + {counts['still-open']} still-open; "
         f"{len(routed)} routed (waiver required); 0 unaccounted.**",
         "",
-        "| ID | Status | Disposition | Evidence | Test | Title |",
-        "|---|---|---|---|---|---|",
+        "| ID | Status | Disposition | Fix commit | Historical line | Evidence | Test | Title |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for row in rows:
         test = row["test"] or "—"
+        fix = row.get("fix_commit") or "—"
+        hist = row.get("historical_line") or "—"
         lines.append(
             f"| {row['id']} | {row['status']} | {row['disposition']} | "
-            f"`{row['output_file']}` | `{test}` | {row['title']} |"
+            f"`{fix}` | {hist} | `{row['output_file']}` | `{test}` | {row['title']} |"
         )
     lines += ["", "## Row notes", ""]
     for row in rows:
@@ -950,6 +975,15 @@ def _write_manifest(rows) -> None:
         ],
         "files": files,
         "n_files": len(files),
+        "logs": [
+            {
+                "path": str(path),
+                "sha256": _sha256(path),
+                "bytes": path.stat().st_size,
+            }
+            for path in sorted(LOGS_DIR.glob("*.txt"))
+        ],
+        "n_logs": len(list(LOGS_DIR.glob("*.txt"))),
         "bundle_sha256": hashlib.sha256(
             "".join(f"{item['sha256']}  {item['path']}\n" for item in files).encode()
         ).hexdigest(),
@@ -971,6 +1005,80 @@ def _write_manifest(rows) -> None:
     (BUNDLE / "SHA256SUMS").write_text("\n".join(sums) + "\n")
 
 
+# ---------------------------------------------------------------------------
+# Review response: status corrections and fix provenance (critic/methodologist)
+# ---------------------------------------------------------------------------
+
+# The reviewers asked for one rule: status describes the defect's object at
+# HEAD; disposition names the owner of the remainder.  A manuscript-only
+# residual is therefore still-open + routed:B-05, not fixed.  The public
+# container/default-branch residuals are still-open + routed:B-10.
+STATUS_OVERRIDES = {
+    "WS-M-003": (
+        "still-open",
+        "routed:B-05",
+        "The study reports the baselines, but the finding's object is the abstract/body text, which is local-only and still omits them; the paper is B-05.",
+    ),
+    "WS-M-007": (
+        "still-open",
+        "routed:B-05",
+        "The study now writes commit/data-hash/manifest provenance, but the finding's object is the paper's reproducibility sentence, which is local-only and unchanged; the paper is B-05 (same claim as WS-R-014).",
+    ),
+    "WS-S-006": (
+        "still-open",
+        "routed:B-05",
+        "The study still fits the target with MAP (runner.py:278) and the manuscript must disclose that; the object is the paper's presentation, so the row is still-open + B-05, consistently with WS-S-001.",
+    ),
+    "WS-S-007": (
+        "still-open",
+        "routed:B-05",
+        "The mechanism is now in place (mcmc_diagnostics in fit_info, persisted source fit_info, real-nutpie unit trace) but the finding's object — diagnostics for the case-study models — needs the study-shape confirmation run; that is T-001/B-05. The code tests do not substitute for the 2x500 source trace.",
+    ),
+    "WS-R-003": (
+        "still-open",
+        "routed:B-10",
+        "The Singularity/SLURM entry point is retired for this run and the current path is the committed uv.lock, but the historical .def files still exist and still float PyMC/JAX; the public packaging check is B-10, not a closed row here.",
+    ),
+    "WS-H-001": (
+        "still-open",
+        "routed:B-05",
+        "The new study has one frozen config, but the finding's object is the two local manuscript tables; removing/replacing them is B-05.",
+    ),
+}
+for _row in ROWS:
+    if _row["id"] in STATUS_OVERRIDES:
+        _row["status"], _row["disposition"], _extra = STATUS_OVERRIDES[_row["id"]]
+        _row["notes"] = _row["notes"].rstrip() + " REVIEW: " + _extra
+        _row["test"] = ""
+
+# Fixed-row provenance: the fix commit is the `git log -S<symbol>` result at
+# HEAD (the a562629 branch was squashed into 6c8a5a7); the historical line is
+# the pre-fix location in the 8028c51 or 74962f7 snapshot.
+FIX_META = {
+    "WS-M-001": ("6c8a5a7", "74962f7:case_studies/stocks/run_vangja.py:86 (`params = product(`)"),
+    "WS-M-002": ("6c8a5a7", "74962f7:case_studies/smart_home/run_prophet.py:6 (`from vangja import ...`)"),
+    "WS-M-004": ("6c8a5a7", "8028c51:case_studies/smart_home/metrics.csv:1 (per-series grid table)"),
+    "WS-M-005": ("6c8a5a7", "74962f7:case_studies/smart_home/run_vangja.py:216 (plain to_csv, no CI)"),
+    "WS-M-006": ("6c8a5a7", "8028c51:src/vangja/utils.py:320 (`mean_absolute_percentage_error`)"),
+    "WS-S-002": ("6c8a5a7", "8028c51:src/vangja/components/linear_trend.py:370 (+abs), :622 (+sqr)"),
+    "WS-S-003": ("6c8a5a7", "8028c51:src/vangja/components/fourier_seasonality.py:261-263 vs :356-363, :446-453"),
+    "WS-S-005": ("6c8a5a7", "8028c51:src/vangja/time_series.py:295-302 (no target_accept), :441-454"),
+    "WS-S-008": ("6c8a5a7", "74962f7:case_studies/stocks/run_vangja.py:312 (`method=\"advi\"`)"),
+    "WS-S-012": ("6c8a5a7", "8028c51:src/vangja/components/linear_trend.py:204 (main-only +delta hack)"),
+    "WS-D-001": ("6c8a5a7", "8028c51:src/vangja/utils.py:320 (`mean_absolute_percentage_error`)"),
+    "WS-I-002": ("6c8a5a7", "8028c51:src/vangja/time_series.py:441-457 (step + nuts_sampler)"),
+    "WS-R-001": ("6c8a5a7", "8028c51:pyproject.toml:16-20 (no PyMC)"),
+    "WS-R-004": ("6c8a5a7", "8028c51:src/vangja/time_series.py:280 (no random_seed), :440-448"),
+    "WS-R-005": ("7274b2d", "8028c51:case_studies/submit_ablation.slurm:58-60 (ablation_fast/full/classical)"),
+    "WS-R-015": ("6c8a5a7", "8028c51:src/vangja/datasets/stocks.py:24 (live Wikipedia URL)"),
+}
+for _row in ROWS:
+    if _row["id"] in FIX_META:
+        _row["fix_commit"], _row["historical_line"] = FIX_META[_row["id"]]
+    else:
+        _row["fix_commit"] = ""
+        _row["historical_line"] = ""
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="run the audit and write the bundle")
@@ -988,3 +1096,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

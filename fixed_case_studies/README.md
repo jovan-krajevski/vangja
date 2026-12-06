@@ -228,7 +228,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `target_accept=0.9`, seeded), so the transferred `prior_from_idata`
   prior carries genuine covariance. ADVI is allowed for development
   screening only and is never used as covariance evidence.
-- `stocks/06_covariance_transfer.py` saves the source posterior, its
+- A planned `stocks/06_covariance_transfer.py` (not yet implemented) will save the source posterior, its
   covariance/correlation matrices, and directly compares **joint transfer**
   (`prior_from_idata`) with **marginal moment matching** (`parametric`) on
   forecasting performance. The result determines how the paper presents the
@@ -237,7 +237,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 ### 3.10 Uncertainty & calibration (F-15, P1-2, P1-4)
 
-- MAP is a point estimate; `stocks/07_calibration.py` records multi-start
+- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
   optimizer diagnostics (status, objective, gradient norm, parameter spread)
   for the finalists.
 - Empirical coverage/width of the MAP residual-based intervals on the test
@@ -421,9 +421,9 @@ MAP target fits; finalists × 3 seeds).
 | seeds/target_accept/NUTS dispatch (F-11) | §3.11 + `fit()` fix + tests |
 | Relative MAE primary metric (F-13) | §3.2 + `utils.relative_mae` + tests |
 | honest baselines (F-14) | §3.4, §3.5 — relabelled arms; no Prophet claim |
-| calibrated uncertainty (F-15) | §3.10 + `07_calibration.py` |
+| calibrated uncertainty (F-15) | §3.10 + planned `07_calibration.py` (not yet implemented) |
 | transfer vs hierarchy attribution (F-16) | §3.4 four-arm design |
-| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + `06_covariance_transfer.py` |
+| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + planned `06_covariance_transfer.py` (not yet implemented) |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
 | dependence-aware inference (P0-18) | §3.8 + `common.two_way_block_bootstrap` |
 

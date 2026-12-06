@@ -62,24 +62,41 @@ def _drop_dense_hess_inv(result):
     return result
 
 
+# Project thresholds (see .pi/skills/bayesian-workflow/references/thresholds.md).
+R_HAT_LIMIT = 1.01
+ESS_BULK_LIMIT = 400
+
+
 def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
     """Summarise MCMC convergence for the fit manifest (review WS-S-007).
 
     The re-audit found that no case-study run stored R-hat, ESS, divergences,
-    tree depth or BFMI.  ``fit_info`` now carries a small, JSON-serialisable
-    summary for every MCMC fit so a manifest can never omit it again.  The
+    tree depth or BFMI.  ``fit_info`` carries a small, JSON-serialisable
+    summary for every MCMC fit, so a manifest cannot silently omit it.  The
     full per-parameter table remains available from
     :meth:`TimeSeriesModel.convergence_summary`.
+
+    The aggregation follows the project's own gates: max-over-parameters of
+    rank-normalised split R-hat, min-over-parameters of bulk/tail ESS, the
+    count of parameters above/below the R-hat/ESS thresholds, divergences,
+    the observed tree depth and the count of max-depth hits, and ArviZ's
+    per-chain E-BFMI (``az.bfmi``).  A one-chain trace has no defined split
+    R-hat; the value is reported as ``None`` and ``rhat_defined`` is False.
     """
     summary = az.summary(trace)
     out: dict = {
         "n_chains": int(trace.posterior.sizes["chain"]),
         "n_draws": int(trace.posterior.sizes["draw"]),
+        "n_params": int(len(summary)),
+        "rhat_defined": False,
         "max_r_hat": None,
         "min_ess_bulk": None,
         "min_ess_tail": None,
+        "n_params_r_hat_above_1.01": None,
+        "n_params_ess_bulk_below_400": None,
         "n_divergences": None,
         "max_tree_depth": None,
+        "n_max_tree_depth_hits": None,
         "min_bfmi": None,
     }
     for source, target in (
@@ -96,23 +113,32 @@ def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
                     if target == "max_r_hat"
                     else float(finite.min())
                 )
+                if target == "max_r_hat":
+                    out["rhat_defined"] = True
+                    out["n_params_r_hat_above_1.01"] = int(
+                        (finite > R_HAT_LIMIT).sum()
+                    )
+                elif target == "min_ess_bulk":
+                    out["n_params_ess_bulk_below_400"] = int(
+                        (finite < ESS_BULK_LIMIT).sum()
+                    )
     if "sample_stats" in trace:
         stats = trace.sample_stats
         if "diverging" in stats:
             out["n_divergences"] = int(np.asarray(stats["diverging"]).sum())
-        if "tree_depth" in stats:
-            out["max_tree_depth"] = int(np.asarray(stats["tree_depth"]).max())
-        try:
-            energy = np.asarray(stats["energy"], dtype=float)
-            if energy.ndim == 2:
-                # E-BFMI per chain: within-chain energy variance over the
-                # total energy variance (Betancourt 2016).
-                numerator = ((energy - energy.mean(axis=1, keepdims=True)) ** 2).sum(axis=1)
-                denominator = ((energy - energy.mean()) ** 2).sum()
-                if denominator > 0:
-                    out["min_bfmi"] = float((numerator / denominator).min())
-        except Exception:  # pragma: no cover - older/absent energy statistic
-            out["min_bfmi"] = None
+        for depth_key in ("tree_depth", "depth"):
+            if depth_key in stats:
+                out["max_tree_depth"] = int(np.asarray(stats[depth_key]).max())
+                break
+        if "maxdepth_reached" in stats:
+            out["n_max_tree_depth_hits"] = int(
+                np.asarray(stats["maxdepth_reached"]).sum()
+            )
+        if "energy" in stats:
+            bfmi = np.asarray(az.bfmi(trace)["energy"].values, dtype=float)
+            finite = bfmi[np.isfinite(bfmi)]
+            if finite.size:
+                out["min_bfmi"] = float(finite.min())
     return out
 
 
@@ -687,8 +713,10 @@ class TimeSeriesModel:
         ):
             try:
                 self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
-            except Exception:  # pragma: no cover - diagnostics never break a fit
-                self.fit_info["mcmc_diagnostics"] = None
+            except Exception as exc:  # diagnostics never break a fit, but say so
+                self.fit_info["mcmc_diagnostics"] = {
+                    "error": f"{type(exc).__name__}: {exc}"
+                }
 
     def _make_future_df(self, horizon: int, freq: FreqStr = "D"):
         """

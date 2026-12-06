@@ -783,12 +783,93 @@ class TestMcmcDiagnosticsInFitInfo:
         diag = _mcmc_diagnostics(trace)
         assert diag["n_chains"] == 2
         assert diag["n_draws"] == 20
+        assert diag["n_params"] == 2
+        assert diag["rhat_defined"] is True
         assert np.isfinite(diag["max_r_hat"])
         assert np.isfinite(diag["min_ess_bulk"])
         assert np.isfinite(diag["min_ess_tail"])
+        assert diag["n_params_r_hat_above_1.01"] >= 0
+        assert diag["n_params_ess_bulk_below_400"] >= 0
         assert diag["n_divergences"] == 0
         assert diag["max_tree_depth"] == 4
-        assert 0.0 <= diag["min_bfmi"] <= 3.0
+        assert diag["min_bfmi"] == pytest.approx(
+            float(az.bfmi(trace)["energy"].min())
+        )
+
+    @pytest.mark.parametrize("n_chains", [2, 3])
+    def test_bfmi_matches_arviz_for_known_energy(self, n_chains):
+        rng = np.random.default_rng(1)
+        trace = az.from_dict(
+            {
+                "posterior": {"a": rng.normal(size=(n_chains, 30))},
+                "sample_stats": {
+                    "energy": rng.normal(size=(n_chains, 30)),
+                    "diverging": np.zeros((n_chains, 30), dtype=int),
+                    "tree_depth": np.full((n_chains, 30), 5),
+                },
+            }
+        )
+        diag = _mcmc_diagnostics(trace)
+        assert diag["min_bfmi"] == pytest.approx(
+            float(az.bfmi(trace)["energy"].min())
+        )
+
+    def test_real_nutpie_trace_records_non_null_diagnostics(self):
+        """A real nutpie trace (2 chains) must populate every gate field."""
+        rng = np.random.default_rng(0)
+        dates = pd.date_range("2020-01-01", periods=30)
+        data = pd.DataFrame(
+            {"ds": dates, "y": np.sin(2 * np.pi * np.arange(30) / 7), "series": "s"}
+        )
+        model = FlatTrend()
+        model.fit(
+            data,
+            method="nuts",
+            samples=20,
+            tune=20,
+            chains=2,
+            cores=2,
+            nuts_sampler="nutpie",
+            random_seed=42,
+            progressbar=False,
+        )
+        diag = model.fit_info["mcmc_diagnostics"]
+        assert diag["n_chains"] == 2
+        assert diag["n_draws"] == 20
+        assert diag["rhat_defined"] is True
+        assert diag["max_r_hat"] is not None
+        assert diag["min_ess_bulk"] is not None
+        assert diag["min_ess_tail"] is not None
+        assert diag["min_bfmi"] is not None
+        assert diag["max_tree_depth"] is not None
+        assert diag["min_bfmi"] == pytest.approx(
+            float(az.bfmi(model.trace)["energy"].min())
+        )
+
+    def test_diagnostics_failure_is_recorded_not_silent(self):
+        trace = az.from_dict(
+            {"posterior": {"a": np.zeros((2, 4))}}
+        )
+        dates = pd.date_range("2020-01-01", periods=30)
+        data = pd.DataFrame(
+            {"ds": dates, "y": np.zeros(30), "series": "s"}
+        )
+        with patch("vangja.time_series.pm.sample", return_value=trace), patch(
+            "vangja.time_series.az.summary", side_effect=RuntimeError("boom")
+        ):
+            model = FlatTrend()
+            model.fit(
+                data,
+                method="nuts",
+                samples=4,
+                tune=4,
+                chains=2,
+                cores=2,
+                random_seed=7,
+                progressbar=False,
+            )
+        assert "error" in model.fit_info["mcmc_diagnostics"]
+        assert "RuntimeError" in model.fit_info["mcmc_diagnostics"]["error"]
 
     def test_nuts_fit_records_diagnostics_in_fit_info(self):
         rng = np.random.default_rng(0)
@@ -824,6 +905,8 @@ class TestMcmcDiagnosticsInFitInfo:
         diag = model.fit_info["mcmc_diagnostics"]
         assert diag["n_chains"] == 1
         assert diag["n_draws"] == 10
+        assert diag["rhat_defined"] is False
+        assert diag["max_r_hat"] is None
         assert diag["n_divergences"] == 0
         assert diag["max_tree_depth"] == 3
 

@@ -159,6 +159,15 @@ def test_status_table_covers_every_master_s1():
             assert _test_node_exists(row["test"]), (
                 f"{row['id']}: cited test does not exist: {row['test']}"
             )
+            assert row.get("fix_commit", "").strip(), (
+                f"{row['id']}: fixed row has no fix commit"
+            )
+            assert row.get("historical_line", "").strip(), (
+                f"{row['id']}: fixed row has no historical line"
+            )
+            assert "# exit_code: 0" in text, (
+                f"{row['id']}: fixed-row command did not exit 0"
+            )
 
 
 def test_fix_claims_table_covers_all_nine_rows():
@@ -289,3 +298,78 @@ def test_r015_wikipedia_revision_is_frozen():
 
     assert "oldid=" in _SP500_WIKI_URL
     assert "2025-08-25" in (ROOT / "src/vangja/datasets/stocks.py").read_text()
+
+
+def test_s007_source_fit_info_survives_the_cache(tmp_path, monkeypatch):
+    """WS-S-007: the cached context fit must carry its own diagnostics.
+
+    The stocks runner caches the context trace separately from the target MAP
+    fit; ``fit_info`` (including ``mcmc_diagnostics``) must be persisted with
+    it, otherwise the cell manifest still has no context diagnostics.
+    """
+    from fixed_case_studies.stocks import runner as stock_runner
+
+    class _Source:
+        trace = {"posterior": {}}
+        t_scale_params = {
+            "ds_min": __import__("pandas").Timestamp("2012-01-01"),
+            "ds_max": __import__("pandas").Timestamp("2013-12-31"),
+        }
+        fit_info = {
+            "method": "nuts",
+            "mcmc_diagnostics": {"max_r_hat": 1.004, "min_bfmi": 0.62},
+        }
+
+    monkeypatch.setattr(stock_runner, "fit_source", lambda *a, **k: _Source())
+    first = stock_runner.load_or_fit_source(
+        __import__("pandas").DataFrame(),
+        origin="2013-01-01",
+        method="nuts",
+        seed=42,
+        cache_dir=tmp_path / "cache",
+    )
+    second = stock_runner.load_or_fit_source(
+        __import__("pandas").DataFrame(),
+        origin="2013-01-01",
+        method="nuts",
+        seed=42,
+        cache_dir=tmp_path / "cache",
+    )
+    assert first.fit_info["mcmc_diagnostics"]["max_r_hat"] == 1.004
+    assert second.fit_info == first.fit_info
+
+
+def test_s007_smart_home_temp_fit_info_survives_the_cache(tmp_path, monkeypatch):
+    """The smart-home temperature cache must persist fit_info too (WS-S-007)."""
+    import pandas as pd
+
+    from fixed_case_studies.smart_home import runner as home_runner
+
+    class _Temp:
+        trace = {"posterior": {}}
+        t_scale_params = {
+            "ds_min": pd.Timestamp("2015-01-01"),
+            "ds_max": pd.Timestamp("2016-03-31"),
+        }
+        fit_info = {
+            "method": "nuts",
+            "mcmc_diagnostics": {"max_r_hat": 1.002, "min_bfmi": 0.71},
+        }
+
+    monkeypatch.setattr(home_runner, "fit_temp_model", lambda *a, **k: _Temp())
+    first = home_runner.load_or_fit_temp_model(
+        pd.DataFrame(),
+        split_label="primary",
+        scaler="minmax",
+        seed=42,
+        cache_dir=tmp_path / "temp_cache",
+    )
+    second = home_runner.load_or_fit_temp_model(
+        pd.DataFrame(),
+        split_label="primary",
+        scaler="minmax",
+        seed=42,
+        cache_dir=tmp_path / "temp_cache",
+    )
+    assert first.fit_info["mcmc_diagnostics"]["max_r_hat"] == 1.002
+    assert second.fit_info == first.fit_info
