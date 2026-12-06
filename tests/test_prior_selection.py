@@ -982,19 +982,41 @@ def test_bundle_records_the_review_answer_set():
     """
     manifest = json.loads((PRIOR / "MANIFEST.json").read_text())
     record = manifest["review_record"]
-    items = record["methodologist"]["items"]
-    assert [item["id"] for item in items] == [1, 2, 3, 4, 5, 6]
-    assert all(item["answer"].strip() for item in items)
-    assert all(item["disposition"] for item in items)
+    for key in ("methodologist", "methodologist_latest"):
+        items = record[key]["items"]
+        assert [item["id"] for item in items] == [1, 2, 3, 4, 5, 6]
+        assert all(item["answer"].strip() for item in items)
+        assert all(item["disposition"] for item in items)
     risks = record["critic"]["top_risks"]
     assert [risk["id"] for risk in risks] == ["R1", "R2", "R3", "R4", "R5"]
+    # A pass is not recorded as accepted unless the reviewer said so.
+    assert "accepted" not in record["methodologist"]["verdict_at_answer"]
+    assert "accepted" not in record["methodologist_latest"]["verdict_at_answer"]
     gates = {item["gate"] for item in record["gate"]["requested_waivers"]}
-    assert gates == {
-        "pre-merge:test-diff",
-        "pre-merge:integrity",
-        "pre-merge:provenance",
-    }
+    assert gates == {"pre-merge:test-diff", "pre-merge:integrity"}
     report = (PRIOR / "REPORT.md").read_text()
     assert "Review record (answer set, AC7)" in report
-    for item in items:
-        assert item["requirement"] in report
+    for key in ("methodologist", "methodologist_latest"):
+        for item in record[key]["items"]:
+            assert item["requirement"] in report
+
+
+def test_report_states_the_measured_methodologist_corrections():
+    """RV-011's textual corrections are pinned, not just claimed in the PR.
+
+    The 1-dse arithmetic, the anchor-row non-reproducibility, the direction of
+    risk, the measured coverage mechanism and the PSIS fallback are the
+    methodologist's blocking items; a future edit must not quietly restore the
+    old wording.
+    """
+    report = (PRIOR / "REPORT.md").read_text()
+    assert "0.159 one-sided" in report and "0.317" not in report
+    assert "normal-theory restatement" in report
+    assert "anchor row is not reproducible across tables" in report
+    assert "1.2-1.5 dse" in report
+    assert "direction of risk is not established" in report
+    assert "cannot screen" in report and "delta_sd" in report and "slope_sd" in report
+    assert "heavy-tailed" not in report
+    assert "reproducible only at run commit" in report
+    assert "raw lppd fallback" in report
+    assert "scoring.py:40-48" in report

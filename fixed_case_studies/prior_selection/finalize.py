@@ -184,9 +184,10 @@ def _inter_tick_evidence() -> dict:
 
     For each completed sweep the driver prints its own maximum gap; the
     number is verified from the run log when the log is reachable and is
-    otherwise the recorded value.  The aborted E-0005 run supplies the
-    worst cold-cache block (its first parameter needed 838.9 s before the
-    process was OOM-killed), which is the bound the grace must cover.
+    otherwise the recorded value.  The failed E-0005 run supplies the
+    worst cold-cache block (its first parameter block took 838.9 s and ticked
+    once; the process was OOM-killed later at 4.8 GB), which is the bound the
+    grace must cover.
     Returns a JSON-able block committed in ``MANIFEST.json`` and quoted in
     ``REPORT.md``.
     """
@@ -261,7 +262,7 @@ def _inter_tick_evidence() -> dict:
         "why": (
             "run.py ticks once per parameter block; the 60-minute grace is a "
             "factor of about 4 over the worst observed block (the cold-cache "
-            "first block of the aborted E-0005 run), and covers a full "
+            "first block of the failed E-0005 run), and covers a full "
             "coverage + ADVI + NUTS block without a false stall cancel."
         ),
     }
@@ -319,9 +320,8 @@ REVIEW_RECORD = {
                     "verify_top_k stores only the LOO table, so no NUTS "
                     "convergence statistic exists to report; the verification "
                     "is one window per parameter (2 chains x 300 draws).  This "
-                    "is a limitation, not a selection input; the direction of "
-                    "risk is conservative (the frozen value is kept unless "
-                    "clearly beaten)."
+                    "is a limitation, not a selection input, and the direction "
+                    "of risk is not established (see the RV-011 record below)."
                 ),
             },
             {
@@ -331,10 +331,12 @@ REVIEW_RECORD = {
                 "answer": (
                     "The cache key has no source-model or anchor fingerprint.  "
                     "All cached cells postdate the last code change that "
-                    "affects them (e490bd3; earliest entry after it), so this "
-                    "bundle has no mixed regime.  Adding the fingerprint "
-                    "would invalidate 876 cache cells and needs a ~3 h refit; "
-                    "it is recorded as a follow-up, not applied mid-study."
+                    "affects them (e490bd3; earliest entry after it), which is "
+                    "an inference from the metadata, not a proof; RV-011 item 5 "
+                    "is the sharper consequence and is answered below.  Adding "
+                    "the fingerprint would invalidate 876 cache cells and needs "
+                    "a ~3 h refit; it is recorded as a follow-up, not applied "
+                    "mid-study."
                 ),
             },
             {
@@ -411,16 +413,92 @@ REVIEW_RECORD = {
             },
         ],
     },
+    "methodologist_latest": {
+        "review": "RV-011 methodologist pre-PR pass on attempt 18 (session in the PR body)",
+        "verdict_at_answer": "changes_required",
+        "items": [
+            {
+                "id": 1,
+                "requirement": "explain or remove the non-reproducible anchor row",
+                "disposition": "explained and restated; re-fit offered to the human",
+                "answer": (
+                    "The same T-008 prior vector is 2735.066 in "
+                    "nuts_stocks_delta_sd.csv and 2733.633 in "
+                    "nuts_stocks_intercept_sd.csv (1.43 nats, ~2.6x the 0.541 "
+                    "dse).  The report states the within-table paired estimate "
+                    "(0.789 +- 0.541) and that the margin is 1.2-1.5 dse, not a "
+                    "reproducible 1.46; no new fit was run, so the human merge "
+                    "decision is asked to accept the narrow claim or require a "
+                    "re-fit of the two anchor cells."
+                ),
+            },
+            {
+                "id": 2,
+                "requirement": "fix the 0.317 expected-count arithmetic and label the 0.07 as normal-theory",
+                "disposition": "fixed",
+                "answer": (
+                    "The report now says 0.159 one-sided per decision (~1.1 over "
+                    "seven if independent), that the seven share one anchor "
+                    "series so the count is illustrative, and that 0.071 is a "
+                    "normal-theory restatement, not a measured tail."
+                ),
+            },
+            {
+                "id": 3,
+                "requirement": "delete or qualify 'the direction of risk is conservative'",
+                "disposition": "fixed",
+                "answer": (
+                    "The limitations now say the direction of risk is not "
+                    "established because no R-hat/ESS/divergence record is stored."
+                ),
+            },
+            {
+                "id": 4,
+                "requirement": "replace the asserted heavy-tail mechanism; state that the veto cannot screen delta_sd/slope_sd",
+                "disposition": "fixed",
+                "answer": (
+                    "The limitations cite the measured coverage movement: "
+                    "intercept_sd 10->1 0.0473->0.1442, yearly_beta_sd 10->2.5 "
+                    "0.0530->0.1035, delta_sd 0.0809->0.0804 over 25x, "
+                    "slope_sd 10->1 0.0680->0.0807; coverage cannot screen the "
+                    "latter two."
+                ),
+            },
+            {
+                "id": 5,
+                "requirement": "state that the bundle is reproducible only at run commit 8fe0a6d",
+                "disposition": "fixed",
+                "answer": (
+                    "The cache limitation now says a head re-run would default "
+                    "the factories to the recommended values while the cache key "
+                    "omits the anchor vector, so a cached yearly_beta_sd cell "
+                    "fitted with intercept_sd=5.0 would be reused for a head "
+                    "model with 2.5; the bundle is reproducible only at 8fe0a6d."
+                ),
+            },
+            {
+                "id": 6,
+                "requirement": "record that PSIS-LOO may be the raw lppd fallback",
+                "disposition": "fixed",
+                "answer": (
+                    "The limitations quote scoring.loo_elpd_i's silent fallback "
+                    "to the uncorrected pointwise lppd and state that the "
+                    "fallback favours larger scales while both changed values "
+                    "go smaller."
+                ),
+            },
+        ],
+    },
     "gate": {
         "requested_waivers": [
             {
                 "gate": "pre-merge:test-diff",
                 "why": (
-                    "commits ebcd4d6 and 54b070e added 5 pytest.skip markers; "
-                    "258a391 removed every one and made the evidence tests "
-                    "fail by default.  The endpoint has no skip and no removed "
-                    "assertion, but the gate scans each commit and history may "
-                    "not be rewritten."
+                    "commits ebcd4d6 (4) and 54b070e (1) added 5 pytest.skip "
+                    "markers; 8fe0a6d removed all 5 and 258a391 restructured "
+                    "the evidence tests to fail by default.  The endpoint has "
+                    "no skip and no removed assertion, but the gate scans each "
+                    "commit and history may not be rewritten."
                 ),
             },
             {
@@ -433,15 +511,7 @@ REVIEW_RECORD = {
                     "pattern."
                 ),
             },
-            {
-                "gate": "pre-merge:provenance",
-                "why": (
-                    "the PR declares only untracked .pi/artifacts directories "
-                    "with manifest.json + commit_sha + seeds: the check resolves "
-                    "paths against the base checkout, where the branch's new "
-                    "tracked files do not exist."
-                ),
-            },
+
         ]
     },
 }
@@ -1021,14 +1091,17 @@ def main() -> None:
         cold_value = f"{cold['recorded_first_block_s']:.1f} s (recorded)"
         cold_source = f"run log `{cold['run_id']}` (not reachable here)"
     lines += [
-        f"| `{cold['run_id']}` aborted cold-cache first block | {cold_value} | {cold_source} |",
+        f"| `{cold['run_id']}` failed cold-cache first block | {cold_value} | {cold_source} |",
         "",
         f"The worst observed block is {watchdog['worst_observed_s']:.1f} s, so the "
         f"{watchdog['no_progress_limit_s']}-second grace is a factor of "
-        f"{watchdog['limit_over_worst']} over it.  `E-0005` was OOM-killed before its",
-        "first tick; the memory guard added afterwards re-execs at the mark and",
-        "resumes from the fit cache (`7e37a75`), which is why the completed sweeps",
-        "never needed the full grace.",
+        f"{watchdog['limit_over_worst']} over it.  `E-0005` completed one block",
+        "(the 838.9 s start -> first tick gap) and was OOM-killed later at 4.8 GB",
+        "anonymous RSS (E-0005 evidence, 04:28:14 UTC).  The memory guard added",
+        "afterwards re-execs at the mark and resumes from the fit cache",
+        "(`7e37a75`), which is why the completed sweeps did not repeat that growth",
+        "and stayed under the grace; the grace itself was not exercised by a false",
+        "stall.",
         "",
         "The `recommendation_*.json` files in this bundle were regenerated at",
         f"`{run_commit[:7]}` from the fit cache, so their own",
@@ -1157,16 +1230,36 @@ def main() -> None:
         "disclosed in the PR with the new run manifest path and SHA-256.",
         "",
         "**Operating characteristics (a 1 dse cut is a convention, not a",
-        "significance test).**  `z=1.46` (`stocks:intercept_sd`) is about a 0.07",
-        "one-sided tail probability; with seven decisions and a 1 dse cut the",
-        "expected number of changes under a null is ~1.1 (0.317 per decision).",
-        "The two changed values are therefore reported as a protocol decision",
-        "(D-009: apply the pre-registered rule) and not as proof that the T-008",
-        "value was wrong.  'Best' below means the best among the **verified**",
-        "candidates (screening top two plus the current anchor): ADVI's top-1",
-        "disagrees with the NUTS top-1 for 5 of 7 parameters",
-        "(`advi-vs-nuts-rank-probe.txt` in the PR evidence), so the verified set",
-        "is ADVI-chosen even though the decision is taken from the NUTS table.",
+        "significance test).**  `z=1.46` (`stocks:intercept_sd`) is a",
+        "normal-theory restatement: about 0.071 one-sided, and 0.159 one-sided",
+        "per decision is the tail the `z>1` cut selects.  Seven decisions give a",
+        "nominal ~1.1 changes under a null *if they were independent*; they share",
+        "one anchor series and a few hundred draws, so the expected count is",
+        "illustrative, not a calibrated rate.  The two changed values are",
+        "therefore reported as a protocol decision (D-009: apply the",
+        "pre-registered rule) and not as proof that the T-008 value was wrong.",
+        "'Best' below means the best among the **verified** candidates (screening",
+        "top two plus the current anchor): ADVI's top-1 disagrees with the NUTS",
+        "top-1 for 5 of 7 parameters (`advi-vs-nuts-rank-probe.txt` in the PR",
+        "evidence), so the verified set is ADVI-chosen even though the decision",
+        "is taken from the NUTS table.",
+        "",
+        "**The anchor row is not reproducible across tables.**  The same T-008",
+        "prior vector (intercept/slope/yearly/weekly 5.0, delta 0.05) is the",
+        "`delta_sd=0.05` anchor at elpd 2735.066 in `nuts_stocks_delta_sd.csv` and",
+        "the `intercept_sd=5.0` anchor at 2733.633 in",
+        "`nuts_stocks_intercept_sd.csv` — a 1.43-nat difference, about 2.6x the",
+        "0.541 dse that sets the `intercept_sd` margin.  The four other stocks",
+        "anchors and both smart_home anchors are byte-identical across their",
+        "tables.  The within-table paired difference (0.789 +- 0.541, z=1.46) is",
+        "the recorded estimate; under the replicated anchor level the two",
+        "candidates are no longer separated by more than 1 dse and the current",
+        "value could be retained.  `stocks:intercept_sd=2.5` is therefore",
+        "reported as a protocol decision with a **1.2-1.5 dse** margin, not as a",
+        "reproducible 1.46-dse result.  The 600-draw NUTS verification stores no",
+        "convergence record, so the discrepancy cannot be attributed from the",
+        "committed material; the human merge decision is asked to accept this",
+        "narrow claim or require a re-fit of the two anchor cells.",
         "",
         "The distance of each frozen value from its table's best is:",
         "",
@@ -1335,16 +1428,23 @@ def main() -> None:
         "- The context prior is selected on a finite training window; the",
         "  transferred prior is a posterior, not a calibrated predictive",
         "  distribution, so its misspecification propagates to every target.",
-        "- The prior-predictive coverage is one 400-draw realisation.  With 400",
-        "  draws its Monte-Carlo standard error near the 5 % veto is about",
-        "  sqrt(0.05 * 0.95 / 400) = 0.011, so `stocks:intercept_sd=10.0` at",
-        "  0.0473 is **not distinguishable** from the 0.05 floor.  The veto",
-        "  removed it from the LOO stage; that decision is retained and",
-        "  disclosed, not re-litigated here.  For the multiplicative stocks",
-        "  model every candidate's coverage is 0.05-0.15: the product of trend",
-        "  and seasonality is heavy-tailed, so the band is a diagnostic and the",
-        "  veto is a gross-divergence guard on the joint predictive, not a",
-        "  per-candidate calibration check.",
+        "- The prior-predictive coverage is one 400-draw realisation on the",
+        "  primary window.  With 400 draws its Monte-Carlo standard error near",
+        "  the 5 % veto is about sqrt(0.05 * 0.95 / 400) = 0.011, so",
+        "  `stocks:intercept_sd=10.0` at 0.0473 is **not distinguishable** from",
+        "  the 0.05 floor.  The veto removed it from the LOO stage; that decision",
+        "  is retained and disclosed, not re-litigated here.",
+        "- **Coverage is driven by the level prior, not the product tail.**  The",
+        "  tables measure it: `intercept_sd` 10.0 -> 1.0 moves coverage",
+        "  0.0473 -> 0.1442, `yearly_beta_sd` 10.0 -> 2.5 moves 0.0530 -> 0.1035,",
+        "  while `delta_sd` across its full 25x range moves 0.0809 -> 0.0804 and",
+        "  `slope_sd` 10 -> 1 moves 0.0680 -> 0.0807.  Coverage is therefore a",
+        "  diagnostic for the level/amplitude priors and **cannot screen",
+        "  `delta_sd` or `slope_sd`**; the 0.30-0.60 band is unattainable for",
+        "  every multiplicative-stocks candidate, so the veto is a",
+        "  gross-divergence guard, not a per-candidate calibration check.  The",
+        "  earlier 'heavy-tailed product' explanation was asserted, not measured;",
+        "  this is the measured version.",
         "- The stocks screening windows overlap heavily (monthly origins,",
         "  1460-day windows), so the pooled screening `dse` is pseudo-replicated",
         "  and optimistic.  The NUTS verification runs on the primary origin",
@@ -1358,8 +1458,15 @@ def main() -> None:
         "  the model-averaging helpers that need it.",
         "- The tables do not record Pareto-khat or NUTS convergence diagnostics",
         "  (R-hat/ESS/divergences): `verify_top_k` keeps only the LOO table.",
-        "  That is a known gap; the direction of risk is conservative (the",
-        "  frozen value is retained unless clearly beaten).",
+        "  That is a known gap, so **the direction of risk is not established**:",
+        "  it is not known whether the 600 draws over- or under-state the",
+        "  differences; the record is disclosed rather than called conservative.",
+        "- **`PSIS-LOO` may be the raw lppd fallback.**  `scoring.loo_elpd_i`",
+        "  falls back silently to the uncorrected pointwise lppd when `model.loo()`",
+        "  is unavailable (`fixed_case_studies/hyperparams/scoring.py:40-48`),",
+        "  and no flag is stored, so a table labelled PSIS-LOO could be the",
+        "  fallback.  The fallback favours larger scales and both changed values",
+        "  go smaller, but this is disclosed, not corrected.",
         "- The ADVI screening is mean-field and its ranking is not reliable",
         "  (for `stocks:delta_sd` it reverses the NUTS order).  Its only role is",
         "  to pick the top two for NUTS; every recommendation here comes from",
@@ -1377,17 +1484,23 @@ def main() -> None:
         "  pseudo-replicated and the report makes no independence claim; the NUTS",
         "  verification uses one window per parameter.",
         "- **The 0.30-0.60 coverage band is unattainable for the stocks model.**",
-        "  Every candidate in every stocks grid has coverage 0.047-0.144 (a",
-        "  multiplicative trend x seasonality predictive is heavy-tailed), so",
+        "  Every candidate in every stocks grid has coverage 0.047-0.144, and the",
+        "  level prior is what moves it (see the measured coverage bullet), so",
         "  coverage here is a gross-divergence guard, not per-candidate",
         "  calibration; no selected stocks value is calibrated by it.",
         "- **The fit cache has no code or anchor fingerprint.**  The cache key",
         "  encodes the data fingerprint, settings, seed, parameter, value and",
         "  origin, but not the source-model code or the anchor prior vector.",
         "  All cached cells postdate the last code change that affects them",
-        "  (`e490bd3`; the earliest entry is after it), so there is no mixed",
-        "  regime in this bundle; `run_commit` names the bundle regeneration",
-        "  commit, not each fit's commit.",
+        "  (`e490bd3`; the earliest entry is after it), which is an inference from",
+        "  the cache metadata, not a proof of no mixed regime.  In particular the",
+        "  documented re-run at this head would not reproduce the recorded run: the",
+        "  factories now default to the recommended values, and a cache hit on",
+        "  `yearly_beta_sd` (for example) would silently reuse a cell fitted with",
+        "  the T-008 `intercept_sd=5.0` anchor under the head model's",
+        "  `intercept_sd=2.5`.  The bundle is reproducible only at run commit",
+        "  `8fe0a6d`; `run_commit` names the bundle regeneration commit, not each",
+        "  fit's commit.",
         "- The raw tables stay gitignored; this report and the manifest are the",
         "  committed evidence (known B-11 provenance gap).  The supersession run",
         "  manifests are likewise recorded by path + SHA-256 rather than committed.",
@@ -1400,19 +1513,26 @@ def main() -> None:
         "",
         "### Methodologist",
         "",
-        f"Review: {REVIEW_RECORD['methodologist']['review']}.  Verdict when the",
-        f"answers were written: `{REVIEW_RECORD['methodologist']['verdict_at_answer']}`.",
-        "",
-        "| # | requirement | disposition | answer |",
-        "|---|---|---|---|",
     ]
-    for item in REVIEW_RECORD["methodologist"]["items"]:
-        answer = item["answer"].replace("|", "\\|").replace("\n", " ")
-        lines.append(
-            f"| {item['id']} | {item['requirement']} | {item['disposition']} | {answer} |"
-        )
+    for key, heading in (
+        ("methodologist", "RV-009 / RV-010 items"),
+        ("methodologist_latest", "RV-011 pre-PR items"),
+    ):
+        record = REVIEW_RECORD[key]
+        lines += [
+            f"**{heading}.**  Review: {record['review']}.  Verdict when the "
+            f"answers were written: `{record['verdict_at_answer']}`.",
+            "",
+            "| # | requirement | disposition | answer |",
+            "|---|---|---|---|",
+        ]
+        for item in record["items"]:
+            answer = item["answer"].replace("|", "\\|").replace("\n", " ")
+            lines.append(
+                f"| {item['id']} | {item['requirement']} | {item['disposition']} | {answer} |"
+            )
+        lines.append("")
     lines += [
-        "",
         "### Critic",
         "",
         f"Review: {REVIEW_RECORD['critic']['review']}.",
