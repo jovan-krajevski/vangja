@@ -5,7 +5,7 @@
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "head_sha": "b7526ee1ce9b0b393975e801376eb23308337cb7",
   "branch": "work/T-010-b03-reaudit",
-  "generated_at": "2026-12-06T21:56:26.312276+00:00",
+  "generated_at": "2026-12-06T22:02:22.062309+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -349,7 +349,7 @@
     },
     {
       "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-010/logs/pytest-full-prhead.txt",
-      "sha256": "8b0d82519396d11d3ff77b211ee8c765b54087886eb678ed5990d0d7a16293be",
+      "sha256": "8594461cd0fbcb918650ebeba2a05a109c216348578385f8a1294882a77debd4",
       "bytes": 4078
     },
     {

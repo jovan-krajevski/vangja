@@ -400,3 +400,14 @@ def test_fixed_rows_name_a_resolvable_historical_line():
             f"{row['id']}: {sha}:{path}:{line} is outside the file "
             f"({len(lines)} lines)"
         )
+        # If the row quotes a single token, it must be on that line: this is
+        # what catches an off-by-N citation (the first version of this test
+        # only checked the line was in range).
+        quoted = re.search(r"`([^`]+)`", row["historical_line"])
+        if quoted and path.endswith(".py"):
+            token = quoted.group(1).replace(" ...", "").strip()
+            if token and "+" not in token:
+                assert token in lines[line - 1], (
+                    f"{row['id']}: {sha}:{path}:{line} does not contain "
+                    f"{token!r}: {lines[line - 1]!r}"
+                )
