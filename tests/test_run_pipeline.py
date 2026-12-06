@@ -627,3 +627,44 @@ def test_repeated_dry_run_leaves_progress_unchanged(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", ["leaderboard.py", "--out", str(progress)])
     leaderboard.main()
     assert _without_generated(progress.read_text()) == _without_generated(before_file)
+
+
+# ---------------------------------------------------------------------------
+# Consumer: the data provenance line
+# ---------------------------------------------------------------------------
+
+
+def test_data_hash_line_finds_the_stocks_tickers_sidecar(monkeypatch, tmp_path):
+    """The stocks sidecar lives at ``data/data_sha256.json``, not one level up.
+
+    ``common.record_sidecars(TICKERS_PATH)`` writes the manifest next to the
+    tickers directory (``fixed_case_studies/stocks/data/data_sha256.json``).
+    The dashboard looked at ``fixed_case_studies/stocks/data_sha256.json`` and
+    printed "stocks data: **not fetched**" for a study with 405 hashed ticker
+    files, so the availability line contradicted the fitted evidence.
+    """
+    import hashlib
+
+    stocks_files = {"AAPL.csv": "a" * 64, "MSFT.csv": "b" * 64}
+    stocks_sidecar = (
+        tmp_path / "fixed_case_studies" / "stocks" / "data" / "data_sha256.json"
+    )
+    stocks_sidecar.parent.mkdir(parents=True)
+    stocks_sidecar.write_text(json.dumps({"files": stocks_files}))
+    smart_files = {"boston_temp_until_20160401.csv": "c" * 64}
+    smart_sidecar = tmp_path / "fixed_case_studies" / "smart_home" / "data_sha256.json"
+    smart_sidecar.parent.mkdir(parents=True)
+    smart_sidecar.write_text(json.dumps({"files": smart_files}))
+    monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+
+    line = leaderboard.data_hash_line()
+    stocks_digest = hashlib.sha256(
+        json.dumps(stocks_files, sort_keys=True).encode()
+    ).hexdigest()
+    smart_digest = hashlib.sha256(
+        json.dumps(smart_files, sort_keys=True).encode()
+    ).hexdigest()
+
+    assert "stocks data: **not fetched**" not in line
+    assert f"stocks data manifest `{stocks_digest[:12]}…`" in line
+    assert f"smart_home data manifest `{smart_digest[:12]}…`" in line

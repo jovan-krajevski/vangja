@@ -236,9 +236,13 @@ def last_pipeline_lines() -> list[str]:
 
 def data_hash_line() -> str:
     bits = []
+    # ``common.record_sidecars(TICKERS_PATH)`` writes the stocks manifest next
+    # to the tickers directory, the same rule the smart-home fetch uses for
+    # its data directory. Looking one level too high printed "not fetched"
+    # for a fully fetched study.
     for name, path in [
         ("smart_home", ROOT / "fixed_case_studies" / "smart_home" / "data_sha256.json"),
-        ("stocks", ROOT / "fixed_case_studies" / "stocks" / "data_sha256.json"),
+        ("stocks", ROOT / "fixed_case_studies" / "stocks" / "data" / "data_sha256.json"),
     ]:
         if path.exists():
             payload = json.loads(path.read_text())
