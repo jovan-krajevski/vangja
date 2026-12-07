@@ -350,8 +350,9 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
     results roots). Their *observed* text may legitimately differ where the
     archive is absent, so the test asserts, unconditionally: every other row
     is byte-identical, any differing row belongs to the state-dependent set,
-    and a differing row keeps its committed status (an absent archive may not
-    silently turn a pass into a fail, or a decision into a pass).
+    and a differing row either keeps its committed status or degrades exactly
+    ``pass -> decision_required`` while naming the absent archive. Nothing may
+    move toward ``pass`` and nothing may become ``fail``.
     """
     committed = json.loads((BUNDLE / "READINESS.json").read_text())
     live = readiness.payload(readiness.build_rows())
@@ -363,12 +364,22 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
     assert set(differing) <= STATE_DEPENDENT_ROWS, f"stale rows: {differing}"
     committed_status = {row["id"]: row["status"] for row in committed["rows"]}
     live_status = {row["id"]: row["status"] for row in live["rows"]}
+    live_rows = {row["id"]: row for row in live["rows"]}
     for row_id in differing:
-        assert live_status[row_id] == committed_status[row_id], (
-            f"{row_id} changes status only because its archived input differs (B-11); "
-            "the status must not move"
+        if live_status[row_id] == committed_status[row_id]:
+            continue
+        # Exactly one direction is allowed, and only for the rows whose input
+        # is the gitignored archive (B-11): where the archive is absent the row
+        # degrades pass -> decision_required and says so. An absent archive may
+        # never turn a decision into a pass, nor anything into a fail.
+        assert (committed_status[row_id], live_status[row_id]) == (
+            "pass",
+            "decision_required",
+        ), f"{row_id} moved {committed_status[row_id]} -> {live_status[row_id]}"
+        assert "absent" in live_rows[row_id]["observed"].lower(), (
+            f"{row_id} degraded without naming the missing archive: "
+            f"{live_rows[row_id]['observed']}"
         )
-        assert live_status[row_id] in {"pass", "decision_required"}
     stable = lambda payload: [  # noqa: E731
         row for row in payload["rows"] if row["id"] not in STATE_DEPENDENT_ROWS
     ]
