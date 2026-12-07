@@ -85,6 +85,22 @@ class Stage:
     needs_approval: bool = False
 
 
+# The four configurations the stocks confirmation stage scores.  Fixed by
+# human gate G-009 (approved 2026-12-07T23:25:13Z, .pi/state/GATES.jsonl seq
+# 20) and decision D-012 (option 2c): the two pre-registered FINALIST_PAIRS
+# in ``stocks/config.py``.  ``seasonal_reg_on`` remains the only primary /
+# selected model; ``no_transfer``, ``transfer_only`` and ``target_only`` are
+# pre-registered comparisons, NEVER a confirmation-stage selection input.
+# The order is part of the contract: it fixes ``seed_for(oi, ci)`` for the
+# confirmation cells (ci is the index in this tuple).
+CONFIRMATION_CONFIGS = (
+    "seasonal_reg_on",
+    "no_transfer",
+    "transfer_only",
+    "target_only",
+)
+
+
 def smart_home_splits() -> list[dict]:
     from fixed_case_studies.smart_home import config as cfg
 
@@ -138,6 +154,16 @@ def smart_home_stages(profile: str) -> list[Stage]:
     return stages
 
 
+def _confirmation_origins() -> list[str]:
+    """The 24 frozen confirmation origins, hash-verified, in file order."""
+    from fixed_case_studies import common
+
+    frozen = common.load_confirmation_origins(
+        ROOT / "fixed_case_studies" / "protocol"
+    )
+    return frozen["origin"].dt.strftime("%Y-%m-%d").tolist()
+
+
 def stocks_stages(profile: str, allow_confirmation: bool) -> list[Stage]:
     from fixed_case_studies.stocks import config as cfg
 
@@ -150,12 +176,21 @@ def stocks_stages(profile: str, allow_confirmation: bool) -> list[Stage]:
         configs = list(cfg.MAIN_MATRIX)
         max_stocks = []
 
+    # The confirmation run needs the 24 frozen 2023-2024 universes on disk
+    # (03_run_confirmation.py scores an availability gap, not a cell, when a
+    # universe file is missing).  Only a confirmation plan fetches them: the
+    # development plan must stay byte-identical to the archived one.
+    fetch_origins = list(dev_origins)
+    if allow_confirmation:
+        frozen = _confirmation_origins()
+        fetch_origins = list(dict.fromkeys([*dev_origins, *frozen]))
+
     stages = [
         Stage(
             "fetch",
             "fixed_case_studies/stocks/01_fetch_data.py",
-            args=["--origins", *dev_origins],
-            total=len(dev_origins),
+            args=["--origins", *fetch_origins],
+            total=len(fetch_origins),
         ),
         Stage(
             "development",
@@ -173,18 +208,13 @@ def stocks_stages(profile: str, allow_confirmation: bool) -> list[Stage]:
         Stage("leaderboard", "fixed_case_studies/leaderboard.py", total=1),
     ]
     if allow_confirmation:
-        from fixed_case_studies import common
-
-        frozen = common.load_confirmation_origins(
-            ROOT / "fixed_case_studies" / "protocol"
-        )
-        origins = frozen["origin"].dt.strftime("%Y-%m-%d").tolist()
+        origins = _confirmation_origins()
         stages += [
             Stage(
                 "confirmation",
                 "fixed_case_studies/stocks/03_run_confirmation.py",
-                args=["--confirmation-approved"],
-                total=len(origins) * 1,
+                args=["--confirmation-approved", "--configs", *CONFIRMATION_CONFIGS],
+                total=len(origins) * len(CONFIRMATION_CONFIGS),
                 needs_approval=True,
             ),
             Stage(

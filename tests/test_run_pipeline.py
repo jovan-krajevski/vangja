@@ -668,3 +668,179 @@ def test_data_hash_line_finds_the_stocks_tickers_sidecar(monkeypatch, tmp_path):
     assert "stocks data: **not fetched**" not in line
     assert f"stocks data manifest `{stocks_digest[:12]}…`" in line
     assert f"smart_home data manifest `{smart_digest[:12]}…`" in line
+
+
+# ---------------------------------------------------------------------------
+# Stocks confirmation plan (G-009 / D-012): the approved 96-cell config set
+# and the 24 frozen 2023-2024 fetch origins are planned only when
+# ``--allow-confirmation`` is passed.
+# ---------------------------------------------------------------------------
+
+
+def _copy_frozen_protocol(tmp_path: Path) -> None:
+    """Stage the frozen confirmation origins where a patched ROOT looks for them."""
+    src = REPO_ROOT / "fixed_case_studies" / "protocol"
+    dst = tmp_path / "fixed_case_studies" / "protocol"
+    dst.mkdir(parents=True)
+    for name in ("CONFIRMATION_ORIGINS.csv", "CONFIRMATION_ORIGINS.sha256"):
+        (dst / name).write_text((src / name).read_text())
+
+
+def _frozen_confirmation_origins() -> list[str]:
+    import pandas as pd
+
+    csv = REPO_ROOT / "fixed_case_studies" / "protocol" / "CONFIRMATION_ORIGINS.csv"
+    return pd.read_csv(csv)["origin"].tolist()
+
+
+def _stocks_dry_argv(tmp_path: Path, *extra: str) -> list[str]:
+    return [
+        "run_pipeline.py",
+        "--study",
+        "stocks",
+        "--profile",
+        "full",
+        "--dry-run",
+        "--out-root",
+        str(tmp_path / PIPELINE_DIR),
+        *extra,
+    ]
+
+
+def test_stocks_confirmation_plan_uses_the_approved_config_set():
+    """G-009 / D-012 option 2c: 4 configs x 24 frozen origins = 96 cells."""
+    stages = run_pipeline.stocks_stages("full", True)
+    assert [s.name for s in stages] == [
+        "fetch",
+        "development",
+        "baselines",
+        "report",
+        "leaderboard",
+        "confirmation",
+        "baselines_confirmation",
+        "report_confirmation",
+        "leaderboard_confirmation",
+    ]
+
+    from fixed_case_studies.stocks import config as cfg
+
+    confirmation = next(s for s in stages if s.name == "confirmation")
+    assert confirmation.total == 96
+    assert confirmation.args == [
+        "--confirmation-approved",
+        "--configs",
+        *run_pipeline.CONFIRMATION_CONFIGS,
+    ]
+    assert confirmation.needs_approval is True
+    assert run_pipeline.CONFIRMATION_CONFIGS == (
+        "seasonal_reg_on",
+        "no_transfer",
+        "transfer_only",
+        "target_only",
+    )
+    assert cfg.SELECTED_CONFIG == "seasonal_reg_on"
+    assert run_pipeline.CONFIRMATION_CONFIGS[0] == cfg.SELECTED_CONFIG
+
+    fetch = next(s for s in stages if s.name == "fetch")
+    expected_origins = [*cfg.DEV_ORIGINS, *_frozen_confirmation_origins()]
+    assert fetch.args == ["--origins", *expected_origins]
+    assert fetch.total == 48
+    assert len(fetch.args) - 1 == 48
+    assert fetch.args.count("2023-01-01") == 1
+    assert fetch.args.count("2024-12-01") == 1
+
+
+def test_stocks_development_plan_is_unchanged_without_the_flag():
+    """No --allow-confirmation -> the archived development plan, byte for byte."""
+    from fixed_case_studies.stocks import config as cfg
+
+    stages = run_pipeline.stocks_stages("full", False)
+    assert [s.name for s in stages] == [
+        "fetch",
+        "development",
+        "baselines",
+        "report",
+        "leaderboard",
+    ]
+    assert stages[0].args == ["--origins", *cfg.DEV_ORIGINS]
+    assert stages[0].total == 24
+    assert all("--confirmation-approved" not in s.args for s in stages)
+    assert not any("confirmation" in s.name for s in stages)
+
+
+def test_confirmation_dry_run_plans_48_origins_and_writes_no_results(
+    monkeypatch, tmp_path
+):
+    _patch_runner(monkeypatch, tmp_path)
+    _copy_frozen_protocol(tmp_path)
+    out_root = tmp_path / PIPELINE_DIR
+    manifest_path = out_root / "t012-plan" / "manifest.json"
+    manifest_path.parent.mkdir(parents=True)
+    monkeypatch.setattr(sys, "argv", _stocks_dry_argv(tmp_path, "--allow-confirmation", "--run-id", "t012-plan"))
+    with pytest.raises(SystemExit) as excinfo:
+        run_pipeline.main()
+    assert excinfo.value.code == 0
+
+    payload = json.loads(manifest_path.read_text())
+    assert payload["dry_run"] is True
+    assert payload["status"] == "dry_run"
+    assert payload["ok"] is False
+    assert [s["stage"] for s in payload["stages"]] == [
+        "fetch",
+        "development",
+        "baselines",
+        "report",
+        "leaderboard",
+        "confirmation",
+        "baselines_confirmation",
+        "report_confirmation",
+        "leaderboard_confirmation",
+    ]
+    confirmation = next(s for s in payload["stages"] if s["stage"] == "confirmation")
+    assert confirmation["total_units"] == 96
+    assert (
+        "--confirmation-approved --configs seasonal_reg_on no_transfer "
+        "transfer_only target_only" in confirmation["command"]
+    )
+    fetch = next(s for s in payload["stages"] if s["stage"] == "fetch")
+    assert fetch["total_units"] == 48
+    assert len(fetch["command"].split("--origins", 1)[1].split()) == 48
+
+    # A plan is not a run: no study result tree was created or touched.
+    results = tmp_path / "fixed_case_studies" / "results"
+    assert sorted(p.name for p in results.iterdir()) == ["pipeline"]
+    assert not (results / "pipeline_state.json").exists()
+    for forbidden in (
+        "development",
+        "baselines_development",
+        "confirmation",
+        "baselines_confirmation",
+        "report",
+    ):
+        assert not (results / forbidden).exists()
+
+
+def test_development_dry_run_keeps_the_24_origin_fetch(monkeypatch, tmp_path):
+    _patch_runner(monkeypatch, tmp_path)
+    _copy_frozen_protocol(tmp_path)
+    out_root = tmp_path / PIPELINE_DIR
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        _stocks_dry_argv(tmp_path, "--run-id", "t012-dev-plan"),
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        run_pipeline.main()
+    assert excinfo.value.code == 0
+
+    payload = json.loads((out_root / "t012-dev-plan" / "manifest.json").read_text())
+    assert [s["stage"] for s in payload["stages"]] == [
+        "fetch",
+        "development",
+        "baselines",
+        "report",
+        "leaderboard",
+    ]
+    fetch = next(s for s in payload["stages"] if s["stage"] == "fetch")
+    assert fetch["total_units"] == 24
+    assert "2023-01-01" not in fetch["command"]
