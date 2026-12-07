@@ -82,9 +82,10 @@ recorded in `DEVICE_BENCHMARK.md`.
   `protocol/CONFIRMATION_ORIGINS.csv` (SHA-256
   `ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0`),
   which is committed **before** any confirmation results are produced.
-  `04_run_confirmation.py` verifies the hash and refuses to score if the
+  `03_run_confirmation.py` verifies the hash and refuses to score if the
   file was modified. Horizon overlap between monthly origins is handled by
   block-resampling whole origin blocks in the paired comparison (§3.8).
+  (Script name corrected by T-012 from `04_run_confirmation.py`.)
 - **Smart home (2016):** retrospective. There is no independent confirmation
   data (no second household/period). Every output of the smart-home runs is
   labelled `retrospective`; the paper may only use it as an illustrative
@@ -135,11 +136,21 @@ hyperparameter.
 
 ### 3.4 The frozen ablation list (the "couple of ablations")
 
-Per case study, the frozen configuration plus **7 runs per origin**:
+Per case study, the frozen configuration plus **7 further runs per origin**
+(**8 arms** in total for stocks, `stocks/config.py:MAIN_MATRIX`; smart home
+runs 7). T-012 (D-012) corrects the earlier "7 runs" count and the "proposed
+model" label: for stocks, `seasonal_reg_on` is the frozen, selected/primary
+configuration (`stocks/config.py:253`), and `main` (`fs_loss_factor = 0`) is
+the ablation the seasonal cap was enabled from. The confirmation stage scores
+the four configs of the two pre-registered `FINALIST_PAIRS`
+(`seasonal_reg_on`, `no_transfer`, `transfer_only`, `target_only`), as fixed by
+decision D-012 option 2c; they are pre-registered comparisons, never a
+confirmation-stage selection input.
 
 | Arm | Stocks | Smart home | What it isolates |
 |---|---|---|---|
-| `main` | transfer (prior_from_idata) + partial pooling, trend reg φ=1 | transfer + partial pooling + uniform constant | the proposed model |
+| `main` | transfer (prior_from_idata) + partial pooling, trend reg φ=1, seasonal cap off (`fs_loss_factor = 0`) | transfer + partial pooling + uniform constant | the seasonal-cap ablation (the configuration the cap was enabled from), not the proposed model |
+| `transfer_only` | transfer (prior_from_idata) + individual pooling, no hierarchy | — (no smart-home arm) | the pure informed-prior effect without pooling (protocol arm 2; the eighth stocks arm the table previously omitted) |
 | `no_transfer` | hierarchical pooling only | hierarchical pooling only | the transfer contribution (honest relabel of the former "TimeSeers" arm — it is a Vangja config, not the TimeSeers package, F-14) |
 | `target_only` | individual pooling, no transfer | individual pooling, no transfer | isolated per-series Prophet-*like* Vangja (honest relabel of the former "Prophet" arm, F-14) |
 | `context_group` | S&P 500 as an extra hierarchical group, no transfer | temperature as an extra group, no transfer | the hierarchy contribution of the context (F-16: this separates transfer from context-as-group, so the two are no longer confounded) |
@@ -279,7 +290,7 @@ days (≈63 trading days); horizon 365 calendar days (≈252 trading days).
 | yearly order | 6, weekly order 3 | the original runner's structure |
 | transfer | `prior_from_idata` (joint MVN) | the method whose covariance properties this paper is about; NUTS-fitted source on confirmation |
 | `lt_loss_factor` | 1 | trend regularisation on, as in the paper's described configuration |
-| `fs_loss_factor` | 0 | the transferred prior itself constrains amplitude; the cap is probed in the `seasonal_reg_on` ablation |
+| `fs_loss_factor` | 0 for the `main` ablation; **1** for the frozen `seasonal_reg_on` configuration | the `main` row describes the ablation the cap was enabled from; the transferred prior itself constrains amplitude, and the frozen selected/primary configuration (`seasonal_reg_on`, T-012/D-012) additionally applies the seasonal amplitude cap at 1.0 |
 | uniform constant | off | stocks do not share a sign-flippable seasonal shape |
 | scaler | maxabs; scale_mode complete; σ individual | inherited from the original study (each stock keeps its own noise) |
 | no calendar interpolation | — | F-9 |
@@ -330,9 +341,11 @@ python fixed_case_studies/stocks/01_fetch_data.py
 python fixed_case_studies/stocks/02_run_development.py
 
 # 3. Confirmation runs (24 frozen origins; NUTS source; hash-verified
-#    origins; one frozen configuration by default -- readiness evidence in
-#    fixed_case_studies/confirmation_readiness/)
-python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved
+#    origins). The script default is one configuration (SELECTED_CONFIG);
+#    the G-009/D-012 approved run (T-012) scores the four configs of the two
+#    pre-registered pairs = 24 x 4 = 96 cells:
+python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved \
+  --configs seasonal_reg_on no_transfer transfer_only target_only
 
 # 4. Classical baselines (persistence, drift, seasonal naive, ARIMA,
 #    Holt-Winters) on the same dev + confirmation origins; trading days
@@ -418,7 +431,14 @@ cache, plus one MAP target fit per configuration). T-011 (B-04a) corrected
 deterministic seed per (origin, config) cell; the repeated-seed robustness
 runs are a smart-home facility (`common.FINALIST_SEEDS` is read only by the
 smart-home runner and its stage planner in `run_pipeline.py`). The measured cost of both candidate config sets
-is in `fixed_case_studies/confirmation_readiness/READINESS.md`.
+is in `fixed_case_studies/confirmation_readiness/READINESS.md`. The approved
+set is fixed by D-012 (option 2c): `seasonal_reg_on`, `no_transfer`,
+`transfer_only`, `target_only` on the 24 frozen origins = 96 target cells,
+plus the 24-origin classical baselines and one NUTS source fit per origin,
+shared by that origin's four configs (T-012). The measured cost of this run
+is recorded per stage in `fixed_case_studies/confirmation/MANIFEST.json`
+(`elapsed_seconds`) and in `RESULTS.md`; the estimates remain in
+`confirmation_readiness/READINESS.md`.
 
 ### 5.5 What "satisfying the audit" means, concretely
 
