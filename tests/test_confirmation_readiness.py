@@ -301,7 +301,7 @@ def test_manifest_and_sha256sums_agree_with_the_files():
     assert manifest["origins"]["unchanged_during_session"] is True
 
 
-STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2"}
+STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2", "E2", "E3"}
 
 
 def test_evidence_is_reproduced_by_a_fresh_process():
@@ -343,12 +343,14 @@ def test_payload_serialisation_is_stable(readiness):
 def test_readiness_json_is_reproduced_by_the_harness(readiness):
     """``check.py --write`` must be a no-op at this commit.
 
-    The four rows that read archived run data (``B4``, ``B5``, ``D1``,
-    ``D2``) are state-dependent by design (the raw matrices are gitignored,
-    B-11), so their *observed* text may legitimately differ where the
-    archive is absent. That is asserted, not skipped: every other row must
-    be byte-identical, any differing row must belong to that set and be a
-    ``decision_required`` row (an absent archive is never a pass).
+    Six rows read state that git does not carry (B-11): ``B4``, ``B5`` (the
+    archived development matrices), ``D1``, ``D2`` (the frozen universes) and
+    ``E2``, ``E3`` (the manifest/results census, which sees this machine's
+    results roots). Their *observed* text may legitimately differ where the
+    archive is absent, so the test asserts, unconditionally: every other row
+    is byte-identical, any differing row belongs to the state-dependent set,
+    and a differing row keeps its committed status (an absent archive may not
+    silently turn a pass into a fail, or a decision into a pass).
     """
     committed = json.loads((BUNDLE / "READINESS.json").read_text())
     live = readiness.payload(readiness.build_rows())
@@ -359,11 +361,13 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
     ]
     assert set(differing) <= STATE_DEPENDENT_ROWS, f"stale rows: {differing}"
     committed_status = {row["id"]: row["status"] for row in committed["rows"]}
+    live_status = {row["id"]: row["status"] for row in live["rows"]}
     for row_id in differing:
-        assert committed_status[row_id] == "decision_required", (
-            f"{row_id} differs solely because its archived input is absent (B-11), "
-            "so the committed row must be decision_required"
+        assert live_status[row_id] == committed_status[row_id], (
+            f"{row_id} changes status only because its archived input differs (B-11); "
+            "the status must not move"
         )
+        assert live_status[row_id] in {"pass", "decision_required"}
     stable = lambda payload: [  # noqa: E731
         row for row in payload["rows"] if row["id"] not in STATE_DEPENDENT_ROWS
     ]

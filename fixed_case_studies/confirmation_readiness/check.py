@@ -520,12 +520,14 @@ def check_b3() -> tuple[str, str, str]:
     default = _resolve_default()
     n_main = len(cfg.MAIN_MATRIX)
     contradict = list(default) != list(cfg.MAIN_MATRIX)
+    conf_lines = CONFIRMATION_SCRIPT.read_text().splitlines()
+    default_line = next(i for i, line in enumerate(conf_lines, 1) if "return args.configs" in line)
     raw = [
         "$ sed -n '259,270p' fixed_case_studies/stocks/config.py",
         "259:# Configs run on every origin of the main matrix (development + confirmation).",
         f"260:MAIN_MATRIX = {list(cfg.MAIN_MATRIX)}",
-        "$ sed -n '68,75p' fixed_case_studies/stocks/03_run_confirmation.py",
-        "74:    return args.configs or [cfg.SELECTED_CONFIG]",
+        "$ grep -n 'return args.configs' fixed_case_studies/stocks/03_run_confirmation.py",
+        f"{default_line}:{conf_lines[default_line - 1]}",
         f"resolve_configs(--configs omitted) = {default}",
         f"MAIN_MATRIX                          = {list(cfg.MAIN_MATRIX)}",
         f"disagree={contradict}",
@@ -1434,9 +1436,12 @@ def write_bundle(rows: list[Row]) -> None:
         "generated_by": "uv run python fixed_case_studies/confirmation_readiness/check.py --write",
         "reproducibility": (
             "READINESS.json, READINESS.md and evidence/* are byte-identical across runs in the same state "
-            "(same commit and same on-disk fixed_case_studies/**/data/ and .pi/state/worktrees/ trees). "
-            "Rows B4, B5, D1 and D2 read archived run data that git does not carry (B-11); on a checkout "
-            "without it they report decision_required with the recorded hashes instead of a match."
+            "(same commit and the same on-disk data/ and results* trees). "
+            "Rows B4, B5, D1, D2 read archived run data that git does not carry (B-11); on a checkout "
+            "without it they report decision_required with the recorded hashes instead of a match. "
+            "Rows E2 and E3 are state-dependent census rows: they count manifests and digest results* roots on "
+            "this machine, so a checkout without the archived run data reports the same verdict with a "
+            "different census."
         ),
         "environment": {
             "python": platform.python_version(),

@@ -47,7 +47,7 @@ scripts that do not exist; that is a different, docs-only section.
 
 `fixed_case_studies/stocks/config.py:259` says
 `MAIN_MATRIX` runs "on every origin of the main matrix (development +
-confirmation)" and lists 8 configs. `fixed_case_studies/stocks/03_run_confirmation.py:74`
+confirmation)" and lists 8 configs. `fixed_case_studies/stocks/03_run_confirmation.py:61`
 defaults to `[cfg.SELECTED_CONFIG]`, i.e. 1 config (`evidence/B3.txt`).
 
 This matters beyond bookkeeping: `fixed_case_studies/stocks/05_report.py:120`
@@ -55,7 +55,7 @@ computes the paired dependence-aware comparison as
 `(cfg.SELECTED_CONFIG, "no_transfer")`. With one configuration the
 **protocol's own transfer-vs-no-transfer comparison cannot be produced on
 confirmation data at all**: `common.paired_transfer_comparison` returns an
-empty frame and `05_report.py:117-119` still writes `paired_confirmation.csv`
+empty frame and `05_report.py:123-124` still writes `paired_confirmation.csv`
 /`.json`, with `n_paired_units: 0` and the note "one of the configs is
 missing; run both first" (`common.py:648-667`). The record exists; the
 comparison does not.
@@ -138,16 +138,24 @@ before the gate; if the protocol should freeze that first, choose 3a.
   `fixed_case_studies/stocks/03_run_confirmation.py`, so it is red:
   538 passed, 1 failed, 1 skipped at this PR's head (the count moves only
   when tests are added; the failure is this same freshness test). Four of the
-  re-audit's 36 `--check` rows record the changed bytes (`WS-S-010` README
-  grep, `WS-I-011` `elapsed` grep, `WS-R-009`/`WS-R-014`
-  `git ls-tree HEAD fixed_case_studies/run_pipeline.py` blob hash); none of the
+  re-audit's 36 `--check` rows are `DIFF` at the head and cite files this PR
+  touches (`WS-S-010` README grep, `WS-I-011` `elapsed` grep over
+  `fixed_case_studies/**/*.py`, `WS-R-009`/`WS-R-014`
+  `git ls-tree HEAD fixed_case_studies/run_pipeline.py` blob hash); only three
+  are **newly** DIFF relative to the base (`WS-S-010`, `WS-R-009`,
+  `WS-R-014`) — `WS-I-011` was already DIFF at base because its archived
+  output predates that commit. None of the
   27 adjudicated statuses change (15 fixed / 12 still-open / 13 routed), and
   `fixed_case_studies/reaudit/**` is untouched. Regenerating the re-audit
-  bundle is explicitly out of T-011's scope, and `run_audit.py --check` reports
-  34 differences at this PR's head (31 at the pristine base), so regenerating
-  would bake in 34 command outputs rather than prove freshness. **Decision
-  needed:** waive the freshness test for T-011 (recording the four superseded
-  audit rows in the waiver), or route a follow-up task that narrows the test
+  bundle is explicitly out of T-011's scope, and on this reference checkout
+  `run_audit.py --check` reports 34 differences at this PR's head (31 at the
+  pristine base; the count is checkout-state dependent because two rows
+  resolve `paper/` and `main` refs, so the waiver must name rows, not trust
+  the count), so regenerating would bake in the current outputs rather than
+  prove freshness. **Decision
+  needed:** waive the freshness test for T-011 (recording
+  `WS-S-010`, `WS-I-011`, `WS-R-009` and `WS-R-014`, with the base `DIFF`
+  noted for `WS-I-011`), or route a follow-up task that narrows the test
   to the paths the 27 rows actually cite.
 * **README §3.4's arm table omits `transfer_only`.** It lists 7 arms and says
   "the frozen configuration plus 7 runs per origin"; `MAIN_MATRIX` has 8 and
@@ -159,7 +167,9 @@ before the gate; if the protocol should freeze that first, choose 3a.
 * **B-11.** `fixed_case_studies/**/results/` and `**/data/` are gitignored. A
   fresh clone can verify the recorded SHA-256s but cannot recompute the
   development cells or the archived timing figures without re-running the
-  study. Rows `B4`, `B5`, `D1`, `D2` therefore depend on archived run data.
+  study. Rows `B4`, `B5`, `D1`, `D2` therefore depend on archived run data;
+  `E2`, `E3` are state-dependent census rows for the same reason (a checkout
+  without the data reports the same verdict with a different count).
 * **Targeted analyses are not implemented.** `combined`,
   `transfer_gold` and `transfer_gold_smp` exist in `config.py` but no script
   selects them (`high_weight_subset` is never read); `06_run_ablations.py`,
@@ -171,4 +181,4 @@ before the gate; if the protocol should freeze that first, choose 3a.
   `paired_confirmation.csv`/`.json`, but empty with `n_paired_units: 0` and the
   note "one of the configs is missing; run both first" (`common.py:648-667`);
   a downstream consumer sees a zero-unit comparison record, not a missing
-  file (`05_report.py:117-119`).
+  file (`05_report.py:123-124`).

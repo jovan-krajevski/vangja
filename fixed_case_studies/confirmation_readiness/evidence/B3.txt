@@ -3,8 +3,8 @@ $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confir
 $ sed -n '259,270p' fixed_case_studies/stocks/config.py
 259:# Configs run on every origin of the main matrix (development + confirmation).
 260:MAIN_MATRIX = ['main', 'transfer_only', 'no_transfer', 'target_only', 'context_group', 'trend_reg_off', 'seasonal_reg_on', 'tight_fs_shrinkage']
-$ sed -n '68,75p' fixed_case_studies/stocks/03_run_confirmation.py
-74:    return args.configs or [cfg.SELECTED_CONFIG]
+$ grep -n 'return args.configs' fixed_case_studies/stocks/03_run_confirmation.py
+61:    return args.configs or [cfg.SELECTED_CONFIG]
 resolve_configs(--configs omitted) = ['seasonal_reg_on']
 MAIN_MATRIX                          = ['main', 'transfer_only', 'no_transfer', 'target_only', 'context_group', 'trend_reg_off', 'seasonal_reg_on', 'tight_fs_shrinkage']
 disagree=True

@@ -53,14 +53,14 @@ Measured: a full `--write` pass takes ~27 s on the reference machine
 (`--only` for a single row takes 0.1–3 s; the rows that shell out to
 `03_run_confirmation.py` pay its vangja/PyMC import).
 
-## Determinism and the two state-dependent inputs
+## Determinism and the state-dependent inputs
 
 `READINESS.json`, `READINESS.md` and `evidence/*` are byte-identical across
 runs **in the same state**: the same commit plus the same on-disk data.
 `check.py` emits no timestamps and normalises every machine path to `<repo>`
 or `<tmp>`.
 
-Four rows read data that git does not carry, because
+Six rows read state that git does not carry, because
 `fixed_case_studies/**/results/` and `fixed_case_studies/**/data/` are
 gitignored (the known **B-11** gap):
 
@@ -71,6 +71,10 @@ gitignored (the known **B-11** gap):
   recorded hashes**, never a silent pass.
 * `D1`, `D2` read the per-origin universe files under
   `fixed_case_studies/stocks/data/universe/`.
+* `E2`, `E3` are state-dependent beyond hash verification: `E2` counts every
+  `manifest_*.json` on this machine and `E3` digests every `results*` root, so
+  a checkout without the archived run data reports the same verdict with a
+  different census.
 
 A changed hash is a finding to report, not something to accept: `B4` prints
 the expected and observed `sha256` side by side.
@@ -125,11 +129,15 @@ only `fixed_case_studies/reaudit/`. T-011 must edit
 `fixed_case_studies/README.md`, `fixed_case_studies/run_pipeline.py` and
 `fixed_case_studies/stocks/03_run_confirmation.py`, so that test is red at this
 head. It was green at the base SHA only because the base *is* the re-audit's
-merge. Four of the re-audit's 36 `run_audit.py --check` rows record the
-changed bytes (`WS-S-010` greps the README, `WS-I-011` greps `elapsed`,
-`WS-R-009` and `WS-R-014` record
-`git ls-tree HEAD fixed_case_studies/run_pipeline.py`); `--check` reports 34
-differences at this PR's head (31 at the pristine base); none of the 27
+merge. Four of the re-audit's 36 `run_audit.py --check` rows are `DIFF` at the
+head and cite files this PR touches (`WS-S-010` greps the README, `WS-I-011`
+greps `elapsed` over `fixed_case_studies/**/*.py`, `WS-R-009` and `WS-R-014`
+record `git ls-tree HEAD fixed_case_studies/run_pipeline.py`); only `WS-S-010`,
+`WS-R-009` and `WS-R-014` are newly `DIFF` versus the base — `WS-I-011` was
+already `DIFF` at the base because its archived output predates it. On this
+reference checkout `--check` reports 34 differences at this PR's head (31 at
+the pristine base); the count is checkout-state dependent, so the waiver should
+name rows. None of the 27
 adjudicated statuses move. Regenerating the re-audit bundle is out of T-011's
 scope ("no re-litigation of the 27-row re-audit"), so the supervisor decides
 whether to waive. See `GATE_REQUEST.md`, residual gaps.

@@ -23,18 +23,18 @@
     "SHA256SUMS"
   ],
   "files": {
-    "GATE_REQUEST.md": "92757120a1a03f2eaa61bcce66192c5ce5cf267cf5dcd631318fab73f9b0e3b8",
+    "GATE_REQUEST.md": "168f8e7f77d44e8602d1945f68647ada1bd3f47b81c0249db44453028bd74bed",
     "READINESS.json": "b64de5a9cd2dbbdc714cd7e394aebdee6b0900145571d74f09677f9d0eccc58b",
     "READINESS.md": "5a382990e3a5ac8e1dc9d05facefe98945fbcb9ad8dfc7e5a0086cf26eda8b63",
-    "README.md": "3110fb3b5d79e477738366c1c9903985a891ed37011b9030a7f50767823db31c",
-    "check.py": "791ab5e8af316e8acbf17fc6fb28c187afc8bde86f90eff12eaab3be628d263a",
+    "README.md": "0ed493b8b9783b2bc09f4bfd803795d8d43aed798d492aba64fa9cfde3b35c94",
+    "check.py": "ab47f787c4571f4b17ba436e7cd21b2b6f3e88f31d6db1bb7d7a44882b62247c",
     "evidence/A1.txt": "e3b870a008d41d9d6d907ddf97cb4d78cf8b4417b9871917bdef80397774c805",
     "evidence/A2.txt": "76fee64db53127eaf8b4c78cb4de359632ba9c1c70dad0f1bc9741a76474a6e0",
     "evidence/A3.txt": "748280ba7e88870e15037c889630c23c4d4e53ca6677b11652900b5192b44f19",
     "evidence/A4.txt": "92aaff6d9cd8a4f403dbfb35735a1a73d926485c905e21c294c86200676b332f",
     "evidence/B1.txt": "7d968ac1360dbe6f0c60ee29cc04bc244c250a073e8805a141fc8751b5de4fec",
     "evidence/B2.txt": "e67628f2bf614253eadb37575d038edb1e3c6d026892c20b1222a2569e40c6b4",
-    "evidence/B3.txt": "2a52b0440816e0c350cd8ceed44e2eb01ad6a0eb9b43c381c75616bdd6d712fe",
+    "evidence/B3.txt": "1e944382233279e5d18cd203b4f57106252f92b1166f54193ec2b6aa4142b551",
     "evidence/B4.txt": "ba13735a7380d132abd5601866bd7be1504a5b52491d0abc2ca961db0ba46faf",
     "evidence/B5.txt": "50aeead64a817038bccf1d79fb1c2ca06b2c895501c17475d8e292a43c142cdf",
     "evidence/C1.txt": "83c5a715c51798917ef67f6aceb98351c64fc4032445e69757af931a260087f9",
@@ -56,7 +56,7 @@
     "evidence/G1.txt": "1242def7b34641917416a7783e10ade1377110b641e538a24180839fe683cb60"
   },
   "generated_by": "uv run python fixed_case_studies/confirmation_readiness/check.py --write",
-  "head_sha": "eac91ec7db243a67084e3678315d73996a542365",
+  "head_sha": "e29adb9a52ec8d8dda702354dd402885d04717fd",
   "origins": {
     "csv": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
     "csv_sha256_end_of_session": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
@@ -66,7 +66,7 @@
     "sidecar_contents": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
     "unchanged_during_session": true
   },
-  "reproducibility": "READINESS.json, READINESS.md and evidence/* are byte-identical across runs in the same state (same commit and same on-disk fixed_case_studies/**/data/ and .pi/state/worktrees/ trees). Rows B4, B5, D1 and D2 read archived run data that git does not carry (B-11); on a checkout without it they report decision_required with the recorded hashes instead of a match.",
+  "reproducibility": "READINESS.json, READINESS.md and evidence/* are byte-identical across runs in the same state (same commit and the same on-disk data/ and results* trees). Rows B4, B5, D1, D2 read archived run data that git does not carry (B-11); on a checkout without it they report decision_required with the recorded hashes instead of a match. Rows E2 and E3 are state-dependent census rows: they count manifests and digest results* roots on this machine, so a checkout without the archived run data reports the same verdict with a different census.",
   "schema": "vangja-confirmation-readiness-manifest/1.0",
   "task": "T-011"
 }
