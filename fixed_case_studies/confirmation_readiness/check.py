@@ -1027,7 +1027,7 @@ def check_e1() -> tuple[str, str, str]:
     status = "pass" if (rc == 0 and not roots) else "fail"
     raw = "\n".join(
         [
-            "$ find -L <repo> <repo>/.pi/state/worktrees -name confirmation -type d -not -path '*/.git/*' -not -path '*/node_modules/*'",
+            f"$ find -L {rel(ROOT)} {rel(main_checkout())} -name confirmation -type d -not -path '*/.git/*' -not -path '*/node_modules/*'",
             "(no output)" if not out.strip() else out,
             f"results_confirmation_dirs={roots}",
             f"exit_code={rc}",

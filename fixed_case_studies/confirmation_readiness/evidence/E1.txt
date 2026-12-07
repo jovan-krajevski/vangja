@@ -1,6 +1,6 @@
 $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only E1
 # check E1 (E. no results): no results/confirmation directory anywhere
-$ find -L <repo> <repo>/.pi/state/worktrees -name confirmation -type d -not -path '*/.git/*' -not -path '*/node_modules/*'
+$ find -L <worktree> <repo> -name confirmation -type d -not -path '*/.git/*' -not -path '*/node_modules/*'
 (no output)
 results_confirmation_dirs=[]
 exit_code=0
