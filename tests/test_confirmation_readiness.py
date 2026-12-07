@@ -341,8 +341,9 @@ def test_d1_cost_reference_names_a_manifest_with_the_stated_study():
     called it ``study=stocks``; that manifest is a ``study=all`` run whose
     stocks record is 460.0 s, while the stocks-only manifest is
     ``t008-fetch-final`` at 411.7 s. Where the cited archive is absent (a
-    fresh clone, B-11) only the recorded fallback value is pinned; where it
-    is present, the label and the quoted seconds must both be true of it.
+    fresh clone, B-11) the pinned identity is the run id and the recorded
+    fallback seconds; where it is present, the label and the quoted seconds
+    must both be true of it.
     """
     import re
 
@@ -352,10 +353,15 @@ def test_d1_cost_reference_names_a_manifest_with_the_stated_study():
     )
     assert cited, "D1 cost_reference must name <run-id>/manifest.json, study=<s>, stage=<st>"
     run_id, study, stage = cited.group(1).split("/")[-1], cited.group(2), cited.group(3)
-    quoted = re.search(r"fetch stage ran ([0-9.]+) s", evidence)
+    # Both the archived form ('ran 411.7 s') and the B-11 fallback form
+    # ('ran 411.7 (archived manifest absent; ...) s') must parse.
+    quoted = re.search(r"fetch stage ran ([0-9.]+)(?: \([^)]*\))? s", evidence)
     assert quoted, "D1 cost_reference must quote the elapsed seconds"
     manifests = _archived_pipeline_manifests(run_id)
     if not manifests:
+        assert run_id == "t008-fetch-final", (
+            f"B-11 fallback must cite the stocks-only fetch manifest; evidence cites {run_id}"
+        )
         assert "411.7" in evidence, "B-11 fallback must carry the archived stocks-only value"
         return
     for path in manifests:
