@@ -200,12 +200,28 @@ def main_checkout() -> Path:
     data (``.pi/state/worktrees/**``) and the canonical data directory live in
     the main checkout. ``--git-common-dir`` is the same for a worktree and its
     main checkout, so its parent is stable from both.
+
+    The git call deliberately bypasses :func:`run`: that helper normalises the
+    checkout path to ``<repo>``, so going through it made this function return
+    the literal relative ``<repo>`` whenever the harness ran from the git root
+    (main checkout or fresh clone), and E1 then scanned a nonexistent path
+    (RV-015 critic finding 3).
     """
     try:
-        common_dir = git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()
-        return Path(common_dir).parent
-    except RuntimeError:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError):
         return ROOT
+    common = proc.stdout.strip()
+    if proc.returncode != 0 or not common:
+        return ROOT
+    common_dir = Path(common)
+    return common_dir.parent if common_dir.name == ".git" else common_dir
 
 
 def worktree_roots() -> list[Path]:
@@ -1006,13 +1022,16 @@ def check_d3() -> tuple[str, str, str]:
 def check_e1() -> tuple[str, str, str]:
     rc, out = run(["find", "-L", str(ROOT), str(main_checkout()), "-name", "confirmation", "-type", "d", "-not", "-path", "*/.git/*", "-not", "-path", "*/node_modules/*"])
     roots = [ln for ln in out.splitlines() if "/results" in ln]
-    status = "pass" if not roots else "fail"
+    # A failed scan is not evidence of absence: both roots must exist and the
+    # find must exit 0 (RV-015 critic finding 3 -- a bogus root used to pass).
+    status = "pass" if (rc == 0 and not roots) else "fail"
     raw = "\n".join(
         [
             "$ find -L <repo> <repo>/.pi/state/worktrees -name confirmation -type d -not -path '*/.git/*' -not -path '*/node_modules/*'",
             "(no output)" if not out.strip() else out,
             f"results_confirmation_dirs={roots}",
             f"exit_code={rc}",
+            f"scan_ok={rc == 0}",
         ]
     )
     return status, "no results/confirmation directory anywhere in the repo or its worktrees", raw

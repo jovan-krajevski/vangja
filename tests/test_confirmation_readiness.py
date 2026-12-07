@@ -473,41 +473,25 @@ def _plan_run_pipeline(tmp_path: Path, args: list[str], run_id: str) -> dict:
     return manifest
 
 
-@pytest.mark.parametrize(
-    "args, expected",
-    [
-        pytest.param(
-            [
-                "--study",
-                "stocks",
-                "--allow-confirmation",
-                "--stages",
-                "confirmation",
-                "baselines_confirmation",
-                "report_confirmation",
-                "leaderboard_confirmation",
-            ],
-            [
-                "confirmation",
-                "baselines_confirmation",
-                "report_confirmation",
-                "leaderboard_confirmation",
-            ],
-            id="protocol-complete",
-        ),
-        pytest.param(
-            ["--study", "stocks", "--allow-confirmation", "--stages", "confirmation"],
-            ["confirmation"],
-            id="narrower",
-        ),
-    ],
-)
-def test_f1_runbook_commands_plan_the_stages_they_claim(tmp_path, args, expected):
+@pytest.mark.parametrize("name", ["protocol-complete", "narrower"])
+def test_f1_runbook_commands_plan_the_stages_they_claim(tmp_path, readiness, name):
     """The RV-015 F-16-1 defect: the printed commands omitted the approval flag,
-    so the same ``--stages`` list planned nothing and exited 0. This exercises
-    the exact argument vectors F1 prints."""
-    manifest = _plan_run_pipeline(tmp_path, args, "test-f1")
-    assert [s["stage"] for s in manifest["stages"]] == expected
+    so the same ``--stages`` list planned nothing and exited 0.
+
+    The vectors are read from ``check.py`` itself (not re-typed here), so
+    dropping the flag from ``F1_PROTOCOL_COMPLETE``/``F1_NARROW`` makes this
+    test red as well as F1.
+    """
+    args, expected = {
+        "protocol-complete": (
+            readiness.F1_PROTOCOL_COMPLETE,
+            readiness.F1_PROTOCOL_COMPLETE_STAGES,
+        ),
+        "narrower": (readiness.F1_NARROW, ["confirmation"]),
+    }[name]
+    assert "--allow-confirmation" in args, "the printed command would plan zero stages"
+    manifest = _plan_run_pipeline(tmp_path, list(args), "test-f1")
+    assert [s["stage"] for s in manifest["stages"]] == list(expected)
 
 
 def test_f1_printed_commands_carry_the_approval_flag():
@@ -532,3 +516,35 @@ def test_f1_printed_commands_carry_the_approval_flag():
         ["confirmation", "baselines_confirmation", "report_confirmation", "leaderboard_confirmation"],
         ["confirmation"],
     ]
+
+
+# ---------------------------------------------------------------------------
+# G. the harness itself must work from the git root and must not pass a
+#    failed scan (RV-015 critic findings 1 and 3)
+# ---------------------------------------------------------------------------
+
+
+def test_main_checkout_is_the_git_root_when_run_from_the_git_root(readiness, monkeypatch):
+    """Before the fix, ``main_checkout()`` routed the git output through
+    ``run()``, whose normalisation turns the checkout path into ``<repo>``; from
+    the main checkout (or a fresh clone) it returned the relative literal
+    ``<repo>`` and every archive lookup scanned a nonexistent path."""
+    main = readiness.main_checkout()
+    assert main.is_absolute(), main
+    assert (main / "fixed_case_studies").is_dir(), main
+    monkeypatch.setattr(readiness, "ROOT", main)
+    assert readiness.main_checkout() == main
+
+
+def test_e1_fails_when_the_scan_itself_fails(readiness, monkeypatch):
+    """E1 used to pass whenever the find printed no results/confirmation line,
+    even if the find exited 1 because a root does not exist."""
+    monkeypatch.setattr(
+        readiness,
+        "run",
+        lambda *args, **kwargs: (1, "find: '<repo>': No such file or directory"),
+    )
+    status, observed, raw = readiness.check_e1()
+    assert status == "fail", observed
+    assert "exit_code=1" in raw
+    assert "scan_ok=False" in raw
