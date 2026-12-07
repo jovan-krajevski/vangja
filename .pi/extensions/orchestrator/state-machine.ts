@@ -61,6 +61,8 @@ export interface ReviewView {
 	pr_id: string;
 	decision: string;
 	actor: string;
+	/** Head SHA the review actually examined; absent on legacy records. */
+	target_head_sha?: string;
 }
 
 export interface ExperimentView {
@@ -366,6 +368,7 @@ export function latestReviews(reviews: Array<Record<string, unknown>>): ReviewVi
 		pr_id: String(review.pr_id ?? ""),
 		decision: String(review.decision ?? ""),
 		actor: String(review.actor ?? ""),
+		target_head_sha: String((review.target as Record<string, unknown> | undefined)?.head_sha ?? ""),
 	}));
 }
 
@@ -1397,7 +1400,11 @@ export const RULES: Rule[] = [
 			if (state.state !== "REVIEW") return false;
 			const pr = state.pr_id ? ledgers.prs.find((p) => p.id === state.pr_id) ?? prForTask(ledgers.prs, state.task_id) : prForTask(ledgers.prs, state.task_id);
 			const review = latestReviewForPr(ledgers.reviews, pr?.id);
-			return pr !== null && review !== null && review.decision !== "accept";
+			// A changes_requested review against an older head is stale: WORK has
+			// since updated the PR. REVIEW must spawn a fresh supervisor for the new
+			// head instead of bouncing the same review back to WORK forever.
+			const stale = Boolean(review?.target_head_sha && pr?.head_sha && review.target_head_sha !== pr.head_sha);
+			return pr !== null && review !== null && review.decision !== "accept" && !stale;
 		},
 		action: (state, ledgers) => {
 			const pr = state.pr_id ? ledgers.prs.find((p) => p.id === state.pr_id) ?? prForTask(ledgers.prs, state.task_id) : prForTask(ledgers.prs, state.task_id);
