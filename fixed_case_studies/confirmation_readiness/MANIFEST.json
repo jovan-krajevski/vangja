@@ -23,10 +23,10 @@
     "SHA256SUMS"
   ],
   "files": {
-    "GATE_REQUEST.md": "168f8e7f77d44e8602d1945f68647ada1bd3f47b81c0249db44453028bd74bed",
+    "GATE_REQUEST.md": "e6acde01d9706de7bff6e18a2a968266b7634f8c58667d5c81030b90d4c3a507",
     "READINESS.json": "b64de5a9cd2dbbdc714cd7e394aebdee6b0900145571d74f09677f9d0eccc58b",
     "READINESS.md": "5a382990e3a5ac8e1dc9d05facefe98945fbcb9ad8dfc7e5a0086cf26eda8b63",
-    "README.md": "0ed493b8b9783b2bc09f4bfd803795d8d43aed798d492aba64fa9cfde3b35c94",
+    "README.md": "6a4c0c0174bc0e0fe9894c67e63091fe1f8008e43f7a1aa6b49aa22ef2d60c67",
     "check.py": "ab47f787c4571f4b17ba436e7cd21b2b6f3e88f31d6db1bb7d7a44882b62247c",
     "evidence/A1.txt": "e3b870a008d41d9d6d907ddf97cb4d78cf8b4417b9871917bdef80397774c805",
     "evidence/A2.txt": "76fee64db53127eaf8b4c78cb4de359632ba9c1c70dad0f1bc9741a76474a6e0",
@@ -56,7 +56,7 @@
     "evidence/G1.txt": "1242def7b34641917416a7783e10ade1377110b641e538a24180839fe683cb60"
   },
   "generated_by": "uv run python fixed_case_studies/confirmation_readiness/check.py --write",
-  "head_sha": "4dbd787e29dc94fd955de87ad506f5c52c842277",
+  "head_sha": "40d842ecf24c4e1be0752971fe2209f095a68c8f",
   "origins": {
     "csv": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
     "csv_sha256_end_of_session": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",

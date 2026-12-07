@@ -143,19 +143,21 @@ before the gate; if the protocol should freeze that first, choose 3a.
   `fixed_case_studies/**/*.py`, `WS-R-009`/`WS-R-014`
   `git ls-tree HEAD fixed_case_studies/run_pipeline.py` blob hash); only three
   are **newly** DIFF relative to the base (`WS-S-010`, `WS-R-009`,
-  `WS-R-014`) — `WS-I-011` was already DIFF at base because its archived
-  output predates that commit. None of the
+  `WS-R-014`) — `WS-I-011` was already DIFF at the base (its archived
+  transcript reproduces in the T-010 worktree but not from every checkout:
+  `grep -r` readdir order), so it is not newly broken by this PR. None of the
   27 adjudicated statuses change (15 fixed / 12 still-open / 13 routed), and
   `fixed_case_studies/reaudit/**` is untouched. Regenerating the re-audit
   bundle is explicitly out of T-011's scope, and on this reference checkout
   `run_audit.py --check` reports 34 differences at this PR's head (31 at the
-  pristine base; the count is checkout-state dependent because two rows
-  resolve `paper/` and `main` refs, so the waiver must name rows, not trust
+  pristine base; the count is checkout-state dependent because several rows
+  resolve `paper/` or `main` refs or depend on `grep -r` ordering, so the
+  waiver must name rows, not trust
   the count), so regenerating would bake in the current outputs rather than
   prove freshness. **Decision
   needed:** waive the freshness test for T-011 (recording
   `WS-S-010`, `WS-I-011`, `WS-R-009` and `WS-R-014`, with the base `DIFF`
-  noted for `WS-I-011`), or route a follow-up task that narrows the test
+  cause noted for `WS-I-011`), or route a follow-up task that narrows the test
   to the paths the 27 rows actually cite.
 * **README §3.4's arm table omits `transfer_only`.** It lists 7 arms and says
   "the frozen configuration plus 7 runs per origin"; `MAIN_MATRIX` has 8 and

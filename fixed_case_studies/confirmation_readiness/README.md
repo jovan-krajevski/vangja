@@ -134,9 +134,12 @@ head and cite files this PR touches (`WS-S-010` greps the README, `WS-I-011`
 greps `elapsed` over `fixed_case_studies/**/*.py`, `WS-R-009` and `WS-R-014`
 record `git ls-tree HEAD fixed_case_studies/run_pipeline.py`); only `WS-S-010`,
 `WS-R-009` and `WS-R-014` are newly `DIFF` versus the base — `WS-I-011` was
-already `DIFF` at the base because its archived output predates it. On this
+already `DIFF` at the base (its archived transcript reproduces in the T-010
+worktree but not from every checkout: `grep -r` readdir order). On this
 reference checkout `--check` reports 34 differences at this PR's head (31 at
-the pristine base); the count is checkout-state dependent, so the waiver should
+the pristine base); the count is checkout-state dependent (several rows
+resolve `paper/` or `main` refs or depend on `grep -r` ordering), so the
+waiver should
 name rows. None of the 27
 adjudicated statuses move. Regenerating the re-audit bundle is out of T-011's
 scope ("no re-litigation of the 27-row re-audit"), so the supervisor decides
