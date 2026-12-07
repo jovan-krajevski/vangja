@@ -11,8 +11,9 @@ Five groups, deliberately cheap (no model fits, no network):
   crashes);
 * the smart-home scope fact — no confirmation stage, retrospective only;
 * the harness itself — the committed ``READINESS.json`` must be what
-  ``check.py`` produces, byte for byte, and every evidence file must carry
-  the row's own command.
+  ``check.py`` produces, byte for byte, every evidence file must carry
+  the row's own command, and every recorded ``NNN:<text>`` excerpt must
+  still equal the cited file's line N at the head.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -433,6 +435,114 @@ def test_evidence_is_reproduced_by_a_fresh_process():
     )
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout == (BUNDLE / "evidence" / "A1.txt").read_text()
+
+
+_EXCERPT_CMD = re.compile(
+    r"^\$ nl -ba -w1 -s: (?P<path>\S+) \| sed -n '(?P<addresses>[0-9,p;]+)'$"
+)
+_GREP_CMD = re.compile(r"^\$ grep -n '(?P<pattern>.*)' (?P<path>\S+)$")
+_NUMBERED = re.compile(r"^(?P<n>\d+):(?P<text>.*)$")
+
+
+def _address_numbers(program: str) -> set[int]:
+    """Line numbers covered by a sed program of ``Np`` / ``A,Bp`` clauses."""
+    covered: set[int] = set()
+    for clause in program.split(";"):
+        if not clause.endswith("p"):
+            raise ValueError(f"unsupported sed address clause {clause!r}")
+        first, comma, second = clause[:-1].partition(",")
+        lo = int(first)
+        hi = int(second) if comma else lo
+        covered.update(range(lo, hi + 1))
+    return covered
+
+
+def _citation_blocks() -> tuple[list[tuple], list[tuple[str, str]]]:
+    """Every line-numbered excerpt in ``evidence/*.txt`` and the file it cites.
+
+    A block is a recognised command line (``nl -ba -w1 -s: <path> | sed -n
+    '<addresses>'`` or ``grep -n '<pattern>' <path>``) followed by the
+    consecutive ``NNN:<text>`` lines it prints.  A numbered line outside such
+    a block is returned as stray: the bundle advertises each block as that
+    command's output, so a hand-typed excerpt must not be able to hide behind
+    a command that never printed it (RV-018 R1).
+    """
+    blocks: list[tuple] = []
+    stray: list[tuple[str, str]] = []
+    for path in sorted((BUNDLE / "evidence").glob("*.txt")):
+        lines = path.read_text().splitlines()
+        i = 0
+        while i < len(lines):
+            excerpt_cmd = _EXCERPT_CMD.match(lines[i])
+            grep_cmd = _GREP_CMD.match(lines[i])
+            if excerpt_cmd:
+                kind, spec = "sed", excerpt_cmd.group("addresses")
+                cited_path = excerpt_cmd.group("path")
+            elif grep_cmd:
+                kind, spec = "grep", grep_cmd.group("pattern")
+                cited_path = grep_cmd.group("path")
+            elif _NUMBERED.match(lines[i]):
+                stray.append((path.name, lines[i]))
+                i += 1
+                continue
+            else:
+                i += 1
+                continue
+            cited: list[tuple[int, str]] = []
+            i += 1
+            while i < len(lines) and (numbered := _NUMBERED.match(lines[i])):
+                cited.append((int(numbered.group("n")), numbered.group("text")))
+                i += 1
+            blocks.append((path.name, kind, cited_path, spec, cited))
+    return blocks, stray
+
+
+def test_evidence_line_citations_match_the_cited_files():
+    """Every recorded ``NNN:<text>`` excerpt is that file's line N at this head.
+
+    The per-row loop compares ``check.py --only <id>`` with the committed
+    evidence, so it cannot catch a citation that was wrong in both (RV-018
+    F1).  This test re-reads the cited source files instead, so a stale or
+    hand-typed line number fails even though the harness reproduces it.
+    """
+    blocks, stray = _citation_blocks()
+
+    assert not stray, (
+        "line-numbered excerpts are only allowed under the command that prints "
+        f"them; found {stray[:3]}"
+    )
+    assert len(blocks) >= 8, f"expected the cited excerpts, found {len(blocks)} blocks"
+
+    problems: list[str] = []
+    for evidence_file, kind, cited_path, spec, cited in blocks:
+        source = ROOT / cited_path
+        if not source.is_file():
+            problems.append(f"{evidence_file}: cited file {cited_path} does not exist")
+            continue
+        file_lines = source.read_text().splitlines()
+        assert cited, f"{evidence_file}: {kind} block for {cited_path} prints no NNN: line"
+        covered = _address_numbers(spec) if kind == "sed" else None
+        pattern = spec.replace("\\|", "|") if kind == "grep" else None
+        for n, text in cited:
+            if not 1 <= n <= len(file_lines):
+                problems.append(f"{evidence_file}: {cited_path}:{n} is out of range")
+                continue
+            if file_lines[n - 1] != text:
+                problems.append(
+                    f"{evidence_file}: {cited_path}:{n} records {text!r}, "
+                    f"the file has {file_lines[n - 1]!r}"
+                )
+                continue
+            if covered is not None and n not in covered:
+                problems.append(
+                    f"{evidence_file}: {cited_path}:{n} is outside the printed sed range {spec!r}"
+                )
+            if pattern is not None and not re.search(pattern, text):
+                problems.append(
+                    f"{evidence_file}: {cited_path}:{n} does not match the printed grep pattern {spec!r}"
+                )
+
+    assert not problems, "\n".join(problems)
 
 
 def test_payload_serialisation_is_stable(readiness):

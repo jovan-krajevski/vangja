@@ -186,6 +186,27 @@ def tmpdir() -> Path:
     return d
 
 
+def excerpt(path: str, addresses: str) -> str:
+    """A line-numbered excerpt of ``path``, produced by the command it prints.
+
+    ``addresses`` is the whole sed program (``'251,253p'``, ``'142p;147p'``).
+    The block is the literal stdout of
+    ``nl -ba -w1 -s: <path> | sed -n '<addresses>'``, so replaying the printed
+    command reproduces the recorded ``NNN:<text>`` lines exactly.  Earlier
+    evidence hand-typed those lines under a bare ``sed -n '<range>p'``
+    command (which prints no line numbers) and drifted from the files it
+    cited; RV-018 R1 rejected that class.  ``tests/test_confirmation_readiness.py``
+    re-checks every recorded ``NNN:`` excerpt against the file at the head.
+    """
+    command = f"nl -ba -w1 -s: {path} | sed -n '{addresses}'"
+    rc, out = run(["bash", "-c", command])
+    if rc != 0:
+        raise RuntimeError(f"line excerpt failed for {path} {addresses}: {out}")
+    if not out:
+        raise RuntimeError(f"line excerpt for {path} {addresses} is empty")
+    return f"$ {command}\n{out}"
+
+
 def head_sha() -> str:
     try:
         return git("rev-parse", "HEAD")
@@ -492,12 +513,8 @@ def check_b2() -> tuple[str, str, str]:
             mismatches.append(f"{name} (README.md:{line_no} documents {documented!r}, SELECTED_CONFIG has {actual!r})")
         lines.append(f"{name:<25} {str(documented):<23} {str(actual):<23} {str(same):<6} README.md:{line_no}")
     lines += [
-        "$ sed -n '142p;147p' fixed_case_studies/README.md",
-        "142:| `main` | transfer (prior_from_idata) + partial pooling, trend reg φ=1 | ... | the proposed model |",
-        "147:| `seasonal_reg_on` / `uniform_constant_off` | φ_seasonal = 1 | ... | seasonal cap / sign-flipping factor |",
-        "$ sed -n '252,253p' fixed_case_studies/stocks/config.py",
-        "252:# `seasonal_reg_on` is the SELECTED configuration (see RUN_NOTES: chosen on",
-        "253:SELECTED_CONFIG = \"seasonal_reg_on\"",
+        excerpt("fixed_case_studies/README.md", "142p;147p"),
+        excerpt("fixed_case_studies/stocks/config.py", "251,253p"),
         f"mismatch_count={len(mismatches)}",
         *[f"mismatch: {m}" for m in mismatches],
         "resolution_R1_amend_selection=SELECTED_CONFIG := 'main' (fs_loss_factor 0) -> protocol amendment, "
@@ -539,9 +556,7 @@ def check_b3() -> tuple[str, str, str]:
     conf_lines = CONFIRMATION_SCRIPT.read_text().splitlines()
     default_line = next(i for i, line in enumerate(conf_lines, 1) if "return args.configs" in line)
     raw = [
-        "$ sed -n '259,270p' fixed_case_studies/stocks/config.py",
-        "259:# Configs run on every origin of the main matrix (development + confirmation).",
-        f"260:MAIN_MATRIX = {list(cfg.MAIN_MATRIX)}",
+        excerpt("fixed_case_studies/stocks/config.py", "259,269p"),
         "$ grep -n 'return args.configs' fixed_case_studies/stocks/03_run_confirmation.py",
         f"{default_line}:{conf_lines[default_line - 1]}",
         f"resolve_configs(--configs omitted) = {default}",
@@ -756,9 +771,11 @@ def check_c4() -> tuple[str, str, str]:
     ok = default == ["seasonal_reg_on"] and seeds == [42 + 100 * i for i in range(24)] and len(set(seeds)) == 24
     raw = "\n".join(
         [
-            "$ sed -n '68,75p' fixed_case_studies/stocks/03_run_confirmation.py",
+            excerpt("fixed_case_studies/stocks/03_run_confirmation.py", "55,61p"),
+            "$ python -c \"<resolve_configs(Namespace(configs=None))>\"",
             f"resolve_configs(Namespace(configs=None)) = {default}",
-            "$ sed -n '426,439p' fixed_case_studies/stocks/runner.py",
+            excerpt("fixed_case_studies/stocks/runner.py", "427,437p"),
+            "$ python -c \"<seed_for(i, 0) for i=0..23; source_seed_for(both end origins)>\"",
             f"seed_for(origin_index, config_index=0) first3={seeds[:3]} last={seeds[-1]} unique={len(set(seeds))}",
             f"source_seed_for({'2023-01-01'!r})={sources[0]} source_seed_for({'2024-12-01'!r})={sources[1]}",
             f"deterministic_and_unique={ok}",
@@ -1013,9 +1030,7 @@ def check_d3() -> tuple[str, str, str]:
     ok = "DEFAULT_ORIGINS 48" in out and "confirmation_subset_of_default True" in out
     raw = "\n".join(
         [
-            "$ sed -n '84,91p' fixed_case_studies/stocks/01_fetch_data.py",
-            "84:    confirmation = common.load_confirmation_origins(",
-            "87:    all_origins = cfg.DEV_ORIGINS + [",
+            excerpt("fixed_case_studies/stocks/01_fetch_data.py", "70,73p"),
             "$ python -c \"<recompute the default origin set from cfg.DEV_ORIGINS + the frozen origins>\"",
             out,
             "$ python fixed_case_studies/stocks/01_fetch_data.py --origins 2023-01-01 ... 2024-12-01   # NOT RUN",
@@ -1173,9 +1188,7 @@ def check_f1() -> tuple[str, str, str]:
             "# direct entry point (bypasses run_pipeline; writes straight to stocks/results/confirmation)",
             "python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved",
             "# report/leaderboard confirmation stages take no arguments: 05_report.py and leaderboard.py re-read every stage",
-            "$ sed -n '115,124p' fixed_case_studies/stocks/05_report.py",
-            "116:    for stage in [\"development\", \"confirmation\"]:",
-            "120:            stage_units, cfg.SELECTED_CONFIG, \"no_transfer\"",
+            excerpt("fixed_case_studies/stocks/05_report.py", "116,121p"),
             f"printed_commands_carry_the_approval_flag={all('--allow-confirmation' in c for c in (cmd_complete, cmd_narrow))}",
         ]
     )
@@ -1199,11 +1212,7 @@ def check_f2() -> tuple[str, str, str]:
             f"frozen_origins={n_origins} default_configs={default} => cells={n_origins * len(default)}",
             f"MAIN_MATRIX={list(cfg.MAIN_MATRIX)} => cells_if_MAIN_MATRIX={n_origins * len(cfg.MAIN_MATRIX)}",
             "per_cell_seeds=" + ",".join(str(s) for s in seeds),
-            "$ sed -n '320,332p' fixed_case_studies/stocks/runner.py",
-            "328:    tag = f\"{cfg.name}__{origin}__seed{seed}{htag}\".replace(\"/\", \"_\")",
-            "329:    if (out_dir / f\"manifest_{tag}.json\").exists():",
-            "330:        units_path = out_dir / f\"units_{tag}.csv\"",
-            "331:        if units_path.exists():",
+            excerpt("fixed_case_studies/stocks/runner.py", "326,331p"),
             "checkpoint_files_per_cell=manifest_<config>__<origin>__seed<seed>.json + units_<...>.csv",
             "resume_rule=re-running the identical command skips a cell whose manifest and units CSV both exist",
             "source_cache=results/confirmation/source_cache/<origin>__<method>__seed<seed>.json (one NUTS context fit per origin, shared by every config of that origin)",
