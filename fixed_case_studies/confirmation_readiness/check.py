@@ -716,7 +716,8 @@ def check_c2() -> tuple[str, str, str]:
     raw = (
         "$ cp -r fixed_case_studies/protocol <tmp>/protocol && echo '2025-01-01,...' >> <tmp>/protocol/CONFIRMATION_ORIGINS.csv\n"
         "$ python -c \"import 03_run_confirmation as m; m.PROTOCOL_DIR=<tmp>/protocol; sys.argv=[...,'--confirmation-approved']; m.main()\"\n"
-        f"{out}\nexit_code={rc}\nrefused_even_with_flag={refused}"
+        f"{out}\nprobe_exit_code={rc} (the probe wrapper catches the abort; the module raised)\n"
+        f"refused_even_with_flag={refused}"
     )
     return "pass" if refused else "fail", f"tampered origins abort even with --confirmation-approved ({refused})", raw
 
@@ -1316,6 +1317,71 @@ def check_g1() -> tuple[str, str, str]:
     return status, f"{len(commands)} README §5.1 commands verified against the filesystem, {len(missing)} missing", raw
 
 
+def check_g2() -> tuple[str, str, str]:
+    """The smart-home study has no confirmation stage and is retrospective."""
+    tmp = tmpdir()
+    rc, _out, manifest = _plan(["--study", "smart_home", "--dry-run"], tmp, "probe-smart-home")
+    stages = manifest.get("stages", [])
+    names = [s.get("stage") for s in stages]
+    commands = [str(s.get("command", "")) for s in stages]
+    expected_names = ["fetch", "main", "baselines", "report", "leaderboard"]
+    no_confirmation = not any("confirmation" in c for c in commands) and not any(
+        "confirmation" in str(n) for n in names
+    )
+
+    config_lines = (ROOT / "fixed_case_studies" / "smart_home" / "config.py").read_text().splitlines()
+    phrases = ("no independent confirmation data", "retrospective development")
+    hits: dict[str, tuple[int, str] | None] = {phrase: None for phrase in phrases}
+    for lineno, line in enumerate(config_lines, start=1):
+        for phrase in phrases:
+            if phrase in line and hits[phrase] is None:
+                hits[phrase] = (lineno, line.strip())
+
+    readme = (ROOT / "fixed_case_studies" / "README.md").read_text()
+    section = readme.split("### 5.2 Smart home")[1].split("### 5.3")[0]
+    retrospective_line = next(
+        (ln.strip() for ln in section.splitlines() if "labelled `retrospective`" in ln),
+        "",
+    )
+    section_has_no_confirmation = "confirmation" not in section.lower()
+
+    found = [hits[phrase] for phrase in phrases]
+    ok = (
+        rc == 0
+        and manifest.get("dry_run") is True
+        and manifest.get("status") == "dry_run"
+        and manifest.get("executed_stages") == 0
+        and names == expected_names
+        and no_confirmation
+        and all(found)
+        and bool(retrospective_line)
+        and section_has_no_confirmation
+    )
+    raw_lines = [
+        "$ python fixed_case_studies/run_pipeline.py --study smart_home --dry-run --out-root <tmp>/pipeline",
+        f"planned_stages={names}",
+        f"confirmation_stage_planned={not no_confirmation}",
+        f"dry_run={manifest.get('dry_run')} status={manifest.get('status')} "
+        f"executed_stages={manifest.get('executed_stages')}",
+        "$ grep -n 'no independent confirmation data\\|retrospective development' fixed_case_studies/smart_home/config.py",
+    ]
+    for phrase in phrases:
+        hit = hits[phrase]
+        raw_lines.append(f"{hit[0]}:{hit[1]}" if hit else f"MISSING: {phrase}")
+    raw_lines += [
+        "$ sed -n '/### 5.2 Smart home/,/### 5.3/p' fixed_case_studies/README.md | grep -n 'retrospective\\|confirmation'",
+        retrospective_line or "MISSING: 'All outputs are labelled `retrospective`.'",
+        f"readme_5_2_mentions_confirmation={not section_has_no_confirmation}",
+    ]
+    observed = (
+        f"smart_home plans {len(names)} stages {names}, none confirmation; "
+        f"config.py:{found[0][0] if found[0] else '?'} says no independent confirmation data and "
+        f"config.py:{found[1][0] if found[1] else '?'} labels every number retrospective; "
+        f"README §5.2 says all outputs are labelled retrospective"
+    )
+    return ("pass" if ok else "fail"), observed, "\n".join(raw_lines)
+
+
 # ---------------------------------------------------------------------------
 # registry
 # ---------------------------------------------------------------------------
@@ -1373,6 +1439,8 @@ CHECKS = [
      "1-config and 8-config totals derived from T-008/T-009 and DEVICE_BENCHMARK", check_f3),
     ("G1", "G. documentation", "every README §5.1 command names an existing script",
      "0 missing scripts", check_g1),
+    ("G2", "G. documentation", "the smart-home study has no confirmation stage and every output is retrospective",
+     "5 planned stages, none confirmation; config.py 'no independent confirmation data'/'retrospective development'; README §5.2 'All outputs are labelled retrospective'", check_g2),
 ]
 
 

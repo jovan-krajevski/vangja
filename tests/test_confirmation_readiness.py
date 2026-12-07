@@ -9,6 +9,7 @@ Four groups, deliberately cheap (no model fits, no network):
 * the confirmation entry point's refusal conditions and its
   availability-gap behaviour (records the gap, scores nothing, never
   crashes);
+* the smart-home scope fact — no confirmation stage, retrospective only;
 * the harness itself — the committed ``READINESS.json`` must be what
   ``check.py`` produces, byte for byte, and every evidence file must carry
   the row's own command.
@@ -604,3 +605,49 @@ def test_e1_fails_when_the_scan_itself_fails(readiness, monkeypatch):
     assert status == "fail", observed
     assert "exit_code=1" in raw
     assert "scan_ok=False" in raw
+
+
+# ---------------------------------------------------------------------------
+# H. scope: smart_home has no confirmation stage (RV-016 R1)
+# ---------------------------------------------------------------------------
+
+
+def test_smart_home_has_no_confirmation_stage_and_is_retrospective():
+    """The pending gate covers the stocks confirmation only.
+
+    The smart-home study has no independent confirmation data and labels every
+    output retrospective; its pipeline plan has five stages and none of them
+    is a confirmation stage. A future change that adds one, or that deletes
+    the retrospective labelling, must revisit the gate scope deliberately.
+    """
+    rp = _load(ROOT / "fixed_case_studies" / "run_pipeline.py", "_test_run_pipeline_g2")
+    stages = rp.smart_home_stages("full")
+    assert [s.name for s in stages] == [
+        "fetch",
+        "main",
+        "baselines",
+        "report",
+        "leaderboard",
+    ]
+    assert not any(
+        "confirmation" in part
+        for s in stages
+        for part in [s.name, s.script, *s.args]
+    )
+
+    config = (ROOT / "fixed_case_studies" / "smart_home" / "config.py").read_text()
+    assert "no independent confirmation data" in config
+    assert "retrospective development" in config
+
+    section = (
+        (ROOT / "fixed_case_studies" / "README.md")
+        .read_text()
+        .split("### 5.2 Smart home")[1]
+        .split("### 5.3")[0]
+    )
+    assert "All outputs are labelled `retrospective`." in section
+    assert "confirmation" not in section.lower()
+
+    evidence = (BUNDLE / "evidence" / "G2.txt").read_text()
+    assert "confirmation_stage_planned=False" in evidence
+    assert "retrospective development" in evidence

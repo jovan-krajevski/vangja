@@ -10,11 +10,20 @@ touched a frozen file, or read a confirmation result. The confirmation run is
 `B-04` phase 2 and becomes a separate work unit only after a human approves
 this gate.
 
-State of the readiness evidence: **21 pass, 5 decision_required, 0 fail**
+State of the readiness evidence: **22 pass, 5 decision_required, 0 fail**
 (`READINESS.json`). All five decision rows are about *what* the confirmation
 would compute or what it needs on disk, not about whether the code is ready:
 the guards, the frozen origins, the plan and the development evidence all verify at
 `f6371bcf3476b1fc0ff3f4a19eb2d7df5ba6f458`.
+
+**Scope:** this gate is the **stocks** confirmation only. The smart-home study
+has **no confirmation stage** and every number it produces is **retrospective**:
+`fixed_case_studies/smart_home/config.py:6-7` says "no independent confirmation
+data" / "every number it produces is labelled **retrospective development**",
+`fixed_case_studies/README.md` §5.2 says "All outputs are labelled
+`retrospective`", and its full-profile plan is exactly `fetch -> main ->
+baselines -> report -> leaderboard` (`evidence/G2.txt`). None of the decisions
+below concerns smart_home.
 
 ---
 

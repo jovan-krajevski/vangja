@@ -35,7 +35,7 @@ with that command: its bytes are exactly what running the command prints.
 
 ```bash
 cd $(git rev-parse --show-toplevel)
-uv run python fixed_case_studies/confirmation_readiness/check.py --list        # the 26 check ids
+uv run python fixed_case_studies/confirmation_readiness/check.py --list        # the 27 check ids
 uv run python fixed_case_studies/confirmation_readiness/check.py --only A3     # one check + its evidence
 diff <(uv run python fixed_case_studies/confirmation_readiness/check.py --only A3) \
      fixed_case_studies/confirmation_readiness/evidence/A3.txt                 # must be empty
@@ -46,8 +46,20 @@ Reproduce the whole bundle (8 seconds to 30 seconds, no fits):
 ```bash
 cd $(git rev-parse --show-toplevel)
 uv run python fixed_case_studies/confirmation_readiness/check.py --write
-git status --porcelain fixed_case_studies/confirmation_readiness/   # empty when nothing moved
+# The content rows are reproducible at any commit:
+git status --porcelain fixed_case_studies/confirmation_readiness/READINESS.json \
+    fixed_case_studies/confirmation_readiness/READINESS.md \
+    fixed_case_studies/confirmation_readiness/evidence/   # empty: byte-identical
+# MANIFEST.json and SHA256SUMS are a fixed point only at the commit named in
+# MANIFEST.json:head_sha.  At any other head `--write` rewrites that single
+# field (plus the MANIFEST.json line of SHA256SUMS), which is expected:
+git status --porcelain fixed_case_studies/confirmation_readiness/MANIFEST.json \
+    fixed_case_studies/confirmation_readiness/SHA256SUMS
 ```
+
+A `--write` at the head therefore leaves at most two modified files, and both
+differ only in `head_sha`/its hash. The substantive bundle — `READINESS.json`,
+`READINESS.md` and every `evidence/*.txt` — is byte-identical.
 
 Measured: a full `--write` pass takes ~27 s on the reference machine
 (`--only` for a single row takes 0.1–3 s; the rows that shell out to
@@ -118,8 +130,12 @@ describes.
 * **F — runbook.** The commands, the `--stages` filter semantics, the expected
   cell count, the checkpoint files that make a re-run resume, and a
   wall-clock estimate derived from archived timings.
-* **G — documentation.** Every `README.md` §5.1 command names a script that
-  exists.
+* **G — documentation and scope.** Every `README.md` §5.1 command names a
+  script that exists, and the smart-home study plans five stages with no
+  confirmation stage (`config.py:6-7`: "no independent confirmation data",
+  "retrospective development"; `README.md` §5.2: "All outputs are labelled
+  `retrospective`"). The pending gate therefore covers the stocks
+  confirmation only.
 
 ## One cross-task gate this bundle cannot satisfy
 
