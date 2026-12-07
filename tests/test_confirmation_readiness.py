@@ -441,15 +441,28 @@ _EXCERPT_CMD = re.compile(
     r"^\$ nl -ba -w1 -s: (?P<path>\S+) \| sed -n '(?P<addresses>[0-9,p;]+)'$"
 )
 _GREP_CMD = re.compile(r"^\$ grep -n '(?P<pattern>.*)' (?P<path>\S+)$")
-_PYTHON_C_CMD = re.compile(r'^\$ python -c "(?P<code>.*)"$')
-#: The bundle's labelled-probe convention: ``<...>`` stands for a machine
-#: path or archive-only data the harness computes instead of replaying.
-_PLACEHOLDER = re.compile(r"<[^<>]+>")
+_PYTHON_C_CMD = re.compile(r'''^\$ python -c (?P<quote>["'])(?P<code>.*)(?P=quote)$''')
 #: Command output starts at column 0; ``nl``/``grep -n`` never indent the
 #: ``NNN:`` prefix.  An indented numbered line is a hand-shaped excerpt and
 #: is rejected like any other stray block (critic a18 risk 1).
 _NUMBERED = re.compile(r"^(?P<n>\d+):(?P<text>.*)$")
 _INDENTED_NUMBERED = re.compile(r"^\s+\d+:")
+
+
+def _python_c_is_probe(code: str) -> bool:
+    """True only for the bundle's ``<...>`` pseudo-code probes.
+
+    The discriminator is syntax, not a substring: a concrete command is valid
+    Python and is replayed, so appending ``# <probe>`` to it cannot dodge the
+    replay (critic a21 risk 1).  Every labelled probe in the bundle is
+    pseudo-code that does not parse (``<load ...>``,
+    ``import 03_run_confirmation ...``, ``rp.ROOT=<tmp>/...``).
+    """
+    try:
+        ast.parse(code)
+    except SyntaxError:
+        return True
+    return False
 
 
 def _address_numbers(program: str) -> set[int]:
@@ -583,13 +596,15 @@ def test_evidence_line_citations_match_the_cited_files():
 def _python_c_transcripts() -> tuple[list[tuple], list[tuple[str, str]]]:
     """Concrete ``$ python -c "..."`` lines and the block they claim to print.
 
-    A line whose code contains a ``<...>`` placeholder is the bundle's
-    labelled-probe convention (a machine path or archive-only data) and is
-    skipped.  Every other concrete command must be runnable and its stdout
-    must be the block recorded under it: RV-019 F1 was a printed command that
-    raised ``NameError`` while the block below it was hand-shaped, and the
-    citation test could not see it because that block was not numbered
-    (RV-019 R1).
+    A line whose code is not valid Python is the bundle's labelled-probe
+    convention (``<...>`` pseudo-code for a machine path or archive-only
+    data) and is skipped.  Every command that parses as Python is concrete:
+    it must be runnable and its stdout must be the block recorded under it.
+    RV-019 F1 was a printed command that raised ``NameError`` while the block
+    below it was hand-shaped, and the citation test could not see it because
+    that block was not numbered (RV-019 R1).  Classifying by syntax rather
+    than by a ``<...>`` substring means a concrete command cannot be
+    downgraded to a probe by appending ``# <probe>`` (critic a21 risk 1).
     """
     blocks: list[tuple[str, str, list[str]]] = []
     probes: list[tuple[str, str]] = []
@@ -612,11 +627,33 @@ def _python_c_transcripts() -> tuple[list[tuple], list[tuple[str, str]]]:
             ):
                 body.append(lines[i])
                 i += 1
-            if _PLACEHOLDER.search(code):
+            if _python_c_is_probe(code):
                 probes.append((path.name, code))
             else:
                 blocks.append((path.name, code, body))
     return blocks, probes
+
+
+def test_python_c_command_classifier_cannot_be_dodged():
+    """A concrete command stays replayable however it is quoted or commented.
+
+    The replay guard must not be bypassable by using single quotes or by
+    appending a ``<...>`` comment to an otherwise concrete command (critic a21
+    risk 1); a genuine probe is pseudo-code that does not parse as Python.
+    """
+    concrete = (
+        "from fixed_case_studies.stocks import config as cfg; "
+        "print(cfg.SELECTED_CONFIG)"
+    )
+    for quoted in (f'"{concrete}"', f"'{concrete}'"):
+        match = _PYTHON_C_CMD.match(f"$ python -c {quoted}")
+        assert match, f"the transcript parser must see {quoted!r} as a command"
+        assert match.group("code") == concrete
+        assert not _python_c_is_probe(match.group("code"))
+    assert not _python_c_is_probe(concrete + "  # <builder probe>")
+    assert _python_c_is_probe("<load fixed_case_studies/protocol>")
+    assert _python_c_is_probe("import 03_run_confirmation as m")
+    assert _python_c_is_probe("rp.ROOT=<tmp>/protocol-parent; rp.stocks_stages('full', True)")
 
 
 def test_concrete_python_c_commands_replay_to_the_recorded_block():

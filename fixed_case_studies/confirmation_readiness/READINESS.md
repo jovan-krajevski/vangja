@@ -11,7 +11,7 @@ Base `f6371bc`, branch `work/T-011-b04-readiness`. **No confirmation stage has r
 | `A3` | A. frozen origins | **pass** | loads 24 rows; tampered copy raises 'hash mismatch' (True) |
 | `A4` | A. frozen origins | **pass** | one freeze commit for both files (6c8a5a7): True |
 | `B1` | B. configuration | **pass** | SELECTED_CONFIG=seasonal_reg_on is one key of CONFIGS; full field vector recorded |
-| `B2` | B. configuration | **decision_required** | README §4.1/§3.4 describe `main` as the frozen/proposed model; 1 field disagrees: fs_loss_factor (README.md:282 documents 0.0, SELECTED_CONFIG has 1.0) |
+| `B2` | B. configuration | **decision_required** | README §4.1/§3.4 describe `main` as the frozen/proposed model; 1 field disagrees: fs_loss_factor (README.md:282 documents 0.0, StockConfig has 1.0) |
 | `B3` | B. configuration | **decision_required** | 03_run_confirmation.py defaults to ['seasonal_reg_on'] but config.py:259 documents MAIN_MATRIX (8 configs) on 'development + confirmation' |
 | `B4` | B. configuration | **pass** | T-008 matrix: 192 manifests, 8 configs x 24 origins, summary sha256 matches |
 | `B5` | B. configuration | **pass** | the three recorded pre/post-T-009 pooled medians reproduce to 4 decimals from the per-cell units files (seasonal_reg_on 1.2003->1.2511, tight_fs_shrinkage 1.1934->1.2005, main 1.2594->1.2548); the REPORT.md prose quotes the leaderboard aggregate, disclosed in the transcript |

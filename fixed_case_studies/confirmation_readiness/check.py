@@ -596,18 +596,24 @@ def check_b1() -> tuple[str, str, str]:
 
 def check_b2() -> tuple[str, str, str]:
     v = code_vector()
+    config_fields = selected_fields()
     lines = [
-        "$ # README.md §4.1 / §3.4 frozen vector vs stocks/config.py:253",
-        "field                     documented(README)      selected(config.py)     match  src",
+        "$ # README.md §4.1 / §3.4 frozen vector vs the effective vector (StockConfig + runner.build_target_model)",
+        "field                     documented(README)      effective vector        match  src",
+        "note: delta_side, slope_sd, intercept_sd, beta_sd, yearly_order and weekly_order are",
+        "note: hard-coded in runner.build_target_model, not in StockConfig; a builder edit moves those rows.",
     ]
     mismatches: list[str] = []
     for name, documented, line_no in README_FROZEN_VECTOR:
         actual = v.get(name, "<absent>")
+        source = "StockConfig" if name in config_fields else "runner.build_target_model"
         same = str(actual) == str(documented) or (
             isinstance(documented, float) and isinstance(actual, (int, float)) and float(actual) == documented
         )
         if not same:
-            mismatches.append(f"{name} (README.md:{line_no} documents {documented!r}, SELECTED_CONFIG has {actual!r})")
+            mismatches.append(
+                f"{name} (README.md:{line_no} documents {documented!r}, {source} has {actual!r})"
+            )
         lines.append(f"{name:<25} {str(documented):<23} {str(actual):<23} {str(same):<6} README.md:{line_no}")
     lines += [
         excerpt("fixed_case_studies/README.md", "142p;147p"),
@@ -623,7 +629,7 @@ def check_b2() -> tuple[str, str, str]:
     ]
     status = "pass" if not mismatches else "decision_required"
     observed = (
-        "README §4.1 vector == SELECTED_CONFIG on every field"
+        "README §4.1 vector == the effective vector on every field"
         if not mismatches
         else "README §4.1/§3.4 describe `main` as the frozen/proposed model; "
         f"{len(mismatches)} field disagrees: {mismatches[0]}"
@@ -1004,12 +1010,21 @@ def check_c7() -> tuple[str, str, str]:
     for text, token in zip(numbered, tokens):
         doc_ok = doc_ok and token in text.lower()
     ok = ordered == [label for _, label in GUARD_MARKERS] and doc_ok
+    proc = subprocess.run(
+        ["sed", "-n", '/Guards, in order/,/^"""/p', str(CONFIRMATION_SCRIPT)],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"the docstring sed section failed ({proc.returncode}): {proc.stderr.strip()}"
+        )
     raw = "\n".join(
         [
             "$ python -c \"<scan main() of 03_run_confirmation.py for the guard markers>\"",
             f"code_order={ordered}",
             "$ sed -n '/Guards, in order/,/^\"\"\"/p' fixed_case_studies/stocks/03_run_confirmation.py",
-            *numbered,
+            *proc.stdout.splitlines(),
             f"docstring_items={len(numbered)} tokens={tokens}",
             f"docstring_matches_code={doc_ok}",
         ]

@@ -38,16 +38,19 @@ of that command, and `tests/test_confirmation_readiness.py::
 test_evidence_line_citations_match_the_cited_files` re-reads every recorded
 `NNN:<text>` excerpt and asserts it is line N of the cited file at the head;
 it also replays the printed command and compares its stdout with the block.
-A `$ python -c "<...>"` or `$ # probe: ...` line marks a labelled probe whose
-output the harness computes (machine-specific paths or archive-only data),
-not a replayed command. A concrete `$ python -c "..."` line without a
-`<...>` placeholder is a replayed command: B1 prints the two commands it runs
-and records their literal stdout, and `tests/test_confirmation_readiness.py::
+A `$ python -c` line whose code is not valid Python (the `<...>` pseudo-code
+probes for machine paths or archive-only data) or a `$ # probe: ...` line
+marks a labelled probe whose output the harness computes, not a replayed
+command. Every `$ python -c` command that parses as Python is replayed: B1
+prints the two commands it runs and records their literal stdout, and
+`tests/test_confirmation_readiness.py::
 test_concrete_python_c_commands_replay_to_the_recorded_block` runs each one
-again and compares stdout with the recorded block, so a hand-shaped block
-cannot hide behind an unrunnable command (RV-019 R1). The citation check
-exists because the per-row loop alone cannot catch a citation that `check.py`
-itself repeats (RV-018 R1).
+again and compares stdout with the recorded block. Classifying by syntax, not
+by a `<...>` substring, means a concrete command cannot be downgraded to a
+probe by quoting it differently or appending a `# <...>` comment, and a
+hand-shaped block cannot hide behind an unrunnable command (RV-019 R1, critic
+a21 risk 1). The citation check exists because the per-row loop alone cannot
+catch a citation that `check.py` itself repeats (RV-018 R1).
 
 ```bash
 cd $(git rev-parse --show-toplevel)
@@ -57,8 +60,7 @@ diff <(uv run python fixed_case_studies/confirmation_readiness/check.py --only A
      fixed_case_studies/confirmation_readiness/evidence/A3.txt                 # must be empty
 ```
 
-Reproduce the whole bundle (8 seconds to 40 seconds, no fits; the full pass
-measured 39.0 s on the review machine):
+Reproduce the whole bundle (~33 seconds measured, no fits):
 
 ```bash
 cd $(git rev-parse --show-toplevel)
@@ -81,10 +83,10 @@ At the PR tip `--write` therefore leaves at most two modified files, and both
 differ only in `head_sha`/its hash. The substantive bundle — `READINESS.json`,
 `READINESS.md` and every `evidence/*.txt` — is byte-identical.
 
-Measured: a full `--write` pass takes ~27 s on the reference machine, and
-`--only <id>` takes ~31 s because `main()` builds every row before filtering
-(measured 30.96 s for `A1` and 30.89 s for `G2`); the rows that shell out to
-`03_run_confirmation.py` pay its vangja/PyMC import.
+Measured: a full pass takes ~33 s on the reference machine (32.8 s for the
+full `--write` and 32.8 s for `--only A1`), because `main()` builds every row
+before filtering; the rows that shell out to `03_run_confirmation.py` pay its
+vangja/PyMC import.
 
 ## Determinism and the state-dependent inputs
 
