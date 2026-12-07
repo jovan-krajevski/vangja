@@ -40,8 +40,9 @@ Examples
     # Fast end-to-end check
     uv run python fixed_case_studies/run_pipeline.py --study smart_home --profile smoke
 
-    # Confirmation, after the human gate
-    uv run python fixed_case_studies/run_pipeline.py --study stocks --stages confirmation
+    # Confirmation, after the human gate (--allow-confirmation is required:
+    # without it the four confirmation stages are never added to the plan)
+    uv run python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --stages confirmation
 
     # Show what would run, without running anything (the manifest is a plan,
     # not evidence)

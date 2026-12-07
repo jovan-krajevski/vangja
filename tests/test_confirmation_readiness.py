@@ -16,6 +16,7 @@ Four groups, deliberately cheap (no model fits, no network):
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.util
 import json
@@ -438,3 +439,96 @@ def test_run_pipeline_accepts_an_out_root_outside_the_checkout(tmp_path):
         "leaderboard",
     ]
     assert Path(manifest["stages"][0]["progress_file"]).is_absolute()
+
+
+# ---------------------------------------------------------------------------
+# F. the runbook commands must plan the stages they claim (RV-015 F-16-1)
+# ---------------------------------------------------------------------------
+
+
+def _plan_run_pipeline(tmp_path: Path, args: list[str], run_id: str) -> dict:
+    """Run one ``run_pipeline.py`` command with ``--dry-run`` and return its plan."""
+    import subprocess
+
+    out_root = tmp_path / run_id
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "fixed_case_studies" / "run_pipeline.py"),
+            *args,
+            "--dry-run",
+            "--out-root",
+            str(out_root),
+            "--run-id",
+            run_id,
+        ],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    manifest = json.loads((out_root / run_id / "manifest.json").read_text())
+    assert manifest["dry_run"] is True
+    assert manifest["executed_stages"] == 0
+    return manifest
+
+
+@pytest.mark.parametrize(
+    "args, expected",
+    [
+        pytest.param(
+            [
+                "--study",
+                "stocks",
+                "--allow-confirmation",
+                "--stages",
+                "confirmation",
+                "baselines_confirmation",
+                "report_confirmation",
+                "leaderboard_confirmation",
+            ],
+            [
+                "confirmation",
+                "baselines_confirmation",
+                "report_confirmation",
+                "leaderboard_confirmation",
+            ],
+            id="protocol-complete",
+        ),
+        pytest.param(
+            ["--study", "stocks", "--allow-confirmation", "--stages", "confirmation"],
+            ["confirmation"],
+            id="narrower",
+        ),
+    ],
+)
+def test_f1_runbook_commands_plan_the_stages_they_claim(tmp_path, args, expected):
+    """The RV-015 F-16-1 defect: the printed commands omitted the approval flag,
+    so the same ``--stages`` list planned nothing and exited 0. This exercises
+    the exact argument vectors F1 prints."""
+    manifest = _plan_run_pipeline(tmp_path, args, "test-f1")
+    assert [s["stage"] for s in manifest["stages"]] == expected
+
+
+def test_f1_printed_commands_carry_the_approval_flag():
+    """Guard the defect one level up: any ``run_pipeline.py`` command line in
+    the F1 evidence that plans confirmation stages must pass the flag."""
+    text = (BUNDLE / "evidence" / "F1.txt").read_text()
+    printed = [
+        ln.strip()
+        for ln in text.splitlines()
+        if "run_pipeline.py" in ln and "confirmation" in ln and not ln.startswith("$")
+    ]
+    assert printed, "F1 evidence prints no run_pipeline command"
+    for line in printed:
+        assert "--allow-confirmation" in line, f"printed command would plan zero stages: {line}"
+    # and the evidence records the plan each printed command produced
+    plans = [
+        ast.literal_eval(ln.split("planned_stages=", 1)[1])
+        for ln in text.splitlines()
+        if "planned_stages=" in ln
+    ]
+    assert plans == [
+        ["confirmation", "baselines_confirmation", "report_confirmation", "leaderboard_confirmation"],
+        ["confirmation"],
+    ]

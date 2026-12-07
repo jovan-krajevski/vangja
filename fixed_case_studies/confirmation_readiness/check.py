@@ -1086,30 +1086,76 @@ def check_e3() -> tuple[str, str, str]:
 # --- F. runbook -----------------------------------------------------------
 
 
+#: The two runbook commands F1 verifies, executed verbatim (plus ``--dry-run``,
+#: ``--out-root`` and ``--run-id`` for the probe).  Both must carry
+#: ``--allow-confirmation``: run_pipeline.py only *adds* the four confirmation
+#: stages inside ``if allow_confirmation:`` (run_pipeline.py:174-199), so the
+#: same ``--stages`` list without the flag plans nothing and exits 0 -- a
+#: silent no-op (RV-015 F-16-1).
+F1_PROTOCOL_COMPLETE = [
+    "--study",
+    "stocks",
+    "--allow-confirmation",
+    "--stages",
+    "confirmation",
+    "baselines_confirmation",
+    "report_confirmation",
+    "leaderboard_confirmation",
+]
+F1_NARROW = ["--study", "stocks", "--allow-confirmation", "--stages", "confirmation"]
+F1_PROTOCOL_COMPLETE_STAGES = [
+    "confirmation",
+    "baselines_confirmation",
+    "report_confirmation",
+    "leaderboard_confirmation",
+]
+
+
 def check_f1() -> tuple[str, str, str]:
+    """Execute the printed runbook commands and assert the stages they claim.
+
+    Printing a command string and asserting a *different* invocation plans the
+    right stages is exactly how RV-015 F-16-1 slipped through: the printed
+    commands lacked ``--allow-confirmation`` (so they planned zero stages)
+    while the probe appended the flag and passed.
+    """
     tmp = tmpdir()
-    base = ["--study", "stocks", "--allow-confirmation", "--dry-run"]
-    rc1, _o1, man1 = _plan(base + ["--stages", "confirmation"], tmp, "probe-stages-only")
-    names1 = [s["stage"] for s in man1.get("stages", [])]
-    ok = rc1 == 0 and names1 == ["confirmation"]
+    rc_all, _o_all, man_all = _plan(F1_PROTOCOL_COMPLETE + ["--dry-run"], tmp, "probe-f1-complete")
+    rc_one, _o_one, man_one = _plan(F1_NARROW + ["--dry-run"], tmp, "probe-f1-narrow")
+    names_all = [s["stage"] for s in man_all.get("stages", [])]
+    names_one = [s["stage"] for s in man_one.get("stages", [])]
+    plans_complete = rc_all == 0 and names_all == F1_PROTOCOL_COMPLETE_STAGES
+    plans_narrow = rc_one == 0 and names_one == ["confirmation"]
+    ok = plans_complete and plans_narrow
+    cmd_complete = "python fixed_case_studies/run_pipeline.py " + " ".join(F1_PROTOCOL_COMPLETE)
+    cmd_narrow = "python fixed_case_studies/run_pipeline.py " + " ".join(F1_NARROW)
     raw = "\n".join(
         [
             "# protocol-complete confirmation (all four confirmation stages)",
-            "python fixed_case_studies/run_pipeline.py --study stocks --stages confirmation baselines_confirmation report_confirmation leaderboard_confirmation",
+            cmd_complete,
+            "# the same command as planned (--dry-run forbids execution; the manifest is a plan, not evidence)",
+            "$ " + cmd_complete + " --dry-run --out-root <tmp>/pipeline --run-id probe-f1-complete",
+            f"exit_code={rc_all} planned_stages={names_all}",
+            f"plans_the_four_stages={plans_complete}",
             "# narrower backlog command: score the cells only (skips baselines_confirmation, report_confirmation, leaderboard_confirmation)",
-            "python fixed_case_studies/run_pipeline.py --study stocks --stages confirmation",
-            "$ python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --dry-run --stages confirmation",
-            f"planned_stages={names1}",
+            cmd_narrow,
+            "$ " + cmd_narrow + " --dry-run --out-root <tmp>/pipeline --run-id probe-f1-narrow",
+            f"exit_code={rc_one} planned_stages={names_one}",
+            f"plans_only_the_cell_scorer={plans_narrow}",
             "# direct entry point (bypasses run_pipeline; writes straight to stocks/results/confirmation)",
             "python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved",
             "# report/leaderboard confirmation stages take no arguments: 05_report.py and leaderboard.py re-read every stage",
             "$ sed -n '115,124p' fixed_case_studies/stocks/05_report.py",
             "116:    for stage in [\"development\", \"confirmation\"]:",
             "120:            stage_units, cfg.SELECTED_CONFIG, \"no_transfer\"",
-            f"stages_filter_selects_only_confirmation={ok}",
+            f"printed_commands_carry_the_approval_flag={all('--allow-confirmation' in c for c in (cmd_complete, cmd_narrow))}",
         ]
     )
-    return "pass" if ok else "fail", "--stages confirmation plans exactly 1 stage (the cell scorer); the 4-stage command is the protocol-complete one", raw
+    return "pass" if ok else "fail", (
+        "the printed 4-stage command plans exactly the four confirmation stages "
+        f"({plans_complete}) and the printed narrower command plans exactly 1 "
+        f"({plans_narrow})"
+    ), raw
 
 
 def check_f2() -> tuple[str, str, str]:
