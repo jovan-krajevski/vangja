@@ -1,16 +1,21 @@
 $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only F1
 # check F1 (F. runbook): the confirmation commands and the --stages filter semantics
 # protocol-complete confirmation (all four confirmation stages)
-python fixed_case_studies/run_pipeline.py --study stocks --stages confirmation baselines_confirmation report_confirmation leaderboard_confirmation
+python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --stages confirmation baselines_confirmation report_confirmation leaderboard_confirmation
+# the same command as planned (--dry-run forbids execution; the manifest is a plan, not evidence)
+$ python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --stages confirmation baselines_confirmation report_confirmation leaderboard_confirmation --dry-run --out-root <tmp>/pipeline --run-id probe-f1-complete
+exit_code=0 planned_stages=['confirmation', 'baselines_confirmation', 'report_confirmation', 'leaderboard_confirmation']
+plans_the_four_stages=True
 # narrower backlog command: score the cells only (skips baselines_confirmation, report_confirmation, leaderboard_confirmation)
-python fixed_case_studies/run_pipeline.py --study stocks --stages confirmation
-$ python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --dry-run --stages confirmation
-planned_stages=['confirmation']
+python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --stages confirmation
+$ python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --stages confirmation --dry-run --out-root <tmp>/pipeline --run-id probe-f1-narrow
+exit_code=0 planned_stages=['confirmation']
+plans_only_the_cell_scorer=True
 # direct entry point (bypasses run_pipeline; writes straight to stocks/results/confirmation)
 python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved
 # report/leaderboard confirmation stages take no arguments: 05_report.py and leaderboard.py re-read every stage
 $ sed -n '115,124p' fixed_case_studies/stocks/05_report.py
 116:    for stage in ["development", "confirmation"]:
 120:            stage_units, cfg.SELECTED_CONFIG, "no_transfer"
-stages_filter_selects_only_confirmation=True
+printed_commands_carry_the_approval_flag=True
 --> status: pass

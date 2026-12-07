@@ -28,7 +28,7 @@ Base `f6371bc`, branch `work/T-011-b04-readiness`. **No confirmation stage has r
 | `E1` | E. no results | **pass** | no results/confirmation directory anywhere in the repo or its worktrees |
 | `E2` | E. no results | **pass** | 1029 cell manifests scanned, 0 with stage=confirmation; 0 executed pipeline confirmation stages |
 | `E3` | E. no results | **pass** | 13 results roots snapshotted, 0 files changed by the readiness probes |
-| `F1` | F. runbook | **pass** | --stages confirmation plans exactly 1 stage (the cell scorer); the 4-stage command is the protocol-complete one |
+| `F1` | F. runbook | **pass** | the printed 4-stage command plans exactly the four confirmation stages (True) and the printed narrower command plans exactly 1 (True) |
 | `F2` | F. runbook | **decision_required** | 24 origins x 1 config = 24 cells (MAIN_MATRIX would be 192); checkpoint naming and resume rule recorded |
 | `F3` | F. runbook | **decision_required** | ~120 min for 24 cells (1 config), ~254 min for 192 cells (MAIN_MATRIX), before the prerequisite fetch; both depend on B3 |
 | `G1` | G. documentation | **pass** | 6 README §5.1 commands verified against the filesystem, 0 missing |

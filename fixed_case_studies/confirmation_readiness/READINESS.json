@@ -236,7 +236,7 @@
       "expected": "--stages confirmation plans exactly the cell scorer; the 4-stage command is protocol-complete",
       "group": "F. runbook",
       "id": "F1",
-      "observed": "--stages confirmation plans exactly 1 stage (the cell scorer); the 4-stage command is the protocol-complete one",
+      "observed": "the printed 4-stage command plans exactly the four confirmation stages (True) and the printed narrower command plans exactly 1 (True)",
       "status": "pass"
     },
     {
