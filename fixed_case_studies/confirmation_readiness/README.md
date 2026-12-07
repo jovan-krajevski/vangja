@@ -132,15 +132,20 @@ head. It was green at the base SHA only because the base *is* the re-audit's
 merge. Four of the re-audit's 36 `run_audit.py --check` rows are `DIFF` at the
 head and cite files this PR touches (`WS-S-010` greps the README, `WS-I-011`
 greps `elapsed` over `fixed_case_studies/**/*.py`, `WS-R-009` and `WS-R-014`
-record `git ls-tree HEAD fixed_case_studies/run_pipeline.py`); only `WS-S-010`,
-`WS-R-009` and `WS-R-014` are newly `DIFF` versus the base — `WS-I-011` was
-already `DIFF` at the base (its archived transcript reproduces in the T-010
-worktree but not from every checkout: `grep -r` readdir order). On this
-reference checkout `--check` reports 34 differences at this PR's head (31 at
-the pristine base); the count is checkout-state dependent (several rows
-resolve `paper/` or `main` refs or depend on `grep -r` ordering), so the
-waiver should
-name rows. None of the 27
+record `git ls-tree HEAD fixed_case_studies/run_pipeline.py`). At the head
+`--check` reports **34** differences with exactly those four rows `DIFF`
+(`WS-S-010`, `WS-I-011`, `WS-R-009`, `WS-R-014`); at the canonical base
+checkout (`main`, `f6371bc`) it reports **30** differences and `WS-I-011` is
+**OK**. A 31-row archived base transcript is not reproducible from that
+checkout (its DIFF set differs only by `WS-I-011`), so it is not relied on.
+`WS-I-011`'s command pipes a `grep -rn "perf_counter|timeit|elapsed|import
+prophet" ... | head`; at the head this bundle's own `check.py` contributes
+four `elapsed_seconds` lines inside the first ten hits, pushing the
+`baselines.py` lines the recorded output captured out of the window. So
+`WS-I-011` changes because a new read-only script mentions `elapsed`, not
+because any timed code changed. The count is checkout-state dependent
+everywhere else too (`paper/` exists only in the main checkout; several rows
+depend on `grep -r` order), so the waiver names rows. None of the 27
 adjudicated statuses move. Regenerating the re-audit bundle is out of T-011's
 scope ("no re-litigation of the 27-row re-audit"), so the supervisor decides
 whether to waive. See `GATE_REQUEST.md`, residual gaps.

@@ -141,24 +141,32 @@ before the gate; if the protocol should freeze that first, choose 3a.
   re-audit's 36 `--check` rows are `DIFF` at the head and cite files this PR
   touches (`WS-S-010` README grep, `WS-I-011` `elapsed` grep over
   `fixed_case_studies/**/*.py`, `WS-R-009`/`WS-R-014`
-  `git ls-tree HEAD fixed_case_studies/run_pipeline.py` blob hash); only three
-  are **newly** DIFF relative to the base (`WS-S-010`, `WS-R-009`,
-  `WS-R-014`) — `WS-I-011` was already DIFF at the base (its archived
-  transcript reproduces in the T-010 worktree but not from every checkout:
-  `grep -r` readdir order), so it is not newly broken by this PR. None of the
-  27 adjudicated statuses change (15 fixed / 12 still-open / 13 routed), and
-  `fixed_case_studies/reaudit/**` is untouched. Regenerating the re-audit
-  bundle is explicitly out of T-011's scope, and on this reference checkout
-  `run_audit.py --check` reports 34 differences at this PR's head (31 at the
-  pristine base; the count is checkout-state dependent because several rows
-  resolve `paper/` or `main` refs or depend on `grep -r` ordering, so the
-  waiver must name rows, not trust
-  the count), so regenerating would bake in the current outputs rather than
-  prove freshness. **Decision
+  `git ls-tree HEAD fixed_case_studies/run_pipeline.py` blob hash). At the
+  head `run_audit.py --check` reports **34** differences with exactly those
+  four rows `DIFF`: `WS-S-010`, `WS-I-011`, `WS-R-009`, `WS-R-014`. At the
+  canonical base checkout (`main`, `f6371bc`) the same command reports **30**
+  differences and `WS-I-011` is **OK**; a 31-row archived base transcript is
+  not reproducible from that checkout (its DIFF set differs only by
+  `WS-I-011`), so it is not used. `WS-I-011`'s command pipes a `grep -rn
+  "perf_counter|timeit|elapsed|import prophet" ... | head`, and at the head
+  this PR's new `fixed_case_studies/confirmation_readiness/check.py` puts four
+  `elapsed_seconds` lines inside the first ten hits, which pushes the
+  `baselines.py` lines the recorded output captured out of the window. So
+  **four** rows are DIFF at the head and all four cite files this PR touches,
+  but none of the 27 adjudicated statuses change (15 fixed / 12 still-open /
+  13 routed), `WS-I-011` is a text-window side effect of a new read-only
+  script (not a code change to `baselines.py`), and
+  `fixed_case_studies/reaudit/**` is untouched. The count is checkout-state
+  dependent elsewhere too (several rows resolve `paper/`, which exists only in
+  the main checkout, or depend on `grep -r` ordering), so the waiver must name
+  rows, not trust the count. Regenerating the re-audit bundle is explicitly
+  out of T-011's scope; regenerating would also bake in the current outputs
+  rather than prove freshness. **Decision
   needed:** waive the freshness test for T-011 (recording
-  `WS-S-010`, `WS-I-011`, `WS-R-009` and `WS-R-014`, with the base `DIFF`
-  cause noted for `WS-I-011`), or route a follow-up task that narrows the test
-  to the paths the 27 rows actually cite.
+  `WS-S-010`, `WS-I-011`, `WS-R-009` and `WS-R-014`, with the `WS-I-011`
+  cause — a new script's `elapsed` lines entering a `grep | head` window, not
+  a change to any timed code — noted), or route a follow-up task that narrows
+  the test to the paths the 27 rows actually cite.
 * **README §3.4's arm table omits `transfer_only`.** It lists 7 arms and says
   "the frozen configuration plus 7 runs per origin"; `MAIN_MATRIX` has 8 and
   `FINALIST_PAIRS[1]` is `(transfer_only, target_only)`. Not corrected here
