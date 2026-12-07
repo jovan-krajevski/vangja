@@ -56,7 +56,7 @@
     "evidence/G1.txt": "1242def7b34641917416a7783e10ade1377110b641e538a24180839fe683cb60"
   },
   "generated_by": "uv run python fixed_case_studies/confirmation_readiness/check.py --write",
-  "head_sha": "fac2b837e39362f8c958353d25ab79f09ba3062f",
+  "head_sha": "9a9047de239e77df6dae2b79a8dff04c8d1e785f",
   "origins": {
     "csv": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
     "csv_sha256_end_of_session": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
