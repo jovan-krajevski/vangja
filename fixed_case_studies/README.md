@@ -147,7 +147,7 @@ Per case study, the frozen configuration plus **7 runs per origin**:
 | `seasonal_reg_on` / `uniform_constant_off` | φ_seasonal = 1 | uniform constant off | seasonal cap / sign-flipping factor |
 | `tight_fs_shrinkage` / `shrinkage_10` | seasonal shrinkage 10000 | shrinkage 10 | shrinkage strength |
 
-Two further targeted analyses run separately, never on the full matrix:
+Two further targeted analyses are planned to run separately, never on the full matrix:
 `combined` (transfer + context-as-group, development origins only — it
 reproduces the former headline design but, per F-16, is *not* used for
 attribution), and `transfer_gold`/`transfer_gold_smp` (the negative-control
