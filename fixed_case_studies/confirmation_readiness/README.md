@@ -76,8 +76,16 @@ A changed hash is a finding to report, not something to accept: `B4` prints
 the expected and observed `sha256` side by side.
 
 `MANIFEST.json` is **not** reproducible pre-commit — it records `head_sha`.
-`SHA256SUMS` covers every bundle file except itself; `MANIFEST.json`'s `files`
-map covers every bundle file except `MANIFEST.json` and `SHA256SUMS`.
+`MANIFEST.json`'s `files` map covers every bundle file except `MANIFEST.json`
+and `SHA256SUMS`; `SHA256SUMS` covers every bundle file except itself —
+`MANIFEST.json` included — so the chain is: verify `MANIFEST.json` from
+`SHA256SUMS`, then every file from the manifest's map.
+
+`MANIFEST.json:head_sha` is the commit the bundle was generated from. It lags
+the commit that carries the bundle by construction (a manifest cannot contain
+its own commit SHA); the bundle commit adds only files under
+`confirmation_readiness/`, so `head_sha` identifies the tree the evidence
+describes.
 
 ## What the checks are grouped around
 

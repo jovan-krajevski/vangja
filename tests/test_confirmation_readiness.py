@@ -275,7 +275,10 @@ def test_manifest_and_sha256sums_agree_with_the_files():
     manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
     lines = [ln.split() for ln in (BUNDLE / "SHA256SUMS").read_text().splitlines() if ln.strip()]
     sums = {rel: digest for digest, rel in lines}
-    assert set(sums) == set(manifest["files"])
+    # SHA256SUMS covers every bundle file except itself; MANIFEST.json's own
+    # map cannot contain its own hash, so the manifest is covered here only.
+    assert set(sums) == set(manifest["files"]) | {"MANIFEST.json"}
+    assert sums["MANIFEST.json"] == _sha256(BUNDLE / "MANIFEST.json")
     for rel, digest in manifest["files"].items():
         assert _sha256(BUNDLE / rel) == digest, rel
         assert sums[rel] == digest, rel

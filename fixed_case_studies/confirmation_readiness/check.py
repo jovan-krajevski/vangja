@@ -1397,8 +1397,12 @@ def write_bundle(rows: list[Row]) -> None:
         "excluded_from_files": ["MANIFEST.json", "SHA256SUMS"],
     }
     (BUNDLE / "MANIFEST.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    # SHA256SUMS is the root of the chain: it covers every bundle file except
+    # itself, MANIFEST.json included, so a reader can verify the manifest first
+    # and each file from the manifest's own map.
     sums = "\n".join(
-        f"{sha256_file(BUNDLE / rel)}  {rel}" for rel in sorted(manifest["files"])
+        f"{sha256_file(BUNDLE / rel)}  {rel}"
+        for rel in sorted([*manifest["files"], "MANIFEST.json"])
     )
     (BUNDLE / "SHA256SUMS").write_text(sums + "\n")
 
