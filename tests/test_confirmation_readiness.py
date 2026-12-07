@@ -341,6 +341,39 @@ def test_payload_serialisation_is_stable(readiness):
     assert readiness.render_markdown(rows) == readiness.render_markdown(rows)
 
 
+def _visible_development_summary_shas() -> set[str]:
+    """sha256 of every archived development summary a plain glob can see.
+
+    Deliberately independent of ``check.py``'s lookup helpers: the point is to
+    catch a broken archive lookup, not to share it (attempt-7 critic pass 2
+    finding 1).  The two hashes are the frozen identities the rows record.
+    """
+    import subprocess
+
+    roots = {ROOT}
+    proc = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode == 0 and proc.stdout.strip():
+        common = Path(proc.stdout.strip())
+        main = common.parent if common.name == ".git" else common
+        roots.add(main)
+        worktrees = main / ".pi" / "state" / "worktrees"
+        if worktrees.is_dir():
+            roots.update(p for p in worktrees.iterdir() if p.is_dir())
+    summaries = {
+        p
+        for root in roots
+        for p in (root / "fixed_case_studies" / "stocks" / "results" / "development").glob(
+            "summary_by_config.csv"
+        )
+    }
+    return {_sha256(p) for p in summaries}
+
+
 def test_readiness_json_is_reproduced_by_the_harness(readiness):
     """``check.py --write`` must be a no-op at this commit.
 
@@ -380,6 +413,18 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
             f"{row_id} degraded without naming the missing archive: "
             f"{live_rows[row_id]['observed']}"
         )
+        expected_sha = {
+            "B4": readiness.T008_SUMMARY_SHA256,
+            "B5": readiness.T009_SUMMARY_SHA256,
+        }.get(row_id)
+        if expected_sha is not None:
+            # "absent" is not evidence of absence: a broken lookup emits the
+            # same string.  The archive must genuinely be invisible to a plain
+            # glob before a pass may degrade.
+            assert expected_sha not in _visible_development_summary_shas(), (
+                f"{row_id}: the archived summary is visible by a plain glob, so the "
+                "harness lookup, not the archive, is what is missing"
+            )
     stable = lambda payload: [  # noqa: E731
         row for row in payload["rows"] if row["id"] not in STATE_DEPENDENT_ROWS
     ]
