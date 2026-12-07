@@ -1369,7 +1369,7 @@ def check_g2() -> tuple[str, str, str]:
         hit = hits[phrase]
         raw_lines.append(f"{hit[0]}:{hit[1]}" if hit else f"MISSING: {phrase}")
     raw_lines += [
-        "$ sed -n '/### 5.2 Smart home/,/### 5.3/p' fixed_case_studies/README.md | grep -n 'retrospective\\|confirmation'",
+        "$ sed -n '/### 5.2 Smart home/,/### 5.3/p' fixed_case_studies/README.md | grep 'retrospective\\|confirmation'",
         retrospective_line or "MISSING: 'All outputs are labelled `retrospective`.'",
         f"readme_5_2_mentions_confirmation={not section_has_no_confirmation}",
     ]

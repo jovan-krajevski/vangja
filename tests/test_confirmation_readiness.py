@@ -1,6 +1,6 @@
 """Tests for the T-011 confirmation-readiness harness (B-04a).
 
-Four groups, deliberately cheap (no model fits, no network):
+Five groups, deliberately cheap (no model fits, no network):
 
 * the frozen-origins fixture — accept, census, and tamper rejection;
 * the selected-configuration comparison — the one field where

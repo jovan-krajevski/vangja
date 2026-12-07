@@ -7,7 +7,7 @@ dry_run=True status=dry_run executed_stages=0
 $ grep -n 'no independent confirmation data\|retrospective development' fixed_case_studies/smart_home/config.py
 6:The smart-home study has no independent confirmation data (PROTOCOL.md
 7:§3): every number it produces is labelled **retrospective development**.
-$ sed -n '/### 5.2 Smart home/,/### 5.3/p' fixed_case_studies/README.md | grep -n 'retrospective\|confirmation'
+$ sed -n '/### 5.2 Smart home/,/### 5.3/p' fixed_case_studies/README.md | grep 'retrospective\|confirmation'
 All outputs are labelled `retrospective`. The hyperparameter selection
 readme_5_2_mentions_confirmation=False
 --> status: pass
