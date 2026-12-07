@@ -189,7 +189,7 @@ sensitivity of §3.6, confirmation origins, high-weight subset only).
   disclosed and probed by the **negative-control sensitivity**: transfer
   from gold futures (`GC=F`, unrelated to the constituents) on a frozen
   high-weight mega-cap subset, compared with S&P-transfer on the same subset
-  (`05_run_ablations.py`).
+  (a planned `05_run_ablations.py`, not yet implemented; §5.1).
 - **Trading days only:** `load_stock_data(..., interpolate=False)`; no
   calendar-day invention, no cross-split interpolation (F-9).
 
@@ -354,7 +354,7 @@ tail of the old list named `06_run_ablations.py`,
 `07_covariance_transfer.py` and `08_calibration.py`; the sections that plan
 the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
 `07_calibration.py` (§3.10, line 240), and the §5.5 table repeats those names
-in the F-8 and F-15 rows (lines 432/434). §6 is the list of manuscript
+in the F-15 and F-8 rows (lines 435/437). §6 is the list of manuscript
 corrections and says nothing about these scripts.
 
 `01_fetch_data.py` and `04_run_baselines.py` take `--origins`, the two model
