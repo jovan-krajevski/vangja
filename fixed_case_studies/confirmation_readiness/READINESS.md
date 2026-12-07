@@ -2,7 +2,7 @@
 
 Base `f6371bc`, branch `work/T-011-b04-readiness`. **No confirmation stage has run.**
 
-26 checks: **21 pass**, **5 decision_required**, **0 fail**.
+27 checks: **22 pass**, **5 decision_required**, **0 fail**.
 
 | id | group | status | what was re-derived |
 |---|---|---|---|
@@ -32,6 +32,7 @@ Base `f6371bc`, branch `work/T-011-b04-readiness`. **No confirmation stage has r
 | `F2` | F. runbook | **decision_required** | 24 origins x 1 config = 24 cells (MAIN_MATRIX would be 192); checkpoint naming and resume rule recorded |
 | `F3` | F. runbook | **decision_required** | ~120 min for 24 cells (1 config), ~254 min for 192 cells (MAIN_MATRIX), before the prerequisite fetch; both depend on B3 |
 | `G1` | G. documentation | **pass** | 6 README §5.1 commands verified against the filesystem, 0 missing |
+| `G2` | G. documentation | **pass** | smart_home plans 5 stages ['fetch', 'main', 'baselines', 'report', 'leaderboard'], none confirmation; config.py:6 says no independent confirmation data and config.py:7 labels every number retrospective; README §5.2 says all outputs are labelled retrospective |
 
 Every row reproduces with `cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only <id>`; the raw transcript is `evidence/<id>.txt`. Decision rows are spelled out in `GATE_REQUEST.md`.
 

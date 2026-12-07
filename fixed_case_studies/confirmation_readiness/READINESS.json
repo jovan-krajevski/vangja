@@ -4,8 +4,8 @@
   "counts": {
     "decision_required": 5,
     "fail": 0,
-    "pass": 21,
-    "total": 26
+    "pass": 22,
+    "total": 27
   },
   "origin": "PLAN:B-04 (B-04a)",
   "rows": [
@@ -267,6 +267,16 @@
       "group": "G. documentation",
       "id": "G1",
       "observed": "6 README §5.1 commands verified against the filesystem, 0 missing",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only G2",
+      "description": "the smart-home study has no confirmation stage and every output is retrospective",
+      "evidence": "evidence/G2.txt",
+      "expected": "5 planned stages, none confirmation; config.py 'no independent confirmation data'/'retrospective development'; README §5.2 'All outputs are labelled retrospective'",
+      "group": "G. documentation",
+      "id": "G2",
+      "observed": "smart_home plans 5 stages ['fetch', 'main', 'baselines', 'report', 'leaderboard'], none confirmation; config.py:6 says no independent confirmation data and config.py:7 labels every number retrospective; README §5.2 says all outputs are labelled retrospective",
       "status": "pass"
     }
   ],

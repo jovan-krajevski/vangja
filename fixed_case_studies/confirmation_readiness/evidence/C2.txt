@@ -3,6 +3,6 @@ $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confir
 $ cp -r fixed_case_studies/protocol <tmp>/protocol && echo '2025-01-01,...' >> <tmp>/protocol/CONFIRMATION_ORIGINS.csv
 $ python -c "import 03_run_confirmation as m; m.PROTOCOL_DIR=<tmp>/protocol; sys.argv=[...,'--confirmation-approved']; m.main()"
 aborted -> RuntimeError: CONFIRMATION_ORIGINS.csv hash mismatch: the frozen origins were modified after being committed. Refusing to score confirmation.
-exit_code=0
+probe_exit_code=0 (the probe wrapper catches the abort; the module raised)
 refused_even_with_flag=True
 --> status: pass
