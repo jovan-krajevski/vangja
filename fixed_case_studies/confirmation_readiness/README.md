@@ -47,11 +47,14 @@ the two commands it runs and records their literal stdout, and
 test_concrete_python_c_commands_replay_to_the_recorded_block` runs each one
 again and compares stdout with the recorded block, reporting the first
 differing line. A line whose tokens name `python`, `python3` or `python3.N` and
-carry `-c` (flags such as `-u` and wrappers such as `env` included) is never
-silently dropped: if it cannot be parsed as a quoted argument it is rejected
-as malformed, and without a `<...>` label it is replayed (RV-019 R1, critic
-a21 risks 1). The citation check exists because the per-row loop alone cannot
-catch a citation that `check.py` itself repeats (RV-018 R1).
+carry a separate `-c` token (flags such as `-u` and wrappers such as `env`
+included) is never silently dropped: if it cannot be parsed as a quoted
+argument it is rejected as malformed, and without a `<...>` label it is
+replayed. The bundle's generator emits only this separate-token form; a fused
+spelling such as `-c"..."` is outside the convention and is not classified
+(RV-019 R1, critic a21 risks 1). The citation check exists because the
+per-row loop alone cannot catch a citation that `check.py` itself repeats
+(RV-018 R1).
 
 ```bash
 cd $(git rev-parse --show-toplevel)

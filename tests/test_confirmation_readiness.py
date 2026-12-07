@@ -778,6 +778,9 @@ def test_concrete_python_c_commands_replay_to_the_recorded_block():
         f"hand-shaped, not a probe; found {malformed[:3]}"
     )
     assert probes, "expected the labelled `<...>` probes to still be recognised"
+    assert len(probes) >= 10, (
+        f"the probe census dropped to {len(probes)}; a disappearing probe is a finding"
+    )
     assert all("<" in code and ">" in code for _name, code in probes), (
         "a labelled probe must carry a <...> placeholder"
     )
