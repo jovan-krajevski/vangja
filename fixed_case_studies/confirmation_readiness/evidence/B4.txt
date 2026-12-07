@@ -1,8 +1,8 @@
 $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B4
 # check B4 (B. configuration): T-008 development evidence: summary hash, 192 cell manifests, SELECTED_CONFIG present
-$ sha256sum <repo>/.pi/state/worktrees/*/fixed_case_studies/stocks/results/development/summary_by_config.csv
+$ # probe: sha256 of every visible development summary, labelled per checkout
   <repo>/.pi/state/worktrees/T-008/fixed_case_studies/stocks/results/development  summary_sha256=34d7d07370d9b8d9027313a420619b3e19e15baf7f344a6cd5265f338b72ee6c
-$ sha256sum <T008-development>/manifest_*.json
+$ # probe: sha256 of every cell manifest in the T-008 development directory
 9e8bb0a06022260dfda4804ff602be161819bfb56a8e151c7cff62aa8e449c1f  manifest_context_group__2013-01-01__seed46.json
 8baeb9815b865cb51235080b4ac915111d9e0548ec04754209ee4df298ef0ab0  manifest_context_group__2013-02-01__seed146.json
 8d120cb3ecc2a545b2b812601cd6fa494eedd137d41d4dadfefb1056ba90b2e2  manifest_context_group__2013-03-01__seed246.json

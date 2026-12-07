@@ -26,8 +26,8 @@
     "GATE_REQUEST.md": "6c42732f3436327d5e81f70e40fbc3bba70963a4a5d1b4fa48eef91050757486",
     "READINESS.json": "80706fdcafffb9f76c2b1c14fd49b0d7f160a72ac080c58067832f5c923ffa3f",
     "READINESS.md": "4222a5d1e6781df8f14fef94c1238c2249ea54bcf6fe41f3d17b5f746fb39165",
-    "README.md": "4c6e8ab9f89970b5a477b953270c754df2af0407b52e831a40670a69fda25929",
-    "check.py": "e7b1092e6c8808a147b0e7397b6646c07c9c85c164c251c39afa34a9c9ec5856",
+    "README.md": "22ade34c188597f25def44480b7abad5e725a11792d987f55712c01cbef65aad",
+    "check.py": "b07342f7b786fd348c8ba229a4f9577a70cefef40ee689d3ed6bf21dfb3d7f5a",
     "evidence/A1.txt": "e3b870a008d41d9d6d907ddf97cb4d78cf8b4417b9871917bdef80397774c805",
     "evidence/A2.txt": "76fee64db53127eaf8b4c78cb4de359632ba9c1c70dad0f1bc9741a76474a6e0",
     "evidence/A3.txt": "748280ba7e88870e15037c889630c23c4d4e53ca6677b11652900b5192b44f19",
@@ -35,7 +35,7 @@
     "evidence/B1.txt": "7d968ac1360dbe6f0c60ee29cc04bc244c250a073e8805a141fc8751b5de4fec",
     "evidence/B2.txt": "26769056380ab7869b253479f278a1d4697f7307a4915b0c42666f91df717c93",
     "evidence/B3.txt": "6cc159f4f71a9db82b1c26d7d0dd8add11b3b8d89ef0db89d79450caab9ada4f",
-    "evidence/B4.txt": "ba13735a7380d132abd5601866bd7be1504a5b52491d0abc2ca961db0ba46faf",
+    "evidence/B4.txt": "8322b8b7dabea5d786d6a2a8e71e272db64776c76dfda929f981e689b7b44e97",
     "evidence/B5.txt": "7199ad307e5956688f746d878e59362fa8e268340887e8688ed4cbcb1bec0696",
     "evidence/C1.txt": "83c5a715c51798917ef67f6aceb98351c64fc4032445e69757af931a260087f9",
     "evidence/C2.txt": "f163d8042ceba04a14d204e3402496c12a8cddcd3fc547a1b5609ccaa2d4af1b",
@@ -57,7 +57,7 @@
     "evidence/G2.txt": "2162e77e7e6cd88645eb1b734b527ea49d5f986229f8490e4d505a226dd7f507"
   },
   "generated_by": "uv run python fixed_case_studies/confirmation_readiness/check.py --write",
-  "head_sha": "2afa2304338d47f7a88066b86ea572f2c0b482f9",
+  "head_sha": "fd3e45968a0f6edb0a6710570d79d1c6c19907da",
   "origins": {
     "csv": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
     "csv_sha256_end_of_session": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
