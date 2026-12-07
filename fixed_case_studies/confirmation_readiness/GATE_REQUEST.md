@@ -136,27 +136,26 @@ before the gate; if the protocol should freeze that first, choose 3a.
   re-audit's `head_sha` (245b220). This task edits
   `fixed_case_studies/README.md`, `fixed_case_studies/run_pipeline.py` and
   `fixed_case_studies/stocks/03_run_confirmation.py`, so it is red:
-  538 passed, 1 failed, 1 skipped at this PR's head (the count moves only
-  when tests are added; the failure is this same freshness test). Four of the
-  re-audit's 36 `--check` rows are `DIFF` at the head and cite files this PR
-  touches (`WS-S-010` README grep, `WS-I-011` `elapsed` grep over
-  `fixed_case_studies/**/*.py`, `WS-R-009`/`WS-R-014`
-  `git ls-tree HEAD fixed_case_studies/run_pipeline.py` blob hash). At the
-  head `run_audit.py --check` reports **34** differences with exactly those
-  four rows `DIFF`: `WS-S-010`, `WS-I-011`, `WS-R-009`, `WS-R-014`. At the
-  canonical base checkout (`main`, `f6371bc`) the same command reports **30**
-  differences and `WS-I-011` is **OK**; a 31-row archived base transcript is
-  not reproducible from that checkout (its DIFF set differs only by
-  `WS-I-011`), so it is not used. `WS-I-011`'s command pipes a `grep -rn
-  "perf_counter|timeit|elapsed|import prophet" ... | head`, and at the head
-  this PR's new `fixed_case_studies/confirmation_readiness/check.py` puts four
+  1 failed, 1 skipped, and every other test passing at this PR's head (the
+  full-suite pass count grows as tests are added; it is not pinned here; the
+  failure is this same freshness test). The re-audit's `--check` reports 34
+  `DIFF` rows at the head; **four** of them are the rows this PR flips versus
+  the base, and all four cite files it touches (`WS-S-010` README grep,
+  `WS-I-011` `elapsed` grep over `fixed_case_studies/**/*.py`,
+  `WS-R-009`/`WS-R-014` `git ls-tree HEAD fixed_case_studies/run_pipeline.py`
+  blob hash). At the canonical base checkout (`main`, `f6371bc`) the same
+  command reports **30** `DIFF` rows and all four of those rows are **OK**. A
+  31-row archived base transcript is not reproducible from that checkout (its
+  DIFF set differs only by `WS-I-011`), so it is not used. `WS-I-011`'s
+  command pipes a `grep -rn "perf_counter|timeit|elapsed|import prophet" ...
+  | head`, and at the head this PR's new
+  `fixed_case_studies/confirmation_readiness/check.py` puts four
   `elapsed_seconds` lines inside the first ten hits, which pushes the
-  `baselines.py` lines the recorded output captured out of the window. So
-  **four** rows are DIFF at the head and all four cite files this PR touches,
-  but none of the 27 adjudicated statuses change (15 fixed / 12 still-open /
-  13 routed), `WS-I-011` is a text-window side effect of a new read-only
-  script (not a code change to `baselines.py`), and
-  `fixed_case_studies/reaudit/**` is untouched. The count is checkout-state
+  `baselines.py` lines the recorded output captured out of the window. So the
+  four rows change because a new read-only script mentions `elapsed` and
+  edits the README and `run_pipeline.py`, not because any timed code or the
+  27 adjudicated statuses changed (15 fixed / 12 still-open / 13 routed;
+  `fixed_case_studies/reaudit/**` is untouched). The count is checkout-state
   dependent elsewhere too (several rows resolve `paper/`, which exists only in
   the main checkout, or depend on `grep -r` ordering), so the waiver must name
   rows, not trust the count. Regenerating the re-audit bundle is explicitly

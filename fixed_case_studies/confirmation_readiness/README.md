@@ -129,15 +129,15 @@ only `fixed_case_studies/reaudit/`. T-011 must edit
 `fixed_case_studies/README.md`, `fixed_case_studies/run_pipeline.py` and
 `fixed_case_studies/stocks/03_run_confirmation.py`, so that test is red at this
 head. It was green at the base SHA only because the base *is* the re-audit's
-merge. Four of the re-audit's 36 `run_audit.py --check` rows are `DIFF` at the
-head and cite files this PR touches (`WS-S-010` greps the README, `WS-I-011`
-greps `elapsed` over `fixed_case_studies/**/*.py`, `WS-R-009` and `WS-R-014`
-record `git ls-tree HEAD fixed_case_studies/run_pipeline.py`). At the head
-`--check` reports **34** differences with exactly those four rows `DIFF`
-(`WS-S-010`, `WS-I-011`, `WS-R-009`, `WS-R-014`); at the canonical base
-checkout (`main`, `f6371bc`) it reports **30** differences and `WS-I-011` is
-**OK**. A 31-row archived base transcript is not reproducible from that
-checkout (its DIFF set differs only by `WS-I-011`), so it is not relied on.
+merge. At the head `run_audit.py --check` reports 34 `DIFF` rows; **four** of
+them are the rows this PR flips versus the base, and they cite files it
+touches (`WS-S-010` greps the README, `WS-I-011` greps `elapsed` over
+`fixed_case_studies/**/*.py`, `WS-R-009` and `WS-R-014` record
+`git ls-tree HEAD fixed_case_studies/run_pipeline.py`). At the canonical base
+checkout (`main`, `f6371bc`) it reports **30** `DIFF` rows and all four of
+those rows are **OK**. A 31-row archived base transcript is not reproducible
+from that checkout (its DIFF set differs only by `WS-I-011`), so it is not
+relied on.
 `WS-I-011`'s command pipes a `grep -rn "perf_counter|timeit|elapsed|import
 prophet" ... | head`; at the head this bundle's own `check.py` contributes
 four `elapsed_seconds` lines inside the first ten hits, pushing the
@@ -169,3 +169,18 @@ Both now fall back to the absolute path. The readiness harness needs a
 write-free dry-run, which is why it points `--out-root` at a temporary
 directory. Covered by
 `tests/test_confirmation_readiness.py::test_run_pipeline_accepts_an_out_root_outside_the_checkout`.
+
+Two further harness fixes, both red-before in
+`.pi/artifacts/tasks/T-011/red-before-critic-attempt7.txt`:
+
+* `main_checkout()` routed `git rev-parse --git-common-dir` through the
+  path-normalising runner, so when the harness ran from the git root (main
+  checkout or a fresh clone) it returned the relative literal `<repo>` and
+  the archive lookups scanned a nonexistent path. It now calls git directly
+  and returns an absolute path; `E1` additionally requires its `find` to exit
+  0, so a failed scan can no longer pass as "no confirmation result".
+* The bundle-reproduction test assumed the gitignored archive is always
+  present, so it was red in a fresh clone where `B4`/`B5` correctly degrade
+  `pass -> decision_required` (B-11). It now permits exactly that one
+  direction and only when the live row names the absent archive; nothing may
+  move toward `pass` and nothing may become `fail`.
