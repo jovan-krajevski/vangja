@@ -449,6 +449,48 @@ test("a local action keys on the experiment attempt, not the loop attempt", () =
 	assert.equal(action.key, "local:submit:E-0001:a2");
 });
 
+test("REVIEW re-spawns the supervisor when changes_requested predates the current PR head", () => {
+	const base = {
+		tasks: [task({ status: "review" })],
+		prs: [pr({ status: "review", head_sha: "e".repeat(40) })],
+	};
+	const stale = nextAction(
+		loopState({ state: "REVIEW", task_id: "T-001", pr_id: "PR-001", attempt: 13 }),
+		view({
+			...base,
+			reviews: [
+				review({
+					id: "RV-017",
+					decision: "changes_requested",
+					target_head_sha: "f".repeat(40),
+				}),
+			],
+		}),
+		loopOptions(),
+	);
+	assert.equal(stale.kind, "spawn");
+	assert.equal(stale.agent, "supervisor");
+	assert.equal(stale.key, "review:PR-001:14");
+
+	const current = nextAction(
+		loopState({ state: "REVIEW", task_id: "T-001", pr_id: "PR-001", attempt: 13 }),
+		view({
+			...base,
+			reviews: [
+				review({
+					id: "RV-017",
+					decision: "changes_requested",
+					target_head_sha: "e".repeat(40),
+				}),
+			],
+		}),
+		loopOptions(),
+	);
+	assert.equal(current.kind, "bookkeep");
+	assert.equal(current.to, "WORK");
+	assert.ok(current.effects.some((effect) => effect.type === "bump_attempt"));
+});
+
 test("REVIEW decisions: accept → MERGE, changes → WORK, reject → SELECT_TASK, none → supervisor", () => {
 	const base = { tasks: [task({ status: "review" })], prs: [pr({ status: "review" })] };
 	const accept = nextAction(loopState({ state: "REVIEW", task_id: "T-001", pr_id: "PR-001" }), view({ ...base, reviews: [review()] }), loopOptions());
