@@ -1,0 +1,165 @@
+"""The stocks confirmation run contract fixed by G-009 / D-012.
+
+Two things are pinned here, offline, without fitting a model:
+
+* the configuration set the confirmation stage scores is exactly the D-012
+  option-2c literal, every name is a real ``stocks/config.py`` arm, and
+  ``seasonal_reg_on`` (the only selected/primary model) comes first — the
+  order fixes ``seed_for(oi, ci)`` for every confirmation cell;
+* ``05_report.py`` writes a paired dependence-aware comparison for *every*
+  pre-registered ``FINALIST_PAIRS`` entry, while pair 0 keeps the historical
+  ``paired_<stage>.csv/.json`` names and schema that earlier evidence cites.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+from fixed_case_studies import common, run_pipeline  # noqa: E402
+from fixed_case_studies.stocks import config as cfg  # noqa: E402
+
+
+def _load(path: Path, name: str):
+    """Import a numbered stage script by path (``05_report.py`` is not a module)."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+report = _load(
+    REPO_ROOT / "fixed_case_studies" / "stocks" / "05_report.py", "_test_05_report"
+)
+
+D012_CONFIGS = (
+    "seasonal_reg_on",
+    "no_transfer",
+    "transfer_only",
+    "target_only",
+)
+
+PAIR0_COLUMNS = [
+    "series",
+    "origin",
+    "transfer_rel_mae",
+    "no_transfer_rel_mae",
+    "diff_rel_mae",
+    "origin_block",
+]
+
+
+def _synthetic_units(stages=("confirmation",)) -> pd.DataFrame:
+    """4 configs x 3 origins x 5 series, deterministic and well separated."""
+    rows = []
+    for stage in stages:
+        for oi, origin in enumerate(["2023-01-01", "2023-07-01", "2024-01-01"]):
+            for ci, config in enumerate(D012_CONFIGS):
+                for si in range(5):
+                    rows.append(
+                        {
+                            "series": f"S{si}",
+                            "origin": origin,
+                            "config": config,
+                            "stage": stage,
+                            "excluded": False,
+                            "rel_mae": 0.80 + 0.01 * ci + 0.10 * oi + 0.001 * si,
+                        }
+                    )
+    return pd.DataFrame(rows)
+
+
+def test_confirmation_configs_are_the_d012_literal():
+    assert run_pipeline.CONFIRMATION_CONFIGS == D012_CONFIGS
+    assert run_pipeline.CONFIRMATION_CONFIGS[0] == cfg.SELECTED_CONFIG
+    assert cfg.SELECTED_CONFIG == "seasonal_reg_on"
+    for name in run_pipeline.CONFIRMATION_CONFIGS:
+        assert name in cfg.CONFIGS, f"{name} is not a frozen stocks configuration"
+        assert cfg.CONFIGS[name].name == name
+    # The two pairs the report must be able to produce are exactly the four
+    # configs scored, with the selected config in pair 0 and no extras.
+    scored = {name for pair in cfg.FINALIST_PAIRS for name in pair}
+    assert scored == set(run_pipeline.CONFIRMATION_CONFIGS)
+    assert cfg.FINALIST_PAIRS[0][0] == cfg.SELECTED_CONFIG
+
+
+def test_report_pair_zero_matches_the_direct_comparison(tmp_path):
+    units = _synthetic_units()
+    written = report.write_paired_reports(units, tmp_path)
+
+    assert [w["pair"] for w in written] == [list(pair) for pair in cfg.FINALIST_PAIRS]
+
+    direct, summary = common.paired_transfer_comparison(
+        units, cfg.SELECTED_CONFIG, "no_transfer"
+    )
+    csv_text = (tmp_path / "paired_confirmation.csv").read_text()
+    assert csv_text == direct.to_csv(index=False)
+    assert list(direct.columns) == PAIR0_COLUMNS
+    assert common.load_json(tmp_path / "paired_confirmation.json") == summary
+    assert summary["n_paired_units"] == 3 * 5
+
+
+def test_report_writes_the_second_finalist_pair_with_the_same_schema(tmp_path):
+    units = _synthetic_units()
+    report.write_paired_reports(units, tmp_path)
+
+    direct, summary = common.paired_transfer_comparison(
+        units, "transfer_only", "target_only"
+    )
+    csv_path = tmp_path / "paired_confirmation__transfer_only__target_only.csv"
+    json_path = tmp_path / "paired_confirmation__transfer_only__target_only.json"
+    assert csv_path.read_text() == direct.to_csv(index=False)
+    assert list(pd.read_csv(csv_path).columns) == PAIR0_COLUMNS
+    assert common.load_json(json_path) == summary
+    # 4 configs -> the second pair still joins all 15 target x origin units.
+    assert summary["n_paired_units"] == len(direct) == 15
+
+
+def test_report_reports_both_pairs_for_each_stage(tmp_path):
+    units = _synthetic_units(stages=("development", "confirmation"))
+    written = report.write_paired_reports(units, tmp_path)
+
+    assert len(written) == 2 * len(cfg.FINALIST_PAIRS)
+    assert [w["stage"] for w in written] == [
+        "development",
+        "development",
+        "confirmation",
+        "confirmation",
+    ]
+    expected = {
+        "paired_development.csv",
+        "paired_development.json",
+        "paired_development__transfer_only__target_only.csv",
+        "paired_development__transfer_only__target_only.json",
+        "paired_confirmation.csv",
+        "paired_confirmation.json",
+        "paired_confirmation__transfer_only__target_only.csv",
+        "paired_confirmation__transfer_only__target_only.json",
+    }
+    assert {p.name for p in tmp_path.iterdir()} == expected
+
+
+def test_one_config_frame_still_writes_the_n_paired_units_zero_record(tmp_path):
+    units = _synthetic_units()
+    units = units[units["config"] == cfg.SELECTED_CONFIG]
+    written = report.write_paired_reports(units, tmp_path)
+
+    for row in written:
+        assert row["n_paired_units"] == 0
+        payload = common.load_json(tmp_path / row["json"])
+        assert payload["n_paired_units"] == 0
+        assert payload["note"] == "one of the configs is missing; run both first"
+        empty = pd.read_csv(tmp_path / row["csv"])
+        assert list(empty.columns) == PAIR0_COLUMNS
+        assert empty.empty
+    assert json.loads(
+        (tmp_path / "paired_confirmation.json").read_text()
+    )["n_paired_units"] == 0

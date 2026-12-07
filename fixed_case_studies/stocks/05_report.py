@@ -8,8 +8,11 @@ Aggregates every artifact bundle written by ``02_run_development.py``,
 * the primary aggregate — median Relative MAE vs persistence across
   target x origin units — per stage and configuration;
 * mean, IQR, proportion of units below 1, exclusions and failed fits;
-* the frozen finalist comparison (``SELECTED_CONFIG`` vs ``no_transfer``)
-  with the two-way block bootstrap of protocol §9;
+* the frozen finalist comparisons, one per ``config.FINALIST_PAIRS`` entry
+  and per stage: ``paired_<stage>.csv`` / ``.json`` is pair 0
+  (``SELECTED_CONFIG`` vs ``no_transfer``, unchanged schema) and
+  ``paired_<stage>__<transfer>__<no_transfer>.csv`` / ``.json`` are the
+  further pre-registered pairs;
 * the selected configuration against the best classical baseline on the
   same stage.
 
@@ -82,6 +85,57 @@ def failure_counts(root: Path) -> pd.DataFrame:
     )
 
 
+def paired_output_paths(
+    out_dir: Path, stage: str, transfer: str, no_transfer: str, *, primary: bool
+) -> tuple[Path, Path]:
+    """File names for one finalist pair comparison.
+
+    Pair 0 keeps the historical ``paired_<stage>.csv/.json`` names and schema:
+    existing evidence (E-0004, the confirmation-readiness bundle) cites them.
+    Every further pair gets the configs in its file name and the same schema.
+    """
+    stem = (
+        f"paired_{stage}"
+        if primary
+        else f"paired_{stage}__{transfer}__{no_transfer}"
+    )
+    return out_dir / f"{stem}.csv", out_dir / f"{stem}.json"
+
+
+def write_paired_reports(units: pd.DataFrame, out_dir: Path) -> list[dict]:
+    """Write the paired dependence-aware comparison for every finalist pair.
+
+    The two-way block bootstrap, the metric and the unit join all live in
+    ``common.paired_transfer_comparison``; this only decides which pairs are
+    reported and where.  Pair 0 is ``FINALIST_PAIRS[0]`` and keeps the
+    historical file names.
+    """
+    written: list[dict] = []
+    for stage in ["development", "confirmation"]:
+        stage_units = units[units["stage"] == stage]
+        if stage_units.empty:
+            continue
+        for index, (transfer, no_transfer) in enumerate(cfg.FINALIST_PAIRS):
+            paired, summary = common.paired_transfer_comparison(
+                stage_units, transfer, no_transfer
+            )
+            csv_path, json_path = paired_output_paths(
+                out_dir, stage, transfer, no_transfer, primary=index == 0
+            )
+            paired.to_csv(csv_path, index=False)
+            common.save_json(json_path, summary)
+            written.append(
+                {
+                    "stage": stage,
+                    "pair": [transfer, no_transfer],
+                    "csv": csv_path.name,
+                    "json": json_path.name,
+                    "n_paired_units": summary.get("n_paired_units"),
+                }
+            )
+    return written
+
+
 def main() -> None:
     out_dir = RESULTS_ROOT / "report"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -113,15 +167,12 @@ def main() -> None:
     aggregates.to_csv(out_dir / "aggregate_by_config.csv", index=False)
     failures.to_csv(out_dir / "failures_by_cell.csv", index=False)
 
-    for stage in ["development", "confirmation"]:
-        stage_units = units[units["stage"] == stage]
-        if stage_units.empty:
-            continue
-        paired, summary = common.paired_transfer_comparison(
-            stage_units, cfg.SELECTED_CONFIG, "no_transfer"
+    written = write_paired_reports(units, out_dir)
+    for row in written:
+        print(
+            f"[report] paired {row['stage']} {row['pair'][0]} vs {row['pair'][1]}: "
+            f"n_paired_units={row['n_paired_units']} -> {row['csv']}"
         )
-        paired.to_csv(out_dir / f"paired_{stage}.csv", index=False)
-        common.save_json(out_dir / f"paired_{stage}.json", summary)
 
     # Selected configuration vs best classical baseline, per stage.
     lines = []
