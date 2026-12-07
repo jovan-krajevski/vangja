@@ -442,10 +442,11 @@ _EXCERPT_CMD = re.compile(
     r"^\$ nl -ba -w1 -s: (?P<path>\S+) \| sed -n '(?P<addresses>[0-9,p;]+)'$"
 )
 _GREP_CMD = re.compile(r"^\$ grep -n '(?P<pattern>.*)' (?P<path>\S+)$")
-#: A line that looks like a shell ``python -c`` command must parse as one:
-#: silently dropping it would let a quote or an extra space hide a hand-shaped
-#: block (critic a21 pass 2/3).  ``python3`` and an absolute path are accepted.
-_PYTHON_C_HINT = re.compile(r"^\s*\$\s+(?:\S*/)?python3?\b.*\s-c\b")
+#: A line that mentions a ``python``/``python3``/``python3.N`` program must be
+#: classified (command, probe or malformed), never skipped.  The token scan
+#: below decides whether it is a ``-c`` invocation; flags such as ``-u`` and a
+#: leading ``env``/``nice`` are allowed (critic a21 pass 4).
+_PYTHON_C_HINT = re.compile(r"(?<![\w.-])python3?(?:\.\d+)*(?![\w.-])")
 #: Command output starts at column 0; ``nl``/``grep -n`` never indent the
 #: ``NNN:`` prefix.  An indented numbered line is a hand-shaped excerpt and
 #: is rejected like any other stray block (critic a18 risk 1).
@@ -461,18 +462,27 @@ def _parse_python_c(line: str) -> tuple[bool, str | None]:
     at its real closing quote: a trailing comment (which may itself contain
     quotes or ``<...>``) can never extend the code, and an unquoted or
     unbalanced command is returned with ``code=None`` (malformed) rather than
-    being skipped (critic a21 pass 3).
+    being skipped.  The program token is recognised anywhere before ``-c``
+    (``python -u -c``, ``env python -c``, ``python3.11 -c``), so an option or
+    a wrapper cannot hide a command line (critic a21 pass 3/4).
     """
-    if not _PYTHON_C_HINT.match(line):
+    stripped = line.strip()
+    if not stripped.startswith("$") or not _PYTHON_C_HINT.search(stripped):
         return False, None
     try:
-        tokens = shlex.split(line.strip()[1:], comments=True)
+        tokens = shlex.split(stripped[1:], comments=True)
     except ValueError:
         return True, None
     if "-c" not in tokens:
-        return True, None
+        return False, None
     index = tokens.index("-c")
-    if index == 0 or tokens[index - 1].rsplit("/", 1)[-1] not in ("python", "python3"):
+    programs = [token.rsplit("/", 1)[-1] for token in tokens[:index]]
+    if not any(
+        program == "python"
+        or program == "python3"
+        or re.fullmatch(r"python3(?:\.\d+)+", program)
+        for program in programs
+    ):
         return False, None
     if index + 1 >= len(tokens):
         return True, None
@@ -690,7 +700,12 @@ def test_python_c_command_classifier_cannot_be_dodged():
         f"$ python -c '{concrete}'",
         f'$  python  -c  "{concrete}"',
         f'$ python3 -c "{concrete}"',
+        f'$ python3.11 -c "{concrete}"',
         f'$ /usr/bin/python -c "{concrete}"',
+        f'$ python -u -c "{concrete}"',
+        f'$ python -I -B -c "{concrete}"',
+        f'$ env python -c "{concrete}"',
+        f'$ nice -n 5 python3 -c "{concrete}"',
         f' $ python -c "{concrete}"',
         f'$ python -c "{concrete}"  # <builder probe>',
         f'$ python -c "{concrete}"  # cross-check README.md:273 "n_changepoints 25"',
@@ -716,7 +731,8 @@ def test_python_c_command_classifier_cannot_be_dodged():
         f"an unquoted command must never be mistaken for the concrete command: {code!r}"
     )
 
-    assert _parse_python_c("$ echo python -c hello") == (False, None)
+    assert _parse_python_c("$ echo hello") == (False, None)
+    assert _parse_python_c("$ grep -n 'python' file") == (False, None)
     assert not _python_c_is_probe(concrete + "  # <builder probe>")
     assert not _python_c_is_probe("print('<tmp>')")  # labelled but valid Python -> replayed
     assert _python_c_is_probe("<load fixed_case_studies/protocol>")
