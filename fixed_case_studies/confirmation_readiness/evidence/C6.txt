@@ -1,0 +1,15 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C6
+# check C6 (C. guards and plan): --dry-run plan: stage list, hash verification at plan time, dry_run manifest
+$ python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --dry-run --out-root <tmp>/pipeline
+planned_stages=['fetch', 'development', 'baselines', 'report', 'leaderboard', 'confirmation', 'baselines_confirmation', 'report_confirmation', 'leaderboard_confirmation']
+confirmation_stages_in_default_plan=['confirmation', 'baselines_confirmation', 'report_confirmation', 'leaderboard_confirmation']
+dry_run=True status=dry_run ok=False executed_stages=0
+not_evidence_reason='dry-run: no stage was executed'
+manifest=<tmp>/pipeline/probe-all-stages/manifest.json
+$ python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --dry-run --stages confirmation baselines_confirmation report_confirmation leaderboard_confirmation
+planned_stages=['confirmation', 'baselines_confirmation', 'report_confirmation', 'leaderboard_confirmation']
+NOTE the unfiltered command plans all nine stocks stages, not only the four confirmation stages; the four-stage plan needs the --stages filter above (acceptance text corrected by observation).
+$ python -c "import run_pipeline as rp; rp.ROOT=<tmp>/protocol-parent; rp.stocks_stages('full', True)"
+plan aborted -> RuntimeError: CONFIRMATION_ORIGINS.csv hash mismatch: the frozen origins were modified after being committed. Refusing to score confirmation.
+plan_time_hash_verification=True
+--> status: pass

@@ -1,0 +1,9 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only A4
+# check A4 (A. frozen origins): the CSV and its sidecar are unchanged since their single freeze commit
+$ git log --format="%H %ad %s" --date=short -- fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv
+6c8a5a774c6998ad20bf52c2c962f716b47acee3 2026-10-18 Enhance agent framework with audits, hyperparameter search, and documentation (#16)
+commits_touching_CONFIRMATION_ORIGINS.csv=1
+$ git log --format="%H %ad %s" --date=short -- fixed_case_studies/protocol/CONFIRMATION_ORIGINS.sha256
+6c8a5a774c6998ad20bf52c2c962f716b47acee3 2026-10-18 Enhance agent framework with audits, hyperparameter search, and documentation (#16)
+commits_touching_CONFIRMATION_ORIGINS.sha256=1
+--> status: pass

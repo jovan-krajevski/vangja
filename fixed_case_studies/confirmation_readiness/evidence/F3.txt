@@ -1,0 +1,22 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only F3
+# check F3 (F. runbook): wall-clock estimate from archived timings, including source_method=nuts
+$ grep -n 't009-supersede-stocks' fixed_case_studies/prior_selection/REPORT.md
+450:| `stocks` | `t009-supersede-stocks` | `fixed_case_studies/results/pipeline/t009-supersede-stocks/manifest.json` | `54f85c7281810114e0cf1c78b546d9eaab953f4ea53bcd14925f542920ad9a6d` | finished | True | `258a39155ce5` |
+455:- `stocks` (t009-supersede-stocks): `development` finished (exit 0, 9178.4 s), `baselines` finished (exit 0, 5608.0 s), `report` finished (exit 0, 11.2 s), `leaderboard` finished (exit 0, 2.1 s). Progress: `baselines` finished 24/24, `development` finished 192/192, `leaderboard` finished None/None, `report` finished None/None.
+$ sha256sum fixed_case_studies/prior_selection/REPORT.md
+f114b2d2ff0bb85ce9a6bf9a900a75ae9fc37f26cb3fa0917225c6e1efe565f6  fixed_case_studies/prior_selection/REPORT.md
+$ python -c "<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch-final/manifest.json>"
+  t008-fetch-final fetch elapsed_seconds=411.7
+$ python -c "<arithmetic>"
+DEVICE_BENCHMARK.md:39 NUTS source 300+300 2 chains nutpie = 10.98 s; the confirmation source is samples=500 tune=500 (runner.fit_source), so x1000/600 = 18.3 s per source fit
+target MAP per cell = 47.80 s (T-009 development 9178.4 s / 192 cells)
+classical baselines per origin = 233.7 s (T-009 baselines 5608.0 s / 24 origins)
+one source fit per origin, shared by every config of that origin (source_cache keyed by origin x method x seed)
+scoring, 1 config : 24*(47.80 + 18.3) = 1586 s = 26.4 min
+scoring, 8 configs: 192*47.80 + 24*18.3 = 9618 s = 160.3 min
+baselines_confirmation: 24*233.7 = 5608 s = 93.5 min (independent of the config set)
+report + leaderboard: ~13 s
+TOTAL 1 config  ~120 min
+TOTAL 8 configs ~254 min
+caveat: the 2023-2024 universes are larger than the 2013-2014 ones, so both figures are lower bounds; plan 2-2.5 h (1 config) and 4-5 h (8 configs) including the prerequisite fetch.
+--> status: decision_required

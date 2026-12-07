@@ -1,0 +1,7 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C3
+# check C3 (C. guards and plan): a missing development summary aborts the confirmation run
+$ python -c "import 03_run_confirmation as m; m.RESULTS_ROOT=<tmp>/results; sys.argv=[...,'--confirmation-approved']; m.main()"
+aborted -> SystemExit: Missing development summary <tmp>/results/development/summary_by_config.csv. The configuration must be frozen on development evidence before confirmation is scored.
+exit_code=0
+refused_missing_development_summary=True
+--> status: pass

@@ -1,0 +1,7 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C1
+# check C1 (C. guards and plan): 03_run_confirmation.py refuses without --confirmation-approved
+$ python fixed_case_studies/stocks/03_run_confirmation.py
+Refusing to score confirmation without --confirmation-approved. Record the human 'confirmation' gate first; see .pi/state/GATES.jsonl.
+exit_code=1
+refused=True
+--> status: pass

@@ -147,7 +147,7 @@ Per case study, the frozen configuration plus **7 runs per origin**:
 | `seasonal_reg_on` / `uniform_constant_off` | φ_seasonal = 1 | uniform constant off | seasonal cap / sign-flipping factor |
 | `tight_fs_shrinkage` / `shrinkage_10` | seasonal shrinkage 10000 | shrinkage 10 | shrinkage strength |
 
-Two further targeted analyses run separately, never on the full matrix:
+Two further targeted analyses are planned to run separately, never on the full matrix:
 `combined` (transfer + context-as-group, development origins only — it
 reproduces the former headline design but, per F-16, is *not* used for
 attribution), and `transfer_gold`/`transfer_gold_smp` (the negative-control
@@ -186,10 +186,10 @@ sensitivity of §3.6, confirmation origins, high-weight subset only).
   a SHA-256 sidecar.
 - **S&P 500 mechanically contains the targets** (overlap, not future-data
   leakage — only historical index values at the cutoff are used). This is
-  disclosed and probed by the **negative-control sensitivity**: transfer
+  disclosed, and would be probed by the **negative-control sensitivity**: transfer
   from gold futures (`GC=F`, unrelated to the constituents) on a frozen
   high-weight mega-cap subset, compared with S&P-transfer on the same subset
-  (`05_run_ablations.py`).
+  (not implemented as a script; see §5.1 on the targeted analyses).
 - **Trading days only:** `load_stock_data(..., interpolate=False)`; no
   calendar-day invention, no cross-split interpolation (F-9).
 
@@ -249,9 +249,9 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 ### 3.11 Seeds, provenance, artifacts (P0-8, P0-12, P0-15, §10–§13)
 
 - Seeds: `BASE_SEED=42`; per-cell seeds `seed_for(origin_idx, config_idx)`;
-  the context fit has one seed per origin so **all configs of an origin
-  transfer the identical source posterior**; finalists run across
-  `FINALIST_SEEDS = (42, 20240816, 7)`.
+  one context seed per origin, so all configs of an origin transfer the
+  identical source posterior; `FINALIST_SEEDS = (42, 20240816, 7)` is the
+  smart-home finalist facility, and every stocks cell gets one seed (§5.4).
 - Every artifact bundle (`manifest_*.json` + `units_*.csv` +
   `forecasts_*.csv`) records: commit SHA, package versions, seeds,
   `fit_info` (incl. MAP optimizer diagnostics), the aggregate, availability
@@ -326,39 +326,41 @@ uv sync --extra reproducibility
 # 1. Fetch universe + data (network; writes data/ with SHA-256 sidecars)
 python fixed_case_studies/stocks/01_fetch_data.py
 
-# 2. Bayesian hyperparameter selection on development training windows
-#    (recommendations are then frozen deliberately into stocks/config.py)
-python fixed_case_studies/stocks/02_select_hyperparams.py [--verify]
+# 2. Retrospective development runs (24 origins x 8 configs; ADVI source)
+python fixed_case_studies/stocks/02_run_development.py
 
-# 3. Retrospective development runs (24 origins x 7 configs; ADVI source)
-python fixed_case_studies/stocks/03_run_development.py
+# 3. Confirmation runs (24 frozen origins; NUTS source; hash-verified
+#    origins; one frozen configuration by default -- readiness evidence in
+#    fixed_case_studies/confirmation_readiness/)
+python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved
 
-# 4. Confirmation runs (24 frozen origins x 7 configs; NUTS source;
-#    hash-verified origins; repeated seeds for main & no_transfer)
-python fixed_case_studies/stocks/04_run_confirmation.py
-
-# 5. Classical baselines (persistence, drift, seasonal naive, ARIMA,
+# 4. Classical baselines (persistence, drift, seasonal naive, ARIMA,
 #    Holt-Winters) on the same dev + confirmation origins; trading days
 #    only, no interpolation. --max-stocks N for a screening subset.
-python fixed_case_studies/stocks/05_run_baselines.py
+python fixed_case_studies/stocks/04_run_baselines.py --stage development
 
-# 6. Targeted analyses: former-headline reproduction (dev only) and the
-#    gold negative-control sensitivity (confirmation, high-weight subset)
-python fixed_case_studies/stocks/06_run_ablations.py
-
-# 7. Covariance transfer: joint vs marginal on a NUTS-fitted source
-python fixed_case_studies/stocks/07_covariance_transfer.py --origin 2023-01-01
-
-# 8. Calibration + MAP diagnostics for the finalists
-python fixed_case_studies/stocks/08_calibration.py --origin 2023-01-01
-
-# 9. Aggregates (vangja arms + baselines), tables, block-bootstrap paired
+# 5. Aggregates (vangja arms + baselines), tables, block-bootstrap paired
 #    comparison
-python fixed_case_studies/stocks/09_report.py
+python fixed_case_studies/stocks/05_report.py
+python fixed_case_studies/leaderboard.py
 ```
 
-Every script supports `--origins` / `--configs` subsets for testing, and
-all runs checkpoint (resubmit to continue). Outputs go to
+Script names corrected by **T-011 (B-04a)**: this list previously named
+`02_select_hyperparams.py` ... `09_report.py`, none of which exist. The
+stock hyperparameter selection is `fixed_case_studies/prior_selection/run.py
+--study stocks` (NUTS verification is on by default; `--no-verify` skips it
+— see §5.3); the targeted analyses are **not implemented as scripts**. The
+tail of the old list named `06_run_ablations.py`,
+`07_covariance_transfer.py` and `08_calibration.py`; the sections that plan
+the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
+`07_calibration.py` (§3.10, line 240), and the §5.5 table repeats those names
+in the F-15 and F-8 rows (lines 435/437). §6 is the list of manuscript
+corrections and says nothing about these scripts.
+
+`01_fetch_data.py` and `04_run_baselines.py` take `--origins`, the two model
+scripts take `--origins` / `--configs`, and every model/baseline run
+checkpoints (resubmit to continue). `05_report.py` takes no flags;
+`leaderboard.py` takes only `--out` (default `PROGRESS.md`). Outputs go to
 `fixed_case_studies/stocks/results/` (gitignored).
 
 ### 5.2 Smart home
@@ -392,12 +394,16 @@ full-Bayes hyperpriors); all of them are implemented in
 ```bash
 # smart home (4 appliances x 91-day training windows; ~10-20 min screening)
 python fixed_case_studies/smart_home/02_select_hyperparams.py
-# stocks (3 dev origins x 10 stocks; ~30-60 min screening; --verify adds NUTS)
-python fixed_case_studies/stocks/02_select_hyperparams.py [--verify]
+# stocks (3 dev origins x 10 stocks; ~30-60 min screening; NUTS on by default)
+python fixed_case_studies/prior_selection/run.py --study stocks [--no-verify]
 ```
 
-Outputs (gitignored): `results_hyperparams/*_selection.md` (per-hyperparameter
-evidence), `*_recommendations.json` (chosen value + justification).  The
+Outputs: the smart-home selection writes the gitignored
+`results_hyperparams/*_selection.md` (per-hyperparameter evidence) and
+`smart_home_recommendations.json` (chosen value + justification); the stocks
+selection writes the gitignored `results_prior_selection/`, and
+`prior_selection/finalize.py` commits the appendix-ready
+`fixed_case_studies/prior_selection/REPORT.md`.  The
 scripts **never modify `config.py`**; freezing a recommendation is a
 deliberate step that must update the per-value justification in §4.
 
@@ -406,8 +412,13 @@ deliberate step that must update the per-value justification in §4.
 The original SLURM/Singularity scripts in `../case_studies/` can be reused
 verbatim — the entry points are the `python fixed_case_studies/...` commands
 above. Expected scale: the confirmation stage is the heavy part (per origin:
-one NUTS context fit, reused across configs via the source cache, plus 7
-MAP target fits; finalists × 3 seeds).
+one NUTS context fit, reused across configs of that origin via the source
+cache, plus one MAP target fit per configuration). T-011 (B-04a) corrected
+"finalists x 3 seeds" here: `03_run_confirmation.py` draws exactly one
+deterministic seed per (origin, config) cell; the repeated-seed robustness
+runs are a smart-home facility (`common.FINALIST_SEEDS` is read only by the
+smart-home runner and its stage planner in `run_pipeline.py`). The measured cost of both candidate config sets
+is in `fixed_case_studies/confirmation_readiness/READINESS.md`.
 
 ### 5.5 What "satisfying the audit" means, concretely
 

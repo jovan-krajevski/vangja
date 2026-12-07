@@ -1,0 +1,73 @@
+{
+  "base_sha": "f6371bcf3476b1fc0ff3f4a19eb2d7df5ba6f458",
+  "branch": "work/T-011-b04-readiness",
+  "bundle": "fixed_case_studies/confirmation_readiness/",
+  "counts": {
+    "decision_required": 5,
+    "fail": 0,
+    "pass": 22,
+    "total": 27
+  },
+  "environment": {
+    "machine": "x86_64",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "platform": "Linux",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "python": "3.14.7",
+    "vangja": "0.3.0"
+  },
+  "excluded_from_files": [
+    "MANIFEST.json",
+    "SHA256SUMS"
+  ],
+  "files": {
+    "GATE_REQUEST.md": "d1f522baf9db245a6c393f85048bbb110db8755b86d7ceab7d79e9bd54733e73",
+    "READINESS.json": "572a6c6a65a7aa002aaeb0edb8fbfee0bbe128a79bb84059b38f03f5abb6ebe1",
+    "READINESS.md": "de816fd506fd3bd35cf8a1c8ea4756099c70dc0024036eede2f583ecdbf61d20",
+    "README.md": "32166291c019fae8e1324f010457d97d7c0d54a638f66d4fe5e49df1349b3618",
+    "check.py": "a601be9e2a6cd6c53fd4428d1731549f25954405ae70f343d9ac943b08e80ab6",
+    "evidence/A1.txt": "e3b870a008d41d9d6d907ddf97cb4d78cf8b4417b9871917bdef80397774c805",
+    "evidence/A2.txt": "76fee64db53127eaf8b4c78cb4de359632ba9c1c70dad0f1bc9741a76474a6e0",
+    "evidence/A3.txt": "748280ba7e88870e15037c889630c23c4d4e53ca6677b11652900b5192b44f19",
+    "evidence/A4.txt": "92aaff6d9cd8a4f403dbfb35735a1a73d926485c905e21c294c86200676b332f",
+    "evidence/B1.txt": "72257811d9395e1afcf029bb7b2e1aae1bf7f9c69dbb56dcc360f2f448c4cf36",
+    "evidence/B2.txt": "6dc3554c3253d5c5d1ca236767b98fa273adebc3e4260cc0493bf43d4d14e636",
+    "evidence/B3.txt": "6cc159f4f71a9db82b1c26d7d0dd8add11b3b8d89ef0db89d79450caab9ada4f",
+    "evidence/B4.txt": "8322b8b7dabea5d786d6a2a8e71e272db64776c76dfda929f981e689b7b44e97",
+    "evidence/B5.txt": "7199ad307e5956688f746d878e59362fa8e268340887e8688ed4cbcb1bec0696",
+    "evidence/C1.txt": "83c5a715c51798917ef67f6aceb98351c64fc4032445e69757af931a260087f9",
+    "evidence/C2.txt": "f163d8042ceba04a14d204e3402496c12a8cddcd3fc547a1b5609ccaa2d4af1b",
+    "evidence/C3.txt": "9e5547b1e755789e9ecf4279b52d596702b7f85ca2fd18f97cedf5ac6bc9f8b1",
+    "evidence/C4.txt": "a0afba99fa75ecac7e0270d30e18f6271a93ff00ef3f76df1499b46474ad6bd5",
+    "evidence/C5.txt": "ed0861777dfe851425537ce3281ad1ab23cda0af92ba85e9e0815ac135b184ac",
+    "evidence/C6.txt": "bd99389cc4c385886f7735d4b5fd2d2b2f45c45da373e9c9302e72a16a3ce0f3",
+    "evidence/C7.txt": "4e19819b876c9fe32f63be529f67da9204468382b927820b5467cd99c7e231fd",
+    "evidence/D1.txt": "03566d695c83f6af5664f7afbb33593d2967770bb5e903f0d05d05205fcad822",
+    "evidence/D2.txt": "1a5e8b3c3895835d8b3600f29ae4d4d4d0efea1a8debb75283a9832ab6780182",
+    "evidence/D3.txt": "564224c7f2d70eb2abd26755b8afa0796c6e1254f0afb74b64b6cdf123235fbc",
+    "evidence/E1.txt": "0346aa2ef5b7c931a02784dffe2857fe0fbe5cac6170f973fb8d7eacc55f85af",
+    "evidence/E2.txt": "88acdd24c48f2cc54506dc3b703c28cdb0460e406e07f915453a40479bd611b4",
+    "evidence/E3.txt": "22e8e8b986ca1069e3f0b4e7151a27126cd82a3937180c28895594b5549d883a",
+    "evidence/F1.txt": "eae892409fa60c19ad527f9571b4213791f0f0e3e8d538e5ba39febb0f41c59a",
+    "evidence/F2.txt": "38d078ba61e47a5d361f829269adbc6ff4fa0609bb829b6e3fa3c65ffbb5c3ca",
+    "evidence/F3.txt": "094d4250cfd97ef13287cd0f59357a45469f2dfdc3b846aa22d6dd644937d1d6",
+    "evidence/G1.txt": "1242def7b34641917416a7783e10ade1377110b641e538a24180839fe683cb60",
+    "evidence/G2.txt": "2162e77e7e6cd88645eb1b734b527ea49d5f986229f8490e4d505a226dd7f507"
+  },
+  "generated_by": "uv run python fixed_case_studies/confirmation_readiness/check.py --write",
+  "head_sha": "589970eece25dea04ec17459a9f0982f1f7b9df8",
+  "origins": {
+    "csv": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
+    "csv_sha256_end_of_session": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "csv_sha256_start_of_session": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "freeze_commit": "6c8a5a774c6998ad20bf52c2c962f716b47acee3",
+    "sidecar": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.sha256",
+    "sidecar_contents": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "unchanged_during_session": true
+  },
+  "reproducibility": "READINESS.json, READINESS.md and evidence/* are byte-identical across runs in the same state (same commit and the same on-disk data/ and results* trees). Rows B4, B5, D1, D2 read archived run data that git does not carry (B-11); on a checkout without it they report decision_required with the recorded hashes instead of a match. Rows E2 and E3 are state-dependent census rows: they count manifests and digest results* roots on this machine, so a checkout without the archived run data reports the same verdict with a different census.",
+  "schema": "vangja-confirmation-readiness-manifest/1.0",
+  "task": "T-011"
+}

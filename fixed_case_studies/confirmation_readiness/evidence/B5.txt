@@ -1,0 +1,21 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B5
+# check B5 (B. configuration): pre/post-T-009 medians re-derived from the per-cell units files
+$ # re-derive each config median from the per-cell units_*.csv, then compare with summary_by_config.csv
+T008 units_files=192 rows=71400
+T009 units_files=192 rows=71400
+config                 pre_T008  post_T009  delta      disclosed(REPORT.md:461)
+context_group          4.424018  4.424018  +0.000000  -
+main                   1.259418  1.254808  -0.004610  1.2594 -> 1.2548
+no_transfer            2.936941  2.936941  +0.000000  -
+seasonal_reg_on        1.200325  1.251118  +0.050793  1.2003 -> 1.2511
+target_only            1.304893  1.304893  +0.000000  -
+tight_fs_shrinkage     1.193408  1.200502  +0.007094  1.1934 -> 1.2005
+transfer_only          1.230486  1.225978  -0.004509  -
+trend_reg_off          1.297584  1.370170  +0.072586  -
+T008_summary_sha256=34d7d07370d9b8d9027313a420619b3e19e15baf7f344a6cd5265f338b72ee6c
+T009_summary_sha256=621c0ed3d7335df387a85b5e013b0bcbb1cbac40b086053088f033245c59b787
+disclosed_three_pairs_reproduce=True
+$ grep -n 'The regenerated leaderboard moves several stocks configs' fixed_case_studies/prior_selection/REPORT.md
+461:**Downstream development effect (not a selection criterion).**  The regenerated leaderboard moves several stocks configs: `main` 1.251 -> 1.255, `seasonal_reg_on` 1.200 -> 1.251, `trend_reg_off` 1.298 -> 1.370, `tight_fs_shrinkage` 1.193 -> 1.201, `transfer_only` 1.230 -> 1.226; smart_home `main` 0.852 -> 0.851.  Those numbers are the committed `PROGRESS.md` (sha256 `f2803f9948d048e84bdbcedd4ab1efab87ca57fa2cbe3c439a11ea234085595e`) and the full diff is in the PR evidence; they are disclosed for direction, not used to revisit the prior decision.
+NOTE the prose paragraph quotes the leaderboard aggregate (median of per-origin medians): for `main` it says 1.251 -> 1.255, while the pooled per-unit median re-derived here is 1.259418 -> 1.254808. Two different statistics of the same runs; the 4-decimal values compared above are the pooled medians recorded with this task and in summary_by_config.csv.
+--> status: pass

@@ -40,8 +40,9 @@ Examples
     # Fast end-to-end check
     uv run python fixed_case_studies/run_pipeline.py --study smart_home --profile smoke
 
-    # Confirmation, after the human gate
-    uv run python fixed_case_studies/run_pipeline.py --study stocks --stages confirmation
+    # Confirmation, after the human gate (--allow-confirmation is required:
+    # without it the four confirmation stages are never added to the plan)
+    uv run python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --stages confirmation
 
     # Show what would run, without running anything (the manifest is a plan,
     # not evidence)
@@ -315,14 +316,24 @@ def _mark_progress(path: Path, status: str, started: float, **extra) -> None:
 def hash_outputs(paths: list[Path]) -> dict[str, str]:
     from fixed_case_studies import common
 
+    def key(p: Path) -> str:
+        try:
+            # Repo-relative is what every committed manifest uses, but
+            # ``--out-root`` may point outside the checkout (see the stage
+            # record above); record the absolute path there instead of
+            # crashing on the first produced file.
+            return str(p.relative_to(ROOT))
+        except ValueError:
+            return str(p)
+
     out: dict[str, str] = {}
     for p in paths:
         if p.is_file():
-            out[str(p.relative_to(ROOT))] = common.sha256_file(p)
+            out[key(p)] = common.sha256_file(p)
         elif p.is_dir():
             for f in sorted(p.rglob("*")):
                 if f.is_file():
-                    out[str(f.relative_to(ROOT))] = common.sha256_file(f)
+                    out[key(f)] = common.sha256_file(f)
     return out
 
 
@@ -400,6 +411,14 @@ def main() -> None:
                 continue
             cmd = [PYTHON, str(ROOT / stage.script), *stage.args]
             progress_file = run_dir / study / stage.name / "progress.json"
+            try:
+                # A repo-relative path is what every committed record uses, but
+                # ``--out-root`` may legitimately point outside the checkout (a
+                # scratch disk, a tmp dir for a write-free dry-run). Record the
+                # absolute path there instead of crashing on relative_to.
+                progress_rel = str(progress_file.relative_to(ROOT))
+            except ValueError:
+                progress_rel = str(progress_file)
             record = {
                 "study": study,
                 "stage": stage.name,
@@ -408,7 +427,7 @@ def main() -> None:
                 "profile": args.profile,
                 "total_units": stage.total,
                 "started_at": datetime.now().isoformat(),
-                "progress_file": str(progress_file.relative_to(ROOT)),
+                "progress_file": progress_rel,
             }
             print(f"\n>>> {key}\n    {shlex.join(cmd)}")
             if args.dry_run:

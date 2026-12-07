@@ -1,0 +1,11 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only A3
+# check A3 (A. frozen origins): common.load_confirmation_origins accepts the frozen file and rejects a tampered copy
+$ python -c "<load fixed_case_studies/protocol>"
+loaded rows=24 cols=['origin', 'horizon_days', 'window_days', 'universe_rule', 'min_train_obs', 'context']
+origin dtype=datetime64[us] first=2023-01-01 last=2024-12-01
+$ cp -r fixed_case_studies/protocol <tmp>/protocol && echo '2025-01-01,...' >> <tmp>/protocol/CONFIRMATION_ORIGINS.csv
+$ python -c "<load <tmp>/protocol>"
+tampered -> RuntimeError: CONFIRMATION_ORIGINS.csv hash mismatch: the frozen origins were modified after being committed. Refusing to score confirmation.
+rejected_with_hash_mismatch=True
+frozen_file_untouched_sha256=ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0
+--> status: pass
