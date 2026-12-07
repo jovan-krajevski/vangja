@@ -47,10 +47,12 @@ prints the two commands it runs and records their literal stdout, and
 test_concrete_python_c_commands_replay_to_the_recorded_block` runs each one
 again and compares stdout with the recorded block. Classifying by syntax, not
 by a `<...>` substring, means a concrete command cannot be downgraded to a
-probe by quoting it differently or appending a `# <...>` comment, and a
-hand-shaped block cannot hide behind an unrunnable command (RV-019 R1, critic
-a21 risk 1). The citation check exists because the per-row loop alone cannot
-catch a citation that `check.py` itself repeats (RV-018 R1).
+probe by quoting it differently or appending a `# <...>` comment inside the
+quote; a `$ python -c` line that does not parse as a quoted command is
+rejected as malformed, and a labelled probe must be pseudo-code that does not
+parse, so no command line is silently dropped (RV-019 R1, critic a21 risks 1).
+The citation check exists because the per-row loop alone cannot catch a
+citation that `check.py` itself repeats (RV-018 R1).
 
 ```bash
 cd $(git rev-parse --show-toplevel)

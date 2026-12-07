@@ -441,7 +441,13 @@ _EXCERPT_CMD = re.compile(
     r"^\$ nl -ba -w1 -s: (?P<path>\S+) \| sed -n '(?P<addresses>[0-9,p;]+)'$"
 )
 _GREP_CMD = re.compile(r"^\$ grep -n '(?P<pattern>.*)' (?P<path>\S+)$")
-_PYTHON_C_CMD = re.compile(r'''^\$ python -c (?P<quote>["'])(?P<code>.*)(?P=quote)$''')
+_PYTHON_C_CMD = re.compile(
+    r'''^\$ python -c (?P<quote>["'])(?P<code>.*)(?P=quote)(?:\s+#.*)?$'''
+)
+#: A line that starts like a ``python -c`` command must parse as one: silently
+#: dropping it would let a trailing comment outside the quote hide a
+#: hand-shaped block (critic a21 pass 2).
+_PYTHON_C_PREFIX = "$ python -c "
 #: Command output starts at column 0; ``nl``/``grep -n`` never indent the
 #: ``NNN:`` prefix.  An indented numbered line is a hand-shaped excerpt and
 #: is rejected like any other stray block (critic a18 risk 1).
@@ -593,27 +599,32 @@ def test_evidence_line_citations_match_the_cited_files():
     assert not problems, "\n".join(problems)
 
 
-def _python_c_transcripts() -> tuple[list[tuple], list[tuple[str, str]]]:
-    """Concrete ``$ python -c "..."`` lines and the block they claim to print.
+def _python_c_transcripts() -> tuple[list[tuple], list[tuple[str, str]], list[tuple[str, str]]]:
+    """Concrete ``$ python -c`` lines, labelled probes, and malformed lines.
 
     A line whose code is not valid Python is the bundle's labelled-probe
     convention (``<...>`` pseudo-code for a machine path or archive-only
-    data) and is skipped.  Every command that parses as Python is concrete:
-    it must be runnable and its stdout must be the block recorded under it.
-    RV-019 F1 was a printed command that raised ``NameError`` while the block
-    below it was hand-shaped, and the citation test could not see it because
-    that block was not numbered (RV-019 R1).  Classifying by syntax rather
-    than by a ``<...>`` substring means a concrete command cannot be
-    downgraded to a probe by appending ``# <probe>`` (critic a21 risk 1).
+    data).  Every command that parses as Python is concrete: it must be
+    runnable and its stdout must be the block recorded under it.  RV-019 F1
+    was a printed command that raised ``NameError`` while the block below it
+    was hand-shaped, and the citation test could not see it because that
+    block was not numbered (RV-019 R1).  Classifying by syntax rather than by
+    a ``<...>`` substring means a concrete command cannot be downgraded to a
+    probe by appending a ``# <probe>`` comment, and a line that starts like
+    the command but does not parse as one is returned as malformed instead of
+    being skipped (critic a21 risks 1).
     """
     blocks: list[tuple[str, str, list[str]]] = []
     probes: list[tuple[str, str]] = []
+    malformed: list[tuple[str, str]] = []
     for path in sorted((BUNDLE / "evidence").glob("*.txt")):
         lines = path.read_text().splitlines()
         i = 0
         while i < len(lines):
             match = _PYTHON_C_CMD.match(lines[i])
             if not match:
+                if lines[i].startswith(_PYTHON_C_PREFIX):
+                    malformed.append((path.name, lines[i]))
                 i += 1
                 continue
             code = match.group("code")
@@ -631,7 +642,7 @@ def _python_c_transcripts() -> tuple[list[tuple], list[tuple[str, str]]]:
                 probes.append((path.name, code))
             else:
                 blocks.append((path.name, code, body))
-    return blocks, probes
+    return blocks, probes, malformed
 
 
 def test_python_c_command_classifier_cannot_be_dodged():
@@ -650,6 +661,13 @@ def test_python_c_command_classifier_cannot_be_dodged():
         assert match, f"the transcript parser must see {quoted!r} as a command"
         assert match.group("code") == concrete
         assert not _python_c_is_probe(match.group("code"))
+    commented = _PYTHON_C_CMD.match(f'$ python -c "{concrete}"  # <builder probe>')
+    assert commented and commented.group("code") == concrete, (
+        "a trailing comment outside the quote must not hide a concrete command"
+    )
+    assert not _PYTHON_C_CMD.match(f"$ python -c {concrete}"), (
+        "an unquoted command must be malformed, never silently skipped"
+    )
     assert not _python_c_is_probe(concrete + "  # <builder probe>")
     assert _python_c_is_probe("<load fixed_case_studies/protocol>")
     assert _python_c_is_probe("import 03_run_confirmation as m")
@@ -667,7 +685,15 @@ def test_concrete_python_c_commands_replay_to_the_recorded_block():
     """
     import subprocess
 
-    blocks, _probes = _python_c_transcripts()
+    blocks, probes, malformed = _python_c_transcripts()
+    assert not malformed, (
+        "a `$ python -c` line that does not parse as a quoted command is "
+        f"hand-shaped, not a probe; found {malformed[:3]}"
+    )
+    assert probes, "expected the labelled `<...>` probes to still be recognised"
+    assert all(_python_c_is_probe(code) for _name, code in probes), (
+        "a labelled probe must be pseudo-code that does not parse as Python"
+    )
     assert blocks, "expected at least the two concrete B1 configuration commands"
     assert {name for name, _code, _body in blocks} >= {"B1.txt"}, (
         "B1 must record its configuration command as a concrete, replayable command"
@@ -689,9 +715,16 @@ def test_concrete_python_c_commands_replay_to_the_recorded_block():
             continue
         replayed = proc.stdout.splitlines()
         if replayed != recorded:
+            at = next(
+                (k for k, (live, rec) in enumerate(zip(replayed, recorded)) if live != rec),
+                min(len(replayed), len(recorded)),
+            )
+            live = replayed[at] if at < len(replayed) else "<missing>"
+            rec = recorded[at] if at < len(recorded) else "<missing>"
             problems.append(
                 f"{evidence_file}: python -c {code!r} prints {len(replayed)} line(s) "
-                f"at this head, the evidence records {len(recorded)}"
+                f"at this head, the evidence records {len(recorded)}; first difference "
+                f"at line {at + 1}: live={live!r} recorded={rec!r}"
             )
 
     assert not problems, "\n".join(problems)

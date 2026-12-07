@@ -599,7 +599,7 @@ def check_b2() -> tuple[str, str, str]:
     config_fields = selected_fields()
     lines = [
         "$ # README.md §4.1 / §3.4 frozen vector vs the effective vector (StockConfig + runner.build_target_model)",
-        "field                     documented(README)      effective vector        match  src",
+        "field                     documented(README)      effective vector        match  readme_line",
         "note: delta_side, slope_sd, intercept_sd, beta_sd, yearly_order and weekly_order are",
         "note: hard-coded in runner.build_target_model, not in StockConfig; a builder edit moves those rows.",
     ]
