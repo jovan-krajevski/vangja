@@ -408,8 +408,8 @@ one NUTS context fit, reused across configs of that origin via the source
 cache, plus one MAP target fit per configuration). T-011 (B-04a) corrected
 "finalists x 3 seeds" here: `03_run_confirmation.py` draws exactly one
 deterministic seed per (origin, config) cell; the repeated-seed robustness
-runs are a smart-home facility (`common.FINALIST_SEEDS` is read only by
-`smart_home/03_run_main.py`). The measured cost of both candidate config sets
+runs are a smart-home facility (`common.FINALIST_SEEDS` is read only by the
+smart-home runner and its stage planner in `run_pipeline.py`). The measured cost of both candidate config sets
 is in `fixed_case_studies/confirmation_readiness/READINESS.md`.
 
 ### 5.5 What "satisfying the audit" means, concretely

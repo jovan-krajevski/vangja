@@ -9,7 +9,7 @@ resolve_configs(--configs omitted) = ['seasonal_reg_on']
 MAIN_MATRIX                          = ['main', 'transfer_only', 'no_transfer', 'target_only', 'context_group', 'trend_reg_off', 'seasonal_reg_on', 'tight_fs_shrinkage']
 disagree=True
 cells_default=24  cells_MAIN_MATRIX=192
-consequence_default: 05_report.py:120-124 pairs (SELECTED_CONFIG, 'no_transfer') per stage; with one config the confirmation pair is absent, so no paired confirmation comparison exists.
+consequence_default: 05_report.py:120-124 pairs (SELECTED_CONFIG, 'no_transfer') per stage; with one config paired_transfer_comparison returns an empty frame (no units) and 05_report.py still writes paired_confirmation.csv/.json with n_paired_units=0 and note 'one of the configs is missing; run both first' (common.py:648-667), so a zero-unit comparison record exists rather than a paired comparison.
 consequence_MAIN_MATRIX: the paired finalist comparison runs on confirmation too (8 configs x 24 origins = 192 cells).
 option_1_one_config=current code, 24 cells, paired confirmation comparison unavailable
 option_2_selected_plus_no_transfer=48 cells, FINALIST_PAIRS[0] computable on confirmation

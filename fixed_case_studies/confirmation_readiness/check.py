@@ -531,7 +531,10 @@ def check_b3() -> tuple[str, str, str]:
         f"disagree={contradict}",
         f"cells_default={24 * len(default)}  cells_MAIN_MATRIX={24 * n_main}",
         "consequence_default: 05_report.py:120-124 pairs (SELECTED_CONFIG, 'no_transfer') per stage; "
-        "with one config the confirmation pair is absent, so no paired confirmation comparison exists.",
+        "with one config paired_transfer_comparison returns an empty frame (no units) and 05_report.py "
+        "still writes paired_confirmation.csv/.json with n_paired_units=0 and note 'one of the configs "
+        "is missing; run both first' (common.py:648-667), so a zero-unit comparison record exists rather "
+        "than a paired comparison.",
         "consequence_MAIN_MATRIX: the paired finalist comparison runs on confirmation too "
         f"({n_main} configs x 24 origins = {24 * n_main} cells).",
         "option_1_one_config=current code, 24 cells, paired confirmation comparison unavailable",
@@ -894,7 +897,7 @@ def check_d1() -> tuple[str, str, str]:
     import pandas as pd  # noqa: PLC0415
 
     frozen = pd.read_csv(PROTOCOL / "CONFIRMATION_ORIGINS.csv")["origin"].astype(str).tolist()
-    raw = ["$ ls <checkout>/fixed_case_studies/stocks/data/universe | wc -l"]
+    raw = ["$ # literal `ls <universe dir> | wc -l` per checkout (0 when the directory is absent)"]
     per_checkout: dict[str, tuple[int, int, int]] = {}
     for base in checkouts():
         ud = base / "fixed_case_studies" / "stocks" / "data" / "universe"
@@ -903,6 +906,10 @@ def check_d1() -> tuple[str, str, str]:
         conf_present = [o for o in frozen if o in have]
         dev_present = sorted(h for h in have if h.startswith("2013") or h.startswith("2014"))
         per_checkout[rel(base)] = (len(present), len(conf_present), len(dev_present))
+        raw.append(
+            f"  ls {rel(ud)} | wc -l -> {len(present)}"
+            + ("" if ud.is_dir() else "  (directory absent; counted 0)")
+        )
         raw.append(
             f"  {rel(base)}: data_dir_exists={ud.is_dir()} universe_files={len(present)} "
             f"confirmation_origin_files={len(conf_present)} development_origin_files={len(dev_present)}"

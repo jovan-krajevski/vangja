@@ -54,22 +54,29 @@ This matters beyond bookkeeping: `fixed_case_studies/stocks/05_report.py:120`
 computes the paired dependence-aware comparison as
 `(cfg.SELECTED_CONFIG, "no_transfer")`. With one configuration the
 **protocol's own transfer-vs-no-transfer comparison cannot be produced on
-confirmation data at all** (`paired_confirmation.*` is skipped).
+confirmation data at all**: `common.paired_transfer_comparison` returns an
+empty frame and `05_report.py:117-119` still writes `paired_confirmation.csv`
+/`.json`, with `n_paired_units: 0` and the note "one of the configs is
+missing; run both first" (`common.py:648-667`). The record exists; the
+comparison does not.
 
 | option | configs | cells | scoring stage | `baselines_confirmation` | `paired_confirmation` |
 |---|---|---|---|---|---|
-| 2a | `[SELECTED_CONFIG]` (code today) | 24 | ~26 min | ~61 min | **not computable** |
-| 2b | `SELECTED_CONFIG` + `no_transfer` | 48 | ~46 min | ~61 min | `FINALIST_PAIRS[0]` only |
-| 2c | + `transfer_only` + `target_only` | 96 | ~84 min | ~61 min | both pre-registered pairs |
-| 2d | `MAIN_MATRIX` (8, what config.py:259 says) | 192 | ~160 min | ~61 min | both pairs, plus the full development matrix per origin |
+| 2a | `[SELECTED_CONFIG]` (code today) | 24 | ~26 min | ~93.5 min | **not computable** (empty record, 0 units) |
+| 2b | `SELECTED_CONFIG` + `no_transfer` | 48 | ~46 min | ~93.5 min | `FINALIST_PAIRS[0]` only |
+| 2c | + `transfer_only` + `target_only` | 96 | ~84 min | ~93.5 min | both pre-registered pairs |
+| 2d | `MAIN_MATRIX` (8, what config.py:259 says) | 192 | ~160 min | ~93.5 min | both pairs, plus the full development matrix per origin |
 
 Estimates come from `evidence/F3.txt`: 47.8 s per MAP target cell (T-009's
 9178.4 s / 192), ~18.3 s per NUTS source fit (DEVICE_BENCHMARK.md:39 scaled
 from 300+300 to the confirmation's 500+500 draws; one source fit per origin,
-shared by every config of that origin), and 151.6 s per origin for the
-classical baselines (T-008's 3639.1 s / 24). The 2023–2024 universes are larger
-than the 2013–2014 ones, so treat these as lower bounds: plan
-1.5 h / 2 h / 2.5 h / 4 h respectively, plus the prerequisite fetch.
+shared by every config of that origin), and 233.7 s per origin for the
+classical baselines (T-009's 5608.0 s / 24, the same-era run F3 uses). The
+2023–2024 universes are larger than the 2013–2014 ones, so treat these as
+lower bounds: totals are ~120 min for 1 config and ~254 min for 8 configs
+(F3), i.e. plan 2–2.5 h (1 config) and 4–5 h (8 configs) including the
+prerequisite fetch; the intermediate options interpolate (~2.5 h for 2b,
+~3 h for 2c).
 
 What this task did: nothing. `03_run_confirmation.py` still defaults to one
 config; `config.py` is untouched.
@@ -129,17 +136,19 @@ before the gate; if the protocol should freeze that first, choose 3a.
   re-audit's `head_sha` (245b220). This task edits
   `fixed_case_studies/README.md`, `fixed_case_studies/run_pipeline.py` and
   `fixed_case_studies/stocks/03_run_confirmation.py`, so it is red:
-  536 passed, 1 failed, 1 skipped. Three of the re-audit's 36 `--check` rows
-  record the changed bytes (`WS-S-010` README grep, `WS-R-009`/`WS-R-014`
+  538 passed, 1 failed, 1 skipped at this PR's head (the count moves only
+  when tests are added; the failure is this same freshness test). Four of the
+  re-audit's 36 `--check` rows record the changed bytes (`WS-S-010` README
+  grep, `WS-I-011` `elapsed` grep, `WS-R-009`/`WS-R-014`
   `git ls-tree HEAD fixed_case_studies/run_pipeline.py` blob hash); none of the
   27 adjudicated statuses change (15 fixed / 12 still-open / 13 routed), and
   `fixed_case_studies/reaudit/**` is untouched. Regenerating the re-audit
-  bundle is explicitly out of T-011's scope, and `run_audit.py --check` already
-  reports 31 differences at the pristine base, so regenerating would bake in
-  33 command outputs rather than prove freshness. **Decision needed:** waive
-  the freshness test for T-011 (recording the three superseded audit rows in
-  the waiver), or route a follow-up task that narrows the test to the paths
-  the 27 rows actually cite.
+  bundle is explicitly out of T-011's scope, and `run_audit.py --check` reports
+  34 differences at this PR's head (31 at the pristine base), so regenerating
+  would bake in 34 command outputs rather than prove freshness. **Decision
+  needed:** waive the freshness test for T-011 (recording the four superseded
+  audit rows in the waiver), or route a follow-up task that narrows the test
+  to the paths the 27 rows actually cite.
 * **README §3.4's arm table omits `transfer_only`.** It lists 7 arms and says
   "the frozen configuration plus 7 runs per origin"; `MAIN_MATRIX` has 8 and
   `FINALIST_PAIRS[1]` is `(transfer_only, target_only)`. Not corrected here
@@ -158,6 +167,8 @@ before the gate; if the protocol should freeze that first, choose 3a.
   now says so. Ledger finding `F-11-7`.
 * The **baselines confirmation** stage has no `--configs` notion and
   `report_confirmation` / `leaderboard_confirmation` take no flags: they
-  re-read whatever stage labels exist on disk. Choosing 2a leaves
-  `paired_confirmation.*` absent rather than empty, which the report tolerates
-  silently (`05_report.py:117-119`).
+  re-read whatever stage labels exist on disk. Choosing 2a still writes
+  `paired_confirmation.csv`/`.json`, but empty with `n_paired_units: 0` and the
+  note "one of the configs is missing; run both first" (`common.py:648-667`);
+  a downstream consumer sees a zero-unit comparison record, not a missing
+  file (`05_report.py:117-119`).

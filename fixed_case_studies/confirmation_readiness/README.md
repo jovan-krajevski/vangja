@@ -125,9 +125,11 @@ only `fixed_case_studies/reaudit/`. T-011 must edit
 `fixed_case_studies/README.md`, `fixed_case_studies/run_pipeline.py` and
 `fixed_case_studies/stocks/03_run_confirmation.py`, so that test is red at this
 head. It was green at the base SHA only because the base *is* the re-audit's
-merge. Three of the re-audit's 36 `run_audit.py --check` rows record the
-changed bytes (`WS-S-010` greps the README, `WS-R-009` and `WS-R-014` record
-`git ls-tree HEAD fixed_case_studies/run_pipeline.py`); none of the 27
+merge. Four of the re-audit's 36 `run_audit.py --check` rows record the
+changed bytes (`WS-S-010` greps the README, `WS-I-011` greps `elapsed`,
+`WS-R-009` and `WS-R-014` record
+`git ls-tree HEAD fixed_case_studies/run_pipeline.py`); `--check` reports 34
+differences at this PR's head (31 at the pristine base); none of the 27
 adjudicated statuses move. Regenerating the re-audit bundle is out of T-011's
 scope ("no re-litigation of the 27-row re-audit"), so the supervisor decides
 whether to waive. See `GATE_REQUEST.md`, residual gaps.
