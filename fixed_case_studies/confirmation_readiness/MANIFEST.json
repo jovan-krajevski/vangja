@@ -23,11 +23,11 @@
     "SHA256SUMS"
   ],
   "files": {
-    "GATE_REQUEST.md": "6fc0a089f7f8e5c6f014946b7d91a101fad049cd08545e2a3daab985573c9e7c",
+    "GATE_REQUEST.md": "a343f9d74be866689c4a37804b623fe2f7c0463dc62186c2bbba5e6b1be5f812",
     "READINESS.json": "c4be7e182010aaa9bb21ed526863967feb88bc1901a2271fab7ba0f10ec56be7",
     "READINESS.md": "f42e6fe8a4493d10acd398ff013aa740e4c34441f7609b0987b0dbb22d507a62",
-    "README.md": "4558850b12ece1a7f3cc893fd3137a37932e211ea65c71ed07dd5ab28628f208",
-    "check.py": "e1748f740d5bf4762ed91db25f99555894de9ec82f1422cd60faa7df17abc666",
+    "README.md": "fd9891c7feaba24ffb62c6be1c525feb7600a7a0bddcdd96ed18db7aeb8a5d9b",
+    "check.py": "39e8552e2abc6b4281220b000cafcc5384837b216110db245757ba953455df43",
     "evidence/A1.txt": "e3b870a008d41d9d6d907ddf97cb4d78cf8b4417b9871917bdef80397774c805",
     "evidence/A2.txt": "76fee64db53127eaf8b4c78cb4de359632ba9c1c70dad0f1bc9741a76474a6e0",
     "evidence/A3.txt": "748280ba7e88870e15037c889630c23c4d4e53ca6677b11652900b5192b44f19",
@@ -47,7 +47,7 @@
     "evidence/D1.txt": "7345bef7bf6e178f52e6cd7c202a8d8aa7d5c3fc67346a5fb785143692972dce",
     "evidence/D2.txt": "1a5e8b3c3895835d8b3600f29ae4d4d4d0efea1a8debb75283a9832ab6780182",
     "evidence/D3.txt": "a6d2e0bbaae9abc6d0b48970d7b52bb15e5766647005c40c0329481098fb65a1",
-    "evidence/E1.txt": "3bcd3b8ceb310e25c41a22ffa5b3e2721a25f1c29103121547dcd4f6ea33e307",
+    "evidence/E1.txt": "1afb6d6aca695daaf819c9270af0a5339bcb787e4d7dc5c1985767a86eb9202d",
     "evidence/E2.txt": "88acdd24c48f2cc54506dc3b703c28cdb0460e406e07f915453a40479bd611b4",
     "evidence/E3.txt": "22e8e8b986ca1069e3f0b4e7151a27126cd82a3937180c28895594b5549d883a",
     "evidence/F1.txt": "8cfb2a36a942eb19ca279944c2aa8bc80c69c8e67a9f281a63da440d879598e2",
@@ -56,7 +56,7 @@
     "evidence/G1.txt": "1242def7b34641917416a7783e10ade1377110b641e538a24180839fe683cb60"
   },
   "generated_by": "uv run python fixed_case_studies/confirmation_readiness/check.py --write",
-  "head_sha": "03dbf165c7c5d27732c2066dad7e2315b2f354bc",
+  "head_sha": "a332acf27f74bbc7662cf6115141234bac39ef6e",
   "origins": {
     "csv": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
     "csv_sha256_end_of_session": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",

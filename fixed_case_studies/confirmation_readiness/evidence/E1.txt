@@ -4,4 +4,5 @@ $ find -L <repo> <repo>/.pi/state/worktrees -name confirmation -type d -not -pat
 (no output)
 results_confirmation_dirs=[]
 exit_code=0
+scan_ok=True
 --> status: pass
