@@ -326,39 +326,37 @@ uv sync --extra reproducibility
 # 1. Fetch universe + data (network; writes data/ with SHA-256 sidecars)
 python fixed_case_studies/stocks/01_fetch_data.py
 
-# 2. Bayesian hyperparameter selection on development training windows
-#    (recommendations are then frozen deliberately into stocks/config.py)
-python fixed_case_studies/stocks/02_select_hyperparams.py [--verify]
+# 2. Retrospective development runs (24 origins x 8 configs; ADVI source)
+python fixed_case_studies/stocks/02_run_development.py
 
-# 3. Retrospective development runs (24 origins x 7 configs; ADVI source)
-python fixed_case_studies/stocks/03_run_development.py
+# 3. Confirmation runs (24 frozen origins; NUTS source; hash-verified
+#    origins; one frozen configuration by default -- readiness evidence in
+#    fixed_case_studies/confirmation_readiness/)
+python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved
 
-# 4. Confirmation runs (24 frozen origins x 7 configs; NUTS source;
-#    hash-verified origins; repeated seeds for main & no_transfer)
-python fixed_case_studies/stocks/04_run_confirmation.py
-
-# 5. Classical baselines (persistence, drift, seasonal naive, ARIMA,
+# 4. Classical baselines (persistence, drift, seasonal naive, ARIMA,
 #    Holt-Winters) on the same dev + confirmation origins; trading days
 #    only, no interpolation. --max-stocks N for a screening subset.
-python fixed_case_studies/stocks/05_run_baselines.py
+python fixed_case_studies/stocks/04_run_baselines.py --stage development
 
-# 6. Targeted analyses: former-headline reproduction (dev only) and the
-#    gold negative-control sensitivity (confirmation, high-weight subset)
-python fixed_case_studies/stocks/06_run_ablations.py
-
-# 7. Covariance transfer: joint vs marginal on a NUTS-fitted source
-python fixed_case_studies/stocks/07_covariance_transfer.py --origin 2023-01-01
-
-# 8. Calibration + MAP diagnostics for the finalists
-python fixed_case_studies/stocks/08_calibration.py --origin 2023-01-01
-
-# 9. Aggregates (vangja arms + baselines), tables, block-bootstrap paired
+# 5. Aggregates (vangja arms + baselines), tables, block-bootstrap paired
 #    comparison
-python fixed_case_studies/stocks/09_report.py
+python fixed_case_studies/stocks/05_report.py
+python fixed_case_studies/leaderboard.py
 ```
 
-Every script supports `--origins` / `--configs` subsets for testing, and
-all runs checkpoint (resubmit to continue). Outputs go to
+Script names corrected by **T-011 (B-04a)**: this list previously named
+`02_select_hyperparams.py` ... `09_report.py`, none of which exist. The
+stock hyperparameter selection is `fixed_case_studies/prior_selection/run.py
+--study stocks` (`--verify` adds NUTS; see §5.3), the targeted analyses are
+**not implemented as scripts** — `06_run_ablations.py`,
+`07_covariance_transfer.py` and `08_calibration.py` were planned in an earlier
+draft and §6 already marks covariance transfer as planned.
+
+`01_fetch_data.py` and `04_run_baselines.py` take `--origins`, the two model
+scripts take `--origins` / `--configs`, and every model/baseline run
+checkpoints (resubmit to continue). `05_report.py` and `leaderboard.py`
+aggregate whatever is on disk and take no flags. Outputs go to
 `fixed_case_studies/stocks/results/` (gitignored).
 
 ### 5.2 Smart home
@@ -406,8 +404,13 @@ deliberate step that must update the per-value justification in §4.
 The original SLURM/Singularity scripts in `../case_studies/` can be reused
 verbatim — the entry points are the `python fixed_case_studies/...` commands
 above. Expected scale: the confirmation stage is the heavy part (per origin:
-one NUTS context fit, reused across configs via the source cache, plus 7
-MAP target fits; finalists × 3 seeds).
+one NUTS context fit, reused across configs of that origin via the source
+cache, plus one MAP target fit per configuration). T-011 (B-04a) corrected
+"finalists x 3 seeds" here: `03_run_confirmation.py` draws exactly one
+deterministic seed per (origin, config) cell; the repeated-seed robustness
+runs are a smart-home facility (`common.FINALIST_SEEDS` is read only by
+`smart_home/03_run_main.py`). The measured cost of both candidate config sets
+is in `fixed_case_studies/confirmation_readiness/READINESS.md`.
 
 ### 5.5 What "satisfying the audit" means, concretely
 

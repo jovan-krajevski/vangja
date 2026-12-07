@@ -5,14 +5,16 @@
 This is the **only** script that scores the frozen confirmation origins.
 Guards, in order (protocol §2.2 / P0-9):
 
-1. ``CONFIRMATION_ORIGINS.csv`` is re-hashed and must match its committed
-   ``.sha256`` sidecar; a modified file aborts before any fit.
-2. A development summary must exist: the configuration was frozen on
-   development evidence, so confirmation cannot run first.
-3. ``--confirmation-approved`` must be passed explicitly.  The conductor
+1. ``--confirmation-approved`` must be passed explicitly.  The conductor
    records this as the ``confirmation`` human gate; the flag is the
    machine-readable trace of that approval.
-4. Only ``config.SELECTED_CONFIG`` runs by default.  The origin universe is
+2. ``CONFIRMATION_ORIGINS.csv`` is re-hashed and must match its committed
+   ``.sha256`` sidecar; a modified file aborts before any fit.
+3. Every requested origin must appear in the frozen confirmation file; an
+   unknown origin aborts rather than being scored.
+4. A development summary must exist: the configuration was frozen on
+   development evidence, so confirmation cannot run first.
+5. Only ``config.SELECTED_CONFIG`` runs by default.  The origin universe is
    the frozen per-origin CSV from ``01_fetch_data.py`` (never a live scrape).
 
 Every cell is checkpointed; re-running resumes after the last completed cell.
