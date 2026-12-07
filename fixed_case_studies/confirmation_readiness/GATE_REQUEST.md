@@ -145,8 +145,9 @@ before the gate; if the protocol should freeze that first, choose 3a.
   `WS-R-009`/`WS-R-014` `git ls-tree HEAD fixed_case_studies/run_pipeline.py`
   blob hash). At the canonical base checkout (`main`, `f6371bc`) the same
   command reports **30** `DIFF` rows and all four of those rows are **OK**. A
-  31-row archived base transcript is not reproducible from that checkout (its
-  DIFF set differs only by `WS-I-011`), so it is not used. `WS-I-011`'s
+  base transcript with 31 `DIFF` rows and 5 `OK` rows is not reproducible
+  from that checkout (its DIFF set differs only by `WS-I-011`), so it is not
+  used. `WS-I-011`'s
   command pipes a `grep -rn "perf_counter|timeit|elapsed|import prophet" ...
   | head`, and at the head this PR's new
   `fixed_case_studies/confirmation_readiness/check.py` puts four

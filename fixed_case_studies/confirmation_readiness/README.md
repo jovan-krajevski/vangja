@@ -57,8 +57,8 @@ Measured: a full `--write` pass takes ~27 s on the reference machine
 
 `READINESS.json`, `READINESS.md` and `evidence/*` are byte-identical across
 runs **in the same state**: the same commit plus the same on-disk data.
-`check.py` emits no timestamps and normalises every machine path to `<repo>`
-or `<tmp>`.
+`check.py` emits no timestamps and normalises every machine path to
+`<repo>`, `<worktree>` or `<tmp>`.
 
 Six rows read state that git does not carry, because
 `fixed_case_studies/**/results/` and `fixed_case_studies/**/data/` are
@@ -135,9 +135,9 @@ touches (`WS-S-010` greps the README, `WS-I-011` greps `elapsed` over
 `fixed_case_studies/**/*.py`, `WS-R-009` and `WS-R-014` record
 `git ls-tree HEAD fixed_case_studies/run_pipeline.py`). At the canonical base
 checkout (`main`, `f6371bc`) it reports **30** `DIFF` rows and all four of
-those rows are **OK**. A 31-row archived base transcript is not reproducible
-from that checkout (its DIFF set differs only by `WS-I-011`), so it is not
-relied on.
+those rows are **OK**. An archived base transcript with 31 `DIFF` rows and 5
+`OK` rows is not reproducible from that checkout (its DIFF set differs only
+by `WS-I-011`), so it is not relied on.
 `WS-I-011`'s command pipes a `grep -rn "perf_counter|timeit|elapsed|import
 prophet" ... | head`; at the head this bundle's own `check.py` contributes
 four `elapsed_seconds` lines inside the first ten hits, pushing the
@@ -182,5 +182,10 @@ Two further harness fixes, both red-before in
 * The bundle-reproduction test assumed the gitignored archive is always
   present, so it was red in a fresh clone where `B4`/`B5` correctly degrade
   `pass -> decision_required` (B-11). It now permits exactly that one
-  direction and only when the live row names the absent archive; nothing may
-  move toward `pass` and nothing may become `fail`.
+  direction and nothing else: no move toward `pass`, no move to `fail`, and
+  the degrade is accepted only after an **independent** probe — a direct glob
+  over the main checkout and every worktree — confirms that neither the T-008
+  nor the T-009 summary hash is visible on disk. The `absent` wording a
+  degraded row prints is not treated as evidence of absence, because a broken
+  archive lookup prints the same string (attempt-7 critic pass 2; injection
+  probe in `.pi/artifacts/tasks/T-011/red-before-critic-attempt7-pass2.txt`).
