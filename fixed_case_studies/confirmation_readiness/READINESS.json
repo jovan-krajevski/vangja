@@ -1,0 +1,281 @@
+{
+  "base_sha": "f6371bcf3476b1fc0ff3f4a19eb2d7df5ba6f458",
+  "branch": "work/T-011-b04-readiness",
+  "counts": {
+    "decision_required": 5,
+    "fail": 0,
+    "pass": 21,
+    "total": 26
+  },
+  "origin": "PLAN:B-04 (B-04a)",
+  "rows": [
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only A1",
+      "description": "sha256(CONFIRMATION_ORIGINS.csv) equals its committed sidecar",
+      "evidence": "evidence/A1.txt",
+      "expected": "sha256(csv) == CONFIRMATION_ORIGINS.sha256 contents",
+      "group": "A. frozen origins",
+      "id": "A1",
+      "observed": "sha256(csv) == sidecar (ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0)",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only A2",
+      "description": "24 monthly rows 2023-01-01..2024-12-01 with the frozen column values",
+      "evidence": "evidence/A2.txt",
+      "expected": "24 rows, monthly consecutive, horizon=365 window=91 members_at_origin min_train_obs=50 context=^GSPC, no duplicates/gaps",
+      "group": "A. frozen origins",
+      "id": "A2",
+      "observed": "24 rows 2023-01-01..2024-12-01 monthly, horizon=365 window=91 members_at_origin min_train_obs=50 context=^GSPC, 0 duplicates, 0 gaps",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only A3",
+      "description": "common.load_confirmation_origins accepts the frozen file and rejects a tampered copy",
+      "evidence": "evidence/A3.txt",
+      "expected": "loads 24 rows; a tampered copy raises RuntimeError('... hash mismatch ...')",
+      "group": "A. frozen origins",
+      "id": "A3",
+      "observed": "loads 24 rows; tampered copy raises 'hash mismatch' (True)",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only A4",
+      "description": "the CSV and its sidecar are unchanged since their single freeze commit",
+      "evidence": "evidence/A4.txt",
+      "expected": "git log: exactly one commit touching each, the same commit",
+      "group": "A. frozen origins",
+      "id": "A4",
+      "observed": "one freeze commit for both files (6c8a5a7): True",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B1",
+      "description": "SELECTED_CONFIG is exactly one key of CONFIGS; its full field vector is recorded",
+      "evidence": "evidence/B1.txt",
+      "expected": "SELECTED_CONFIG in CONFIGS with the complete StockConfig vector",
+      "group": "B. configuration",
+      "id": "B1",
+      "observed": "SELECTED_CONFIG=seasonal_reg_on is one key of CONFIGS; full field vector recorded",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B2",
+      "description": "README §4.1 / §3.4 documented frozen vector vs the selected configuration",
+      "evidence": "evidence/B2.txt",
+      "expected": "every documented field equals SELECTED_CONFIG (else decision_required with both resolutions)",
+      "group": "B. configuration",
+      "id": "B2",
+      "observed": "README §4.1/§3.4 describe `main` as the frozen/proposed model; 1 field disagrees: fs_loss_factor (README.md:282 documents 0.0, SELECTED_CONFIG has 1.0)",
+      "status": "decision_required"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B3",
+      "description": "config.py:259 ('development + confirmation' MAIN_MATRIX) vs the confirmation default config set",
+      "evidence": "evidence/B3.txt",
+      "expected": "resolve_configs() default == MAIN_MATRIX (else decision_required with the cell counts)",
+      "group": "B. configuration",
+      "id": "B3",
+      "observed": "03_run_confirmation.py defaults to ['seasonal_reg_on'] but config.py:259 documents MAIN_MATRIX (8 configs) on 'development + confirmation'",
+      "status": "decision_required"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B4",
+      "description": "T-008 development evidence: summary hash, 192 cell manifests, SELECTED_CONFIG present",
+      "evidence": "evidence/B4.txt",
+      "expected": "summary sha256 matches the recorded value, 192 manifests, 8 configs x 24 origins, SELECTED_CONFIG present",
+      "group": "B. configuration",
+      "id": "B4",
+      "observed": "T-008 matrix: 192 manifests, 8 configs x 24 origins, summary sha256 matches",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B5",
+      "description": "pre/post-T-009 medians re-derived from the per-cell units files",
+      "evidence": "evidence/B5.txt",
+      "expected": "the three REPORT.md:461 pairs reproduce to 4 decimals",
+      "group": "B. configuration",
+      "id": "B5",
+      "observed": "pre/post-T-009 medians reproduce REPORT.md:461 exactly (seasonal_reg_on 1.2003->1.2511, tight_fs_shrinkage 1.1934->1.2005, main 1.2594->1.2548)",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C1",
+      "description": "03_run_confirmation.py refuses without --confirmation-approved",
+      "evidence": "evidence/C1.txt",
+      "expected": "exit != 0 naming the missing human gate",
+      "group": "C. guards and plan",
+      "id": "C1",
+      "observed": "no --confirmation-approved -> refusal (exit 1)",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C2",
+      "description": "a tampered origins file aborts even with --confirmation-approved",
+      "evidence": "evidence/C2.txt",
+      "expected": "RuntimeError mentioning 'hash mismatch'",
+      "group": "C. guards and plan",
+      "id": "C2",
+      "observed": "tampered origins abort even with --confirmation-approved (True)",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C3",
+      "description": "a missing development summary aborts the confirmation run",
+      "evidence": "evidence/C3.txt",
+      "expected": "SystemExit naming the missing development summary path",
+      "group": "C. guards and plan",
+      "id": "C3",
+      "observed": "missing development summary -> refusal naming the path (True)",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C4",
+      "description": "resolve_configs default and the deterministic per-cell seed",
+      "evidence": "evidence/C4.txt",
+      "expected": "default == [SELECTED_CONFIG]; 24 distinct seeds 42..2342",
+      "group": "C. guards and plan",
+      "id": "C4",
+      "observed": "default config set = [SELECTED_CONFIG]; 24 distinct per-cell seeds 42..2342",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C5",
+      "description": "run_pipeline.py refuses confirmation with profile=smoke",
+      "evidence": "evidence/C5.txt",
+      "expected": "SystemExit 'refusing confirmation with profile=smoke'; no directory created",
+      "group": "C. guards and plan",
+      "id": "C5",
+      "observed": "profile=smoke + --allow-confirmation -> refusal, nothing written (True)",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C6",
+      "description": "--dry-run plan: stage list, hash verification at plan time, dry_run manifest",
+      "evidence": "evidence/C6.txt",
+      "expected": "confirmation stages present, manifest dry_run/status=dry_run/ok=false, tampered origins abort the plan",
+      "group": "C. guards and plan",
+      "id": "C6",
+      "observed": "unfiltered plan: 9 stocks stages (5 development + 4 confirmation), manifest dry_run/status=dry_run/ok=false; the --stages filter selects exactly the 4 confirmation stages; a tampered origins file aborts the plan",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C7",
+      "description": "the 03_run_confirmation.py docstring guard order matches the implemented order",
+      "evidence": "evidence/C7.txt",
+      "expected": "docstring numbered guards == code order",
+      "group": "C. guards and plan",
+      "id": "C7",
+      "observed": "docstring guard order == implemented order: flag -> origins hash -> origins membership -> development summary -> config set",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only D1",
+      "description": "frozen confirmation-origin universe files present in this checkout",
+      "evidence": "evidence/D1.txt",
+      "expected": "0 of 24 confirmation-origin universe files (the fetch is a prerequisite, not run here)",
+      "group": "D. availability",
+      "id": "D1",
+      "observed": "0/24 confirmation-origin universe files in this checkout (0 universe files total, 0 development-origin); 0/24 anywhere on this machine; the prerequisite fetch has not been run",
+      "status": "decision_required"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only D2",
+      "description": "get_universe_for_origin(o, require_frozen=True) raises for every frozen origin",
+      "evidence": "evidence/D2.txt",
+      "expected": "FileNotFoundError naming universe_<origin>.csv for 24/24 origins",
+      "group": "D. availability",
+      "id": "D2",
+      "observed": "get_universe_for_origin(o, require_frozen=True) raises FileNotFoundError naming the path for all 24 origins",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only D3",
+      "description": "01_fetch_data.py's default origin set covers the 24 confirmation origins",
+      "evidence": "evidence/D3.txt",
+      "expected": "48 default origins (24 development + 24 confirmation)",
+      "group": "D. availability",
+      "id": "D3",
+      "observed": "01_fetch_data.py's default origin set is 24 development + 24 confirmation origins",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only E1",
+      "description": "no results/confirmation directory anywhere",
+      "evidence": "evidence/E1.txt",
+      "expected": "empty find output",
+      "group": "E. no results",
+      "id": "E1",
+      "observed": "no results/confirmation directory anywhere in the repo or its worktrees",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only E2",
+      "description": "no artifact manifest with stage=confirmation anywhere",
+      "evidence": "evidence/E2.txt",
+      "expected": "0 of all scanned cell manifests carry stage=confirmation",
+      "group": "E. no results",
+      "id": "E2",
+      "observed": "1029 cell manifests scanned, 0 with stage=confirmation; 0 executed pipeline confirmation stages",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only E3",
+      "description": "the readiness probes write nothing under any results directory",
+      "evidence": "evidence/E3.txt",
+      "expected": "0 files changed under every results* root",
+      "group": "E. no results",
+      "id": "E3",
+      "observed": "13 results roots snapshotted, 0 files changed by the readiness probes",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only F1",
+      "description": "the confirmation commands and the --stages filter semantics",
+      "evidence": "evidence/F1.txt",
+      "expected": "--stages confirmation plans exactly the cell scorer; the 4-stage command is protocol-complete",
+      "group": "F. runbook",
+      "id": "F1",
+      "observed": "--stages confirmation plans exactly 1 stage (the cell scorer); the 4-stage command is the protocol-complete one",
+      "status": "pass"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only F2",
+      "description": "expected cell count and checkpoint/resume naming",
+      "evidence": "evidence/F2.txt",
+      "expected": "24 cells at 1 config (192 at MAIN_MATRIX) with manifest_<config>__<origin>__seed<seed>.json resume",
+      "group": "F. runbook",
+      "id": "F2",
+      "observed": "24 origins x 1 config = 24 cells (MAIN_MATRIX would be 192); checkpoint naming and resume rule recorded",
+      "status": "decision_required"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only F3",
+      "description": "wall-clock estimate from archived timings, including source_method=nuts",
+      "evidence": "evidence/F3.txt",
+      "expected": "1-config and 8-config totals derived from T-008/T-009 and DEVICE_BENCHMARK",
+      "group": "F. runbook",
+      "id": "F3",
+      "observed": "~87 min for 24 cells (1 config), ~221 min for 192 cells (MAIN_MATRIX), before the prerequisite fetch; both depend on B3",
+      "status": "decision_required"
+    },
+    {
+      "command": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only G1",
+      "description": "every README §5.1 command names an existing script",
+      "evidence": "evidence/G1.txt",
+      "expected": "0 missing scripts",
+      "group": "G. documentation",
+      "id": "G1",
+      "observed": "6 README §5.1 commands verified against the filesystem, 0 missing",
+      "status": "pass"
+    }
+  ],
+  "schema": "vangja-confirmation-readiness/1.0",
+  "stage": "confirmation (readiness only; no confirmation stage has run)",
+  "status_vocabulary": {
+    "decision_required": "re-derived and does not match, or needs an action this task may not take",
+    "fail": "the readiness path is broken; check.py exits 1",
+    "pass": "the frozen fact was re-derived and matches"
+  },
+  "task": "T-011"
+}

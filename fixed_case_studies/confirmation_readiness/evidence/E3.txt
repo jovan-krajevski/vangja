@@ -1,0 +1,21 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only E3
+# check E3 (E. no results): the readiness probes write nothing under any results directory
+$ python -c "<snapshot every file under each results* root, run the guard/plan probes, snapshot again>"
+results_roots_snapshotted=13
+  <repo>/fixed_case_studies/prior_selection/results_prior_selection_smoke
+  <repo>/fixed_case_studies/results
+  <repo>/fixed_case_studies/smart_home/results_smoke
+  <repo>/.pi/state/worktrees/T-004/fixed_case_studies/results
+  <repo>/.pi/state/worktrees/T-006/fixed_case_studies/results
+  <repo>/.pi/state/worktrees/T-008/fixed_case_studies/results
+  <repo>/.pi/state/worktrees/T-008/fixed_case_studies/smart_home/results
+  <repo>/.pi/state/worktrees/T-008/fixed_case_studies/stocks/results
+  <repo>/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection
+  <repo>/.pi/state/worktrees/T-009/fixed_case_studies/prior_selection/results_prior_selection_smoke
+  <repo>/.pi/state/worktrees/T-009/fixed_case_studies/results
+  <repo>/.pi/state/worktrees/T-009/fixed_case_studies/smart_home/results
+  <repo>/.pi/state/worktrees/T-009/fixed_case_studies/stocks/results
+files_before=2809 files_after=2809
+changed=[]
+re_run_under_snapshot=03_run_confirmation.py (no flag), run_pipeline.py smoke refusal, run_pipeline.py --dry-run
+--> status: pass

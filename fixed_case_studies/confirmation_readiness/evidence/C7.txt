@@ -1,0 +1,13 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C7
+# check C7 (C. guards and plan): the 03_run_confirmation.py docstring guard order matches the implemented order
+$ python -c "<scan main() of 03_run_confirmation.py for the guard markers>"
+code_order=['approval flag', 'frozen-origins hash', 'origins membership', 'development summary', 'config set']
+$ sed -n '/Guards, in order/,/^"""/p' fixed_case_studies/stocks/03_run_confirmation.py
+1. ``--confirmation-approved`` must be passed explicitly.  The conductor
+2. ``CONFIRMATION_ORIGINS.csv`` is re-hashed and must match its committed
+3. Every requested origin must appear in the frozen confirmation file; an
+4. A development summary must exist: the configuration was frozen on
+5. Only ``config.SELECTED_CONFIG`` runs by default.  The origin universe is
+docstring_items=5 tokens=['approved', 'hash', 'frozen', 'development summary', 'selected_config']
+docstring_matches_code=True
+--> status: pass

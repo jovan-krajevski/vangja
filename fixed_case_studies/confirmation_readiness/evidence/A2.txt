@@ -1,0 +1,36 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only A2
+# check A2 (A. frozen origins): 24 monthly rows 2023-01-01..2024-12-01 with the frozen column values
+$ cat fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv
+origin,horizon_days,window_days,universe_rule,min_train_obs,context
+2023-01-01,365,91,members_at_origin,50,^GSPC
+2023-02-01,365,91,members_at_origin,50,^GSPC
+2023-03-01,365,91,members_at_origin,50,^GSPC
+2023-04-01,365,91,members_at_origin,50,^GSPC
+2023-05-01,365,91,members_at_origin,50,^GSPC
+2023-06-01,365,91,members_at_origin,50,^GSPC
+2023-07-01,365,91,members_at_origin,50,^GSPC
+2023-08-01,365,91,members_at_origin,50,^GSPC
+2023-09-01,365,91,members_at_origin,50,^GSPC
+2023-10-01,365,91,members_at_origin,50,^GSPC
+2023-11-01,365,91,members_at_origin,50,^GSPC
+2023-12-01,365,91,members_at_origin,50,^GSPC
+2024-01-01,365,91,members_at_origin,50,^GSPC
+2024-02-01,365,91,members_at_origin,50,^GSPC
+2024-03-01,365,91,members_at_origin,50,^GSPC
+2024-04-01,365,91,members_at_origin,50,^GSPC
+2024-05-01,365,91,members_at_origin,50,^GSPC
+2024-06-01,365,91,members_at_origin,50,^GSPC
+2024-07-01,365,91,members_at_origin,50,^GSPC
+2024-08-01,365,91,members_at_origin,50,^GSPC
+2024-09-01,365,91,members_at_origin,50,^GSPC
+2024-10-01,365,91,members_at_origin,50,^GSPC
+2024-11-01,365,91,members_at_origin,50,^GSPC
+2024-12-01,365,91,members_at_origin,50,^GSPC
+rows=24
+first=2023-01-01 last=2024-12-01
+monthly_consecutive=True
+duplicates=[]
+gaps=[]
+unexpected=[]
+column_values={"context": ["^GSPC"], "horizon_days": ["365"], "min_train_obs": ["50"], "universe_rule": ["members_at_origin"], "window_days": ["91"]}
+--> status: pass

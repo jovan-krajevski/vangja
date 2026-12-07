@@ -1,0 +1,15 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only F3
+# check F3 (F. runbook): wall-clock estimate from archived timings, including source_method=nuts
+$ python -c "<archived timings -> per-cell seconds -> confirmation total>"
+archived_T008_development=8426.3 s / 192 cells = 43.89 s/cell (t008-study-final/manifest.json)
+archived_T009_development=9178.4 s / 192 cells = 47.80 s/cell (REPORT.md:461 supersession table)
+archived_T008_baselines=3639.1 s / 24 origins = 151.6 s/origin (t008-study-final/manifest.json)
+DEVICE_BENCHMARK.md:39 NUTS source 300+300 2 chains nutpie = 10.98 s; confirmation uses 500+500 => x1000/600 = 18.3 s per source fit
+confirmation_cells_1_config=24*(47.80 target+source share + 18.3 nuts source) = 1586 s = 26.4 min
+baselines_confirmation=24*151.6 = 3639 s = 60.7 min
+report+leaderboard ~13 s
+TOTAL_1_config ~ 87.3 min (excludes the prerequisite fetch, ~10 min)
+confirmation_cells_8_configs=192*47.80 + 24*18.3 = 9618 s = 160.3 min
+TOTAL_8_configs ~ 221.2 min
+caveat: the 2023-2024 universes are larger than the 2013-2014 ones, so both figures scale up with the member count; treat 1-2 h (1 config) and 3-5 h (8 configs) as the planning range.
+--> status: decision_required

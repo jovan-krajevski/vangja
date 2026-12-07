@@ -1,0 +1,127 @@
+# Confirmation readiness — method, statuses, reproduction
+
+`T-011` (backlog `B-04a`) is **phase 1** of `B-04`: verify that the frozen
+stocks confirmation design is complete, that the study is ready to run it, and
+hand the human the smallest decision that remains. **No confirmation stage has
+run and no confirmation data have been fetched.**
+
+This directory is the evidence bundle. It is offline, read-only and
+deterministic; it fits no model, downloads nothing and edits no frozen file.
+
+| file | what it is |
+|---|---|
+| `check.py` | the harness: one function per check, `--write` regenerates everything here |
+| `READINESS.json` | machine rows: `{id, group, description, command, expected, observed, status, evidence}` |
+| `READINESS.md` | the same rows as a human table (generated — never hand-edited) |
+| `GATE_REQUEST.md` | the decision table for the pending `confirmation` gate |
+| `evidence/<id>.txt` | the raw transcript of one check: the exact command plus its decisive output |
+| `MANIFEST.json` | base/head SHA, environment, origins hashes, sha256 of every bundle file |
+| `SHA256SUMS` | `sha256sum` of every bundle file except itself |
+
+## Status vocabulary
+
+| status | meaning | effect on exit code |
+|---|---|---|
+| `pass` | the frozen fact was re-derived from code/artifacts at this commit and matches | 0 |
+| `decision_required` | the fact was re-derived and does **not** match what the protocol documents, or it cannot be established without an action this task may not take (a network fetch, a human gate). `GATE_REQUEST.md` names the decision. | 0 |
+| `fail` | the readiness path is broken in a way no decision settles | 1 |
+
+`check.py` exits **0** only when every row is `pass` or `decision_required`.
+
+## Reproduce one row
+
+Every row carries its own reproduction command, and `evidence/<id>.txt` starts
+with that command: its bytes are exactly what running the command prints.
+
+```bash
+cd $(git rev-parse --show-toplevel)
+uv run python fixed_case_studies/confirmation_readiness/check.py --list        # the 26 check ids
+uv run python fixed_case_studies/confirmation_readiness/check.py --only A3     # one check + its evidence
+diff <(uv run python fixed_case_studies/confirmation_readiness/check.py --only A3) \
+     fixed_case_studies/confirmation_readiness/evidence/A3.txt                 # must be empty
+```
+
+Reproduce the whole bundle (8 seconds to 30 seconds, no fits):
+
+```bash
+cd $(git rev-parse --show-toplevel)
+uv run python fixed_case_studies/confirmation_readiness/check.py --write
+git status --porcelain fixed_case_studies/confirmation_readiness/   # empty when nothing moved
+```
+
+Measured: a full `--write` pass takes ~27 s on the reference machine
+(`--only` for a single row takes 0.1–3 s; the rows that shell out to
+`03_run_confirmation.py` pay its vangja/PyMC import).
+
+## Determinism and the two state-dependent inputs
+
+`READINESS.json`, `READINESS.md` and `evidence/*` are byte-identical across
+runs **in the same state**: the same commit plus the same on-disk data.
+`check.py` emits no timestamps and normalises every machine path to `<repo>`
+or `<tmp>`.
+
+Four rows read data that git does not carry, because
+`fixed_case_studies/**/results/` and `fixed_case_studies/**/data/` are
+gitignored (the known **B-11** gap):
+
+* `B4`, `B5` read the archived T-008 / T-009 development matrices under
+  `.pi/state/worktrees/`. They locate them through `git rev-parse
+  --git-common-dir`, so the harness works from a task worktree; on a fresh
+  clone with no archived run data they report `decision_required` **with the
+  recorded hashes**, never a silent pass.
+* `D1`, `D2` read the per-origin universe files under
+  `fixed_case_studies/stocks/data/universe/`.
+
+A changed hash is a finding to report, not something to accept: `B4` prints
+the expected and observed `sha256` side by side.
+
+`MANIFEST.json` is **not** reproducible pre-commit — it records `head_sha`.
+`SHA256SUMS` covers every bundle file except itself; `MANIFEST.json`'s `files`
+map covers every bundle file except `MANIFEST.json` and `SHA256SUMS`.
+
+## What the checks are grouped around
+
+* **A — frozen origins.** `CONFIRMATION_ORIGINS.csv` is the pre-registered
+  split. Hash vs sidecar, the 24-row/6-column census, the loader's accept and
+  tamper-reject behaviour, and the single freeze commit.
+* **B — configuration and development evidence.** `SELECTED_CONFIG` and its
+  full field vector, the field-by-field comparison with README §4.1 / §3.4,
+  the config set `03_run_confirmation.py` defaults to vs the set
+  `config.py:259` describes, the archived T-008 matrix (192 manifests), and
+  the pre/post-T-009 medians disclosed in `prior_selection/REPORT.md:461`.
+  The selection used **development data only**; the T-009 prior change was
+  settled by decision `D-009` and is not re-opened here.
+* **C — entry-point guards and plan.** The four refusals, the default config
+  set, the deterministic per-cell seed, `--profile smoke` refusal, the
+  `--dry-run` plan (stage list, plan-time origins hash verification,
+  `dry_run`/`status: "dry_run"`/`ok: false` manifest), and the docstring's
+  guard order against the implemented order.
+* **D — confirmation data availability.** How many of the 24 frozen
+  confirmation-origin universe files exist, that `require_frozen=True` raises
+  for all 24, that `01_fetch_data.py`'s default origin set covers them, and
+  the exact prerequisite command plus its cost.
+* **E — no confirmation results.** No `results/confirmation` directory, no
+  artifact manifest with `stage=confirmation`, and the probes leave every
+  `results*` root byte-identical.
+* **F — runbook.** The commands, the `--stages` filter semantics, the expected
+  cell count, the checkpoint files that make a re-run resume, and a
+  wall-clock estimate derived from archived timings.
+* **G — documentation.** Every `README.md` §5.1 command names a script that
+  exists.
+
+## Scope boundary
+
+Changing `SELECTED_CONFIG`, the confirmation config set,
+`CONFIRMATION_ORIGINS.*`, the metric, the splits, the exclusions, the origins
+or the seeds is a protocol amendment and is out of scope. Two rows
+(`B2`, `B3`) find exactly such contradictions; they are reported as
+`decision_required` and nothing is changed. The two rows that were docs-only
+staleness (`C7`, `G1`) were corrected in place, with the red-before transcript
+in `.pi/artifacts/tasks/T-011/` and a ledger finding.
+
+`run_pipeline.py` gained one small fix: `--out-root` outside the checkout used
+to crash on `Path.relative_to` when recording the stage's `progress_file`
+(red-before: `.pi/artifacts/tasks/T-011/red-before-run-pipeline-outroot.txt`).
+The readiness harness needs a write-free dry-run, so it points `--out-root` at
+a temporary directory; the fix also makes `--out-root` behave as documented for
+any caller. Covered by `tests/test_confirmation_readiness.py`.

@@ -1,0 +1,21 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only D1
+# check D1 (D. availability): frozen confirmation-origin universe files present in this checkout
+$ ls <checkout>/fixed_case_studies/stocks/data/universe | wc -l
+  <repo>: data_dir_exists=True universe_files=1 confirmation_origin_files=0 development_origin_files=1
+  <worktree>: data_dir_exists=False universe_files=0 confirmation_origin_files=0 development_origin_files=0
+  <repo>/.pi/state/worktrees/T-003: data_dir_exists=False universe_files=0 confirmation_origin_files=0 development_origin_files=0
+  <repo>/.pi/state/worktrees/T-004: data_dir_exists=False universe_files=0 confirmation_origin_files=0 development_origin_files=0
+  <repo>/.pi/state/worktrees/T-005: data_dir_exists=False universe_files=0 confirmation_origin_files=0 development_origin_files=0
+  <repo>/.pi/state/worktrees/T-006: data_dir_exists=False universe_files=0 confirmation_origin_files=0 development_origin_files=0
+  <repo>/.pi/state/worktrees/T-007: data_dir_exists=False universe_files=0 confirmation_origin_files=0 development_origin_files=0
+  <repo>/.pi/state/worktrees/T-008: data_dir_exists=True universe_files=24 confirmation_origin_files=0 development_origin_files=24
+  <repo>/.pi/state/worktrees/T-009: data_dir_exists=True universe_files=24 confirmation_origin_files=0 development_origin_files=24
+  <repo>/.pi/state/worktrees/T-010: data_dir_exists=False universe_files=0 confirmation_origin_files=0 development_origin_files=0
+  <worktree>: data_dir_exists=False universe_files=0 confirmation_origin_files=0 development_origin_files=0
+frozen_confirmation_origins=24
+confirmation_origin_universe_files_in_this_checkout=0
+confirmation_origin_universe_files_anywhere_on_this_machine=0
+prerequisite_command=python fixed_case_studies/stocks/01_fetch_data.py --origins <the 24 frozen confirmation origins>
+cost_reference: the T-008 fetch stage ran 460.0 s for 24 origins (<repo>/.pi/state/worktrees/T-008/fixed_case_studies/results/pipeline/t008-fetch/manifest.json) => ~19 s/origin, so ~8 min for 24 origins plus network variance; order of magnitude 10 min.
+consequence: with 0 frozen confirmation universes, 03_run_confirmation.py records 24 availability gaps in results/confirmation/availability_gaps.json and scores zero cells.
+--> status: decision_required

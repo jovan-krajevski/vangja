@@ -1,0 +1,27 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B1
+# check B1 (B. configuration): SELECTED_CONFIG is exactly one key of CONFIGS; its full field vector is recorded
+$ python -c "from fixed_case_studies.stocks import config as cfg; print(cfg.SELECTED_CONFIG, asdict(cfg.CONFIGS[cfg.SELECTED_CONFIG]))"
+SELECTED_CONFIG=seasonal_reg_on
+in_CONFIGS=True  n_configs=11
+FINALIST_PAIRS=[('seasonal_reg_on', 'no_transfer'), ('transfer_only', 'target_only')]
+field_vector:
+  beta_sd=5.0
+  delta_side='right'
+  description='Main configuration with the seasonal amplitude cap enabled (active here: the 91-day target window is shorter than half the yearly period).'
+  fs_loss_factor=1.0
+  fs_pool='partial'
+  fs_shrinkage=100
+  high_weight_subset=False
+  include_context_group=False
+  intercept_sd=5.0
+  lt_loss_factor=1.0
+  lt_pool='partial'
+  lt_shrinkage=100
+  n_changepoints=25
+  name='seasonal_reg_on'
+  negative_control=False
+  slope_sd=5.0
+  tune_method='prior_from_idata'
+  weekly_order=3
+  yearly_order=6
+--> status: pass

@@ -1,0 +1,9 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C4
+# check C4 (C. guards and plan): resolve_configs default and the deterministic per-cell seed
+$ sed -n '68,75p' fixed_case_studies/stocks/03_run_confirmation.py
+resolve_configs(Namespace(configs=None)) = ['seasonal_reg_on']
+$ sed -n '426,439p' fixed_case_studies/stocks/runner.py
+seed_for(origin_index, config_index=0) first3=[42, 142, 242] last=2342 unique=24
+source_seed_for('2023-01-01')=120042 source_seed_for('2024-12-01')=132053
+deterministic_and_unique=True
+--> status: pass

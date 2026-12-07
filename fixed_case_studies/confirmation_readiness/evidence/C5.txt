@@ -1,0 +1,8 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C5
+# check C5 (C. guards and plan): run_pipeline.py refuses confirmation with profile=smoke
+$ python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --profile smoke --dry-run --out-root <tmp>/pipeline
+refusing confirmation with profile=smoke
+exit_code=1
+refused=True
+out_root_created=False
+--> status: pass

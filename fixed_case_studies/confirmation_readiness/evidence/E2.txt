@@ -1,0 +1,10 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only E2
+# check E2 (E. no results): no artifact manifest with stage=confirmation anywhere
+$ python -c "<parse every manifest_*.json under each checkout; tally 'stage'>"
+manifests_scanned=1029
+stage_counts={"development": 878, "retrospective": 151}
+confirmation_manifests=[]
+$ python -c "<parse every results/pipeline/*/manifest.json for an executed confirmation stage>"
+pipeline_manifests_scanned=27
+executed_pipeline_confirmation_stages=[]
+--> status: pass

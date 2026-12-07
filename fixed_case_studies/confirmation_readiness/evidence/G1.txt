@@ -1,0 +1,12 @@
+$ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only G1
+# check G1 (G. documentation): every README §5.1 command names an existing script
+$ python -c "<extract every 'python <path>.py' command from README.md §5.1 and stat it>"
+README.md §5.1 -> python fixed_case_studies/stocks/01_fetch_data.py  exists=True
+README.md §5.1 -> python fixed_case_studies/stocks/02_run_development.py  exists=True
+README.md §5.1 -> python fixed_case_studies/stocks/03_run_confirmation.py  exists=True
+README.md §5.1 -> python fixed_case_studies/stocks/04_run_baselines.py  exists=True
+README.md §5.1 -> python fixed_case_studies/stocks/05_report.py  exists=True
+README.md §5.1 -> python fixed_case_studies/leaderboard.py  exists=True
+missing=[]
+section_names_the_real_report/baselines/confirmation_scripts=True
+--> status: pass

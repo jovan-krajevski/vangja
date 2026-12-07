@@ -400,6 +400,14 @@ def main() -> None:
                 continue
             cmd = [PYTHON, str(ROOT / stage.script), *stage.args]
             progress_file = run_dir / study / stage.name / "progress.json"
+            try:
+                # A repo-relative path is what every committed record uses, but
+                # ``--out-root`` may legitimately point outside the checkout (a
+                # scratch disk, a tmp dir for a write-free dry-run). Record the
+                # absolute path there instead of crashing on relative_to.
+                progress_rel = str(progress_file.relative_to(ROOT))
+            except ValueError:
+                progress_rel = str(progress_file)
             record = {
                 "study": study,
                 "stage": stage.name,
@@ -408,7 +416,7 @@ def main() -> None:
                 "profile": args.profile,
                 "total_units": stage.total,
                 "started_at": datetime.now().isoformat(),
-                "progress_file": str(progress_file.relative_to(ROOT)),
+                "progress_file": progress_rel,
             }
             print(f"\n>>> {key}\n    {shlex.join(cmd)}")
             if args.dry_run:

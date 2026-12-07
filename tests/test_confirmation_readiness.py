@@ -1,0 +1,363 @@
+"""Tests for the T-011 confirmation-readiness harness (B-04a).
+
+Four groups, deliberately cheap (no model fits, no network):
+
+* the frozen-origins fixture — accept, census, and tamper rejection;
+* the selected-configuration comparison — the one field where
+  ``README.md`` §4.1 and ``stocks/config.py:253`` disagree is pinned so a
+  silent edit on either side fails loudly;
+* the confirmation entry point's refusal conditions and its
+  availability-gap behaviour (records the gap, scores nothing, never
+  crashes);
+* the harness itself — the committed ``READINESS.json`` must be what
+  ``check.py`` produces, byte for byte, and every evidence file must carry
+  the row's own command.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+PROTOCOL = ROOT / "fixed_case_studies" / "protocol"
+CONFIRMATION_SCRIPT = ROOT / "fixed_case_studies" / "stocks" / "03_run_confirmation.py"
+BUNDLE = ROOT / "fixed_case_studies" / "confirmation_readiness"
+
+from fixed_case_studies import common  # noqa: E402
+from fixed_case_studies.stocks import config as cfg  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+
+def _load(path: Path, name: str):
+    """Import a script by path (the confirmation entry point is not a module)."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses need the module registered
+    spec.loader.exec_module(module)
+    return module
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@pytest.fixture(scope="module")
+def confirmation():
+    return _load(CONFIRMATION_SCRIPT, "_test_03_run_confirmation")
+
+
+@pytest.fixture(scope="module")
+def readiness():
+    return _load(BUNDLE / "check.py", "_test_readiness_check")
+
+
+@pytest.fixture
+def tampered_protocol(tmp_path: Path) -> Path:
+    dst = tmp_path / "protocol"
+    shutil.copytree(PROTOCOL, dst, ignore=shutil.ignore_patterns("__pycache__"))
+    with open(dst / "CONFIRMATION_ORIGINS.csv", "a", encoding="utf-8") as fh:
+        fh.write("2025-01-01,365,91,members_at_origin,50,^GSPC\n")
+    return dst
+
+
+# ---------------------------------------------------------------------------
+# A. frozen origins
+# ---------------------------------------------------------------------------
+
+
+def test_origins_file_matches_its_sidecar():
+    sidecar = (PROTOCOL / "CONFIRMATION_ORIGINS.sha256").read_text().strip()
+    assert _sha256(PROTOCOL / "CONFIRMATION_ORIGINS.csv") == sidecar.split()[0]
+
+
+def test_load_confirmation_origins_accepts_the_frozen_file():
+    df = common.load_confirmation_origins(PROTOCOL)
+    assert len(df) == 24
+    assert list(df.columns) == [
+        "origin",
+        "horizon_days",
+        "window_days",
+        "universe_rule",
+        "min_train_obs",
+        "context",
+    ]
+    assert list(df["origin"].dt.strftime("%Y-%m-%d")) == [
+        d.strftime("%Y-%m-%d") for d in pd.date_range("2023-01-01", "2024-12-01", freq="MS")
+    ]
+    assert set(df["horizon_days"]) == {365}
+    assert set(df["window_days"]) == {91}
+    assert set(df["universe_rule"]) == {"members_at_origin"}
+    assert set(df["min_train_obs"]) == {50}
+    assert set(df["context"]) == {"^GSPC"}
+
+
+def test_load_confirmation_origins_rejects_a_tampered_copy(tampered_protocol):
+    frozen_before = _sha256(PROTOCOL / "CONFIRMATION_ORIGINS.csv")
+    with pytest.raises(RuntimeError, match="hash mismatch"):
+        common.load_confirmation_origins(tampered_protocol)
+    # the real file is never touched by the check
+    assert _sha256(PROTOCOL / "CONFIRMATION_ORIGINS.csv") == frozen_before
+
+
+# ---------------------------------------------------------------------------
+# B. selected configuration vs the documented frozen vector
+# ---------------------------------------------------------------------------
+
+
+def test_selected_config_is_one_key_of_the_registry():
+    assert cfg.SELECTED_CONFIG in cfg.CONFIGS
+    assert cfg.CONFIGS[cfg.SELECTED_CONFIG].name == cfg.SELECTED_CONFIG
+
+
+def test_documented_frozen_vector_differs_only_on_the_seasonal_cap(readiness):
+    """Pin the single README §4.1 / ``SELECTED_CONFIG`` disagreement.
+
+    If someone fixes the documentation or amends the selection, this test
+    fails and the gate decision D-1 in
+    ``fixed_case_studies/confirmation_readiness/GATE_REQUEST.md`` has to be
+    settled deliberately rather than by drift.
+    """
+    def same(actual: object, documented: object) -> bool:
+        if isinstance(actual, str) or isinstance(documented, str):
+            return str(actual) == str(documented)
+        return float(actual) == float(documented)
+
+    vector = readiness.code_vector()
+    mismatched = {
+        name: vector.get(name)
+        for name, documented, _line in readiness.README_FROZEN_VECTOR
+        if not same(vector.get(name), documented)
+    }
+    assert mismatched == {"fs_loss_factor": 1.0}
+    assert readiness.check_b2()[0] == "decision_required"
+
+
+def test_confirmation_defaults_to_one_configuration(confirmation):
+    assert confirmation.resolve_configs(type("A", (), {"configs": None})()) == [
+        cfg.SELECTED_CONFIG
+    ]
+    assert confirmation.resolve_configs(type("A", (), {"configs": ["main"]})()) == ["main"]
+
+
+def test_per_cell_seed_is_deterministic_and_unique():
+    from fixed_case_studies.stocks.runner import seed_for
+
+    seeds = [seed_for(i, 0) for i in range(24)]
+    assert seeds == [common.BASE_SEED + 100 * i for i in range(24)]
+    assert len(set(seeds)) == 24
+    assert seed_for(3, 2) == common.BASE_SEED + 302
+
+
+# ---------------------------------------------------------------------------
+# C. refusals and the availability-gap path
+# ---------------------------------------------------------------------------
+
+
+def test_refuses_without_the_approval_flag(confirmation, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["03_run_confirmation.py"])
+    with pytest.raises(SystemExit, match="--confirmation-approved"):
+        confirmation.main()
+
+
+def test_refuses_tampered_origins_even_with_the_flag(confirmation, monkeypatch, tampered_protocol):
+    monkeypatch.setattr(confirmation, "PROTOCOL_DIR", tampered_protocol)
+    monkeypatch.setattr(sys, "argv", ["03_run_confirmation.py", "--confirmation-approved"])
+    with pytest.raises(RuntimeError, match="hash mismatch"):
+        confirmation.main()
+
+
+def test_refuses_a_missing_development_summary(confirmation, monkeypatch, tmp_path):
+    monkeypatch.setattr(confirmation, "RESULTS_ROOT", tmp_path / "results")
+    monkeypatch.setattr(sys, "argv", ["03_run_confirmation.py", "--confirmation-approved"])
+    with pytest.raises(SystemExit, match="Missing development summary"):
+        confirmation.main()
+
+
+def test_records_availability_gaps_and_scores_nothing(confirmation, monkeypatch, tmp_path):
+    """A missing frozen universe is an outcome, never a crash and never a fit."""
+    results = tmp_path / "results"
+    (results / "development").mkdir(parents=True)
+    (results / "development" / "summary_by_config.csv").write_text(
+        "config,median,mean,count\nseasonal_reg_on,1.25,1.99,8925\n"
+    )
+
+    def missing(origin, require_frozen=False):  # noqa: ARG001
+        raise FileNotFoundError(
+            f"Frozen universe missing for {origin}; run 01_fetch_data.py first "
+            f"(expected data/universe/universe_{origin}.csv)."
+        )
+
+    calls: list[str] = []
+
+    def spy(*args, **kwargs):  # noqa: ARG001
+        calls.append(str(args[1]) if len(args) > 1 else "?")
+        raise AssertionError("run_cell must not be reached when every universe is missing")
+
+    monkeypatch.setattr(confirmation, "RESULTS_ROOT", results)
+    monkeypatch.setattr(confirmation, "get_universe_for_origin", missing)
+    monkeypatch.setattr(confirmation, "run_cell", spy)
+    monkeypatch.setattr(sys, "argv", ["03_run_confirmation.py", "--confirmation-approved"])
+
+    confirmation.main()
+
+    gaps = json.loads((results / "confirmation" / "availability_gaps.json").read_text())
+    assert len(gaps) == 24
+    assert "2023-01-01" in gaps and "2024-12-01" in gaps
+    assert "universe_2023-01-01.csv" in gaps["2023-01-01"]
+    assert calls == []
+    assert not (results / "confirmation" / "summary_by_config.csv").exists()
+
+
+def test_universe_lookup_require_frozen_names_the_expected_path():
+    from fixed_case_studies.stocks.runner import get_universe_for_origin
+
+    with pytest.raises(FileNotFoundError) as err:
+        get_universe_for_origin("2099-01-01", require_frozen=True)
+    assert "universe_2099-01-01.csv" in str(err.value)
+
+
+def test_every_absent_frozen_origin_raises_naming_its_path():
+    from fixed_case_studies.stocks.runner import get_universe_for_origin
+
+    universe_dir = ROOT / "fixed_case_studies" / "stocks" / "data" / "universe"
+    frozen = pd.read_csv(PROTOCOL / "CONFIRMATION_ORIGINS.csv")["origin"].astype(str)
+    absent = [o for o in frozen if not (universe_dir / f"universe_{o}.csv").exists()]
+    if not absent:
+        pytest.skip("the frozen confirmation universes are present; nothing to refuse")
+    for origin in absent:
+        with pytest.raises(FileNotFoundError) as err:
+            get_universe_for_origin(origin, require_frozen=True)
+        assert f"universe_{origin}.csv" in str(err.value)
+
+
+# ---------------------------------------------------------------------------
+# D. the harness and its committed bundle
+# ---------------------------------------------------------------------------
+
+
+def test_committed_bundle_is_self_consistent(confirmation, readiness):
+    payload = json.loads((BUNDLE / "READINESS.json").read_text())
+    assert payload["schema"] == "vangja-confirmation-readiness/1.0"
+    assert payload["task"] == "T-011"
+    assert payload["base_sha"] == readiness.BASE_SHA
+    assert [r["id"] for r in payload["rows"]] == [cid for cid, *_ in readiness.CHECKS]
+    required = {"id", "group", "description", "command", "expected", "observed", "status", "evidence"}
+    for row in payload["rows"]:
+        assert required <= set(row), row["id"]
+        assert row["status"] in {"pass", "decision_required", "fail"}, row["id"]
+        assert row["command"].endswith(f"--only {row['id']}")
+        assert row["observed"].strip(), row["id"]
+        evidence = BUNDLE / row["evidence"]
+        assert evidence.is_file() and evidence.stat().st_size > 0, row["id"]
+        text = evidence.read_text()
+        assert row["command"] in text, row["id"]
+        assert f"--> status: {row['status']}" in text, row["id"]
+    counts = payload["counts"]
+    assert counts["pass"] + counts["decision_required"] + counts["fail"] == counts["total"] == len(
+        readiness.CHECKS
+    )
+    assert counts["fail"] == 0
+
+
+def test_manifest_and_sha256sums_agree_with_the_files():
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    lines = [ln.split() for ln in (BUNDLE / "SHA256SUMS").read_text().splitlines() if ln.strip()]
+    sums = {rel: digest for digest, rel in lines}
+    assert set(sums) == set(manifest["files"])
+    for rel, digest in manifest["files"].items():
+        assert _sha256(BUNDLE / rel) == digest, rel
+        assert sums[rel] == digest, rel
+    assert manifest["origins"]["csv_sha256_start_of_session"] == manifest["origins"][
+        "csv_sha256_end_of_session"
+    ]
+    assert manifest["origins"]["unchanged_during_session"] is True
+
+
+def test_payload_serialisation_is_stable(readiness):
+    rows = [
+        readiness.Row(
+            id="X1",
+            group="X",
+            description="d",
+            expected="e",
+            status="pass",
+            observed="o",
+            raw="r",
+            evidence="evidence/X1.txt",
+        )
+    ]
+    assert readiness.render_json(rows) == readiness.render_json(rows)
+    assert readiness.render_markdown(rows) == readiness.render_markdown(rows)
+
+
+def test_readiness_json_is_reproduced_by_the_harness(readiness):
+    """``check.py --write`` must be a no-op at this commit.
+
+    The four rows that read archived run data (``B4``, ``B5``, ``D1``,
+    ``D2``) are state-dependent by design (the raw matrices are gitignored,
+    B-11); a checkout that lacks them cannot byte-reproduce the bundle and
+    the test says so instead of pretending.
+    """
+    if len(readiness.checkouts()) < 2:
+        pytest.skip(
+            "archived run data absent (B-11): READINESS.json cannot be byte-reproduced "
+            "in this checkout; regenerate with 'check.py --write' where the data exists"
+        )
+    committed = (BUNDLE / "READINESS.json").read_text()
+    assert readiness.render_json(readiness.build_rows()) == committed
+
+
+# ---------------------------------------------------------------------------
+# E. regression: --out-root outside the checkout (the fix the harness needs)
+# ---------------------------------------------------------------------------
+
+
+def test_run_pipeline_accepts_an_out_root_outside_the_checkout(tmp_path):
+    """Before T-011 this raised ValueError from ``Path.relative_to`` and wrote
+    no manifest at all, so a write-free dry-run was impossible."""
+    import subprocess
+
+    out_root = tmp_path / "pipeline"  # outside ROOT on purpose
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "fixed_case_studies" / "run_pipeline.py"),
+            "--study",
+            "stocks",
+            "--dry-run",
+            "--out-root",
+            str(out_root),
+            "--run-id",
+            "test-out-root",
+        ],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    manifest = json.loads((out_root / "test-out-root" / "manifest.json").read_text())
+    assert manifest["dry_run"] is True
+    assert manifest["status"] == "dry_run"
+    assert manifest["ok"] is False
+    assert manifest["executed_stages"] == 0
+    assert manifest["outputs"] == {}
+    assert [s["stage"] for s in manifest["stages"]] == [
+        "fetch",
+        "development",
+        "baselines",
+        "report",
+        "leaderboard",
+    ]
+    assert Path(manifest["stages"][0]["progress_file"]).is_absolute()
