@@ -38,21 +38,20 @@ of that command, and `tests/test_confirmation_readiness.py::
 test_evidence_line_citations_match_the_cited_files` re-reads every recorded
 `NNN:<text>` excerpt and asserts it is line N of the cited file at the head;
 it also replays the printed command and compares its stdout with the block.
-A `$ python -c` line whose code is not valid Python (the `<...>` pseudo-code
-probes for machine paths or archive-only data) or a `$ # probe: ...` line
-marks a labelled probe whose output the harness computes, not a replayed
-command. Every `$ python -c` command that parses as Python is replayed: B1
-prints the two commands it runs and records their literal stdout, and
+A `$ python -c` line is a labelled probe only when its `-c` argument carries
+a `<...>` placeholder **and** does not parse as Python; `shlex` parses the
+shell quoting, so a trailing comment (even one ending in a quote) can never
+extend the argument. Every other `$ python -c` line is replayed: B1 prints
+the two commands it runs and records their literal stdout, and
 `tests/test_confirmation_readiness.py::
 test_concrete_python_c_commands_replay_to_the_recorded_block` runs each one
-again and compares stdout with the recorded block. Classifying by syntax, not
-by a `<...>` substring, means a concrete command cannot be downgraded to a
-probe by quoting it differently or appending a `# <...>` comment inside the
-quote; a `$ python -c` line that does not parse as a quoted command is
-rejected as malformed, and a labelled probe must be pseudo-code that does not
-parse, so no command line is silently dropped (RV-019 R1, critic a21 risks 1).
-The citation check exists because the per-row loop alone cannot catch a
-citation that `check.py` itself repeats (RV-018 R1).
+again and compares stdout with the recorded block, reporting the first
+differing line. A line that looks like the command but cannot be parsed as a
+quoted argument is rejected as malformed, and a `python -c` line with no
+`<...>` label is always replayed, so no command line is silently dropped
+(RV-019 R1, critic a21 risks 1). The citation check exists because the
+per-row loop alone cannot catch a citation that `check.py` itself repeats
+(RV-018 R1).
 
 ```bash
 cd $(git rev-parse --show-toplevel)

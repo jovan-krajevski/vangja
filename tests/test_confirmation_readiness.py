@@ -23,6 +23,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -441,29 +442,55 @@ _EXCERPT_CMD = re.compile(
     r"^\$ nl -ba -w1 -s: (?P<path>\S+) \| sed -n '(?P<addresses>[0-9,p;]+)'$"
 )
 _GREP_CMD = re.compile(r"^\$ grep -n '(?P<pattern>.*)' (?P<path>\S+)$")
-_PYTHON_C_CMD = re.compile(
-    r'''^\$ python -c (?P<quote>["'])(?P<code>.*)(?P=quote)(?:\s+#.*)?$'''
-)
-#: A line that starts like a ``python -c`` command must parse as one: silently
-#: dropping it would let a trailing comment outside the quote hide a
-#: hand-shaped block (critic a21 pass 2).
-_PYTHON_C_PREFIX = "$ python -c "
+#: A line that looks like a shell ``python -c`` command must parse as one:
+#: silently dropping it would let a quote or an extra space hide a hand-shaped
+#: block (critic a21 pass 2/3).  ``python3`` and an absolute path are accepted.
+_PYTHON_C_HINT = re.compile(r"^\s*\$\s+(?:\S*/)?python3?\b.*\s-c\b")
 #: Command output starts at column 0; ``nl``/``grep -n`` never indent the
 #: ``NNN:`` prefix.  An indented numbered line is a hand-shaped excerpt and
 #: is rejected like any other stray block (critic a18 risk 1).
 _NUMBERED = re.compile(r"^(?P<n>\d+):(?P<text>.*)$")
 _INDENTED_NUMBERED = re.compile(r"^\s+\d+:")
+_PLACEHOLDER = re.compile(r"<[^<>]+>")
+
+
+def _parse_python_c(line: str) -> tuple[bool, str | None]:
+    """``(looks_like_python_c, code_or_None)`` for one evidence line.
+
+    ``shlex`` parses the shell quoting exactly, so the ``-c`` argument stops
+    at its real closing quote: a trailing comment (which may itself contain
+    quotes or ``<...>``) can never extend the code, and an unquoted or
+    unbalanced command is returned with ``code=None`` (malformed) rather than
+    being skipped (critic a21 pass 3).
+    """
+    if not _PYTHON_C_HINT.match(line):
+        return False, None
+    try:
+        tokens = shlex.split(line.strip()[1:], comments=True)
+    except ValueError:
+        return True, None
+    if "-c" not in tokens:
+        return True, None
+    index = tokens.index("-c")
+    if index == 0 or tokens[index - 1].rsplit("/", 1)[-1] not in ("python", "python3"):
+        return False, None
+    if index + 1 >= len(tokens):
+        return True, None
+    return True, tokens[index + 1]
 
 
 def _python_c_is_probe(code: str) -> bool:
     """True only for the bundle's ``<...>`` pseudo-code probes.
 
-    The discriminator is syntax, not a substring: a concrete command is valid
-    Python and is replayed, so appending ``# <probe>`` to it cannot dodge the
-    replay (critic a21 risk 1).  Every labelled probe in the bundle is
-    pseudo-code that does not parse (``<load ...>``,
-    ``import 03_run_confirmation ...``, ``rp.ROOT=<tmp>/...``).
+    Both conditions are required: the ``-c`` argument carries a ``<...>``
+    placeholder *and* it does not parse as Python.  A concrete command stays
+    replayable when a ``<...>`` comment is appended (it still parses), and a
+    line whose quoting makes the captured argument garbage is not silently
+    accepted as a probe (it has no placeholder), so it is replayed and fails
+    (critic a21 risks 1).
     """
+    if not _PLACEHOLDER.search(code):
+        return False
     try:
         ast.parse(code)
     except SyntaxError:
@@ -599,35 +626,36 @@ def test_evidence_line_citations_match_the_cited_files():
     assert not problems, "\n".join(problems)
 
 
-def _python_c_transcripts() -> tuple[list[tuple], list[tuple[str, str]], list[tuple[str, str]]]:
+def _python_c_transcripts(
+    bundle: Path = BUNDLE,
+) -> tuple[list[tuple], list[tuple[str, str]], list[tuple[str, str]]]:
     """Concrete ``$ python -c`` lines, labelled probes, and malformed lines.
 
-    A line whose code is not valid Python is the bundle's labelled-probe
-    convention (``<...>`` pseudo-code for a machine path or archive-only
-    data).  Every command that parses as Python is concrete: it must be
-    runnable and its stdout must be the block recorded under it.  RV-019 F1
-    was a printed command that raised ``NameError`` while the block below it
-    was hand-shaped, and the citation test could not see it because that
-    block was not numbered (RV-019 R1).  Classifying by syntax rather than by
-    a ``<...>`` substring means a concrete command cannot be downgraded to a
-    probe by appending a ``# <probe>`` comment, and a line that starts like
-    the command but does not parse as one is returned as malformed instead of
-    being skipped (critic a21 risks 1).
+    A line is a labelled probe only when its ``-c`` argument carries a
+    ``<...>`` placeholder *and* does not parse as Python.  Every other
+    ``python -c`` line is concrete: it must be runnable and its stdout must be
+    the block recorded under it.  RV-019 F1 was a printed command that raised
+    ``NameError`` while the block below it was hand-shaped, and the citation
+    test could not see it because that block was not numbered (RV-019 R1).
+    ``shlex`` parses the shell quoting, so a trailing comment cannot extend
+    the code, and a line that looks like the command but does not parse as one
+    is returned as malformed instead of being skipped (critic a21 risks 1).
     """
     blocks: list[tuple[str, str, list[str]]] = []
     probes: list[tuple[str, str]] = []
     malformed: list[tuple[str, str]] = []
-    for path in sorted((BUNDLE / "evidence").glob("*.txt")):
+    for path in sorted((bundle / "evidence").glob("*.txt")):
         lines = path.read_text().splitlines()
         i = 0
         while i < len(lines):
-            match = _PYTHON_C_CMD.match(lines[i])
-            if not match:
-                if lines[i].startswith(_PYTHON_C_PREFIX):
-                    malformed.append((path.name, lines[i]))
+            looks_like, code = _parse_python_c(lines[i])
+            if not looks_like:
                 i += 1
                 continue
-            code = match.group("code")
+            if code is None:
+                malformed.append((path.name, lines[i]))
+                i += 1
+                continue
             i += 1
             body: list[str] = []
             while (
@@ -648,30 +676,73 @@ def _python_c_transcripts() -> tuple[list[tuple], list[tuple[str, str]], list[tu
 def test_python_c_command_classifier_cannot_be_dodged():
     """A concrete command stays replayable however it is quoted or commented.
 
-    The replay guard must not be bypassable by using single quotes or by
-    appending a ``<...>`` comment to an otherwise concrete command (critic a21
-    risk 1); a genuine probe is pseudo-code that does not parse as Python.
+    The replay guard must not be bypassable by quoting, extra whitespace, a
+    ``python3``/path program name or a trailing comment -- even one that ends
+    in a quote or contains ``<...>`` (critic a21 risks 1).  A genuine probe is
+    both ``<...>``-labelled and not valid Python.
     """
     concrete = (
         "from fixed_case_studies.stocks import config as cfg; "
         "print(cfg.SELECTED_CONFIG)"
     )
-    for quoted in (f'"{concrete}"', f"'{concrete}'"):
-        match = _PYTHON_C_CMD.match(f"$ python -c {quoted}")
-        assert match, f"the transcript parser must see {quoted!r} as a command"
-        assert match.group("code") == concrete
-        assert not _python_c_is_probe(match.group("code"))
-    commented = _PYTHON_C_CMD.match(f'$ python -c "{concrete}"  # <builder probe>')
-    assert commented and commented.group("code") == concrete, (
-        "a trailing comment outside the quote must not hide a concrete command"
+    variants = [
+        f'$ python -c "{concrete}"',
+        f"$ python -c '{concrete}'",
+        f'$  python  -c  "{concrete}"',
+        f'$ python3 -c "{concrete}"',
+        f'$ /usr/bin/python -c "{concrete}"',
+        f' $ python -c "{concrete}"',
+        f'$ python -c "{concrete}"  # <builder probe>',
+        f'$ python -c "{concrete}"  # cross-check README.md:273 "n_changepoints 25"',
+        f'$ python -c "{concrete}"  # <note> "quoted"',
+    ]
+    for line in variants:
+        looks_like, code = _parse_python_c(line)
+        assert looks_like, f"the parser must see {line!r} as a python -c command"
+        assert code == concrete, f"{line!r} must yield the concrete code, got {code!r}"
+        assert not _python_c_is_probe(code)
+
+    for line in (
+        '$ python -c "unbalanced',  # unbalanced quote
+        "$ python -c",  # no argument
+    ):
+        looks_like, code = _parse_python_c(line)
+        assert looks_like, f"the parser must flag {line!r} as a python -c line"
+        assert code is None, f"{line!r} must be malformed, not skipped"
+
+    unquoted = f"$ python -c {concrete}"
+    looks_like, code = _parse_python_c(unquoted)
+    assert looks_like and code != concrete, (
+        f"an unquoted command must never be mistaken for the concrete command: {code!r}"
     )
-    assert not _PYTHON_C_CMD.match(f"$ python -c {concrete}"), (
-        "an unquoted command must be malformed, never silently skipped"
-    )
+
+    assert _parse_python_c("$ echo python -c hello") == (False, None)
     assert not _python_c_is_probe(concrete + "  # <builder probe>")
+    assert not _python_c_is_probe("print('<tmp>')")  # labelled but valid Python -> replayed
     assert _python_c_is_probe("<load fixed_case_studies/protocol>")
-    assert _python_c_is_probe("import 03_run_confirmation as m")
+    assert _python_c_is_probe(
+        "import 03_run_confirmation as m; m.PROTOCOL_DIR=<tmp>/protocol; m.main()"
+    )
+    assert not _python_c_is_probe("import 03_run_confirmation as m")  # no <...> label
     assert _python_c_is_probe("rp.ROOT=<tmp>/protocol-parent; rp.stocks_stages('full', True)")
+
+
+def test_python_c_transcripts_flag_a_malformed_line(tmp_path: Path):
+    """The malformed branch is exercised, not vacuous.
+
+    A hand-shaped ``$ python -c`` line that is not a parseable quoted command
+    must be returned as malformed so the replay test fails; it must never be
+    skipped (critic a21 risk 3).
+    """
+    evidence = tmp_path / "evidence"
+    evidence.mkdir()
+    (evidence / "X1.txt").write_text(
+        '$ python -c "unbalanced\n1\n--> status: pass\n',
+        encoding="utf-8",
+    )
+    blocks, probes, malformed = _python_c_transcripts(tmp_path)
+    assert blocks == [] and probes == []
+    assert malformed == [("X1.txt", '$ python -c "unbalanced')]
 
 
 def test_concrete_python_c_commands_replay_to_the_recorded_block():
@@ -691,8 +762,8 @@ def test_concrete_python_c_commands_replay_to_the_recorded_block():
         f"hand-shaped, not a probe; found {malformed[:3]}"
     )
     assert probes, "expected the labelled `<...>` probes to still be recognised"
-    assert all(_python_c_is_probe(code) for _name, code in probes), (
-        "a labelled probe must be pseudo-code that does not parse as Python"
+    assert all("<" in code and ">" in code for _name, code in probes), (
+        "a labelled probe must carry a <...> placeholder"
     )
     assert blocks, "expected at least the two concrete B1 configuration commands"
     assert {name for name, _code, _body in blocks} >= {"B1.txt"}, (

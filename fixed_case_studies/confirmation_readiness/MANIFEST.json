@@ -26,7 +26,7 @@
     "GATE_REQUEST.md": "6c42732f3436327d5e81f70e40fbc3bba70963a4a5d1b4fa48eef91050757486",
     "READINESS.json": "572a6c6a65a7aa002aaeb0edb8fbfee0bbe128a79bb84059b38f03f5abb6ebe1",
     "READINESS.md": "de816fd506fd3bd35cf8a1c8ea4756099c70dc0024036eede2f583ecdbf61d20",
-    "README.md": "b9ad94634c9cb6e44cfb814294f9df6e2e36b129f5dd8f8ced756225dbcfacd1",
+    "README.md": "e5153a36e0112e69dd13a16dbe97a1fb381fe372b3e127cd7bb453d8fc953b1c",
     "check.py": "a601be9e2a6cd6c53fd4428d1731549f25954405ae70f343d9ac943b08e80ab6",
     "evidence/A1.txt": "e3b870a008d41d9d6d907ddf97cb4d78cf8b4417b9871917bdef80397774c805",
     "evidence/A2.txt": "76fee64db53127eaf8b4c78cb4de359632ba9c1c70dad0f1bc9741a76474a6e0",
@@ -57,7 +57,7 @@
     "evidence/G2.txt": "2162e77e7e6cd88645eb1b734b527ea49d5f986229f8490e4d505a226dd7f507"
   },
   "generated_by": "uv run python fixed_case_studies/confirmation_readiness/check.py --write",
-  "head_sha": "8ac952ec63900c5e4ed7e77e11373d828dc6632f",
+  "head_sha": "99b6c5529cc97ba4269ae980fcd91b8967a3e969",
   "origins": {
     "csv": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
     "csv_sha256_end_of_session": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
