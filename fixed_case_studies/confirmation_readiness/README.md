@@ -32,6 +32,13 @@ deterministic; it fits no model, downloads nothing and edits no frozen file.
 
 Every row carries its own reproduction command, and `evidence/<id>.txt` starts
 with that command: its bytes are exactly what running the command prints.
+Citations inside a transcript are command output, not prose: a
+`$ nl -ba -w1 -s: <file> | sed -n '<addresses>'` block is the literal stdout
+of that command, and `tests/test_confirmation_readiness.py::
+test_evidence_line_citations_match_the_cited_files` re-reads every recorded
+`NNN:<text>` excerpt and asserts it is line N of the cited file at the head.
+That check exists because the per-row loop alone cannot catch a citation that
+`check.py` itself repeats (RV-018 R1).
 
 ```bash
 cd $(git rev-parse --show-toplevel)

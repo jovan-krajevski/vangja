@@ -1,8 +1,10 @@
 $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only D3
 # check D3 (D. availability): 01_fetch_data.py's default origin set covers the 24 confirmation origins
-$ sed -n '84,91p' fixed_case_studies/stocks/01_fetch_data.py
-84:    confirmation = common.load_confirmation_origins(
-87:    all_origins = cfg.DEV_ORIGINS + [
+$ nl -ba -w1 -s: fixed_case_studies/stocks/01_fetch_data.py | sed -n '70,73p'
+70:    confirmation = common.load_confirmation_origins(
+71:        Path(__file__).resolve().parents[1] / "protocol"
+72:    )
+73:    all_origins = cfg.DEV_ORIGINS + [
 $ python -c "<recompute the default origin set from cfg.DEV_ORIGINS + the frozen origins>"
 DEV_ORIGINS 24 2013-01-01 2014-12-01
 CONFIRMATION 24 ['2023-01-01', '2023-02-01', '2023-03-01', '2023-04-01', '2023-05-01', '2023-06-01', '2023-07-01', '2023-08-01', '2023-09-01', '2023-10-01', '2023-11-01', '2023-12-01', '2024-01-01', '2024-02-01', '2024-03-01', '2024-04-01', '2024-05-01', '2024-06-01', '2024-07-01', '2024-08-01', '2024-09-01', '2024-10-01', '2024-11-01', '2024-12-01']

@@ -1,8 +1,28 @@
 $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only C4
 # check C4 (C. guards and plan): resolve_configs default and the deterministic per-cell seed
-$ sed -n '68,75p' fixed_case_studies/stocks/03_run_confirmation.py
+$ nl -ba -w1 -s: fixed_case_studies/stocks/03_run_confirmation.py | sed -n '55,61p'
+55:def resolve_configs(args: argparse.Namespace) -> list[str]:
+56:    """Only the frozen SELECTED_CONFIG runs unless the caller names configs.
+57:
+58:    Kept as a function so the WS-M-001 invariant (no re-selection on the
+59:    confirmation data) is testable behaviourally, not by grepping prose.
+60:    """
+61:    return args.configs or [cfg.SELECTED_CONFIG]
+$ python -c "<resolve_configs(Namespace(configs=None))>"
 resolve_configs(Namespace(configs=None)) = ['seasonal_reg_on']
-$ sed -n '426,439p' fixed_case_studies/stocks/runner.py
+$ nl -ba -w1 -s: fixed_case_studies/stocks/runner.py | sed -n '427,437p'
+427:def source_seed_for(origin: str, base: int = common.BASE_SEED) -> int:
+428:    """Seed for the context fit, constant across configs of one origin so
+429:    every configuration of an origin transfers the identical source posterior
+430:    (config differences are then purely target-model changes)."""
+431:    ts = pd.Timestamp(origin)
+432:    return base + 1000 * (ts.year - 2013) * 12 + (ts.month - 1)
+433:
+434:
+435:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
+436:    """Deterministic per-cell seed (recorded in every artifact)."""
+437:    return base + origin_index * 100 + config_index
+$ python -c "<seed_for(i, 0) for i=0..23; source_seed_for(both end origins)>"
 seed_for(origin_index, config_index=0) first3=[42, 142, 242] last=2342 unique=24
 source_seed_for('2023-01-01')=120042 source_seed_for('2024-12-01')=132053
 deterministic_and_unique=True

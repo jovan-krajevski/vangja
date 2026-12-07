@@ -3,11 +3,13 @@ $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confir
 frozen_origins=24 default_configs=['seasonal_reg_on'] => cells=24
 MAIN_MATRIX=['main', 'transfer_only', 'no_transfer', 'target_only', 'context_group', 'trend_reg_off', 'seasonal_reg_on', 'tight_fs_shrinkage'] => cells_if_MAIN_MATRIX=192
 per_cell_seeds=42,142,242,342,442,542,642,742,842,942,1042,1142,1242,1342,1442,1542,1642,1742,1842,1942,2042,2142,2242,2342
-$ sed -n '320,332p' fixed_case_studies/stocks/runner.py
-328:    tag = f"{cfg.name}__{origin}__seed{seed}{htag}".replace("/", "_")
-329:    if (out_dir / f"manifest_{tag}.json").exists():
-330:        units_path = out_dir / f"units_{tag}.csv"
-331:        if units_path.exists():
+$ nl -ba -w1 -s: fixed_case_studies/stocks/runner.py | sed -n '326,331p'
+326:    htag = f"__h{horizon}" if horizon_days is not None else ""
+327:    tag = f"{cfg.name}__{origin}__seed{seed}{htag}".replace("/", "_")
+328:    if (out_dir / f"manifest_{tag}.json").exists():
+329:        units_path = out_dir / f"units_{tag}.csv"
+330:        if units_path.exists():
+331:            common.progress_tick(tag, cached=True)
 checkpoint_files_per_cell=manifest_<config>__<origin>__seed<seed>.json + units_<...>.csv
 resume_rule=re-running the identical command skips a cell whose manifest and units CSV both exist
 source_cache=results/confirmation/source_cache/<origin>__<method>__seed<seed>.json (one NUTS context fit per origin, shared by every config of that origin)

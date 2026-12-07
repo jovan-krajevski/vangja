@@ -14,8 +14,12 @@ plans_only_the_cell_scorer=True
 # direct entry point (bypasses run_pipeline; writes straight to stocks/results/confirmation)
 python fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved
 # report/leaderboard confirmation stages take no arguments: 05_report.py and leaderboard.py re-read every stage
-$ sed -n '115,124p' fixed_case_studies/stocks/05_report.py
+$ nl -ba -w1 -s: fixed_case_studies/stocks/05_report.py | sed -n '116,121p'
 116:    for stage in ["development", "confirmation"]:
-120:            stage_units, cfg.SELECTED_CONFIG, "no_transfer"
+117:        stage_units = units[units["stage"] == stage]
+118:        if stage_units.empty:
+119:            continue
+120:        paired, summary = common.paired_transfer_comparison(
+121:            stage_units, cfg.SELECTED_CONFIG, "no_transfer"
 printed_commands_carry_the_approval_flag=True
 --> status: pass

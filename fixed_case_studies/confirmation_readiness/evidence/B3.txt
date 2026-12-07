@@ -1,8 +1,17 @@
 $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B3
 # check B3 (B. configuration): config.py:259 ('development + confirmation' MAIN_MATRIX) vs the confirmation default config set
-$ sed -n '259,270p' fixed_case_studies/stocks/config.py
+$ nl -ba -w1 -s: fixed_case_studies/stocks/config.py | sed -n '259,269p'
 259:# Configs run on every origin of the main matrix (development + confirmation).
-260:MAIN_MATRIX = ['main', 'transfer_only', 'no_transfer', 'target_only', 'context_group', 'trend_reg_off', 'seasonal_reg_on', 'tight_fs_shrinkage']
+260:MAIN_MATRIX = [
+261:    "main",
+262:    "transfer_only",
+263:    "no_transfer",
+264:    "target_only",
+265:    "context_group",
+266:    "trend_reg_off",
+267:    "seasonal_reg_on",
+268:    "tight_fs_shrinkage",
+269:]
 $ grep -n 'return args.configs' fixed_case_studies/stocks/03_run_confirmation.py
 61:    return args.configs or [cfg.SELECTED_CONFIG]
 resolve_configs(--configs omitted) = ['seasonal_reg_on']

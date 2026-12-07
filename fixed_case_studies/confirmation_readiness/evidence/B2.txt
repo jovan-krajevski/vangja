@@ -16,11 +16,12 @@ weekly_order              3                       3                       True  
 tune_method               prior_from_idata        prior_from_idata        True   README.md:280
 lt_loss_factor            1.0                     1.0                     True   README.md:281
 fs_loss_factor            0.0                     1.0                     False  README.md:282
-$ sed -n '142p;147p' fixed_case_studies/README.md
-142:| `main` | transfer (prior_from_idata) + partial pooling, trend reg φ=1 | ... | the proposed model |
-147:| `seasonal_reg_on` / `uniform_constant_off` | φ_seasonal = 1 | ... | seasonal cap / sign-flipping factor |
-$ sed -n '252,253p' fixed_case_studies/stocks/config.py
-252:# `seasonal_reg_on` is the SELECTED configuration (see RUN_NOTES: chosen on
+$ nl -ba -w1 -s: fixed_case_studies/README.md | sed -n '142p;147p'
+142:| `main` | transfer (prior_from_idata) + partial pooling, trend reg φ=1 | transfer + partial pooling + uniform constant | the proposed model |
+147:| `seasonal_reg_on` / `uniform_constant_off` | φ_seasonal = 1 | uniform constant off | seasonal cap / sign-flipping factor |
+$ nl -ba -w1 -s: fixed_case_studies/stocks/config.py | sed -n '251,253p'
+251:# `seasonal_reg_on` is the SELECTED configuration (see RUN_NOTES: chosen on
+252:# development evidence only, before any confirmation analysis).
 253:SELECTED_CONFIG = "seasonal_reg_on"
 mismatch_count=1
 mismatch: fs_loss_factor (README.md:282 documents 0.0, SELECTED_CONFIG has 1.0)
