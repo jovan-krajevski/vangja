@@ -441,7 +441,11 @@ _EXCERPT_CMD = re.compile(
     r"^\$ nl -ba -w1 -s: (?P<path>\S+) \| sed -n '(?P<addresses>[0-9,p;]+)'$"
 )
 _GREP_CMD = re.compile(r"^\$ grep -n '(?P<pattern>.*)' (?P<path>\S+)$")
+#: Command output starts at column 0; ``nl``/``grep -n`` never indent the
+#: ``NNN:`` prefix.  An indented numbered line is a hand-shaped excerpt and
+#: is rejected like any other stray block (critic a18 risk 1).
 _NUMBERED = re.compile(r"^(?P<n>\d+):(?P<text>.*)$")
+_INDENTED_NUMBERED = re.compile(r"^\s+\d+:")
 
 
 def _address_numbers(program: str) -> set[int]:
@@ -457,15 +461,29 @@ def _address_numbers(program: str) -> set[int]:
     return covered
 
 
+def _replay(command: str) -> tuple[int, list[str]]:
+    """Re-run a recorded command in the checkout; return (rc, stdout lines)."""
+    import subprocess
+
+    proc = subprocess.run(
+        ["bash", "-c", command],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    return proc.returncode, proc.stdout.splitlines()
+
+
 def _citation_blocks() -> tuple[list[tuple], list[tuple[str, str]]]:
     """Every line-numbered excerpt in ``evidence/*.txt`` and the file it cites.
 
     A block is a recognised command line (``nl -ba -w1 -s: <path> | sed -n
     '<addresses>'`` or ``grep -n '<pattern>' <path>``) followed by the
     consecutive ``NNN:<text>`` lines it prints.  A numbered line outside such
-    a block is returned as stray: the bundle advertises each block as that
-    command's output, so a hand-typed excerpt must not be able to hide behind
-    a command that never printed it (RV-018 R1).
+    a block -- including an indented one -- is returned as stray: the bundle
+    advertises each block as that command's output, so a hand-typed excerpt
+    must not be able to hide behind a command that never printed it
+    (RV-018 R1).
     """
     blocks: list[tuple] = []
     stray: list[tuple[str, str]] = []
@@ -481,7 +499,7 @@ def _citation_blocks() -> tuple[list[tuple], list[tuple[str, str]]]:
             elif grep_cmd:
                 kind, spec = "grep", grep_cmd.group("pattern")
                 cited_path = grep_cmd.group("path")
-            elif _NUMBERED.match(lines[i]):
+            elif _NUMBERED.match(lines[i]) or _INDENTED_NUMBERED.match(lines[i]):
                 stray.append((path.name, lines[i]))
                 i += 1
                 continue
@@ -489,11 +507,12 @@ def _citation_blocks() -> tuple[list[tuple], list[tuple[str, str]]]:
                 i += 1
                 continue
             cited: list[tuple[int, str]] = []
+            command = lines[i][2:]
             i += 1
             while i < len(lines) and (numbered := _NUMBERED.match(lines[i])):
                 cited.append((int(numbered.group("n")), numbered.group("text")))
                 i += 1
-            blocks.append((path.name, kind, cited_path, spec, cited))
+            blocks.append((path.name, kind, command, cited_path, spec, cited))
     return blocks, stray
 
 
@@ -502,8 +521,11 @@ def test_evidence_line_citations_match_the_cited_files():
 
     The per-row loop compares ``check.py --only <id>`` with the committed
     evidence, so it cannot catch a citation that was wrong in both (RV-018
-    F1).  This test re-reads the cited source files instead, so a stale or
-    hand-typed line number fails even though the harness reproduces it.
+    F1).  This test replays each recorded command and re-reads the cited file
+    independently, so a stale or hand-typed line number fails even though the
+    harness reproduces it.  The block floor is the count at the RV-018 fix
+    commit: deliberately removing a citation means updating it here, not
+    silently shrinking the check.
     """
     blocks, stray = _citation_blocks()
 
@@ -511,16 +533,25 @@ def test_evidence_line_citations_match_the_cited_files():
         "line-numbered excerpts are only allowed under the command that prints "
         f"them; found {stray[:3]}"
     )
-    assert len(blocks) >= 8, f"expected the cited excerpts, found {len(blocks)} blocks"
+    assert len(blocks) >= 12, f"expected the cited excerpts, found {len(blocks)} blocks"
 
     problems: list[str] = []
-    for evidence_file, kind, cited_path, spec, cited in blocks:
+    for evidence_file, kind, command, cited_path, spec, cited in blocks:
         source = ROOT / cited_path
         if not source.is_file():
             problems.append(f"{evidence_file}: cited file {cited_path} does not exist")
             continue
+        assert cited, f"{evidence_file}: {command!r} prints no NNN: line"
+        recorded = [f"{n}:{text}" for n, text in cited]
+        replay_rc, replayed = _replay(command)
+        if replay_rc != 0:
+            problems.append(f"{evidence_file}: replaying {command!r} exited {replay_rc}")
+        elif replayed != recorded:
+            problems.append(
+                f"{evidence_file}: {command!r} prints {len(replayed)} line(s) at this "
+                f"head, the evidence records {len(recorded)}"
+            )
         file_lines = source.read_text().splitlines()
-        assert cited, f"{evidence_file}: {kind} block for {cited_path} prints no NNN: line"
         covered = _address_numbers(spec) if kind == "sed" else None
         pattern = spec.replace("\\|", "|") if kind == "grep" else None
         for n, text in cited:

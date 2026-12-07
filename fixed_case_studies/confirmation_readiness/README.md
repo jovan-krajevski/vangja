@@ -36,9 +36,12 @@ Citations inside a transcript are command output, not prose: a
 `$ nl -ba -w1 -s: <file> | sed -n '<addresses>'` block is the literal stdout
 of that command, and `tests/test_confirmation_readiness.py::
 test_evidence_line_citations_match_the_cited_files` re-reads every recorded
-`NNN:<text>` excerpt and asserts it is line N of the cited file at the head.
-That check exists because the per-row loop alone cannot catch a citation that
-`check.py` itself repeats (RV-018 R1).
+`NNN:<text>` excerpt and asserts it is line N of the cited file at the head;
+it also replays the printed command and compares its stdout with the block.
+A `$ python -c "<...>"` or `$ # probe: ...` line marks a labelled probe whose
+output the harness computes (machine-specific paths or archive-only data),
+not a replayed command. The citation check exists because the per-row loop
+alone cannot catch a citation that `check.py` itself repeats (RV-018 R1).
 
 ```bash
 cd $(git rev-parse --show-toplevel)

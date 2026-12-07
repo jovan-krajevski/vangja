@@ -614,7 +614,10 @@ def find_dev_dir(want_sha: str) -> tuple[Path | None, list[tuple[str, str]]]:
 
 def check_b4() -> tuple[str, str, str]:
     dev, census = find_dev_dir(T008_SUMMARY_SHA256)
-    lines = ["$ sha256sum <repo>/.pi/state/worktrees/*/fixed_case_studies/stocks/results/development/summary_by_config.csv"]
+    # A probe, not a replayable command: the archive paths are machine-specific
+    # and labelled relative to this checkout, so no literal `sha256sum` line
+    # would reproduce them.  The lines use sha256sum's `<hash>  <path>` shape.
+    lines = ["$ # probe: sha256 of every visible development summary, labelled per checkout"]
     lines += [f"  {path}  summary_sha256={sha}" for path, sha in census]
     if dev is None:
         lines += [
@@ -624,7 +627,7 @@ def check_b4() -> tuple[str, str, str]:
         ]
         return "decision_required", "archived T-008 matrix absent (B-11); recorded hash unverifiable here", "\n".join(lines)
     manifests = sorted(dev.glob("manifest_*.json"))
-    lines.append(f"$ sha256sum <T008-development>/manifest_*.json")
+    lines.append("$ # probe: sha256 of every cell manifest in the T-008 development directory")
     lines += [f"{sha256_file(m)}  manifest_{m.name[len('manifest_'):]}" for m in manifests]
     stages, commits, configs, origins = set(), set(), set(), set()
     for m in manifests:
