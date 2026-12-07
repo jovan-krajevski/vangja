@@ -13,8 +13,10 @@ this gate.
 State of the readiness evidence: **22 pass, 5 decision_required, 0 fail**
 (`READINESS.json`). All five decision rows are about *what* the confirmation
 would compute or what it needs on disk, not about whether the code is ready:
-the guards, the frozen origins, the plan and the development evidence all verify at
-`f6371bcf3476b1fc0ff3f4a19eb2d7df5ba6f458`.
+the guards, the frozen origins, the plan and the development evidence all
+verify at this PR's head. The base is
+`f6371bcf3476b1fc0ff3f4a19eb2d7df5ba6f458`; the plan probes need this PR's
+`--out-root` fallback in `run_pipeline.py`, so they cannot run at the base.
 
 **Scope:** this gate is the **stocks** confirmation only. The smart-home study
 has **no confirmation stage** and every number it produces is **retrospective**:
@@ -113,7 +115,7 @@ python fixed_case_studies/stocks/01_fetch_data.py \
 
 | option | when | cost |
 |---|---|---|
-| 3a | after this gate is approved, before the confirmation stage, in the same work unit | ~10 min of network (T-008's fetch stage: 460.0 s for 24 origins) |
+| 3a | after this gate is approved, before the confirmation stage, in the same work unit | ~10 min of network (the T-008 stocks-only fetch stage, `t008-fetch-final`: 411.7 s for 24 origins) |
 | 3b | now, as a separate pre-gate task (route to `B-07`) so the gate is not blocked on network | same |
 
 3b does **not** read a confirmation result: `01_fetch_data.py` records

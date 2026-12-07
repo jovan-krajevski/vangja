@@ -176,7 +176,7 @@
       "expected": "0 of 24 confirmation-origin universe files (the fetch is a prerequisite, not run here)",
       "group": "D. availability",
       "id": "D1",
-      "observed": "0/24 confirmation-origin universe files in this checkout (0 universe files total, 0 development-origin); 0/24 anywhere on this machine; the prerequisite fetch has not been run",
+      "observed": "0/24 confirmation-origin universe files in this checkout (0 universe files total, 0 development-origin); 0/24 anywhere on this machine; the prerequisite fetch has not been run in this checkout",
       "status": "decision_required"
     },
     {

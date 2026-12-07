@@ -79,7 +79,7 @@ SUPERSESSION = (
 #: README.md §4.1 documents this field vector for the frozen stocks
 #: configuration.  ``src`` is the README line that states the value.
 README_FROZEN_VECTOR = (
-    ("n_changepoints", 25, 272),
+    ("n_changepoints", 25, 273),
     ("delta_side", "right", 274),
     ("slope_sd", 5.0, 275),
     ("intercept_sd", 5.0, 275),
@@ -946,17 +946,25 @@ def check_d1() -> tuple[str, str, str]:
         f"{fetch if fetch is not None else '411.7 (archived manifest absent; recorded value = B-11)'} s "
         "for 24 origins (t008-fetch-final/manifest.json, study=stocks, stage=fetch) "
         "=> ~17 s/origin, so ~7 min for 24 origins plus network variance; order of magnitude 10 min.",
-        "consequence: with 0 frozen confirmation universes, 03_run_confirmation.py records 24 "
-        "availability gaps in results/confirmation/availability_gaps.json and scores zero cells.",
+        "consequence: a confirmation run here scores only the origins whose universe file is "
+        "present in this checkout; missing origins are recorded as availability gaps in "
+        "results/confirmation/availability_gaps.json. Today 0/24 are present, so a run now "
+        "records 24 gaps and scores zero cells.",
     ]
-    # 0 present is not a failure of the readiness path: it is the unmet
-    # prerequisite that gate decision D-3 settles. A partial fetch is the
-    # only state that needs a look.
-    status = "pass" if conf_any == 24 else "decision_required"
+    # Key the verdict on THIS checkout: the confirmation run executes here, so
+    # universes that exist only in a sibling worktree cannot score a cell.
+    # 0 present is not a failure of the readiness path; it is the unmet
+    # prerequisite that gate decision D-3 settles.
+    status = "pass" if here[1] == 24 else "decision_required"
+    fetched = (
+        "the prerequisite fetch is present in this checkout"
+        if here[1] == 24
+        else "the prerequisite fetch has not been run in this checkout"
+    )
     observed = (
         f"{here[1]}/24 confirmation-origin universe files in this checkout "
         f"({here[0]} universe files total, {here[2]} development-origin); "
-        f"{conf_any}/24 anywhere on this machine; the prerequisite fetch has not been run"
+        f"{conf_any}/24 anywhere on this machine; {fetched}"
     )
     return status, observed, "\n".join(raw)
 
@@ -1241,8 +1249,9 @@ def _pipeline_stage_seconds(run_id: str, stage: str, study: str) -> float | None
 
 def check_f3() -> tuple[str, str, str]:
     # Same era throughout: T-009's superseded run supplies the target MAP and
-    # the classical-baseline cost; the fetch cost comes from the T-008 run
-    # because it is the only archived full fetch.
+    # the classical-baseline cost; the fetch cost comes from the T-008
+    # stocks-only run (t008-fetch-final). The study=all t008-fetch run records
+    # a different stocks entry (460.0 s) and must not be cited as study=stocks.
     prose = _report_prose(r"`stocks` \(t009-supersede-stocks\): `development` finished \(exit 0, [0-9.]+ s\), `baselines` finished \(exit 0, [0-9.]+ s\)")
     if prose is None:
         return "fail", "prior_selection/REPORT.md no longer records the T-009 stocks timings", (
@@ -1251,7 +1260,7 @@ def check_f3() -> tuple[str, str, str]:
     quote, report_sha = prose
     dev_total = float(re.search(r"development` finished \(exit 0, ([0-9.]+) s", quote).group(1))
     base_total = float(re.search(r"baselines` finished \(exit 0, ([0-9.]+) s", quote).group(1))
-    fetch_total = _pipeline_stage_seconds("t008-fetch", "fetch", "stocks")
+    fetch_total = _pipeline_stage_seconds("t008-fetch-final", "fetch", "stocks")
     t009 = dev_total / 192
     baselines = base_total / 24
     nuts_1000 = BENCH_NUTS_SOURCE_300 * 1000 / BENCH_NUTS_DRAWS
@@ -1264,8 +1273,8 @@ def check_f3() -> tuple[str, str, str]:
             "$ grep -n 't009-supersede-stocks' fixed_case_studies/prior_selection/REPORT.md",
             f"  {quote}",
             f"  (prior_selection/REPORT.md sha256 {report_sha})",
-            "$ python -c \"<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch/manifest.json>\"",
-            f"  t008-fetch fetch elapsed_seconds={fetch_total if fetch_total is not None else 'archived manifest absent (B-11)'}",
+            "$ python -c \"<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch-final/manifest.json>\"",
+            f"  t008-fetch-final fetch elapsed_seconds={fetch_total if fetch_total is not None else 'archived manifest absent (B-11)'}",
             "$ python -c \"<arithmetic>\"",
             "DEVICE_BENCHMARK.md:39 NUTS source 300+300 2 chains nutpie = %.2f s; the confirmation source is "
             "samples=500 tune=500 (runner.fit_source), so x1000/600 = %.1f s per source fit"

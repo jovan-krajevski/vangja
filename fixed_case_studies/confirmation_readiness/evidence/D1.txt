@@ -28,5 +28,5 @@ confirmation_origin_universe_files_in_this_checkout=0
 confirmation_origin_universe_files_anywhere_on_this_machine=0
 prerequisite_command=python fixed_case_studies/stocks/01_fetch_data.py --origins <the 24 frozen confirmation origins>
 cost_reference: the T-008 stocks-only fetch stage ran 411.7 s for 24 origins (t008-fetch-final/manifest.json, study=stocks, stage=fetch) => ~17 s/origin, so ~7 min for 24 origins plus network variance; order of magnitude 10 min.
-consequence: with 0 frozen confirmation universes, 03_run_confirmation.py records 24 availability gaps in results/confirmation/availability_gaps.json and scores zero cells.
+consequence: a confirmation run here scores only the origins whose universe file is present in this checkout; missing origins are recorded as availability gaps in results/confirmation/availability_gaps.json. Today 0/24 are present, so a run now records 24 gaps and scores zero cells.
 --> status: decision_required

@@ -380,6 +380,39 @@ def test_d1_cost_reference_names_a_manifest_with_the_stated_study():
         )
 
 
+def test_d1_pass_requires_universes_in_this_checkout(readiness, monkeypatch, tmp_path):
+    """F-19-1: D1 must not pass because *another* checkout has the 24 files.
+
+    The confirmation run executes in this checkout; when only another
+    worktree holds the universes, the run here still records 24 availability
+    gaps and scores zero cells. The pre-fix check took ``max()`` over every
+    checkout and reported ``pass`` on that state, contradicting its own
+    "the prerequisite fetch has not been run" sentence.
+    """
+    origins = (
+        pd.read_csv(PROTOCOL / "CONFIRMATION_ORIGINS.csv")["origin"].astype(str).tolist()
+    )
+    other = tmp_path / "other-checkout"
+    universe = other / "fixed_case_studies" / "stocks" / "data" / "universe"
+    universe.mkdir(parents=True)
+    for origin in origins:
+        (universe / f"universe_{origin}.csv").write_text(
+            "series,date,close\n", encoding="utf-8"
+        )
+    monkeypatch.setattr(readiness, "checkouts", lambda: [other, readiness.ROOT])
+    monkeypatch.setattr(readiness, "main_checkout", lambda: other)
+    monkeypatch.setattr(readiness, "_pipeline_stage_seconds", lambda *a, **k: 411.7)
+
+    status, observed, raw = readiness.check_d1()
+
+    assert status == "decision_required", (
+        "D1 must key the verdict on this checkout, not on another worktree: " + observed
+    )
+    assert observed.startswith("0/24 confirmation-origin universe files in this checkout")
+    assert "24/24 anywhere on this machine" in observed
+    assert "confirmation_origin_universe_files_anywhere_on_this_machine=24" in raw
+
+
 STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2", "E2", "E3"}
 
 

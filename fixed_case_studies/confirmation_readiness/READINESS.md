@@ -22,7 +22,7 @@ Base `f6371bc`, branch `work/T-011-b04-readiness`. **No confirmation stage has r
 | `C5` | C. guards and plan | **pass** | profile=smoke + --allow-confirmation -> refusal, nothing written (True) |
 | `C6` | C. guards and plan | **pass** | unfiltered plan: 9 stocks stages (5 development + 4 confirmation), manifest dry_run/status=dry_run/ok=false; the --stages filter selects exactly the 4 confirmation stages; a tampered origins file aborts the plan |
 | `C7` | C. guards and plan | **pass** | docstring guard order == implemented order: flag -> origins hash -> origins membership -> development summary -> config set |
-| `D1` | D. availability | **decision_required** | 0/24 confirmation-origin universe files in this checkout (0 universe files total, 0 development-origin); 0/24 anywhere on this machine; the prerequisite fetch has not been run |
+| `D1` | D. availability | **decision_required** | 0/24 confirmation-origin universe files in this checkout (0 universe files total, 0 development-origin); 0/24 anywhere on this machine; the prerequisite fetch has not been run in this checkout |
 | `D2` | D. availability | **pass** | get_universe_for_origin(o, require_frozen=True) raises FileNotFoundError naming the path for all 24 origins |
 | `D3` | D. availability | **pass** | 01_fetch_data.py's default origin set is 24 development + 24 confirmation origins |
 | `E1` | E. no results | **pass** | no results/confirmation directory anywhere in the repo or its worktrees |

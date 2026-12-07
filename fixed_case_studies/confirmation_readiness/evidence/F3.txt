@@ -3,8 +3,8 @@ $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confir
 $ grep -n 't009-supersede-stocks' fixed_case_studies/prior_selection/REPORT.md
   `stocks` (t009-supersede-stocks): `development` finished (exit 0, 9178.4 s), `baselines` finished (exit 0, 5608.0 s)
   (prior_selection/REPORT.md sha256 f114b2d2ff0bb85ce9a6bf9a900a75ae9fc37f26cb3fa0917225c6e1efe565f6)
-$ python -c "<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch/manifest.json>"
-  t008-fetch fetch elapsed_seconds=460.0
+$ python -c "<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch-final/manifest.json>"
+  t008-fetch-final fetch elapsed_seconds=411.7
 $ python -c "<arithmetic>"
 DEVICE_BENCHMARK.md:39 NUTS source 300+300 2 chains nutpie = 10.98 s; the confirmation source is samples=500 tune=500 (runner.fit_source), so x1000/600 = 18.3 s per source fit
 target MAP per cell = 47.80 s (T-009 development 9178.4 s / 192 cells)

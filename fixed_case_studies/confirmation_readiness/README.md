@@ -64,9 +64,10 @@ At the PR tip `--write` therefore leaves at most two modified files, and both
 differ only in `head_sha`/its hash. The substantive bundle — `READINESS.json`,
 `READINESS.md` and every `evidence/*.txt` — is byte-identical.
 
-Measured: a full `--write` pass takes ~27 s on the reference machine
-(`--only` for a single row takes 0.1–3 s; the rows that shell out to
-`03_run_confirmation.py` pay its vangja/PyMC import).
+Measured: a full `--write` pass takes ~27 s on the reference machine, and
+`--only <id>` takes ~31 s because `main()` builds every row before filtering
+(measured 30.96 s for `A1` and 30.89 s for `G2`); the rows that shell out to
+`03_run_confirmation.py` pay its vangja/PyMC import.
 
 ## Determinism and the state-dependent inputs
 
@@ -102,9 +103,11 @@ and `SHA256SUMS`; `SHA256SUMS` covers every bundle file except itself —
 
 `MANIFEST.json:head_sha` is the commit the bundle was generated from. It lags
 the commit that carries the bundle by construction (a manifest cannot contain
-its own commit SHA); the bundle commit adds only files under
-`confirmation_readiness/`, so `head_sha` identifies the tree the evidence
-describes.
+its own commit SHA). The commit that only moves `head_sha` forward adds just
+`MANIFEST.json` and the `MANIFEST.json` line of `SHA256SUMS`; the content
+commit it names may also add the bundle's regression test
+(`tests/test_confirmation_readiness.py`), so `head_sha` identifies the tree the
+evidence describes, not a bundle-only commit.
 
 ## What the checks are grouped around
 

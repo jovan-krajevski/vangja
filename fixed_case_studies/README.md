@@ -249,9 +249,9 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 ### 3.11 Seeds, provenance, artifacts (P0-8, P0-12, P0-15, §10–§13)
 
 - Seeds: `BASE_SEED=42`; per-cell seeds `seed_for(origin_idx, config_idx)`;
-  the context fit has one seed per origin so **all configs of an origin
-  transfer the identical source posterior**; finalists run across
-  `FINALIST_SEEDS = (42, 20240816, 7)`.
+  one context seed per origin, so all configs of an origin transfer the
+  identical source posterior; `FINALIST_SEEDS = (42, 20240816, 7)` is the
+  smart-home finalist facility, and every stocks cell gets one seed (§5.4).
 - Every artifact bundle (`manifest_*.json` + `units_*.csv` +
   `forecasts_*.csv`) records: commit SHA, package versions, seeds,
   `fit_info` (incl. MAP optimizer diagnostics), the aggregate, availability
@@ -348,7 +348,8 @@ python fixed_case_studies/leaderboard.py
 Script names corrected by **T-011 (B-04a)**: this list previously named
 `02_select_hyperparams.py` ... `09_report.py`, none of which exist. The
 stock hyperparameter selection is `fixed_case_studies/prior_selection/run.py
---study stocks` (`--verify` adds NUTS; see §5.3), the targeted analyses are
+--study stocks` (NUTS verification is on by default; `--no-verify` skips it
+— see §5.3), the targeted analyses are
 **not implemented as scripts** — `06_run_ablations.py`,
 `07_covariance_transfer.py` and `08_calibration.py` were planned in an earlier
 draft and §6 already marks covariance transfer as planned.
@@ -390,12 +391,15 @@ full-Bayes hyperpriors); all of them are implemented in
 ```bash
 # smart home (4 appliances x 91-day training windows; ~10-20 min screening)
 python fixed_case_studies/smart_home/02_select_hyperparams.py
-# stocks (3 dev origins x 10 stocks; ~30-60 min screening; --verify adds NUTS)
-python fixed_case_studies/stocks/02_select_hyperparams.py [--verify]
+# stocks (3 dev origins x 10 stocks; ~30-60 min screening; NUTS on by default)
+python fixed_case_studies/prior_selection/run.py --study stocks [--no-verify]
 ```
 
-Outputs (gitignored): `results_hyperparams/*_selection.md` (per-hyperparameter
-evidence), `*_recommendations.json` (chosen value + justification).  The
+Outputs (gitignored): the smart-home selection writes
+`results_hyperparams/*_selection.md` (per-hyperparameter evidence) and
+`smart_home_recommendations.json` (chosen value + justification); the stocks
+selection writes `results_prior_selection/` and
+`fixed_case_studies/prior_selection/REPORT.md`.  The
 scripts **never modify `config.py`**; freezing a recommendation is a
 deliberate step that must update the per-value justification in §4.
 
