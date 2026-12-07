@@ -186,10 +186,10 @@ sensitivity of §3.6, confirmation origins, high-weight subset only).
   a SHA-256 sidecar.
 - **S&P 500 mechanically contains the targets** (overlap, not future-data
   leakage — only historical index values at the cutoff are used). This is
-  disclosed and probed by the **negative-control sensitivity**: transfer
+  disclosed, and would be probed by the **negative-control sensitivity**: transfer
   from gold futures (`GC=F`, unrelated to the constituents) on a frozen
   high-weight mega-cap subset, compared with S&P-transfer on the same subset
-  (a planned `05_run_ablations.py`, not yet implemented; §5.1).
+  (not implemented as a script; see §5.1 on the targeted analyses).
 - **Trading days only:** `load_stock_data(..., interpolate=False)`; no
   calendar-day invention, no cross-split interpolation (F-9).
 
