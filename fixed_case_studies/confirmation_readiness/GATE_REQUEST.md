@@ -175,12 +175,12 @@ before the gate; if the protocol should freeze that first, choose 3a.
   `WS-S-010`, `WS-I-011`, `WS-R-009` and `WS-R-014`, with the `WS-I-011`
   cause — a new script's `elapsed` lines entering a `grep | head` window, not
   a change to any timed code — noted), or route a follow-up task that narrows
-  the test to the paths the 27 rows actually cite.
+  the test to the paths the 27 rows actually cite. Ledger finding `F-013`.
 * **README §3.4's arm table omits `transfer_only`.** It lists 7 arms and says
   "the frozen configuration plus 7 runs per origin"; `MAIN_MATRIX` has 8 and
   `FINALIST_PAIRS[1]` is `(transfer_only, target_only)`. Not corrected here
   because §3.4 is the frozen ablation list and the omission is exactly what
-  decision D-2 (option 2c) prices. Ledger finding `F-013`.
+  decision D-2 (option 2c) prices. Ledger finding `F-014`.
 
 
 * **B-11.** `fixed_case_studies/**/results/` and `**/data/` are gitignored. A

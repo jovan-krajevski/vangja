@@ -935,17 +935,17 @@ def check_d1() -> tuple[str, str, str]:
         )
     here = per_checkout[rel(ROOT)]
     conf_any = max(v[1] for v in per_checkout.values())
-    fetch = _pipeline_stage_seconds("t008-fetch", "fetch", "stocks")
+    fetch = _pipeline_stage_seconds("t008-fetch-final", "fetch", "stocks")
     raw += [
         f"frozen_confirmation_origins={len(frozen)}",
         f"confirmation_origin_universe_files_in_this_checkout={here[1]}",
         f"confirmation_origin_universe_files_anywhere_on_this_machine={conf_any}",
         "prerequisite_command=python fixed_case_studies/stocks/01_fetch_data.py "
         "--origins <the 24 frozen confirmation origins>",
-        "cost_reference: the T-008 fetch stage ran "
-        f"{fetch if fetch is not None else '460.0 (archived manifest absent; recorded value = B-11)'} s "
-        "for 24 origins (t008-fetch/manifest.json, study=stocks, stage=fetch) "
-        "=> ~19 s/origin, so ~8 min for 24 origins plus network variance; order of magnitude 10 min.",
+        "cost_reference: the T-008 stocks-only fetch stage ran "
+        f"{fetch if fetch is not None else '411.7 (archived manifest absent; recorded value = B-11)'} s "
+        "for 24 origins (t008-fetch-final/manifest.json, study=stocks, stage=fetch) "
+        "=> ~17 s/origin, so ~7 min for 24 origins plus network variance; order of magnitude 10 min.",
         "consequence: with 0 frozen confirmation universes, 03_run_confirmation.py records 24 "
         "availability gaps in results/confirmation/availability_gaps.json and scores zero cells.",
     ]

@@ -303,6 +303,77 @@ def test_manifest_and_sha256sums_agree_with_the_files():
     assert manifest["origins"]["unchanged_during_session"] is True
 
 
+def _archived_pipeline_manifests(run_id: str) -> list[Path]:
+    """Every archived pipeline manifest with this run id visible from here.
+
+    The runner writes ``fixed_case_studies/results/pipeline/<run-id>/``, which
+    is gitignored (B-11), so a fresh clone sees none. Like the development
+    cache, look at this checkout plus the main checkout and its worktrees:
+    the reviewer needs the semantic assertion where the archive exists.
+    """
+    import subprocess
+
+    roots = {ROOT}
+    proc = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode == 0 and proc.stdout.strip():
+        common = Path(proc.stdout.strip())
+        main = common.parent if common.name == ".git" else common
+        roots.add(main)
+        worktrees = main / ".pi" / "state" / "worktrees"
+        if worktrees.is_dir():
+            roots.update(p for p in worktrees.iterdir() if p.is_dir())
+    return [
+        root / "fixed_case_studies" / "results" / "pipeline" / run_id / "manifest.json"
+        for root in roots
+        if (root / "fixed_case_studies" / "results" / "pipeline" / run_id / "manifest.json").is_file()
+    ]
+
+
+def test_d1_cost_reference_names_a_manifest_with_the_stated_study():
+    """F-18-3: the D1 cost line must not label a manifest with another study.
+
+    D1 priced the prerequisite fetch from ``t008-fetch/manifest.json`` and
+    called it ``study=stocks``; that manifest is a ``study=all`` run whose
+    stocks record is 460.0 s, while the stocks-only manifest is
+    ``t008-fetch-final`` at 411.7 s. Where the cited archive is absent (a
+    fresh clone, B-11) only the recorded fallback value is pinned; where it
+    is present, the label and the quoted seconds must both be true of it.
+    """
+    import re
+
+    evidence = (BUNDLE / "evidence" / "D1.txt").read_text()
+    cited = re.search(
+        r"\((\S+)/manifest\.json, study=(\w+), stage=(\w+)\)", evidence
+    )
+    assert cited, "D1 cost_reference must name <run-id>/manifest.json, study=<s>, stage=<st>"
+    run_id, study, stage = cited.group(1).split("/")[-1], cited.group(2), cited.group(3)
+    quoted = re.search(r"fetch stage ran ([0-9.]+) s", evidence)
+    assert quoted, "D1 cost_reference must quote the elapsed seconds"
+    manifests = _archived_pipeline_manifests(run_id)
+    if not manifests:
+        assert "411.7" in evidence, "B-11 fallback must carry the archived stocks-only value"
+        return
+    for path in manifests:
+        manifest = json.loads(path.read_text())
+        assert manifest.get("study") == study, (
+            f"{path} is a study={manifest.get('study')} run, evidence says study={study}"
+        )
+        elapsed = [
+            entry.get("elapsed_seconds")
+            for entry in manifest.get("stages", [])
+            if entry.get("study") == study and entry.get("stage") == stage
+        ]
+        assert elapsed, f"{path} has no {study}/{stage} stage record"
+        assert float(quoted.group(1)) in [float(value) for value in elapsed], (
+            f"{path} records {elapsed} s for {study}/{stage}, evidence says {quoted.group(1)} s"
+        )
+
+
 STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2", "E2", "E3"}
 
 
