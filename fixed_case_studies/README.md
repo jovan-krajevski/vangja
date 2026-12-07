@@ -356,8 +356,8 @@ draft and §6 already marks covariance transfer as planned.
 
 `01_fetch_data.py` and `04_run_baselines.py` take `--origins`, the two model
 scripts take `--origins` / `--configs`, and every model/baseline run
-checkpoints (resubmit to continue). `05_report.py` and `leaderboard.py`
-aggregate whatever is on disk and take no flags. Outputs go to
+checkpoints (resubmit to continue). `05_report.py` takes no flags;
+`leaderboard.py` takes only `--out` (default `PROGRESS.md`). Outputs go to
 `fixed_case_studies/stocks/results/` (gitignored).
 
 ### 5.2 Smart home
@@ -395,10 +395,11 @@ python fixed_case_studies/smart_home/02_select_hyperparams.py
 python fixed_case_studies/prior_selection/run.py --study stocks [--no-verify]
 ```
 
-Outputs (gitignored): the smart-home selection writes
+Outputs: the smart-home selection writes the gitignored
 `results_hyperparams/*_selection.md` (per-hyperparameter evidence) and
 `smart_home_recommendations.json` (chosen value + justification); the stocks
-selection writes `results_prior_selection/` and
+selection writes the gitignored `results_prior_selection/`, and
+`prior_selection/finalize.py` commits the appendix-ready
 `fixed_case_studies/prior_selection/REPORT.md`.  The
 scripts **never modify `config.py`**; freezing a recommendation is a
 deliberate step that must update the per-value justification in §4.
