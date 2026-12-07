@@ -349,10 +349,13 @@ Script names corrected by **T-011 (B-04a)**: this list previously named
 `02_select_hyperparams.py` ... `09_report.py`, none of which exist. The
 stock hyperparameter selection is `fixed_case_studies/prior_selection/run.py
 --study stocks` (NUTS verification is on by default; `--no-verify` skips it
-— see §5.3), the targeted analyses are
-**not implemented as scripts** — `06_run_ablations.py`,
-`07_covariance_transfer.py` and `08_calibration.py` were planned in an earlier
-draft and §6 already marks covariance transfer as planned.
+— see §5.3); the targeted analyses are **not implemented as scripts**. The
+tail of the old list named `06_run_ablations.py`,
+`07_covariance_transfer.py` and `08_calibration.py`; the sections that plan
+the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
+`07_calibration.py` (§3.10, line 240), and the §5.5 table repeats those names
+in the F-8 and F-15 rows (lines 432/434). §6 is the list of manuscript
+corrections and says nothing about these scripts.
 
 `01_fetch_data.py` and `04_run_baselines.py` take `--origins`, the two model
 scripts take `--origins` / `--configs`, and every model/baseline run

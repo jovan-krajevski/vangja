@@ -195,7 +195,7 @@ before the gate; if the protocol should freeze that first, choose 3a.
   `transfer_gold` and `transfer_gold_smp` exist in `config.py` but no script
   selects them (`high_weight_subset` is never read); `06_run_ablations.py`,
   `07_covariance_transfer.py`, `08_calibration.py` do not exist. README §5.1
-  now says so. Ledger finding `F-11-7`.
+  now says so. Ledger finding `F-011`.
 * The **baselines confirmation** stage has no `--configs` notion and
   `report_confirmation` / `leaderboard_confirmation` take no flags: they
   re-read whatever stage labels exist on disk. Choosing 2a still writes
