@@ -599,7 +599,8 @@ def check_b4() -> tuple[str, str, str]:
         f"manifests={len(manifests)} stages={sorted(stages)} configs={len(configs)} origins={len(origins)}",
         f"manifest_commits={sorted(commits)}",
         f"SELECTED_CONFIG={cfg.SELECTED_CONFIG} present_in_development_matrix={sel_present}",
-        f"summary_sha256={sha256_file(dev / 'summary_by_config.csv')} expected={T008_SUMMARY_SHA256} match=True",
+        f"summary_sha256={sha256_file(dev / 'summary_by_config.csv')} expected={T008_SUMMARY_SHA256} "
+        f"match={sha256_file(dev / 'summary_by_config.csv') == T008_SUMMARY_SHA256}",
     ]
     return "pass" if ok else "fail", f"T-008 matrix: 192 manifests, 8 configs x 24 origins, summary sha256 matches", "\n".join(lines)
 
@@ -638,11 +639,22 @@ def check_b5() -> tuple[str, str, str]:
         f"T008_summary_sha256={sha256_file(t008 / 'summary_by_config.csv')}",
         f"T009_summary_sha256={sha256_file(t009 / 'summary_by_config.csv')}",
         "disclosed_three_pairs_reproduce=" + str(ok),
+        "$ grep -n 'The regenerated leaderboard moves several stocks configs' fixed_case_studies/prior_selection/REPORT.md",
+        *(
+            [f"  {_report_prose(r'The regenerated leaderboard moves several stocks configs: [^\n]+')[0]}"]
+            if _report_prose(r"The regenerated leaderboard moves several stocks configs: [^\n]+")
+            else ["  (prose paragraph not found)"]
+        ),
+        "NOTE the prose paragraph quotes the leaderboard aggregate (median of per-origin medians): "
+        "for `main` it says 1.251 -> 1.255, while the pooled per-unit median re-derived here is "
+        "1.259418 -> 1.254808. Two different statistics of the same runs; the 4-decimal values compared "
+        "above are the pooled medians recorded with this task and in summary_by_config.csv.",
     ]
     return (
         "pass" if ok else "fail",
-        "pre/post-T-009 medians reproduce REPORT.md:461 exactly "
-        "(seasonal_reg_on 1.2003->1.2511, tight_fs_shrinkage 1.1934->1.2005, main 1.2594->1.2548)",
+        "the three recorded pre/post-T-009 pooled medians reproduce to 4 decimals from the per-cell units files "
+        "(seasonal_reg_on 1.2003->1.2511, tight_fs_shrinkage 1.1934->1.2005, main 1.2594->1.2548); "
+        "the REPORT.md prose quotes the leaderboard aggregate, disclosed in the transcript",
         "\n".join(lines),
     )
 
@@ -897,14 +909,16 @@ def check_d1() -> tuple[str, str, str]:
         )
     here = per_checkout[rel(ROOT)]
     conf_any = max(v[1] for v in per_checkout.values())
+    fetch = _pipeline_stage_seconds("t008-fetch", "fetch", "stocks")
     raw += [
         f"frozen_confirmation_origins={len(frozen)}",
         f"confirmation_origin_universe_files_in_this_checkout={here[1]}",
         f"confirmation_origin_universe_files_anywhere_on_this_machine={conf_any}",
         "prerequisite_command=python fixed_case_studies/stocks/01_fetch_data.py "
         "--origins <the 24 frozen confirmation origins>",
-        "cost_reference: the T-008 fetch stage ran 460.0 s for 24 origins "
-        "(<repo>/.pi/state/worktrees/T-008/fixed_case_studies/results/pipeline/t008-fetch/manifest.json) "
+        "cost_reference: the T-008 fetch stage ran "
+        f"{fetch if fetch is not None else '460.0 (archived manifest absent; recorded value = B-11)'} s "
+        "for 24 origins (t008-fetch/manifest.json, study=stocks, stage=fetch) "
         "=> ~19 s/origin, so ~8 min for 24 origins plus network variance; order of magnitude 10 min.",
         "consequence: with 0 frozen confirmation universes, 03_run_confirmation.py records 24 "
         "availability gaps in results/confirmation/availability_gaps.json and scores zero cells.",
@@ -971,7 +985,7 @@ def check_d3() -> tuple[str, str, str]:
             "$ python -c \"<recompute the default origin set from cfg.DEV_ORIGINS + the frozen origins>\"",
             out,
             "$ python fixed_case_studies/stocks/01_fetch_data.py --origins 2023-01-01 ... 2024-12-01   # NOT RUN",
-            f"exit_code={rc}",
+            f"probe_exit_code={rc} (the fetch itself is NOT run; no network in this task)",
         ]
     )
     return "pass" if ok else "fail", "01_fetch_data.py's default origin set is 24 development + 24 confirmation origins", raw
@@ -1125,34 +1139,78 @@ def check_f2() -> tuple[str, str, str]:
     ), raw
 
 
+def _report_prose(pattern: str) -> tuple[str, str] | None:
+    """Pull one sentence out of the committed prior_selection/REPORT.md."""
+    report = ROOT / "fixed_case_studies" / "prior_selection" / "REPORT.md"
+    if not report.is_file():
+        return None
+    match = re.search(pattern, report.read_text())
+    return (match.group(0), sha256_file(report)) if match else None
+
+
+def _pipeline_stage_seconds(run_id: str, stage: str, study: str) -> float | None:
+    """Elapsed seconds of one (study, stage) from an archived pipeline manifest."""
+    for base in checkouts():
+        manifest = base / "fixed_case_studies" / "results" / "pipeline" / run_id / "manifest.json"
+        if not manifest.is_file():
+            continue
+        for entry in json.loads(manifest.read_text()).get("stages", []):
+            if (
+                entry.get("study") == study
+                and entry.get("stage") == stage
+                and entry.get("elapsed_seconds") is not None
+            ):
+                return float(entry["elapsed_seconds"])
+    return None
+
+
 def check_f3() -> tuple[str, str, str]:
-    t008 = 8426.3 / 192
-    t009 = 9178.4 / 192
-    baselines = 3639.1 / 24
+    # Same era throughout: T-009's superseded run supplies the target MAP and
+    # the classical-baseline cost; the fetch cost comes from the T-008 run
+    # because it is the only archived full fetch.
+    prose = _report_prose(r"`stocks` \(t009-supersede-stocks\): `development` finished \(exit 0, [0-9.]+ s\), `baselines` finished \(exit 0, [0-9.]+ s\)")
+    if prose is None:
+        return "fail", "prior_selection/REPORT.md no longer records the T-009 stocks timings", (
+            "$ grep -n 't009-supersede-stocks' fixed_case_studies/prior_selection/REPORT.md\n(no match)"
+        )
+    quote, report_sha = prose
+    dev_total = float(re.search(r"development` finished \(exit 0, ([0-9.]+) s", quote).group(1))
+    base_total = float(re.search(r"baselines` finished \(exit 0, ([0-9.]+) s", quote).group(1))
+    fetch_total = _pipeline_stage_seconds("t008-fetch", "fetch", "stocks")
+    t009 = dev_total / 192
+    baselines = base_total / 24
     nuts_1000 = BENCH_NUTS_SOURCE_300 * 1000 / BENCH_NUTS_DRAWS
     one = 24 * (t009 + nuts_1000)
     eight = 192 * t009 + 24 * nuts_1000
+    total_one = (one + 24 * baselines + 13) / 60
+    total_eight = (eight + 24 * baselines + 13) / 60
     raw = "\n".join(
         [
-            "$ python -c \"<archived timings -> per-cell seconds -> confirmation total>\"",
-            "archived_T008_development=8426.3 s / 192 cells = %.2f s/cell (t008-study-final/manifest.json)" % t008,
-            "archived_T009_development=9178.4 s / 192 cells = %.2f s/cell (REPORT.md:461 supersession table)" % t009,
-            "archived_T008_baselines=3639.1 s / 24 origins = %.1f s/origin (t008-study-final/manifest.json)" % baselines,
-            "DEVICE_BENCHMARK.md:39 NUTS source 300+300 2 chains nutpie = %.2f s; confirmation uses 500+500 "
-            "=> x1000/600 = %.1f s per source fit" % (BENCH_NUTS_SOURCE_300, nuts_1000),
-            "confirmation_cells_1_config=24*(%.2f target+source share + %.1f nuts source) = %.0f s = %.1f min" % (t009, nuts_1000, one, one / 60),
-            "baselines_confirmation=24*%.1f = %.0f s = %.1f min" % (baselines, 24 * baselines, 24 * baselines / 60),
-            "report+leaderboard ~13 s",
-            "TOTAL_1_config ~ %.1f min (excludes the prerequisite fetch, ~10 min)" % ((one + 24 * baselines + 13) / 60),
-            "confirmation_cells_8_configs=192*%.2f + 24*%.1f = %.0f s = %.1f min" % (t009, nuts_1000, eight, eight / 60),
-            "TOTAL_8_configs ~ %.1f min" % ((eight + 24 * baselines + 13) / 60),
-            "caveat: the 2023-2024 universes are larger than the 2013-2014 ones, so both figures scale up with "
-            "the member count; treat 1-2 h (1 config) and 3-5 h (8 configs) as the planning range.",
+            "$ grep -n 't009-supersede-stocks' fixed_case_studies/prior_selection/REPORT.md",
+            f"  {quote}",
+            f"  (prior_selection/REPORT.md sha256 {report_sha})",
+            "$ python -c \"<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch/manifest.json>\"",
+            f"  t008-fetch fetch elapsed_seconds={fetch_total if fetch_total is not None else 'archived manifest absent (B-11)'}",
+            "$ python -c \"<arithmetic>\"",
+            "DEVICE_BENCHMARK.md:39 NUTS source 300+300 2 chains nutpie = %.2f s; the confirmation source is "
+            "samples=500 tune=500 (runner.fit_source), so x1000/600 = %.1f s per source fit"
+            % (BENCH_NUTS_SOURCE_300, nuts_1000),
+            "target MAP per cell = %.2f s (T-009 development %.1f s / 192 cells)" % (t009, dev_total),
+            "classical baselines per origin = %.1f s (T-009 baselines %.1f s / 24 origins)" % (baselines, base_total),
+            "one source fit per origin, shared by every config of that origin (source_cache keyed by origin x method x seed)",
+            "scoring, 1 config : 24*(%.2f + %.1f) = %.0f s = %.1f min" % (t009, nuts_1000, one, one / 60),
+            "scoring, 8 configs: 192*%.2f + 24*%.1f = %.0f s = %.1f min" % (t009, nuts_1000, eight, eight / 60),
+            "baselines_confirmation: 24*%.1f = %.0f s = %.1f min (independent of the config set)" % (baselines, 24 * baselines, 24 * baselines / 60),
+            "report + leaderboard: ~13 s",
+            "TOTAL 1 config  ~%.0f min" % total_one,
+            "TOTAL 8 configs ~%.0f min" % total_eight,
+            "caveat: the 2023-2024 universes are larger than the 2013-2014 ones, so both figures are lower bounds; "
+            "plan 2-2.5 h (1 config) and 4-5 h (8 configs) including the prerequisite fetch.",
         ]
     )
     return "decision_required", (
-        f"~{(one + 24 * baselines + 13) / 60:.0f} min for 24 cells (1 config), ~{(eight + 24 * baselines + 13) / 60:.0f} min "
-        "for 192 cells (MAIN_MATRIX), before the prerequisite fetch; both depend on B3"
+        f"~{total_one:.0f} min for 24 cells (1 config), ~{total_eight:.0f} min for 192 cells (MAIN_MATRIX), "
+        "before the prerequisite fetch; both depend on B3"
     ), raw
 
 

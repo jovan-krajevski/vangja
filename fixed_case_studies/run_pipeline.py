@@ -315,14 +315,24 @@ def _mark_progress(path: Path, status: str, started: float, **extra) -> None:
 def hash_outputs(paths: list[Path]) -> dict[str, str]:
     from fixed_case_studies import common
 
+    def key(p: Path) -> str:
+        try:
+            # Repo-relative is what every committed manifest uses, but
+            # ``--out-root`` may point outside the checkout (see the stage
+            # record above); record the absolute path there instead of
+            # crashing on the first produced file.
+            return str(p.relative_to(ROOT))
+        except ValueError:
+            return str(p)
+
     out: dict[str, str] = {}
     for p in paths:
         if p.is_file():
-            out[str(p.relative_to(ROOT))] = common.sha256_file(p)
+            out[key(p)] = common.sha256_file(p)
         elif p.is_dir():
             for f in sorted(p.rglob("*")):
                 if f.is_file():
-                    out[str(f.relative_to(ROOT))] = common.sha256_file(f)
+                    out[key(f)] = common.sha256_file(f)
     return out
 
 

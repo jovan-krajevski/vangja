@@ -288,6 +288,28 @@ def test_manifest_and_sha256sums_agree_with_the_files():
     assert manifest["origins"]["unchanged_during_session"] is True
 
 
+STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2"}
+
+
+def test_evidence_is_reproduced_by_a_fresh_process():
+    """One fast, state-independent row must reproduce its evidence byte for
+    byte from a separate interpreter with a different hash seed (the harness
+    normalises paths and never iterates a set of paths)."""
+    import os
+    import subprocess
+
+    env = dict(os.environ, PYTHONHASHSEED="991")
+    proc = subprocess.run(
+        [sys.executable, str(BUNDLE / "check.py"), "--only", "A1"],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == (BUNDLE / "evidence" / "A1.txt").read_text()
+
+
 def test_payload_serialisation_is_stable(readiness):
     rows = [
         readiness.Row(
@@ -313,13 +335,20 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
     B-11); a checkout that lacks them cannot byte-reproduce the bundle and
     the test says so instead of pretending.
     """
-    if len(readiness.checkouts()) < 2:
+    committed = json.loads((BUNDLE / "READINESS.json").read_text())
+    live = readiness.payload(readiness.build_rows())
+    differing = [
+        fresh["id"]
+        for fresh, old in zip(live["rows"], committed["rows"])
+        if fresh != old
+    ]
+    if differing and set(differing) <= STATE_DEPENDENT_ROWS:
         pytest.skip(
-            "archived run data absent (B-11): READINESS.json cannot be byte-reproduced "
-            "in this checkout; regenerate with 'check.py --write' where the data exists"
+            "archived run data differs in this checkout (B-11): rows "
+            f"{sorted(differing)} are state-dependent by design; regenerate with "
+            "'check.py --write' where the data exists"
         )
-    committed = (BUNDLE / "READINESS.json").read_text()
-    assert readiness.render_json(readiness.build_rows()) == committed
+    assert live == committed, f"stale rows: {differing}"
 
 
 # ---------------------------------------------------------------------------

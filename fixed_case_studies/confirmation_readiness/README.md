@@ -117,6 +117,21 @@ describes.
 * **G — documentation.** Every `README.md` §5.1 command names a script that
   exists.
 
+## One cross-task gate this bundle cannot satisfy
+
+`tests/test_reaudit_findings.py::test_audited_code_is_unchanged_since_generation`
+asserts that `git diff --name-only <reaudit MANIFEST head_sha>..HEAD` touches
+only `fixed_case_studies/reaudit/`. T-011 must edit
+`fixed_case_studies/README.md`, `fixed_case_studies/run_pipeline.py` and
+`fixed_case_studies/stocks/03_run_confirmation.py`, so that test is red at this
+head. It was green at the base SHA only because the base *is* the re-audit's
+merge. Three of the re-audit's 36 `run_audit.py --check` rows record the
+changed bytes (`WS-S-010` greps the README, `WS-R-009` and `WS-R-014` record
+`git ls-tree HEAD fixed_case_studies/run_pipeline.py`); none of the 27
+adjudicated statuses move. Regenerating the re-audit bundle is out of T-011's
+scope ("no re-litigation of the 27-row re-audit"), so the supervisor decides
+whether to waive. See `GATE_REQUEST.md`, residual gaps.
+
 ## Scope boundary
 
 Changing `SELECTED_CONFIG`, the confirmation config set,
@@ -128,8 +143,11 @@ staleness (`C7`, `G1`) were corrected in place, with the red-before transcript
 in `.pi/artifacts/tasks/T-011/` and a ledger finding.
 
 `run_pipeline.py` gained one small fix: `--out-root` outside the checkout used
-to crash on `Path.relative_to` when recording the stage's `progress_file`
+to crash on `Path.relative_to` in **two** places — recording a stage's
+`progress_file` and hashing a run's produced files (`hash_outputs`), so a
+dry-run wrote no manifest and an executed run could not be redirected either
 (red-before: `.pi/artifacts/tasks/T-011/red-before-run-pipeline-outroot.txt`).
-The readiness harness needs a write-free dry-run, so it points `--out-root` at
-a temporary directory; the fix also makes `--out-root` behave as documented for
-any caller. Covered by `tests/test_confirmation_readiness.py`.
+Both now fall back to the absolute path. The readiness harness needs a
+write-free dry-run, which is why it points `--out-root` at a temporary
+directory. Covered by
+`tests/test_confirmation_readiness.py::test_run_pipeline_accepts_an_out_root_outside_the_checkout`.

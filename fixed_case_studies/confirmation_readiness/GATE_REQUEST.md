@@ -123,6 +123,30 @@ before the gate; if the protocol should freeze that first, choose 3a.
 
 ## Residual gaps the gate should carry
 
+* **A cross-task test is red at this head.**
+  `tests/test_reaudit_findings.py::test_audited_code_is_unchanged_since_generation`
+  asserts that nothing outside `fixed_case_studies/reaudit/` changed since the
+  re-audit's `head_sha` (245b220). This task edits
+  `fixed_case_studies/README.md`, `fixed_case_studies/run_pipeline.py` and
+  `fixed_case_studies/stocks/03_run_confirmation.py`, so it is red:
+  536 passed, 1 failed, 1 skipped. Three of the re-audit's 36 `--check` rows
+  record the changed bytes (`WS-S-010` README grep, `WS-R-009`/`WS-R-014`
+  `git ls-tree HEAD fixed_case_studies/run_pipeline.py` blob hash); none of the
+  27 adjudicated statuses change (15 fixed / 12 still-open / 13 routed), and
+  `fixed_case_studies/reaudit/**` is untouched. Regenerating the re-audit
+  bundle is explicitly out of T-011's scope, and `run_audit.py --check` already
+  reports 31 differences at the pristine base, so regenerating would bake in
+  33 command outputs rather than prove freshness. **Decision needed:** waive
+  the freshness test for T-011 (recording the three superseded audit rows in
+  the waiver), or route a follow-up task that narrows the test to the paths
+  the 27 rows actually cite.
+* **README §3.4's arm table omits `transfer_only`.** It lists 7 arms and says
+  "the frozen configuration plus 7 runs per origin"; `MAIN_MATRIX` has 8 and
+  `FINALIST_PAIRS[1]` is `(transfer_only, target_only)`. Not corrected here
+  because §3.4 is the frozen ablation list and the omission is exactly what
+  decision D-2 (option 2c) prices. Ledger finding `F-013`.
+
+
 * **B-11.** `fixed_case_studies/**/results/` and `**/data/` are gitignored. A
   fresh clone can verify the recorded SHA-256s but cannot recompute the
   development cells or the archived timing figures without re-running the

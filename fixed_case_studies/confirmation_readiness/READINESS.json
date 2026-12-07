@@ -96,7 +96,7 @@
       "expected": "the three REPORT.md:461 pairs reproduce to 4 decimals",
       "group": "B. configuration",
       "id": "B5",
-      "observed": "pre/post-T-009 medians reproduce REPORT.md:461 exactly (seasonal_reg_on 1.2003->1.2511, tight_fs_shrinkage 1.1934->1.2005, main 1.2594->1.2548)",
+      "observed": "the three recorded pre/post-T-009 pooled medians reproduce to 4 decimals from the per-cell units files (seasonal_reg_on 1.2003->1.2511, tight_fs_shrinkage 1.1934->1.2005, main 1.2594->1.2548); the REPORT.md prose quotes the leaderboard aggregate, disclosed in the transcript",
       "status": "pass"
     },
     {
@@ -256,7 +256,7 @@
       "expected": "1-config and 8-config totals derived from T-008/T-009 and DEVICE_BENCHMARK",
       "group": "F. runbook",
       "id": "F3",
-      "observed": "~87 min for 24 cells (1 config), ~221 min for 192 cells (MAIN_MATRIX), before the prerequisite fetch; both depend on B3",
+      "observed": "~120 min for 24 cells (1 config), ~254 min for 192 cells (MAIN_MATRIX), before the prerequisite fetch; both depend on B3",
       "status": "decision_required"
     },
     {

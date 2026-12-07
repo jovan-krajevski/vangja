@@ -14,7 +14,7 @@ Base `f6371bc`, branch `work/T-011-b04-readiness`. **No confirmation stage has r
 | `B2` | B. configuration | **decision_required** | README §4.1/§3.4 describe `main` as the frozen/proposed model; 1 field disagrees: fs_loss_factor (README.md:282 documents 0.0, SELECTED_CONFIG has 1.0) |
 | `B3` | B. configuration | **decision_required** | 03_run_confirmation.py defaults to ['seasonal_reg_on'] but config.py:259 documents MAIN_MATRIX (8 configs) on 'development + confirmation' |
 | `B4` | B. configuration | **pass** | T-008 matrix: 192 manifests, 8 configs x 24 origins, summary sha256 matches |
-| `B5` | B. configuration | **pass** | pre/post-T-009 medians reproduce REPORT.md:461 exactly (seasonal_reg_on 1.2003->1.2511, tight_fs_shrinkage 1.1934->1.2005, main 1.2594->1.2548) |
+| `B5` | B. configuration | **pass** | the three recorded pre/post-T-009 pooled medians reproduce to 4 decimals from the per-cell units files (seasonal_reg_on 1.2003->1.2511, tight_fs_shrinkage 1.1934->1.2005, main 1.2594->1.2548); the REPORT.md prose quotes the leaderboard aggregate, disclosed in the transcript |
 | `C1` | C. guards and plan | **pass** | no --confirmation-approved -> refusal (exit 1) |
 | `C2` | C. guards and plan | **pass** | tampered origins abort even with --confirmation-approved (True) |
 | `C3` | C. guards and plan | **pass** | missing development summary -> refusal naming the path (True) |
@@ -30,7 +30,7 @@ Base `f6371bc`, branch `work/T-011-b04-readiness`. **No confirmation stage has r
 | `E3` | E. no results | **pass** | 13 results roots snapshotted, 0 files changed by the readiness probes |
 | `F1` | F. runbook | **pass** | --stages confirmation plans exactly 1 stage (the cell scorer); the 4-stage command is the protocol-complete one |
 | `F2` | F. runbook | **decision_required** | 24 origins x 1 config = 24 cells (MAIN_MATRIX would be 192); checkpoint naming and resume rule recorded |
-| `F3` | F. runbook | **decision_required** | ~87 min for 24 cells (1 config), ~221 min for 192 cells (MAIN_MATRIX), before the prerequisite fetch; both depend on B3 |
+| `F3` | F. runbook | **decision_required** | ~120 min for 24 cells (1 config), ~254 min for 192 cells (MAIN_MATRIX), before the prerequisite fetch; both depend on B3 |
 | `G1` | G. documentation | **pass** | 6 README §5.1 commands verified against the filesystem, 0 missing |
 
 Every row reproduces with `cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only <id>`; the raw transcript is `evidence/<id>.txt`. Decision rows are spelled out in `GATE_REQUEST.md`.
