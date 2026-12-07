@@ -441,6 +441,10 @@ _EXCERPT_CMD = re.compile(
     r"^\$ nl -ba -w1 -s: (?P<path>\S+) \| sed -n '(?P<addresses>[0-9,p;]+)'$"
 )
 _GREP_CMD = re.compile(r"^\$ grep -n '(?P<pattern>.*)' (?P<path>\S+)$")
+_PYTHON_C_CMD = re.compile(r'^\$ python -c "(?P<code>.*)"$')
+#: The bundle's labelled-probe convention: ``<...>`` stands for a machine
+#: path or archive-only data the harness computes instead of replaying.
+_PLACEHOLDER = re.compile(r"<[^<>]+>")
 #: Command output starts at column 0; ``nl``/``grep -n`` never indent the
 #: ``NNN:`` prefix.  An indented numbered line is a hand-shaped excerpt and
 #: is rejected like any other stray block (critic a18 risk 1).
@@ -572,6 +576,86 @@ def test_evidence_line_citations_match_the_cited_files():
                 problems.append(
                     f"{evidence_file}: {cited_path}:{n} does not match the printed grep pattern {spec!r}"
                 )
+
+    assert not problems, "\n".join(problems)
+
+
+def _python_c_transcripts() -> tuple[list[tuple], list[tuple[str, str]]]:
+    """Concrete ``$ python -c "..."`` lines and the block they claim to print.
+
+    A line whose code contains a ``<...>`` placeholder is the bundle's
+    labelled-probe convention (a machine path or archive-only data) and is
+    skipped.  Every other concrete command must be runnable and its stdout
+    must be the block recorded under it: RV-019 F1 was a printed command that
+    raised ``NameError`` while the block below it was hand-shaped, and the
+    citation test could not see it because that block was not numbered
+    (RV-019 R1).
+    """
+    blocks: list[tuple[str, str, list[str]]] = []
+    probes: list[tuple[str, str]] = []
+    for path in sorted((BUNDLE / "evidence").glob("*.txt")):
+        lines = path.read_text().splitlines()
+        i = 0
+        while i < len(lines):
+            match = _PYTHON_C_CMD.match(lines[i])
+            if not match:
+                i += 1
+                continue
+            code = match.group("code")
+            i += 1
+            body: list[str] = []
+            while (
+                i < len(lines)
+                and lines[i]
+                and not lines[i].startswith("$ ")
+                and not lines[i].startswith("--> ")
+            ):
+                body.append(lines[i])
+                i += 1
+            if _PLACEHOLDER.search(code):
+                probes.append((path.name, code))
+            else:
+                blocks.append((path.name, code, body))
+    return blocks, probes
+
+
+def test_concrete_python_c_commands_replay_to_the_recorded_block():
+    """Every concrete ``$ python -c "..."`` transcript is that command's stdout.
+
+    The printed command is replayed with this interpreter (``sys.executable``,
+    so the venv is the one running the suite) in the repository root, and its
+    stdout must equal the recorded block line for line.  A command that raises
+    fails here even though ``check.py`` reproduced the same hand-shaped block
+    byte for byte -- the RV-019 F1 class.
+    """
+    import subprocess
+
+    blocks, _probes = _python_c_transcripts()
+    assert blocks, "expected at least the two concrete B1 configuration commands"
+    assert {name for name, _code, _body in blocks} >= {"B1.txt"}, (
+        "B1 must record its configuration command as a concrete, replayable command"
+    )
+
+    problems: list[str] = []
+    for evidence_file, code, recorded in blocks:
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            problems.append(
+                f"{evidence_file}: python -c {code!r} exited {proc.returncode}: "
+                f"{proc.stderr.strip().splitlines()[-1] if proc.stderr.strip() else '<no stderr>'}"
+            )
+            continue
+        replayed = proc.stdout.splitlines()
+        if replayed != recorded:
+            problems.append(
+                f"{evidence_file}: python -c {code!r} prints {len(replayed)} line(s) "
+                f"at this head, the evidence records {len(recorded)}"
+            )
 
     assert not problems, "\n".join(problems)
 

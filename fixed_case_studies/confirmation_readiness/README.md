@@ -40,8 +40,14 @@ test_evidence_line_citations_match_the_cited_files` re-reads every recorded
 it also replays the printed command and compares its stdout with the block.
 A `$ python -c "<...>"` or `$ # probe: ...` line marks a labelled probe whose
 output the harness computes (machine-specific paths or archive-only data),
-not a replayed command. The citation check exists because the per-row loop
-alone cannot catch a citation that `check.py` itself repeats (RV-018 R1).
+not a replayed command. A concrete `$ python -c "..."` line without a
+`<...>` placeholder is a replayed command: B1 prints the two commands it runs
+and records their literal stdout, and `tests/test_confirmation_readiness.py::
+test_concrete_python_c_commands_replay_to_the_recorded_block` runs each one
+again and compares stdout with the recorded block, so a hand-shaped block
+cannot hide behind an unrunnable command (RV-019 R1). The citation check
+exists because the per-row loop alone cannot catch a citation that `check.py`
+itself repeats (RV-018 R1).
 
 ```bash
 cd $(git rev-parse --show-toplevel)
@@ -51,7 +57,8 @@ diff <(uv run python fixed_case_studies/confirmation_readiness/check.py --only A
      fixed_case_studies/confirmation_readiness/evidence/A3.txt                 # must be empty
 ```
 
-Reproduce the whole bundle (8 seconds to 30 seconds, no fits):
+Reproduce the whole bundle (8 seconds to 40 seconds, no fits; the full pass
+measured 39.0 s on the review machine):
 
 ```bash
 cd $(git rev-parse --show-toplevel)
@@ -116,8 +123,12 @@ the commit that carries the bundle by construction (a manifest cannot contain
 its own commit SHA). The commit that only moves `head_sha` forward adds just
 `MANIFEST.json` and the `MANIFEST.json` line of `SHA256SUMS`; the content
 commit it names may also add the bundle's regression test
-(`tests/test_confirmation_readiness.py`), so `head_sha` identifies the tree the
-evidence describes, not a bundle-only commit.
+(`tests/test_confirmation_readiness.py`). The lag is not always one commit: an
+evidence file regenerated after the content commit makes `head_sha` name a
+tree whose evidence differs by exactly that file (RV-019 F3). The guarantee is
+the measured fixed point — `--write` at the tip reproduces every content file
+byte-identically and moves only `MANIFEST.json` and its `SHA256SUMS` line —
+not the `head_sha` label.
 
 ## What the checks are grouped around
 

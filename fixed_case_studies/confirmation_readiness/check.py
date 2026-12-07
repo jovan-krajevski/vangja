@@ -486,27 +486,110 @@ def selected_fields() -> dict:
     return asdict(cfg.CONFIGS[cfg.SELECTED_CONFIG])
 
 
+#: The two commands B1 prints above its transcript.  Both are concrete: they
+#: contain no ``<...>`` placeholder, so
+#: ``tests/test_confirmation_readiness.py::test_concrete_python_c_commands_replay_to_the_recorded_block``
+#: runs them and compares their stdout with the recorded block (RV-019 R1).
+B1_CONFIG_CODE = (
+    "from dataclasses import asdict; "
+    "from fixed_case_studies.stocks import config as cfg; "
+    "print('SELECTED_CONFIG=' + cfg.SELECTED_CONFIG); "
+    "print('in_CONFIGS=%s  n_configs=%d' % (cfg.SELECTED_CONFIG in cfg.CONFIGS, len(cfg.CONFIGS))); "
+    "print('FINALIST_PAIRS=%r' % (cfg.FINALIST_PAIRS,)); "
+    "print('field_vector:'); "
+    "[print('  %s=%r' % kv) for kv in sorted(asdict(cfg.CONFIGS[cfg.SELECTED_CONFIG]).items())]"
+)
+B1_BUILDER_CODE = (
+    "from fixed_case_studies.stocks import config as cfg; "
+    "from fixed_case_studies.stocks.runner import build_target_model; "
+    "m = build_target_model(cfg.CONFIGS[cfg.SELECTED_CONFIG]); t, s = m.left, m.right; "
+    "print('builder_vector (read from runner.build_target_model):'); "
+    "print('  delta_side=%r' % t.delta_side); "
+    "print('  slope_sd=%r' % t.slope_sd); "
+    "print('  intercept_sd=%r' % t.intercept_sd); "
+    "print('  beta_sd=%r' % s.left.beta_sd); "
+    "print('  yearly_order=%r' % s.left.series_order); "
+    "print('  weekly_order=%r' % s.right.series_order); "
+    "print('  weekly_beta_sd=%r' % s.right.beta_sd)"
+)
+
+
+def _run_python_c(code: str) -> list[str]:
+    """Run a ``python -c`` transcript command with this interpreter.
+
+    B1's recorded block is the literal stdout of the command printed above it,
+    so a hand-shaped block cannot survive: the harness prints whatever the
+    command really prints (RV-019 R1).
+    """
+    proc = subprocess.run(
+        [sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"python -c transcript command failed ({proc.returncode}): {proc.stderr.strip()}"
+        )
+    return proc.stdout.splitlines()
+
+
+BUILDER_KEYS = (
+    "delta_side",
+    "slope_sd",
+    "intercept_sd",
+    "beta_sd",
+    "yearly_order",
+    "weekly_order",
+)
+
+
+def builder_vector() -> dict:
+    """The six values ``runner.build_target_model`` hard-codes, read back from
+    the model it builds.
+
+    Reading the built components instead of restating the literals means a
+    builder edit moves B1/B2 rather than silently diverging from the recorded
+    vector (RV-019 R1; residual risk 7 of the prior review).
+    """
+    sys.path.insert(0, str(ROOT))
+    from fixed_case_studies.stocks import config as cfg  # noqa: PLC0415
+    from fixed_case_studies.stocks.runner import build_target_model  # noqa: PLC0415
+
+    model = build_target_model(cfg.CONFIGS[cfg.SELECTED_CONFIG])
+    trend, seasonal = model.left, model.right
+    yearly, weekly = seasonal.left, seasonal.right
+    vector = {
+        "delta_side": trend.delta_side,
+        "slope_sd": trend.slope_sd,
+        "intercept_sd": trend.intercept_sd,
+        "beta_sd": yearly.beta_sd,
+        "yearly_order": yearly.series_order,
+        "weekly_order": weekly.series_order,
+    }
+    if float(vector["beta_sd"]) != float(weekly.beta_sd):
+        raise RuntimeError(
+            "runner.build_target_model gives yearly beta_sd="
+            f"{vector['beta_sd']!r} but weekly beta_sd={weekly.beta_sd!r}"
+        )
+    return vector
+
+
 def code_vector() -> dict:
-    """The effective frozen vector: StockConfig fields plus the values that are
-    hard-coded in the target/source builders (README documents both)."""
+    """The effective frozen vector: StockConfig fields plus the six values the
+    target builder hard-codes (README documents both)."""
     v = selected_fields()
-    v.update({"delta_side": "right", "slope_sd": 5.0, "intercept_sd": 5.0, "beta_sd": 5.0,
-              "yearly_order": 6, "weekly_order": 3})
+    builder = builder_vector()
+    v.update({key: builder[key] for key in BUILDER_KEYS})
     return v
 
 
 def check_b1() -> tuple[str, str, str]:
     sys.path.insert(0, str(ROOT))
-    from fixed_case_studies.stocks import config as cfg  # noqa: PLC0415
 
     v = code_vector()
     raw = [
-        "$ python -c \"from fixed_case_studies.stocks import config as cfg; print(cfg.SELECTED_CONFIG, asdict(cfg.CONFIGS[cfg.SELECTED_CONFIG]))\"",
-        f"SELECTED_CONFIG={cfg.SELECTED_CONFIG}",
-        f"in_CONFIGS={cfg.SELECTED_CONFIG in cfg.CONFIGS}  n_configs={len(cfg.CONFIGS)}",
-        f"FINALIST_PAIRS={cfg.FINALIST_PAIRS}",
-        "field_vector:",
-        *[f"  {k}={v[k]!r}" for k in sorted(v)],
+        f'$ python -c "{B1_CONFIG_CODE}"',
+        *_run_python_c(B1_CONFIG_CODE),
+        f'$ python -c "{B1_BUILDER_CODE}"',
+        *_run_python_c(B1_BUILDER_CODE),
     ]
     return "pass", f"SELECTED_CONFIG={v['name']} is one key of CONFIGS; full field vector recorded", "\n".join(raw)
 

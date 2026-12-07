@@ -1,27 +1,30 @@
 $ cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/confirmation_readiness/check.py --only B1
 # check B1 (B. configuration): SELECTED_CONFIG is exactly one key of CONFIGS; its full field vector is recorded
-$ python -c "from fixed_case_studies.stocks import config as cfg; print(cfg.SELECTED_CONFIG, asdict(cfg.CONFIGS[cfg.SELECTED_CONFIG]))"
+$ python -c "from dataclasses import asdict; from fixed_case_studies.stocks import config as cfg; print('SELECTED_CONFIG=' + cfg.SELECTED_CONFIG); print('in_CONFIGS=%s  n_configs=%d' % (cfg.SELECTED_CONFIG in cfg.CONFIGS, len(cfg.CONFIGS))); print('FINALIST_PAIRS=%r' % (cfg.FINALIST_PAIRS,)); print('field_vector:'); [print('  %s=%r' % kv) for kv in sorted(asdict(cfg.CONFIGS[cfg.SELECTED_CONFIG]).items())]"
 SELECTED_CONFIG=seasonal_reg_on
 in_CONFIGS=True  n_configs=11
 FINALIST_PAIRS=[('seasonal_reg_on', 'no_transfer'), ('transfer_only', 'target_only')]
 field_vector:
-  beta_sd=5.0
-  delta_side='right'
   description='Main configuration with the seasonal amplitude cap enabled (active here: the 91-day target window is shorter than half the yearly period).'
   fs_loss_factor=1.0
   fs_pool='partial'
   fs_shrinkage=100
   high_weight_subset=False
   include_context_group=False
-  intercept_sd=5.0
   lt_loss_factor=1.0
   lt_pool='partial'
   lt_shrinkage=100
   n_changepoints=25
   name='seasonal_reg_on'
   negative_control=False
-  slope_sd=5.0
   tune_method='prior_from_idata'
-  weekly_order=3
+$ python -c "from fixed_case_studies.stocks import config as cfg; from fixed_case_studies.stocks.runner import build_target_model; m = build_target_model(cfg.CONFIGS[cfg.SELECTED_CONFIG]); t, s = m.left, m.right; print('builder_vector (read from runner.build_target_model):'); print('  delta_side=%r' % t.delta_side); print('  slope_sd=%r' % t.slope_sd); print('  intercept_sd=%r' % t.intercept_sd); print('  beta_sd=%r' % s.left.beta_sd); print('  yearly_order=%r' % s.left.series_order); print('  weekly_order=%r' % s.right.series_order); print('  weekly_beta_sd=%r' % s.right.beta_sd)"
+builder_vector (read from runner.build_target_model):
+  delta_side='right'
+  slope_sd=5.0
+  intercept_sd=5.0
+  beta_sd=5.0
   yearly_order=6
+  weekly_order=3
+  weekly_beta_sd=5.0
 --> status: pass
