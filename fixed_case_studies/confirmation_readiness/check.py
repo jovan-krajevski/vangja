@@ -207,6 +207,20 @@ def excerpt(path: str, addresses: str) -> str:
     return f"$ {command}\n{out}"
 
 
+def grep_excerpt(path: str, pattern: str) -> str:
+    """The literal stdout of ``grep -n '<pattern>' <path>``."""
+    command = f"grep -n '{pattern}' {path}"
+    rc, out = run(["bash", "-c", command])
+    if rc != 0:
+        raise RuntimeError(f"grep excerpt failed for {path} {pattern!r}: {out}")
+    return f"$ {command}\n{out}"
+
+
+def sha256sum_excerpt(path: str) -> str:
+    """The literal stdout of ``sha256sum <path>`` (a two-space separator)."""
+    return f"$ sha256sum {path}\n{sha256_file(ROOT / path)}  {path}"
+
+
 def head_sha() -> str:
     try:
         return git("rev-parse", "HEAD")
@@ -675,11 +689,9 @@ def check_b5() -> tuple[str, str, str]:
         f"T008_summary_sha256={sha256_file(t008 / 'summary_by_config.csv')}",
         f"T009_summary_sha256={sha256_file(t009 / 'summary_by_config.csv')}",
         "disclosed_three_pairs_reproduce=" + str(ok),
-        "$ grep -n 'The regenerated leaderboard moves several stocks configs' fixed_case_studies/prior_selection/REPORT.md",
-        *(
-            [f"  {_report_prose(r'The regenerated leaderboard moves several stocks configs: [^\n]+')[0]}"]
-            if _report_prose(r"The regenerated leaderboard moves several stocks configs: [^\n]+")
-            else ["  (prose paragraph not found)"]
+        grep_excerpt(
+            "fixed_case_studies/prior_selection/REPORT.md",
+            "The regenerated leaderboard moves several stocks configs",
         ),
         "NOTE the prose paragraph quotes the leaderboard aggregate (median of per-origin medians): "
         "for `main` it says 1.251 -> 1.255, while the pooled per-unit median re-derived here is "
@@ -1266,7 +1278,7 @@ def check_f3() -> tuple[str, str, str]:
         return "fail", "prior_selection/REPORT.md no longer records the T-009 stocks timings", (
             "$ grep -n 't009-supersede-stocks' fixed_case_studies/prior_selection/REPORT.md\n(no match)"
         )
-    quote, report_sha = prose
+    quote = prose[0]
     dev_total = float(re.search(r"development` finished \(exit 0, ([0-9.]+) s", quote).group(1))
     base_total = float(re.search(r"baselines` finished \(exit 0, ([0-9.]+) s", quote).group(1))
     fetch_total = _pipeline_stage_seconds("t008-fetch-final", "fetch", "stocks")
@@ -1279,9 +1291,8 @@ def check_f3() -> tuple[str, str, str]:
     total_eight = (eight + 24 * baselines + 13) / 60
     raw = "\n".join(
         [
-            "$ grep -n 't009-supersede-stocks' fixed_case_studies/prior_selection/REPORT.md",
-            f"  {quote}",
-            f"  (prior_selection/REPORT.md sha256 {report_sha})",
+            grep_excerpt("fixed_case_studies/prior_selection/REPORT.md", "t009-supersede-stocks"),
+            sha256sum_excerpt("fixed_case_studies/prior_selection/REPORT.md"),
             "$ python -c \"<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch-final/manifest.json>\"",
             f"  t008-fetch-final fetch elapsed_seconds={fetch_total if fetch_total is not None else 'archived manifest absent (B-11)'}",
             "$ python -c \"<arithmetic>\"",
