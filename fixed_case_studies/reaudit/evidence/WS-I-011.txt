@@ -2,26 +2,26 @@
 # title: 'Faster than Prophet' README claim not benchmarked against Prophet
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# audited_sha: 7827497a5f2103acff4ff04b4589d04c91d3a672
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-010-b03-reaudit
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# branch: work/T-013-reaudit-freshness
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && grep -n "significantly faster than fitting sequentially with Facebook Prophet" README.md; echo '---'; grep -rn "perf_counter\|timeit\|elapsed\|import prophet" --include='*.py' --exclude-dir=reaudit fixed_case_studies/ case_studies/ | head; echo '---'; grep -n "Vangja vs Facebook Prophet" -A 8 README.md | head -12
 # exit_code: 0
 # --- output ---
 17:* 🚀 **Vectorized Multi-Series Fitting** — Fit multiple time series simultaneously with vectorized computations, significantly faster than fitting sequentially with Facebook Prophet
 ---
+fixed_case_studies/confirmation_readiness/check.py:1366:                and entry.get("elapsed_seconds") is not None
+fixed_case_studies/confirmation_readiness/check.py:1368:                return float(entry["elapsed_seconds"])
+fixed_case_studies/confirmation_readiness/check.py:1397:            "$ python -c \"<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch-final/manifest.json>\"",
+fixed_case_studies/confirmation_readiness/check.py:1398:            f"  t008-fetch-final fetch elapsed_seconds={fetch_total if fetch_total is not None else 'archived manifest absent (B-11)'}",
 fixed_case_studies/device_benchmark.py:180:        started = time.perf_counter()
 fixed_case_studies/device_benchmark.py:182:        seconds.append(time.perf_counter() - started)
 fixed_case_studies/baselines.py:314:    (unit_df, forecasts_df, elapsed)
 fixed_case_studies/baselines.py:317:        ``baseline``, ``yhat``); ``elapsed`` per-baseline wall seconds.
 fixed_case_studies/baselines.py:321:    elapsed: dict[str, float] = {}
 fixed_case_studies/baselines.py:325:        t0 = time.perf_counter()
-fixed_case_studies/baselines.py:345:        elapsed[code] = time.perf_counter() - t0
-fixed_case_studies/baselines.py:374:    return unit_df, forecasts_df, elapsed
-fixed_case_studies/baselines.py:405:    unit_df, forecasts_df, elapsed = evaluate_baselines(
-fixed_case_studies/baselines.py:430:                code: {"name": name, "elapsed_s": round(elapsed.get(code, 0.0), 3)}
 ---
 375:### Vangja vs Facebook Prophet vs TimeSeers
 376-

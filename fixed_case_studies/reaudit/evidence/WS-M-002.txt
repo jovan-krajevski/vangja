@@ -2,10 +2,10 @@
 # title: 'Prophet'/'TimeSeers' baselines are Vangja components, not the packages
 # status: fixed
 # disposition: routed:B-05
-# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# audited_sha: 7827497a5f2103acff4ff04b4589d04c91d3a672
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-010-b03-reaudit
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# branch: work/T-013-reaudit-freshness
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && grep -n "from vangja\|import vangja\|statsmodels\|prophet\|timeseers" fixed_case_studies/baselines.py; echo '---'; grep -n "BASELINE_DESCRIPTIONS" -A 12 fixed_case_studies/baselines.py; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m002_baselines_are_not_vangja_arms -q; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/smart_home/run_prophet.py | grep -n "from vangja" | head -3 || true
 # exit_code: 0
@@ -33,7 +33,7 @@
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item

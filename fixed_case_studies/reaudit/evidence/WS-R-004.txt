@@ -2,24 +2,24 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 245b22051b43d88a22798d8c9aa1fdc67037bae9
+# audited_sha: 7827497a5f2103acff4ff04b4589d04c91d3a672
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-010-b03-reaudit
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+# branch: work/T-013-reaudit-freshness
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "random_seed" src/vangja/time_series.py | head -18; echo '---'; grep -rn "BASE_SEED\|seed_for" fixed_case_studies/common.py fixed_case_studies/stocks/runner.py | head; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "random_seed" || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-010
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.99s ===============================
+============================== 8 passed in 3.97s ===============================
 ---
 404:        random_seed: int | np.random.Generator | None = None,
 458:        random_seed: int | np.random.Generator | None
@@ -44,8 +44,8 @@ fixed_case_studies/common.py:49:BASE_SEED = 42
 fixed_case_studies/common.py:461:    seed: int = BASE_SEED,
 fixed_case_studies/stocks/runner.py:50:    seed: int = common.BASE_SEED,
 fixed_case_studies/stocks/runner.py:349:            seed=source_seed_for(origin),
-fixed_case_studies/stocks/runner.py:427:def source_seed_for(origin: str, base: int = common.BASE_SEED) -> int:
-fixed_case_studies/stocks/runner.py:435:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
+fixed_case_studies/stocks/runner.py:428:def source_seed_for(origin: str, base: int = common.BASE_SEED) -> int:
+fixed_case_studies/stocks/runner.py:436:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
 --- pre-fix historical snapshot ---
 0
 
