@@ -3,9 +3,9 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "e152ed6a91db37b83d9c02f1e5f33db1891e33f6",
+  "commit_sha": "2bea74152d0b8a2c570e8619aabc2c2dcdd78d32",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "branch": "work/T-014-hygiene-large-diff",
+  "branch": "work/T-015-b07-stock-provenance",
   "seeds": {
     "base_seed": null,
     "used": false,

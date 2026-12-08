@@ -2,17 +2,17 @@
 # title: Smart-home 'best per-series' MAPE != ablation 'reference' MAPE; paper silent
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: e152ed6a91db37b83d9c02f1e5f33db1891e33f6
+# audited_sha: 2bea74152d0b8a2c570e8619aabc2c2dcdd78d32
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-014-hygiene-large-diff
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
+# branch: work/T-015-b07-stock-provenance
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; echo '---'; grep -rn "best per-series\|per-series best\|ablation reference" --exclude-dir=reaudit fixed_case_studies/ | head; echo '---'; M=$(git rev-parse --path-format=absolute --git-common-dir)/..; P="$M/paper/case_studies/tables"; if [ -d "$P" ]; then ls "$P" | head; else echo 'manuscript tables not present in this checkout'; fi; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/; echo '(empty above: fixed_case_studies did not exist at 8028c51)'; git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item

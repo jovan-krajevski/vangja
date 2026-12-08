@@ -2,17 +2,17 @@
 # title: main's submit_ablation.slurm references 3 non-existent scripts; every mode aborts
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: e152ed6a91db37b83d9c02f1e5f33db1891e33f6
+# audited_sha: 2bea74152d0b8a2c570e8619aabc2c2dcdd78d32
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-014-hygiene-large-diff
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
+# branch: work/T-015-b07-stock-provenance
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_r005_slurm_pipeline_scripts_exist -q; echo '---'; grep -n "PIPELINE=\|SCRIPT=\"" case_studies/submit_ablation.slurm; echo '---'; ls case_studies/smart_home/*.py case_studies/stocks/*.py; echo '--- pre-fix historical snapshot ---'; git show 8028c51:case_studies/submit_ablation.slurm | grep -n "ablation_fast\|ablation_full\|classical_baselines" | head -5 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
