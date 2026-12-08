@@ -329,6 +329,160 @@ def test_last_run_fallback_accepts_only_a_well_formed_later_run():
         )
 
 
+def _dashboard_provenance_lines() -> tuple[str, str, str]:
+    """The dashboard's three header lines, present exactly once and in order.
+
+    The bindings below read these lines, so a deleted, duplicated or reordered
+    line must be a red rather than a vacuous check (RV-023-F2: the header was
+    unguarded, so a fabricated commit SHA or data digest passed the suite).
+    """
+    lines = DASHBOARD.read_text().splitlines()
+    for key in ("- generated: ", "- commit: ", "- data: "):
+        count = sum(line.startswith(key) for line in lines)
+        assert count == 1, f"{count} {key!r} lines in PROGRESS.md"
+    starts = [index for index, line in enumerate(lines) if line.startswith("- generated: ")]
+    block = lines[starts[0] : starts[0] + 3]
+    assert block[1].startswith("- commit: "), block[1]
+    assert block[2].startswith("- data: "), block[2]
+    return block[0], block[1], block[2]
+
+
+# ``leaderboard.py:data_hash_line`` renders each study as one of these two
+# shapes, in this order (smart_home first, then stocks).
+DATA_SEGMENT = re.compile(
+    r"(?P<manifest_name>smart_home|stocks) data manifest `[0-9a-f]{12}…`"
+    r"|(?P<missing_name>smart_home|stocks) data: \*\*not fetched\*\*"
+)
+
+
+def _assert_dashboard_data_shape(line: str) -> None:
+    """Pin the generated shape of the ``- data:`` line.
+
+    The digests themselves are computed from the gitignored
+    ``data_sha256.json`` manifests, so only shape can be checked when a later
+    legitimate run replaces the header (B-11); while the dashboard names the
+    recorded run the value-level check in ``_check_provenance`` applies.
+    """
+    assert line.startswith("- data: "), line
+    segments = line[len("- data: ") :].split("; ")
+    assert len(segments) == 2, line
+    for name, segment in zip(("smart_home", "stocks"), segments):
+        match = DATA_SEGMENT.fullmatch(segment)
+        assert match is not None, f"unrecognised data segment: {segment!r}"
+        named = match.group("manifest_name") or match.group("missing_name")
+        assert named == name, f"expected {name!r} first, got {segment!r}"
+
+
+def _manifest_data_line(manifest: dict) -> str:
+    """The ``- data:`` line the committed bundle MANIFEST records.
+
+    ``leaderboard.py:data_hash_line`` hashes the files mapping of the
+    **gitignored** ``<study>/data_sha256.json``; a clone cannot recompute that,
+    so the manifest records both digests at build time
+    (``data.dashboard_manifest_digest``) and the dashboard is bound to it.
+    """
+    digests = manifest["data"]["dashboard_manifest_digest"]
+    parts = []
+    for name in ("smart_home", "stocks"):
+        value = digests[name]
+        if value == "not fetched":
+            parts.append(f"{name} data: **not fetched**")
+        else:
+            assert re.fullmatch(r"[0-9a-f]{64}", value), value
+            parts.append(f"{name} data manifest `{value[:12]}…`")
+    return "- data: " + "; ".join(parts)
+
+
+def _check_provenance(
+    commit_line: str, data_line: str, manifest: dict, caption: str
+) -> None:
+    """Bind the dashboard's provenance header to the committed bundle.
+
+    ``- commit:`` names the commit whose results the dashboard reads.  While
+    the dashboard names the recorded ``t012-confirmation`` run it must equal
+    ``MANIFEST.json:git.run_commit_sha``, and ``- data:`` must equal the two
+    digests the manifest records (``data.dashboard_manifest_digest``, computed
+    from the gitignored data manifests — the B-11 caveat).  A later legitimate
+    run replaces the header with values no committed file can re-derive, so —
+    mirroring ``_check_last_run`` — the fallback pins the generated shape only
+    instead of leaving a sentinel that is structurally red (the F-013 failure
+    mode).
+    """
+    if f"`{manifest['run_id']}`" in caption:
+        expected_commit = f"- commit: `{manifest['git']['run_commit_sha']}`"
+        assert commit_line == expected_commit, commit_line
+        expected_data = _manifest_data_line(manifest)
+        assert data_line == expected_data, (data_line, expected_data)
+        return
+    assert re.fullmatch(r"- commit: `[0-9a-f]{7,40}`", commit_line), commit_line
+    _assert_dashboard_data_shape(data_line)
+
+
+def test_progress_dashboard_provenance_header_is_bound():
+    """The header's commit and data values must match the committed bundle.
+
+    RV-023-F2: before this test, replacing ``- commit: a08c5136...`` with a
+    deadbeef SHA and ``stocks data manifest 9db3efec5584…`` with a deadbeef
+    digest left every dashboard test green.  The manifest now records the run
+    commit and both dashboard digests (``data.dashboard_manifest_digest``);
+    the digests derive from the gitignored ``data_sha256.json`` files, so a
+    clone can verify the committed record but not recompute it (B-11).
+    """
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    _, commit_line, data_line = _dashboard_provenance_lines()
+    caption, _ = _dashboard_last_run_rows()
+    _check_provenance(commit_line, data_line, manifest, caption)
+
+
+def test_provenance_fallback_accepts_only_a_well_formed_later_run():
+    """A later run's header is shape-checked; the recorded one is bound exactly.
+
+    The fallback exists so a future real run does not leave a sentinel that is
+    structurally red (the F-013 failure mode), exactly like the last-run
+    caption.  The recorded ``t012-confirmation`` header stays value-bound, so
+    the two RV-023-F2 probes (fabricated commit SHA, fabricated data digest)
+    are red here.
+    """
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    recorded_data = _manifest_data_line(manifest)
+    later = "**Last pipeline run** `t001-full` (profile `full`, commit `abcdef123456`, ok=True)"
+    _check_provenance("- commit: `abcdef123456`", recorded_data, manifest, later)
+    with pytest.raises(AssertionError):
+        _check_provenance("- commit: `unknown`", recorded_data, manifest, later)
+    with pytest.raises(AssertionError):
+        _check_provenance(
+            "- commit: `abcdef123456`",
+            "- data: stocks data manifest `deadbeefdead…`",
+            manifest,
+            later,
+        )
+
+    recorded = (
+        f"**Last pipeline run** `{manifest['run_id']}` (profile `full`, "
+        f"commit `{manifest['git']['run_commit_sha'][:12]}`, "
+        f"ok={manifest['pipeline']['ok']})"
+    )
+    fabricated_commit = "- commit: `deadbeefdeadbeefdeadbeefdeadbeefdeadbeef`"
+    with pytest.raises(AssertionError):
+        _check_provenance(fabricated_commit, recorded_data, manifest, recorded)
+    digests = manifest["data"]["dashboard_manifest_digest"]
+    fabricated_data = [
+        recorded_data.replace(value[:12], "deadbeefdead")
+        for value in digests.values()
+        if value != "not fetched"
+    ]
+    assert fabricated_data, "the manifest records no dashboard data digest"
+    assert all(line != recorded_data for line in fabricated_data)
+    for data_line in fabricated_data:
+        with pytest.raises(AssertionError):
+            _check_provenance(
+                f"- commit: `{manifest['git']['run_commit_sha']}`",
+                data_line,
+                manifest,
+                recorded,
+            )
+
+
 REGION_HEADERS = {
     "last_run": (
         "| study | stage | status | exit | elapsed s |",

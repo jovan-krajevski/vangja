@@ -192,6 +192,7 @@ are never pooled in any number above.
   the mean column carries no information and no claim uses it.
 - **B-11 provenance.** Raw forecasts/posteriors are gitignored: 6.41 GB of
   confirmation forecasts + 1.37 GB of baseline forecasts + 13 MB of source
-  pickles (7.82 GB with the 97 baseline manifests). Only units, manifests and
-  summaries are committed or staged. `MANIFEST.json:raw_artifacts` digests what
-  exists locally.
+  pickles (7.82 GB with the 97 baseline manifests). The per-cell units,
+  manifests and summaries also exist only in the gitignored results tree
+  (staged in the task worktree, never committed); the committed bundle carries
+  the derived CSVs. `MANIFEST.json:raw_artifacts` digests what exists locally.
