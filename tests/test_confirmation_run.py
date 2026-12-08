@@ -494,49 +494,96 @@ def test_the_data_manifest_provenance_is_true():
     the manifest recipe and the docstrings called both manifests gitignored, so
     the recorded verification surface was understated in a citable artifact.
 
-    The value binding applies while the dashboard still names the recorded
-    run; a later legitimate smart_home refetch moves the committed manifest
-    (and the dashboard it feeds), and the recorded digest then becomes the
-    bundle's historical record, so this is not a permanent sentinel that would
-    be structurally red for the next task (the F-013 failure mode).
+    The claim is checked as a claim, not as a bag of tokens: the manifest's
+    ``dashboard_manifest_recomputable`` flags must match ``git check-ignore``
+    for the exact source paths it records, and the README paragraph that makes
+    the provenance statement must attribute *the stocks* manifest as excluded
+    and *the smart_home* manifest as committed and recomputable, quoting the
+    digest the committed file actually yields.  The value is bound through
+    ``dashboard_manifest_source_sha256`` rather than through the dashboard
+    caption, so it survives a caption edit; once a later legitimate refetch
+    moves the committed manifest the bundle's digest is its historical record
+    and only the layout claims are checked (the F-013 failure mode).
     """
     manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
-    recorded = manifest["data"]["dashboard_manifest_digest"]
+    data = manifest["data"]
+    recorded = data["dashboard_manifest_digest"]
+    sources = data["dashboard_manifest_source"]
+    assert sources == {
+        "smart_home": "fixed_case_studies/smart_home/data_sha256.json",
+        "stocks": "fixed_case_studies/stocks/data/data_sha256.json",
+    }, sources
+    recomputable = data["dashboard_manifest_recomputable"]
+    assert recomputable == {"smart_home": True, "stocks": False}, recomputable
+    paths = {name: REPO_ROOT / relative for name, relative in sources.items()}
+    for name, path in paths.items():
+        ignored = _git_yes(path, "check-ignore", "--quiet")
+        if ignored is not None:
+            assert ignored is (not recomputable[name]), (
+                f"{name}: the manifest says recomputable={recomputable[name]} "
+                f"but git check-ignore says ignored={ignored}"
+            )
+        tracked = _git_yes(path, "ls-files", "--error-unmatch")
+        if tracked is not None:
+            assert tracked is recomputable[name], (
+                f"{name}: the manifest says recomputable={recomputable[name]} "
+                f"but git ls-files says tracked={tracked}"
+            )
 
-    stocks_ignored = _git_yes(STOCKS_DATA_MANIFEST, "check-ignore", "--quiet")
-    smart_home_tracked = _git_yes(SMART_HOME_DATA_MANIFEST, "ls-files", "--error-unmatch")
-    if stocks_ignored is not None and smart_home_tracked is not None:
-        assert stocks_ignored, (
-            "the stocks data manifest is not gitignored; the bundle's B-11 "
-            "statement is wrong"
-        )
-        assert smart_home_tracked, (
-            "the smart_home data manifest is not committed; the bundle says its "
-            "digest is recomputable from the repository"
-        )
-
-    readme = " ".join((BUNDLE / "README.md").read_text().split())
-    assert "fixed_case_studies/stocks/data/data_sha256.json" in readme
-    assert "gitignored `data_sha256.json` manifests" not in readme, (
+    paragraphs = [
+        paragraph
+        for paragraph in (BUNDLE / "README.md").read_text().split("\n\n")
+        if "`- data:`" in paragraph
+    ]
+    assert len(paragraphs) == 1, f"{len(paragraphs)} README paragraphs name '- data:'"
+    claim = " ".join(paragraphs[0].split())
+    assert "gitignored `data_sha256.json` manifests" not in claim, (
         "the bundle still calls both data manifests gitignored"
     )
-    assert "fixed_case_studies/smart_home/data_sha256.json" in readme
-    assert "is committed" in readme
-
-    recipe = manifest["data"]["dashboard_manifest_digest_recipe"]
-    assert "committed" in recipe and "recomputable" in recipe, recipe
+    assert "data manifests are gitignored" not in claim, claim
+    assert not re.search(r"both[^.]{0,80}data_sha256\.json[^.]{0,80}gitignored", claim, re.I), claim
+    stocks_at = claim.index(sources["stocks"])
+    smart_home_at = claim.index(sources["smart_home"])
+    assert stocks_at < smart_home_at, claim
+    stocks_claim = claim[stocks_at:smart_home_at]
+    smart_home_claim = claim[smart_home_at:]
+    assert "gitignored" in stocks_claim or "excludes" in stocks_claim, stocks_claim
+    assert "not recompute" in stocks_claim, stocks_claim
+    assert "committed" not in stocks_claim, stocks_claim
+    assert "recomputable" not in stocks_claim, stocks_claim
+    assert "gitignored" not in smart_home_claim, smart_home_claim
+    assert "not recompute" not in smart_home_claim, smart_home_claim
+    assert "committed" in smart_home_claim, smart_home_claim
+    assert "recomputable" in smart_home_claim, smart_home_claim
 
     derived = hashlib.sha256(
         json.dumps(
             json.loads(SMART_HOME_DATA_MANIFEST.read_text())["files"], sort_keys=True
         ).encode()
     ).hexdigest()
-    caption, _ = _dashboard_last_run_rows()
-    if f"`{manifest['run_id']}`" in caption:
+    recorded_source = data["dashboard_manifest_source_sha256"]
+    if recorded_source["smart_home"] == _sha256(SMART_HOME_DATA_MANIFEST):
+        # The committed manifest is still the one the bundle read: the recorded
+        # digest must be exactly what it yields, and the README must quote it.
         assert derived == recorded["smart_home"], (
-            "the committed smart_home manifest yields a different digest than "
-            "the bundle records while the dashboard still names that run"
+            "the committed smart_home manifest yields a different digest than the "
+            "bundle records"
         )
+        assert derived in smart_home_claim, (
+            "the README does not quote the digest the committed smart_home "
+            f"manifest yields: {derived}"
+        )
+    # else: a later legitimate refetch replaced the committed manifest, so the
+    # bundle's digest is the historical record it names ("at build time") and
+    # only the layout claims above can be checked here (the F-013 failure mode).
+
+    recipe = data["dashboard_manifest_digest_recipe"]
+    for name, relative in sources.items():
+        assert relative in recipe, (name, recipe)
+    assert "committed" in recipe and "recomputable" in recipe, recipe
+    assert "gitignored" in recipe, recipe
+    assert "data manifests are gitignored" not in recipe, recipe
+    assert not re.search(r"both[^.]{0,80}gitignored", recipe, re.I), recipe
 
 
 def _sha256(path: Path) -> str:
