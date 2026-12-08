@@ -696,3 +696,84 @@ class TestBaselineEvaluate:
         manifest = common.load_json(tmp_path / "manifest_baselines__o1__seed42.json")
         assert manifest["study"] == "test"
         assert manifest["n_units"] == 3
+
+
+def test_record_artifact_appends_the_horizon_tag_suffix(tmp_path):
+    """The artifact tag must carry ``__h<horizon>`` so the cell cache can find it.
+
+    Red before the fix: ``run_cell`` looked for ``manifest_<tag>__h30.json``
+    while ``record_artifact`` wrote ``manifest_<tag>.json``, so a
+    ``--horizon-days`` smoke cell was refit on every resume.
+    """
+
+    class _Model:
+        random_seed = 42
+
+    units = pd.DataFrame(
+        [
+            {
+                "series": "AAA",
+                "origin": "2023-01-01",
+                "config": "seasonal_reg_on",
+                "stage": "confirmation",
+                "rel_mae": 1.0,
+                "excluded": False,
+            }
+        ]
+    )
+    common.record_artifact(
+        tmp_path,
+        study="stocks",
+        stage="confirmation",
+        origin="2023-01-01",
+        config="seasonal_reg_on",
+        model=_Model(),
+        unit_df=units,
+        future_df=pd.DataFrame({"ds": [1], "yhat": [1.0]}),
+        tag_suffix="__h30",
+    )
+
+    for name in (
+        "manifest_seasonal_reg_on__2023-01-01__seed42__h30.json",
+        "units_seasonal_reg_on__2023-01-01__seed42__h30.csv",
+        "forecasts_seasonal_reg_on__2023-01-01__seed42__h30.csv",
+    ):
+        assert (tmp_path / name).exists(), name
+
+
+def test_stocks_run_cell_reuses_a_horizon_tagged_cell(monkeypatch, tmp_path):
+    """A second --horizon-days run must return the cached cell, never refit."""
+    from fixed_case_studies.stocks import runner as stock_runner
+
+    out = tmp_path / "confirmation"
+    out.mkdir()
+    tag = "seasonal_reg_on__2023-01-01__seed42__h30"
+    pd.DataFrame(
+        [
+            {
+                "series": "AAA",
+                "origin": "2023-01-01",
+                "config": "seasonal_reg_on",
+                "stage": "confirmation",
+                "rel_mae": 1.25,
+            }
+        ]
+    ).to_csv(out / f"units_{tag}.csv", index=False)
+    (out / f"manifest_{tag}.json").write_text("{}")
+
+    def _must_not_fit(*args, **kwargs):
+        raise AssertionError("a fully cached horizon-tagged cell must not refit")
+
+    monkeypatch.setattr(stock_runner, "load_origin_data", _must_not_fit)
+    got = stock_runner.run_cell(
+        stock_cfg.CONFIGS["seasonal_reg_on"],
+        "2023-01-01",
+        "confirmation",
+        ["AAA"],
+        seed=42,
+        source_method="nuts",
+        out_dir=out,
+        horizon_days=30,
+    )
+
+    assert got["rel_mae"].tolist() == [1.25]
