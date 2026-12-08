@@ -1,0 +1,384 @@
+{
+  "activity": "B-07 stock data provenance for every origin (WS-R-015)",
+  "availability": {
+    "confirmation_bundle_per_origin_reproduced": true,
+    "delta_available_sum": 0,
+    "file": "fixed_case_studies/stocks/provenance/availability_48.csv",
+    "frozen_source": "fixed_case_studies/stocks/data/availability.csv",
+    "frozen_source_sha256": "22c607501e7252de4d3d827bcb784153f2da2dc2504c2db65c5915cc708d6417",
+    "newly_available_sum": 0,
+    "rows": 48,
+    "sha256": "2441d47ab3522e3873b5fee0f5d82c84bf2475b9db432f7b38822851dd72e1cd"
+  },
+  "backlog_item": "B-07",
+  "base_sha": "bc51dd5e2d89c3fde08444924968831bf203c8f2",
+  "branch": "work/T-015-b07-stock-provenance",
+  "code_head_semantics": "the commit whose 01_fetch_data.py/tests produced the refetch; the bundle is committed as its child, so verify file hashes at the PR head",
+  "code_head_sha": "99d45b785a30d74c430317db4d707ed23fa04147",
+  "confirmation_origins": {
+    "file": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
+    "sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "verified": true
+  },
+  "environment": {
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.7",
+    "yfinance": "1.6.0"
+  },
+  "fetch": {
+    "command": "uv run python fixed_case_studies/stocks/01_fetch_data.py --tickers AES AMTM ANSS ATVI AVB BK CMA CTLT CTRA DAY DFS DISH EA EQR FI FRC GEHC GEV HES HOLX IPG JNPR K KVUE MMC MRO PSKY PXD QRVO SBNY SEE SIVB SOLV TECH VLTO WBA WBD --cache-root .pi/artifacts/tasks/T-015/refetch/tickers --out-root .pi/artifacts/tasks/T-015/refetch --constituents-root .pi/artifacts/tasks/T-015/refetch/sp500_constituents --ticker-chunk-size 1 --ticker-sleep-seconds 12 --ticker-attempts 4",
+    "finished_at": "2026-12-08T20:15:06.538299+00:00",
+    "started_at": "2026-12-08T20:17:09.175060+00:00",
+    "ticker_attempts": 4,
+    "ticker_chunk_size": 1,
+    "ticker_sleep_seconds": 12.0,
+    "tickers": [
+      "AES",
+      "AMTM",
+      "ANSS",
+      "ATVI",
+      "AVB",
+      "BK",
+      "CMA",
+      "CTLT",
+      "CTRA",
+      "DAY",
+      "DFS",
+      "DISH",
+      "EA",
+      "EQR",
+      "FI",
+      "FRC",
+      "GEHC",
+      "GEV",
+      "HES",
+      "HOLX",
+      "IPG",
+      "JNPR",
+      "K",
+      "KVUE",
+      "MMC",
+      "MRO",
+      "PSKY",
+      "PXD",
+      "QRVO",
+      "SBNY",
+      "SEE",
+      "SIVB",
+      "SOLV",
+      "TECH",
+      "VLTO",
+      "WBA",
+      "WBD"
+    ],
+    "transcript": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/refetch_fetch.log",
+    "transcript_sha256": "02ee315335a094f708f4a99cd8d6e7cf212f86398f06898ef2c9704dfbadf355"
+  },
+  "files": [
+    {
+      "bytes": 13457,
+      "path": "fixed_case_studies/stocks/provenance/README.md",
+      "sha256": "d8d2a09385080f4a859505d8e061f7bd8bf9d3087f15a7b904541d32c4bb000e"
+    },
+    {
+      "bytes": 4355,
+      "path": "fixed_case_studies/stocks/provenance/availability_48.csv",
+      "sha256": "2441d47ab3522e3873b5fee0f5d82c84bf2475b9db432f7b38822851dd72e1cd"
+    },
+    {
+      "bytes": 53804,
+      "path": "fixed_case_studies/stocks/provenance/outcomes.csv",
+      "sha256": "6302088de1e9e13d8bfeb1fe6c5c15e61b4c36a44bfd92e305934291d0907e81"
+    },
+    {
+      "bytes": 4035,
+      "path": "fixed_case_studies/stocks/provenance/universe_sha256.json",
+      "sha256": "97d602c5f4b91bbde0570416ffa1812fde440e223dd49b274b3b2a711e909767"
+    }
+  ],
+  "files_fixed_point": "MANIFEST.json cannot contain its own hash; SHA256SUMS additionally binds MANIFEST.json, as in fixed_case_studies/confirmation/",
+  "finding": "WS-R-015",
+  "frozen_data": {
+    "bytes": 565242193,
+    "digest": "177107bef67f18d401a0d941c98b5c815a2720e9701c7fd867631182094b76a5",
+    "digest_recipe": "sha256 over sorted '<path relative to root> <sha256>' lines, no trailing newline",
+    "files": 614,
+    "root": "fixed_case_studies/stocks/data",
+    "seed_source": "/home/jovan/repos/vangja/.pi/state/worktrees/T-012/fixed_case_studies/stocks/data",
+    "seed_source_note": "read-only seed: the T-012 worktree copy reproduced the confirmation bundle's 614 files / 565,242,193 B / 177107be digest exactly before being copied into this worktree; the T-012 tree was never written",
+    "seed_source_verified": true,
+    "unchanged_since_seed": true
+  },
+  "frozen_tree_before_after": {
+    "added": [],
+    "after": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/frozen_tree_after.json",
+    "after_sha256": "249f85d0b59a4059e68ae7d72ee6f66c53de7292d401b9ab6db46d067b7b4b6b",
+    "before": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/frozen_tree_before.json",
+    "before_sha256": "51c3eba3b369a06524a463d5663649f032d9733d9860a60918803308658d23fb",
+    "changed": [],
+    "removed": []
+  },
+  "future_run": {
+    "corrected_cache": ".pi/artifacts/tasks/T-015/refetch (frozen + attempted 37; gitignored local evidence)",
+    "frozen_cache": "fixed_case_studies/stocks/data (the observed study's cache)",
+    "recommended": "the corrected cache is for a future, separately authorised run only; the observed confirmation panel is frozen and is NOT rescored"
+  },
+  "generated_at": "2026-12-08T20:18:02.558835+00:00",
+  "generator": {
+    "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/build_provenance.py",
+    "sha256": "36c4dfadd54ebca9cedd26910a57e36d90fe56a9ba7cc432b3d21fc24bd618aa"
+  },
+  "outcomes": {
+    "cached": 6,
+    "distinct_tickers": 37,
+    "file": "fixed_case_studies/stocks/provenance/outcomes.csv",
+    "final_status": {
+      "AES": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "AMTM": {
+        "first_date": "2024-09-24",
+        "last_date": "2025-12-31",
+        "n_rows": 319,
+        "status": "cached"
+      },
+      "ANSS": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "ATVI": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "AVB": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "BK": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "CMA": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "CTLT": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "CTRA": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "DAY": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "DFS": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "DISH": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "EA": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "EQR": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "FI": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "FRC": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "GEHC": {
+        "first_date": "2022-12-15",
+        "last_date": "2025-12-31",
+        "n_rows": 763,
+        "status": "cached"
+      },
+      "GEV": {
+        "first_date": "2024-03-27",
+        "last_date": "2025-12-31",
+        "n_rows": 443,
+        "status": "cached"
+      },
+      "HES": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "HOLX": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "IPG": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "JNPR": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "K": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "KVUE": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "MMC": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "MRO": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "PSKY": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "PXD": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "QRVO": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "SBNY": {
+        "first_date": "2024-08-15",
+        "last_date": "2025-12-31",
+        "n_rows": 346,
+        "status": "cached"
+      },
+      "SEE": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "SIVB": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "SOLV": {
+        "first_date": "2024-03-26",
+        "last_date": "2025-12-31",
+        "n_rows": 444,
+        "status": "cached"
+      },
+      "TECH": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "VLTO": {
+        "first_date": "2023-10-04",
+        "last_date": "2025-12-31",
+        "n_rows": 563,
+        "status": "cached"
+      },
+      "WBA": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      },
+      "WBD": {
+        "attempts": 4,
+        "last_error_type": "",
+        "status": "no_data_at_source"
+      }
+    },
+    "no_data_at_source": 31,
+    "provider_error": 0,
+    "recovered": 0,
+    "recovered_members_of_universe_2024_12_01": [],
+    "rows": 1118,
+    "sha256": "6302088de1e9e13d8bfeb1fe6c5c15e61b4c36a44bfd92e305934291d0907e81",
+    "uncached_attempted": 31
+  },
+  "protocol_fence": {
+    "confirmation_bundle_changed": false,
+    "confirmation_panel_rescored": false,
+    "fits_run": 0,
+    "frozen_configs_changed": false,
+    "metrics_run": 0,
+    "progress_md_changed": false,
+    "protocol_changed": false,
+    "study_or_confirmation_stage_run": false
+  },
+  "refetch_data": {
+    "additive": true,
+    "bytes": 565325393,
+    "digest": "88e4b8d33b5eb08c1afe744e35a3e1f63f9ca80bddf708ff61154ab3fe506085",
+    "digest_recipe": "sha256 over sorted '<path relative to root> <sha256>' lines, no trailing newline",
+    "files": 615,
+    "pre_existing_ticker_files_changed": 0,
+    "pre_existing_ticker_files_checked": 562,
+    "pre_existing_ticker_files_missing": 0,
+    "root": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/refetch"
+  },
+  "schema": "vangja-stock-provenance/1",
+  "sidecars": {
+    "check_command": ".pi/skills/data-provenance/scripts/check_sidecars.py --root fixed_case_studies/stocks/data/tickers",
+    "check_result": "PASS 562/562 verified, 0 error(s)",
+    "refetch_sidecar_sha256": "007c8a7e56b593689999cdd673e8f18d9ba98401c6a9448f9c61795d9171662e",
+    "refetch_ticker_files_recorded": 562,
+    "ticker_files_recorded": 562,
+    "ticker_sidecar": "fixed_case_studies/stocks/data/data_sha256.json",
+    "ticker_sidecar_sha256": "f20bedc01ef8ec6673927bf9ea8dc625898d228ba25c16e6a76534aa286f039a",
+    "universe_sidecar": "the ticker sidecar keys are ticker filenames and does not cover data/universe/; universe_sha256.json carries all 48 universe hashes"
+  },
+  "task_id": "T-015",
+  "universe": {
+    "confirmation_bundle_prefix_verified": true,
+    "file": "fixed_case_studies/stocks/provenance/universe_sha256.json",
+    "files": 48,
+    "refetch_universe_files_byte_identical": true,
+    "sha256": "97d602c5f4b91bbde0570416ffa1812fde440e223dd49b274b3b2a711e909767"
+  },
+  "wikipedia": {
+    "file": "src/vangja/datasets/stocks.py",
+    "line": 25,
+    "revision_oldid": 1306326561,
+    "url": "https://en.wikipedia.org/w/index.php?title=List_of_S%26P_500_companies&oldid=1306326561"
+  }
+}
