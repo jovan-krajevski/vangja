@@ -1,0 +1,35 @@
+stage,config,median,mean,q1,q3,prop_below_1,n_units,n_excluded,n_failures,description
+confirmation,arima_111,0.9994390788890457,2125800748353704.0,0.9905293221981062,1.0067998166948806,0.5355047719113913,11421,0,0,"ARIMA(1,1,1)"
+confirmation,arima_best,0.9995619049117526,7717790426142.659,0.9827430213367822,1.0161496641542747,0.5132650380877332,11421,0,0,ARIMA/SARIMA selected by AIC over a small frozen candidate set
+confirmation,persistence,1.0,1.0,1.0,1.0,0.0,11421,0,0,Random-walk persistence (last training value; the Relative-MAE denominator)
+confirmation,hw_da_5,1.0020571759376322,1.2287421922578305,0.9547109415888763,1.0895417258751474,0.4693109184834953,11421,0,0,"Holt-Winters damped trend (A,A,5d)"
+confirmation,rolling_5,1.006391198222494,1.0153212443101085,0.9738392897197242,1.047523496452149,0.43796515191314245,11421,0,0,Rolling mean (5 trading days)
+confirmation,snaive_5,1.0088119810482388,1.0209614378317808,0.976967997212937,1.0507714545429847,0.41441204798178793,11421,0,0,"Seasonal naive, 5 trading days"
+confirmation,rolling_20,1.016856588946436,1.0517045523662412,0.925386519544954,1.1369304535413287,0.4431310743367481,11421,0,0,
+confirmation,snaive_mean_5,1.0660040110809221,1.1577157875897095,0.896922789820565,1.3263194962546325,0.3981262586463532,11421,0,0,"Seasonal naive mean, 5 trading days"
+confirmation,global_mean,1.0678275118946186,1.1626029157429179,0.894564645738841,1.3360900447865711,0.3971631205673759,11421,0,0,Constant forecast = mean of the whole training window
+confirmation,target_only,1.3340005341698706,1.6761438511263533,1.0327002324449912,1.8824122145667344,0.22064617809298662,11421,0,0,"Arm 1: no transfer, individual pooling, no context group. Isolated per-stock Prophet-like Vangja (honest relabel of the former 'Prophet' arm)."
+confirmation,seasonal_reg_on,1.5534832143512014,2.080590890828661,1.1507336192714057,2.221663636075662,0.16163208125383066,11421,0,0,Main configuration with the seasonal amplitude cap enabled (active here: the 91-day target window is shorter than half the yearly period).
+confirmation,drift,1.5834370167592848,2.1779282896098926,0.8812171013725542,2.8831341413665315,0.30365116889939586,11421,0,0,Random walk with linear drift estimated from the training window
+confirmation,hw_aa_5,1.8231007311724576,3.070395329502038,0.9600049950650297,3.5233362686474163,0.265826109797741,11421,0,0,"Holt-Winters (A,A,5d)"
+confirmation,transfer_only,2.2071140005189123,2.778157110498505,1.3737627748823709,3.5209657336419626,0.1248577182383329,11421,0,0,"Arm 2 (protocol): transfer prior from the S&P 500 posterior + individual pooling; no hierarchical pooling, no context group. Isolates the pure effect of the informed prior."
+confirmation,no_transfer,2.8727700975078334,4.0573182857958034,1.9784277886452462,4.556664446215283,0.040626915331407054,11421,0,0,"Arm 3: hierarchical pooling only, no transfer. Honest relabel of the former 'TimeSeers' arm (it is a Vangja configuration, not the TimeSeers package)."
+development,hw_da_5,0.998846324835102,1.144909616031006,0.9236189374990258,1.0710948986355653,0.5143977591036415,8925,0,0,"Holt-Winters damped trend (A,A,5d)"
+development,arima_111,0.9992511809194661,280.5370521361044,0.9881222294191028,1.0089301462388842,0.5362464985994397,8925,0,0,"ARIMA(1,1,1)"
+development,persistence,1.0,1.0,1.0,1.0,0.0,8925,0,0,Random-walk persistence (last training value; the Relative-MAE denominator)
+development,arima_best,1.0001174416227372,5.615669999040073e+18,0.9814778947256566,1.0195647423181804,0.4972549019607843,8925,0,0,ARIMA/SARIMA selected by AIC over a small frozen candidate set
+development,rolling_5,1.005629213846522,1.0164113683547125,0.9713416007607854,1.048946640684156,0.44750700280112043,8925,0,0,Rolling mean (5 trading days)
+development,snaive_5,1.0075133773575964,1.0218173708700369,0.9739623035358489,1.0524847663399843,0.42823529411764705,8925,0,0,"Seasonal naive, 5 trading days"
+development,rolling_20,1.031715166513422,1.075101450695002,0.9352626121675829,1.1648779436745407,0.40638655462184875,8925,0,0,
+development,snaive_mean_5,1.1262708383766877,1.2183121289543213,0.9452897452935312,1.3803370764223117,0.32896358543417364,8925,0,0,"Seasonal naive mean, 5 trading days"
+development,global_mean,1.1308935126104669,1.226885292759003,0.9468496093630377,1.3941832101938099,0.32459383753501403,8925,0,0,Constant forecast = mean of the whole training window
+development,tight_fs_shrinkage,1.2005020454040956,1.3692065261422257,0.9395111706466788,1.6008421410045672,0.3095798319327731,8925,0,0,Main configuration with very tight seasonal shrinkage (the retrospective paper's setting).
+development,transfer_only,1.225977662423527,1.6642704799004628,0.910740154438469,1.8402470748924709,0.3326610644257703,8925,0,0,"Arm 2 (protocol): transfer prior from the S&P 500 posterior + individual pooling; no hierarchical pooling, no context group. Isolates the pure effect of the informed prior."
+development,drift,1.2279901636733481,1.8602882807781018,0.680302115274332,2.319756329110622,0.4080672268907563,8925,0,0,Random walk with linear drift estimated from the training window
+development,seasonal_reg_on,1.2511180238705668,1.9919906841762078,0.9405009439735361,1.8848302759397717,0.29983193277310927,8925,0,0,Main configuration with the seasonal amplitude cap enabled (active here: the 91-day target window is shorter than half the yearly period).
+development,main,1.254807995884256,1.861287960310702,0.9442879258822819,1.8287796813917208,0.2943417366946779,8925,0,0,Transfer from S&P 500 posterior (prior_from_idata) + partial pooling; trend regularised (phi=1); seasonal amplitude cap off.
+development,target_only,1.3048930413522781,1.625574777038173,1.0480656735619065,1.7981573383009668,0.1984313725490196,8925,0,0,"Arm 1: no transfer, individual pooling, no context group. Isolated per-stock Prophet-like Vangja (honest relabel of the former 'Prophet' arm)."
+development,trend_reg_off,1.3701697319931485,2.3376399785263553,0.9740238423558509,2.171635906770551,0.26812324929971987,8925,0,0,Main configuration with the trend regularisation potential disabled.
+development,hw_aa_5,1.4749435698944127,3.2010350739658446,0.7546240866377444,3.3831936240419407,0.3495798319327731,8925,0,0,"Holt-Winters (A,A,5d)"
+development,no_transfer,2.9369408551945413,3.770835992370113,2.10071349368821,4.509757998713716,0.0203921568627451,8925,0,0,"Arm 3: hierarchical pooling only, no transfer. Honest relabel of the former 'TimeSeers' arm (it is a Vangja configuration, not the TimeSeers package)."
+development,context_group,4.424018191761616,6.486352615287592,2.538048111108755,7.950206976181365,0.025098039215686273,8925,0,0,Arm 3: S&P 500 included as an additional hierarchical group (co-learning) but no transfer prior.

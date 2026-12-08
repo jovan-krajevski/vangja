@@ -129,8 +129,15 @@ def _write_manifest(
     dry_run: bool = False,
     outputs: dict | None = None,
     raw: str | None = None,
+    started_at: str | None = None,
+    finished_at: str | None = None,
 ) -> Path:
-    """Write a pipeline manifest shaped like the runner's output."""
+    """Write a pipeline manifest shaped like the runner's output.
+
+    ``started_at``/``finished_at`` are optional so the fixtures stay readable:
+    a manifest without them exercises the name-order fallback, exactly like a
+    manifest written by an older runner.
+    """
     directory = root / PIPELINE_DIR / run_id
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "manifest.json"
@@ -155,6 +162,10 @@ def _write_manifest(
         ],
         "outputs": outputs if outputs is not None else ({} if dry_run else {"manifest.json": "0" * 64}),
     }
+    if started_at is not None:
+        payload["started_at"] = started_at
+    if finished_at is not None:
+        payload["finished_at"] = finished_at
     if dry_run:
         payload["dry_run"] = True
         payload["status"] = "dry_run"
@@ -486,6 +497,68 @@ class TestLastPipelineLines:
         assert "20260101T000001-aaaaaaa" in text
         assert "20260101T000002-bbbbbbb" not in text
         assert "executed no stage" in text
+
+    def test_newer_plan_by_time_is_ignored_under_chronological_order(self, monkeypatch, tmp_path):
+        """Chronological selection still never promotes a plan to "last run"."""
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(
+            tmp_path,
+            "t012-confirmation",
+            started_at="2026-12-08T03:11:02",
+            finished_at="2026-12-08T06:36:09",
+        )
+        _write_manifest(
+            tmp_path,
+            "aaa-later-plan",
+            dry_run=True,
+            outputs={},
+            started_at="2026-12-08T07:00:00",
+            finished_at="2026-12-08T07:00:01",
+        )
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "`t012-confirmation`" in text
+        assert "aaa-later-plan" not in text
+        assert "executed no stage" in text, "the ignored plan is disclosed"
+
+    def test_last_run_is_chronological_not_name_ordered(self, monkeypatch, tmp_path):
+        """The "last pipeline run" is the latest by manifest time, not by run id.
+
+        B-04b ran the prerequisite fetch (``t012-fetch``, 00:44) before the
+        96-cell confirmation (``t012-confirmation``, 03:11). Name order sorts
+        ``t012-fetch`` after ``t012-confirmation``, so the dashboard reported
+        the fetch as the last run and hid the confirmation stage table.
+        """
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(
+            tmp_path,
+            "t012-confirmation",
+            started_at="2026-12-08T03:11:02",
+            finished_at="2026-12-08T06:36:09",
+        )
+        _write_manifest(
+            tmp_path,
+            "t012-fetch",
+            started_at="2026-12-08T00:44:10",
+            finished_at="2026-12-08T00:59:20",
+        )
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "`t012-confirmation`" in text, "the later run is the last run"
+        assert "`t012-fetch`" not in text, "the older run is not advertised as last"
+
+    def test_manifest_without_timestamps_keeps_name_order(self, monkeypatch, tmp_path):
+        """Manifests written by an older runner keep the historical name order."""
+        monkeypatch.setattr(leaderboard, "ROOT", tmp_path)
+        _write_manifest(tmp_path, "20260101T000001-aaaaaaa")
+        _write_manifest(tmp_path, "20260101T000002-bbbbbbb", ok=False, stages=FAILED)
+
+        text = "\n".join(leaderboard.last_pipeline_lines())
+
+        assert "20260101T000002-bbbbbbb" in text
+        assert "20260101T000001-aaaaaaa" not in text
 
     def test_corrupt_newer_manifest_is_disclosed(self, monkeypatch, tmp_path):
         monkeypatch.setattr(leaderboard, "ROOT", tmp_path)

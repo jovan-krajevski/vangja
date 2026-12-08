@@ -58,7 +58,13 @@ def describe(name: str) -> str:
 
 
 def collect_units(root: Path) -> pd.DataFrame:
-    frames = [pd.read_csv(f) for f in root.rglob("units_*.csv")]
+    # ``report/units_all.csv`` is this script's own dump and matches the glob:
+    # reading it back would average every unit with itself (a last-bit drift in
+    # the paired comparisons) and double-count whenever a stage has one seed.
+    frames = [
+        pd.read_csv(f) for f in sorted(root.rglob("units_*.csv"))
+        if f.parent.name != "report"
+    ]
     if not frames:
         raise SystemExit("No unit CSVs found; run the pipeline first.")
     units = pd.concat(frames, ignore_index=True)

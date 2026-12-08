@@ -163,3 +163,42 @@ def test_one_config_frame_still_writes_the_n_paired_units_zero_record(tmp_path):
     assert json.loads(
         (tmp_path / "paired_confirmation.json").read_text()
     )["n_paired_units"] == 0
+
+
+def test_collect_units_ignores_the_reports_own_units_dump(tmp_path):
+    """A rerun must read the cell artifacts, not the previous run's dump.
+
+    ``05_report.py`` writes ``report/units_all.csv`` and then reads every
+    ``units_*.csv`` under the results root; the dump matches that glob, so a
+    second run averaged each unit with itself (a 1-ULP drift in the paired
+    CSVs) and would double-count whenever every unit shares one seed.
+    """
+    cell = pd.DataFrame(
+        {
+            "series": ["A", "B"],
+            "origin": ["2023-01-01", "2023-01-01"],
+            "config": [cfg.SELECTED_CONFIG, cfg.SELECTED_CONFIG],
+            "stage": ["confirmation", "confirmation"],
+            "n": [1, 1],
+            "mae": [1.0, 2.0],
+            "rmse": [1.0, 2.0],
+            "mape": [0.1, 0.2],
+            "mae_scaled": [1.0, 2.0],
+            "persistence_mae_scaled": [2.0, 2.0],
+            "rel_mae": [0.5, 1.0],
+            "excluded": [False, False],
+            "seed": [42, 42],
+        }
+    )
+    (tmp_path / "confirmation").mkdir()
+    cell.to_csv(
+        tmp_path / "confirmation" / f"units_{cfg.SELECTED_CONFIG}__2023-01-01__seed42.csv",
+        index=False,
+    )
+    (tmp_path / "report").mkdir()
+    pd.concat([cell, cell, cell]).to_csv(tmp_path / "report" / "units_all.csv", index=False)
+
+    units = report.collect_units(tmp_path)
+
+    assert len(units) == len(cell), "the report's own dump is not an input"
+    assert units["rel_mae"].tolist() == cell["rel_mae"].tolist()

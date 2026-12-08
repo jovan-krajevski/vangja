@@ -154,6 +154,26 @@ def is_evidence_manifest(payload: object) -> bool:
     )
 
 
+def run_recency(item: tuple[Path, dict]) -> tuple[str, str]:
+    """Ordering key for pipeline runs: manifest time first, run id as a tie-break.
+
+    A run id is free text, so the directory name is not chronology. B-04b ran
+    the prerequisite fetch (``t012-fetch``, started 2026-12-08T00:44) before the
+    96-cell confirmation (``t012-confirmation``, 03:11); sorting by name put the
+    fetch last, so the dashboard advertised it as "the last pipeline run" and
+    never showed the confirmation stages. Manifests already record when they
+    ran, so order by that. A manifest without a timestamp (an older runner, a
+    hand-written plan) keys as ``""`` and therefore sorts before timestamped
+    runs; among manifests that all lack timestamps the historical name order is
+    preserved.
+    """
+    path, payload = item
+    stamp = payload.get("finished_at") or payload.get("started_at")
+    if not isinstance(stamp, str):
+        stamp = ""
+    return (stamp, path.name)
+
+
 def last_pipeline_lines() -> list[str]:
     """Progress from the newest real pipeline invocation.
 
@@ -179,8 +199,10 @@ def last_pipeline_lines() -> list[str]:
             # No stage list, or a stage that is not an object: fail closed and
             # disclose it instead of rendering a partially malformed manifest.
             unreadable.append(path)
+    ordered = sorted(parsed, key=run_recency)
     real = [
-        (path, payload) for path, payload in parsed
+        (position, path, payload)
+        for position, (path, payload) in enumerate(ordered)
         if not is_dry_run_manifest(payload) and executed_any_stage(payload)
     ]
     if not real:
@@ -190,16 +212,15 @@ def last_pipeline_lines() -> list[str]:
             "all --profile full`._",
             "",
         ]
-    path, payload = real[-1]
+    position, path, payload = real[-1]
     selected = path
     newer_plans = [
-        candidate for candidate, candidate_payload in parsed
-        if candidate > selected and is_dry_run_manifest(candidate_payload)
+        candidate for candidate, candidate_payload in ordered[position + 1:]
+        if is_dry_run_manifest(candidate_payload)
     ]
     newer_noops = [
-        candidate for candidate, candidate_payload in parsed
-        if candidate > selected
-        and not is_dry_run_manifest(candidate_payload)
+        candidate for candidate, candidate_payload in ordered[position + 1:]
+        if not is_dry_run_manifest(candidate_payload)
         and not executed_any_stage(candidate_payload)
     ]
     newer_unreadable = [candidate for candidate in unreadable if candidate > selected]

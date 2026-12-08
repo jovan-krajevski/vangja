@@ -423,7 +423,7 @@ def test_d1_pass_requires_universes_in_this_checkout(readiness, monkeypatch, tmp
     assert "confirmation_origin_universe_files_anywhere_on_this_machine=24" in raw
 
 
-STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2", "E2", "E3"}
+STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2", "E1", "E2", "E3"}
 
 
 def test_evidence_is_reproduced_by_a_fresh_process():
@@ -931,13 +931,18 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
 
     Six rows read state that git does not carry (B-11): ``B4``, ``B5`` (the
     archived development matrices), ``D1``, ``D2`` (the frozen universes) and
-    ``E2``, ``E3`` (the manifest/results census, which sees this machine's
-    results roots). Their *observed* text may legitimately differ where the
-    archive is absent, so the test asserts, unconditionally: every other row
-    is byte-identical, any differing row belongs to the state-dependent set,
-    and a differing row either keeps its committed status or degrades exactly
-    ``pass -> decision_required`` while naming the absent archive. Nothing may
-    move toward ``pass`` and nothing may become ``fail``.
+    ``E1``, ``E2``, ``E3`` (the manifest/results census, which sees this
+    machine's results roots). Their *observed* text may legitimately differ
+    where the archive is absent, so the test asserts, unconditionally: every
+    other row is byte-identical, any differing row belongs to the
+    state-dependent set, and a differing row either keeps its committed status
+    or degrades exactly ``pass -> decision_required`` while naming the absent
+    archive. A run leaves the pre-run rows behind by construction, so T-012
+    (B-04b) pins four transitions with their raw evidence: D1 ``pass``, D2
+    ``fail`` (the pre-fetch guard cannot hold after the fetch, D-3=3a), E1 and
+    E2 ``fail`` (results/confirmation and stage="confirmation" manifests now
+    exist because the authorized run produced them). No other row may reach
+    ``pass`` or move in any other direction.
     """
     committed = json.loads((BUNDLE / "READINESS.json").read_text())
     live = readiness.payload(readiness.build_rows())
@@ -979,6 +984,40 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
             assert live_status_d2 == "fail"
             assert "raised_for 0 of 24" in raw_d2, raw_d2
             assert raw_d2.count("UNEXPECTED-CONTENT") == 24, raw_d2
+            continue
+        if row_id == "E1" and (
+            committed_status[row_id], live_status[row_id]
+        ) == ("pass", "fail"):
+            # T-012/D-012: the authorized confirmation run wrote
+            # results/confirmation, its pipeline stage directory and the
+            # committed evidence bundle, all named `confirmation`. E1's premise
+            # (none exists anywhere) is therefore false by design; the frozen
+            # check cannot express the post-run direction, so pin the reading.
+            live_status_e1, _observed_e1, raw_e1 = readiness.check_e1()
+            assert live_status_e1 == "fail"
+            assert "fixed_case_studies/stocks/results/confirmation" in raw_e1, raw_e1
+            assert (
+                "fixed_case_studies/results/pipeline/t012-confirmation" in raw_e1
+            ), raw_e1
+            continue
+        if row_id == "E2" and (
+            committed_status[row_id], live_status[row_id]
+        ) == ("pass", "fail"):
+            # T-012/D-012: the run wrote 96 stage="confirmation" cell manifests
+            # (24 origins x the four approved configs) plus the 24 baseline
+            # manifests and one executed pipeline confirmation stage. The
+            # check's `observed` sentence is a constant in the frozen harness
+            # (it still says 0), so the pinned evidence is the raw tally.
+            live_status_e2, _observed_e2, raw_e2 = readiness.check_e2()
+            assert live_status_e2 == "fail"
+            counts = json.loads(
+                re.search(r"^stage_counts=(\{.*\})$", raw_e2, re.M).group(1)
+            )
+            assert counts.get("confirmation", 0) >= 96, raw_e2[-2000:]
+            assert raw_e2.count("/results/confirmation/manifest_") >= 96
+            for config in ("seasonal_reg_on", "no_transfer", "transfer_only", "target_only"):
+                assert f"manifest_{config}__" in raw_e2
+            assert "t012-confirmation/manifest.json:finished" in raw_e2
             continue
         # Exactly one direction is allowed, and only for the rows whose input
         # is the gitignored archive (B-11): where the archive is absent the row

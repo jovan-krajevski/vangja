@@ -435,9 +435,13 @@ is in `fixed_case_studies/confirmation_readiness/READINESS.md`. The approved
 set is fixed by D-012 (option 2c): `seasonal_reg_on`, `no_transfer`,
 `transfer_only`, `target_only` on the 24 frozen origins = 96 target cells,
 plus the 24-origin classical baselines and one NUTS source fit per origin,
-shared by that origin's four configs (T-012). The measured cost of this run
-is recorded per stage in `fixed_case_studies/confirmation/MANIFEST.json`
-(`elapsed_seconds`) and in `RESULTS.md`; the estimates remain in
+shared by that origin's four configs (T-012). The measured cost of this run,
+recorded per stage in `fixed_case_studies/confirmation/MANIFEST.json`
+(`elapsed_seconds`) and in the bundle's `RESULTS.md`, is: fetch (D-3
+prerequisite, 157 new tickers) 910 s + 2 606 s; confirmation 96 cells 5 297 s
+(mean 55 s/cell, longest inter-cell gap 123 s); baselines 24 origins 6 972 s;
+report 35 s; dashboard 3 s; the whole invocation 12 307 s = 3 h 25 min on the
+reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 `confirmation_readiness/READINESS.md`.
 
 ### 5.5 What "satisfying the audit" means, concretely
