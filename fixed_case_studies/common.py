@@ -712,14 +712,19 @@ def record_artifact(
     unit_df: pd.DataFrame,
     future_df: pd.DataFrame,
     extra: dict | None = None,
+    tag_suffix: str = "",
 ) -> dict:
     """Write the per-run artifact bundle (PROTOCOL.md §11).
 
     Saves the aligned forecasts, the per-unit metrics, and a JSON manifest
     with provenance (commit, versions, seeds, fit diagnostics, aggregate).
+
+    ``tag_suffix`` is appended to the artifact tag (the runner passes its
+    ``__h<horizon>`` fast-iteration marker).  The cell cache looks for the
+    same tag, so a horizon-overridden cell is reused instead of refit.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = f"{config}__{origin}__seed{model.random_seed}".replace("/", "_")
+    tag = f"{config}__{origin}__seed{model.random_seed}{tag_suffix}".replace("/", "_")
 
     future_path = out_dir / f"forecasts_{tag}.csv"
     future_df.to_csv(future_path, index=False)

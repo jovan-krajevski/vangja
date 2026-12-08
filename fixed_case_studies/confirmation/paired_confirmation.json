@@ -1,0 +1,11 @@
+{
+  "ci_2p5": -1.2703185961439294,
+  "ci_97p5": -1.1240411755184279,
+  "median_diff": -1.1947150188677091,
+  "median_paired_diff": -1.1956635731232648,
+  "n_iter": 2000,
+  "n_paired_units": 11421,
+  "negative_transfer_rate": 0.08957184134489099,
+  "prop_diff_lt_0": 1.0,
+  "prop_units_transfer_better": 0.910428158655109
+}

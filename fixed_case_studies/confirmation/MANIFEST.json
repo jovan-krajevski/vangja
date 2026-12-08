@@ -1,0 +1,957 @@
+{
+  "authorization": {
+    "decision": {
+      "id": "D-012",
+      "options": {
+        "D-1": "1a (SELECTED_CONFIG stays seasonal_reg_on, cap on, fs_loss_factor 1.0)",
+        "D-2": "2c (score seasonal_reg_on, no_transfer, transfer_only, target_only)",
+        "D-3": "3a (fetch the 24 frozen 2023-2024 universes before the confirmation stage)"
+      }
+    },
+    "human_gate": {
+      "approved_at": "2026-12-07T23:25:13.103Z",
+      "id": "G-009",
+      "ledger": ".pi/state/GATES.jsonl seq 20"
+    }
+  },
+  "availability": {
+    "file": "fixed_case_studies/stocks/data/availability.csv",
+    "missing_tickers": {
+      "always_missing": [
+        "AES",
+        "ANSS",
+        "AVB",
+        "BK",
+        "CTLT",
+        "CTRA",
+        "DAY",
+        "DFS",
+        "EA",
+        "EQR",
+        "FI",
+        "HES",
+        "HOLX",
+        "IPG",
+        "JNPR",
+        "K",
+        "MMC",
+        "PSKY",
+        "QRVO",
+        "TECH",
+        "WBA",
+        "WBD"
+      ],
+      "distinct": 37,
+      "list": [
+        "AES",
+        "AMTM",
+        "ANSS",
+        "ATVI",
+        "AVB",
+        "BK",
+        "CMA",
+        "CTLT",
+        "CTRA",
+        "DAY",
+        "DFS",
+        "DISH",
+        "EA",
+        "EQR",
+        "FI",
+        "FRC",
+        "GEHC",
+        "GEV",
+        "HES",
+        "HOLX",
+        "IPG",
+        "JNPR",
+        "K",
+        "KVUE",
+        "MMC",
+        "MRO",
+        "PSKY",
+        "PXD",
+        "QRVO",
+        "SBNY",
+        "SEE",
+        "SIVB",
+        "SOLV",
+        "TECH",
+        "VLTO",
+        "WBA",
+        "WBD"
+      ],
+      "members_of_universe_2024_12_01": 28,
+      "missing_at_all_24_origins": 22
+    },
+    "missing_tickers_note": "excluded by the frozen presence rule, never scored. NOT established to be a provider limitation: 22 are absent at all 24 origins although 22 of those are members of the 2024-12-01 universe; the fetch transcripts show yfinance YFRateLimitError bursts and 01_fetch_data.py treats a first observed failure as permanently unavailable for later origins (unavailable.update, line 204). Routed to B-07; the scored panel is the frozen, recorded one and no cell was re-run.",
+    "origins_confirmation": 24,
+    "origins_total": 48,
+    "per_origin": {
+      "2023-01-01": {
+        "n_available_train_and_test": 472,
+        "n_missing": 31,
+        "n_requested": 503
+      },
+      "2023-02-01": {
+        "n_available_train_and_test": 471,
+        "n_missing": 32,
+        "n_requested": 503
+      },
+      "2023-03-01": {
+        "n_available_train_and_test": 472,
+        "n_missing": 31,
+        "n_requested": 503
+      },
+      "2023-04-01": {
+        "n_available_train_and_test": 474,
+        "n_missing": 29,
+        "n_requested": 503
+      },
+      "2023-05-01": {
+        "n_available_train_and_test": 474,
+        "n_missing": 29,
+        "n_requested": 503
+      },
+      "2023-06-01": {
+        "n_available_train_and_test": 475,
+        "n_missing": 28,
+        "n_requested": 503
+      },
+      "2023-07-01": {
+        "n_available_train_and_test": 476,
+        "n_missing": 27,
+        "n_requested": 503
+      },
+      "2023-08-01": {
+        "n_available_train_and_test": 476,
+        "n_missing": 27,
+        "n_requested": 503
+      },
+      "2023-09-01": {
+        "n_available_train_and_test": 475,
+        "n_missing": 28,
+        "n_requested": 503
+      },
+      "2023-10-01": {
+        "n_available_train_and_test": 475,
+        "n_missing": 28,
+        "n_requested": 503
+      },
+      "2023-11-01": {
+        "n_available_train_and_test": 475,
+        "n_missing": 28,
+        "n_requested": 503
+      },
+      "2023-12-01": {
+        "n_available_train_and_test": 475,
+        "n_missing": 28,
+        "n_requested": 503
+      },
+      "2024-01-01": {
+        "n_available_train_and_test": 477,
+        "n_missing": 26,
+        "n_requested": 503
+      },
+      "2024-02-01": {
+        "n_available_train_and_test": 477,
+        "n_missing": 26,
+        "n_requested": 503
+      },
+      "2024-03-01": {
+        "n_available_train_and_test": 477,
+        "n_missing": 26,
+        "n_requested": 503
+      },
+      "2024-04-01": {
+        "n_available_train_and_test": 477,
+        "n_missing": 27,
+        "n_requested": 504
+      },
+      "2024-05-01": {
+        "n_available_train_and_test": 475,
+        "n_missing": 28,
+        "n_requested": 503
+      },
+      "2024-06-01": {
+        "n_available_train_and_test": 476,
+        "n_missing": 27,
+        "n_requested": 503
+      },
+      "2024-07-01": {
+        "n_available_train_and_test": 479,
+        "n_missing": 24,
+        "n_requested": 503
+      },
+      "2024-08-01": {
+        "n_available_train_and_test": 479,
+        "n_missing": 24,
+        "n_requested": 503
+      },
+      "2024-09-01": {
+        "n_available_train_and_test": 479,
+        "n_missing": 24,
+        "n_requested": 503
+      },
+      "2024-10-01": {
+        "n_available_train_and_test": 478,
+        "n_missing": 25,
+        "n_requested": 503
+      },
+      "2024-11-01": {
+        "n_available_train_and_test": 478,
+        "n_missing": 25,
+        "n_requested": 503
+      },
+      "2024-12-01": {
+        "n_available_train_and_test": 479,
+        "n_missing": 24,
+        "n_requested": 503
+      }
+    },
+    "sha256": "22c607501e7252de4d3d827bcb784153f2da2dc2504c2db65c5915cc708d6417",
+    "zero_available_origins": 0
+  },
+  "census": {
+    "availability_gaps_json": "absent",
+    "cells_expected": 96,
+    "cells_found": 96,
+    "distinct_seeds": 96,
+    "excluded_units": 0,
+    "failed_cells": 0,
+    "failures_file": "fixed_case_studies/confirmation/failures_by_cell.csv (header only = zero failures)",
+    "manifests": 96,
+    "source_fits": 24,
+    "units": 96,
+    "units_per_config": {
+      "no_transfer": 11421,
+      "seasonal_reg_on": 11421,
+      "target_only": 11421,
+      "transfer_only": 11421
+    }
+  },
+  "command": "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-012 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/run_pipeline.py --study stocks --profile full --allow-confirmation --stages confirmation baselines_confirmation report_confirmation leaderboard_confirmation --run-id t012-confirmation",
+  "data": {
+    "dashboard_manifest_digest": {
+      "smart_home": "da2055fe2393c071f7b7fdd919131e942e920509d6853ffb1534491a20ee629a",
+      "stocks": "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f"
+    },
+    "dashboard_manifest_digest_recipe": "leaderboard.py:data_hash_line's value per study: sha256 of json.dumps(data_sha256.json['files'], sort_keys=True). fixed_case_studies/smart_home/data_sha256.json is committed, so its digest is recomputable from the repository (hashing its files mapping yields the value below); fixed_case_studies/stocks/data/data_sha256.json is gitignored (.gitignore:182, B-11), so its digest is recorded here and can only be verified against the bundle",
+    "dashboard_manifest_recomputable": {
+      "smart_home": true,
+      "stocks": false
+    },
+    "dashboard_manifest_source": {
+      "smart_home": "fixed_case_studies/smart_home/data_sha256.json",
+      "stocks": "fixed_case_studies/stocks/data/data_sha256.json"
+    },
+    "dashboard_manifest_source_sha256": {
+      "smart_home": "e2bebeebcd9bf0430004199b4d5a70bd6c64e456786ff97ba866e63a84d24f7e",
+      "stocks": "f20bedc01ef8ec6673927bf9ea8dc625898d228ba25c16e6a76534aa286f039a"
+    },
+    "files": 614,
+    "hash": "e055259066e6898f5d4476fade7043ddbfbe0ae9f64c05a4498fcc12d65a88dc",
+    "hash_recipe": "sha256 over sorted '<repo-relative path> <sha256>' lines of every file under fixed_case_studies/{stocks,smart_home}/data",
+    "note": "post-D-3 fetch; smart_home data absent in this worktree, so the hash covers stocks only (614 files: 562 ticker CSVs, 48 universe CSVs, availability.csv, data_sha256.json, 2 sp500_constituents)"
+  },
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "files": {
+    "README.md": "14bf52af21452a7f2d788a161352f6d06b1ea78fb94f203709356233c647965e",
+    "RESULTS.md": "eecd306b9bf5412bdbe6f6e6f3c934231c07ea89076fa7e2fea715ad02d6a41f",
+    "aggregate_by_config.csv": "dfcb1fa1513091b25c3777ad5bc6ad1cf9be4a5eda8e36c9d97b50c029c472d0",
+    "cells.csv": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
+    "failures_by_cell.csv": "ec7138c4d7df45550e8db0f1494a57a8e086f829662ccbdacff3509cfb87e29a",
+    "paired_confirmation.csv": "ed0dea5dc1e8e026701c9968c781f5c9ad4b815fd4c990b99547e42d0ea7faa9",
+    "paired_confirmation.json": "c1bcb8037d748fc7cbf5f8305f267c1f9167daf53010d6137b1cbd45aaa2c229",
+    "paired_confirmation__transfer_only__target_only.csv": "dccaf14548b29806871937848400b662fd589c483bf6fc543ee635f0871e4fcf",
+    "paired_confirmation__transfer_only__target_only.json": "3484e4516229994e5ff6f5b8212420dbb538e762b08f4d9eea325976bd64ad79",
+    "summary_by_config.csv": "c171a348721f28550e0019ef737de33093e6a650b4daebbf0d05a80c6247901d"
+  },
+  "generated_at": "2026-12-08T13:27:48",
+  "git": {
+    "base_sha": "efdf5e10fbbe1e74f17084d0db791556c652f983",
+    "branch": "work/T-012-b04-confirmation",
+    "content_commit_sha": "71141b6ec634df15eedbe3b52a364ac844ceff9c",
+    "note": "content_commit_sha names the commit that holds every other bundle file; the commit that adds MANIFEST.json and SHA256SUMS is the fixed point \u2014 regenerating at that tip moves only this manifest (and its SHA256SUMS line). MANIFEST.json cannot contain its own hash.",
+    "run_commit_sha": "a08c513604a58c5d59ed8465bc7338d0c3593bf0"
+  },
+  "origins": {
+    "context": "^GSPC",
+    "count": 24,
+    "file": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
+    "first": "2023-01-01",
+    "horizon_days": 365,
+    "last": "2024-12-01",
+    "sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "sidecar": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.sha256",
+    "sidecar_value": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "window_days": 91
+  },
+  "pipeline": {
+    "finished_at": "2026-12-08T06:36:09.467072",
+    "manifest_path": "fixed_case_studies/results/pipeline/t012-confirmation/manifest.json",
+    "manifest_sha256": "2d8661a5802192eeb723d1a3c53c782d0f2b08af5d7b45a3b3f836815449d09a",
+    "ok": true,
+    "stages": [
+      {
+        "command": "/home/jovan/repos/vangja/.pi/state/worktrees/T-012/fixed_case_studies/stocks/03_run_confirmation.py --confirmation-approved --configs seasonal_reg_on no_transfer transfer_only target_only",
+        "elapsed_seconds": 5297.4,
+        "exit_code": 0,
+        "stage": "confirmation",
+        "status": "finished",
+        "total_units": 96
+      },
+      {
+        "command": "/home/jovan/repos/vangja/.pi/state/worktrees/T-012/fixed_case_studies/stocks/04_run_baselines.py --stage confirmation --confirmation-approved",
+        "elapsed_seconds": 6972.4,
+        "exit_code": 0,
+        "stage": "baselines_confirmation",
+        "status": "finished",
+        "total_units": 24
+      },
+      {
+        "command": "/home/jovan/repos/vangja/.pi/state/worktrees/T-012/fixed_case_studies/stocks/05_report.py",
+        "elapsed_seconds": 34.7,
+        "exit_code": 0,
+        "stage": "report_confirmation",
+        "status": "finished",
+        "total_units": 1
+      },
+      {
+        "command": "/home/jovan/repos/vangja/.pi/state/worktrees/T-012/fixed_case_studies/leaderboard.py",
+        "elapsed_seconds": 2.8,
+        "exit_code": 0,
+        "stage": "leaderboard_confirmation",
+        "status": "finished",
+        "total_units": 1
+      }
+    ],
+    "started_at": "2026-12-08T03:11:02.139984",
+    "status": "finished"
+  },
+  "progress_md": {
+    "generated_by": "fixed_case_studies/leaderboard.py (the leaderboard_confirmation stage)",
+    "note": "the '- commit:' line names the run commit a08c5136, the commit whose results the dashboard reads; the file itself is committed with the bundle",
+    "path": "PROGRESS.md",
+    "sha256": "fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b"
+  },
+  "raw_artifacts": {
+    "baselines_confirmation": {
+      "bytes": 1389377226,
+      "digest": "a272b1bc3ea8ec157025e090ea978b78227cb0bc5da10856dbb4c172f0a04c2a",
+      "digest_recipe": "sha256 over sorted '<path relative to root> <sha256>' lines",
+      "files": 97,
+      "root": "fixed_case_studies/stocks/results/baselines_confirmation"
+    },
+    "confirmation": {
+      "bytes": 6429529283,
+      "digest": "4ec66b9b3cffc85887edfbe10d1288e3111af9d0d851f2a68acb0383f30f9298",
+      "digest_recipe": "sha256 over sorted '<path relative to root> <sha256>' lines",
+      "files": 361,
+      "root": "fixed_case_studies/stocks/results/confirmation"
+    },
+    "data": {
+      "bytes": 565242193,
+      "digest": "177107bef67f18d401a0d941c98b5c815a2720e9701c7fd867631182094b76a5",
+      "digest_recipe": "sha256 over sorted '<path relative to root> <sha256>' lines",
+      "files": 614,
+      "root": "fixed_case_studies/stocks/data"
+    },
+    "fetch_transcripts": {
+      "final_pass": {
+        "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/fetch3-transcript.txt",
+        "sha256": "4d4b4050f26784789be680ed92a8508bb5d5bba0a15a76165f9a8a6e885d9c68"
+      },
+      "first_pass": {
+        "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/fetch-transcript.txt",
+        "sha256": "abe7445543cc4cef2e23710f41b75719282f2518e72b6bf303f38aa3e4fc7742"
+      },
+      "second_pass": {
+        "note": "the chunked retry pass; carries the yfinance YFRateLimitError bursts cited in RESULTS.md",
+        "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/fetch2-transcript.txt",
+        "sha256": "85c17078abbd3ec5a2dac69fa789810b4b2721c0ba8517d5e1fb6da0e5783769"
+      },
+      "time_final": {
+        "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/fetch3-time.txt",
+        "sha256": "0953e68311a1ddbf9411f47a21ccfe5db0c1367ed50c9bca0a8a41c0ef8d5040"
+      },
+      "time_first": {
+        "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/fetch-time.txt",
+        "sha256": "e7a12e3875b15dc2f87fe16a653a22c006f2756216bf7e1b9f4673b576304094"
+      }
+    },
+    "note": "gitignored by .gitignore (fixed_case_studies/**/results/, **/data/); recorded by census + tree digest, not committed (B-11)",
+    "report_rerun": {
+      "note": "results/report was re-generated out-of-pipeline once (06:4x) while verifying the collect_units fix; all twelve outputs byte-identical to the stage's files (sha256sum -c)",
+      "transcript": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/report-rerun-identical.txt",
+      "transcript_sha256": "98d05ce1ae31b2e7f17295f3dc8bb5d9f2688f3c5970c61b4c81bae9770f3311"
+    },
+    "source_cache": {
+      "bytes": 12752689,
+      "digest": "9c00c72f7e29c324d3f604ef305aa87863b3bb978ed6c63461eb58bc5a9f2e2a",
+      "digest_recipe": "sha256 over sorted '<path relative to root> <sha256>' lines",
+      "files": 72,
+      "root": "fixed_case_studies/stocks/results/confirmation/source_cache"
+    }
+  },
+  "regeneration": {
+    "generators": [
+      "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/verify_run.py",
+      "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/build_manifest.py"
+    ],
+    "note": "the generators live in the gitignored task evidence, not in the repository; a clone can verify the bundle (SHA256SUMS, cells.csv, all values) but cannot regenerate MANIFEST.json from committed files alone"
+  },
+  "results": {
+    "paired": {
+      "pair_0": {
+        "ci_2p5": -1.2703185961439294,
+        "ci_97p5": -1.1240411755184279,
+        "configs": [
+          "seasonal_reg_on",
+          "no_transfer"
+        ],
+        "median_diff": -1.1947150188677091,
+        "median_paired_diff": -1.1956635731232648,
+        "n_iter": 2000,
+        "n_paired_units": 11421,
+        "negative_transfer_rate": 0.08957184134489099,
+        "prop_diff_lt_0": 1.0,
+        "prop_units_transfer_better": 0.910428158655109
+      },
+      "pair_1": {
+        "ci_2p5": 0.5296152737734077,
+        "ci_97p5": 0.9183397355678725,
+        "configs": [
+          "transfer_only",
+          "target_only"
+        ],
+        "median_diff": 0.6875758404506956,
+        "median_paired_diff": 0.7167719944415993,
+        "n_iter": 2000,
+        "n_paired_units": 11421,
+        "negative_transfer_rate": 0.7939760091060327,
+        "prop_diff_lt_0": 0.0,
+        "prop_units_transfer_better": 0.20602399089396725
+      }
+    },
+    "per_config": {
+      "arima_111": {
+        "median": 0.9994390788890456,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.5355047719113913,
+        "q1": 0.9905293221981062,
+        "q3": 1.0067998166948806
+      },
+      "arima_best": {
+        "median": 0.9995619049117526,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.5132650380877332,
+        "q1": 0.9827430213367822,
+        "q3": 1.0161496641542749
+      },
+      "drift": {
+        "median": 1.5834370167592848,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.3036511688993958,
+        "q1": 0.8812171013725542,
+        "q3": 2.8831341413665315
+      },
+      "global_mean": {
+        "median": 1.0678275118946186,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.3971631205673759,
+        "q1": 0.894564645738841,
+        "q3": 1.3360900447865711
+      },
+      "hw_aa_5": {
+        "median": 1.8231007311724576,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.265826109797741,
+        "q1": 0.9600049950650296,
+        "q3": 3.5233362686474163
+      },
+      "hw_da_5": {
+        "median": 1.0020571759376322,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.4693109184834953,
+        "q1": 0.9547109415888764,
+        "q3": 1.0895417258751474
+      },
+      "no_transfer": {
+        "median": 2.8727700975078334,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.040626915331407,
+        "q1": 1.9784277886452464,
+        "q3": 4.556664446215283
+      },
+      "persistence": {
+        "median": 1.0,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.0,
+        "q1": 1.0,
+        "q3": 1.0
+      },
+      "rolling_20": {
+        "median": 1.016856588946436,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.4431310743367481,
+        "q1": 0.925386519544954,
+        "q3": 1.1369304535413287
+      },
+      "rolling_5": {
+        "median": 1.006391198222494,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.4379651519131424,
+        "q1": 0.9738392897197242,
+        "q3": 1.047523496452149
+      },
+      "seasonal_reg_on": {
+        "median": 1.5534832143512014,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.1616320812538306,
+        "q1": 1.1507336192714055,
+        "q3": 2.221663636075662
+      },
+      "snaive_5": {
+        "median": 1.0088119810482388,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.4144120479817879,
+        "q1": 0.976967997212937,
+        "q3": 1.0507714545429847
+      },
+      "snaive_mean_5": {
+        "median": 1.066004011080922,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.3981262586463532,
+        "q1": 0.896922789820565,
+        "q3": 1.3263194962546323
+      },
+      "target_only": {
+        "median": 1.3340005341698706,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.2206461780929866,
+        "q1": 1.0327002324449912,
+        "q3": 1.8824122145667344
+      },
+      "transfer_only": {
+        "median": 2.2071140005189123,
+        "n_failures": 0,
+        "n_units": 11421,
+        "prop_below_1": 0.1248577182383329,
+        "q1": 1.3737627748823709,
+        "q3": 3.520965733641962
+      }
+    },
+    "selection": "no confirmation-stage selection was made on these results; the four configs were fixed by D-012 option 2c before the run and seasonal_reg_on remains the frozen primary model"
+  },
+  "run_id": "t012-confirmation",
+  "schema": "vangja-confirmation-evidence/1.0",
+  "seed_rule": {
+    "cell_seed": "seed_for(oi, ci) = 42 + 100*oi + ci (oi = frozen-origin index 0..23, ci = CONFIRMATION_CONFIGS index 0..3)",
+    "configs": [
+      "seasonal_reg_on",
+      "no_transfer",
+      "transfer_only",
+      "target_only"
+    ],
+    "design": "frozen single-seed design (one MAP target fit per cell); repeated seeds are a smart-home facility only",
+    "primary_model": "seasonal_reg_on",
+    "seed_table": {
+      "path": ".pi/artifacts/tasks/T-012/t012-seed-table.csv",
+      "sha256": "8ddd45ace78e7d756c114bfc8d90a79b48e6119ed6df160064997cf12d9c23a7"
+    },
+    "source_seed": "source_seed_for(origin) = 42 + 1000*(year-2013)*12 + (month-1); constant across the four configs of an origin"
+  },
+  "source_fits": {
+    "count": 24,
+    "diagnostics_note": "every source fit is under-mixed; the frozen mechanism passes the posterior moment summary into the target prior, so what is measured is the accuracy achieved with those priors, not the transfer strength or its uncertainty",
+    "divergences": [
+      0
+    ],
+    "max_r_hat_range": [
+      1.0737252571779377,
+      1.4594621631225113
+    ],
+    "max_tree_depth_hits_range": [
+      974,
+      992
+    ],
+    "method": "nuts (2 chains, 500 tune + 500 draws)",
+    "min_ess_bulk_range": [
+      4.35463979550064,
+      37.67585149319703
+    ],
+    "n_draws_per_fit": 1000,
+    "origins": [
+      {
+        "fit_info_sha256": "3b420c0ab181e0a2fdd440c0b6d2c30568c866e2839f1f53c4709888f6dbf5e3",
+        "max_r_hat": 1.282326450242016,
+        "min_ess_bulk": 5.873460040628217,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 985,
+        "origin": "2023-01-01",
+        "seed": 120042
+      },
+      {
+        "fit_info_sha256": "8ad59a400d78dbebdf0fb619fc774fae5c583ea7ab72029873c75fa05e07b1c8",
+        "max_r_hat": 1.181217665270357,
+        "min_ess_bulk": 9.67943944678942,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 984,
+        "origin": "2023-02-01",
+        "seed": 120043
+      },
+      {
+        "fit_info_sha256": "531ba2b66eb57e258a71531e54845941e93aa483b26d70004d52adf7ea01c2dd",
+        "max_r_hat": 1.2131331786647441,
+        "min_ess_bulk": 7.171238711361879,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 984,
+        "origin": "2023-03-01",
+        "seed": 120044
+      },
+      {
+        "fit_info_sha256": "5786951b148671724cb831b303906751eb9081106ab1d0a14674a711310b449a",
+        "max_r_hat": 1.1207474220204978,
+        "min_ess_bulk": 33.16342297326749,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 983,
+        "origin": "2023-04-01",
+        "seed": 120045
+      },
+      {
+        "fit_info_sha256": "0867818585c1a0fe0f388ff49f4acdfcda6a7e88d237c9b969c4a9a3b104b0d5",
+        "max_r_hat": 1.2217689573479105,
+        "min_ess_bulk": 20.782017202576014,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 983,
+        "origin": "2023-05-01",
+        "seed": 120046
+      },
+      {
+        "fit_info_sha256": "e37be1ab7d3324a1e49c63c28c3cd561be0aa119308ed15422c5b694d2131ac2",
+        "max_r_hat": 1.2047278220482618,
+        "min_ess_bulk": 8.004033983558344,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 985,
+        "origin": "2023-06-01",
+        "seed": 120047
+      },
+      {
+        "fit_info_sha256": "d304ef6eafd67ce27d85cf4e87893a8f120458e037c2c9b29989968395f29e64",
+        "max_r_hat": 1.1110800967797498,
+        "min_ess_bulk": 21.00376309467396,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 986,
+        "origin": "2023-07-01",
+        "seed": 120048
+      },
+      {
+        "fit_info_sha256": "4a741ae4055d202be99a2c1b153040dd732cedf6a6df1bdb1eb68661e79170eb",
+        "max_r_hat": 1.2750600060699089,
+        "min_ess_bulk": 5.770681250951908,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 988,
+        "origin": "2023-08-01",
+        "seed": 120049
+      },
+      {
+        "fit_info_sha256": "7e0eccbb8b2623eece3886b6c7cfaf69d037d6d8329dfd5781a23b1d202e7580",
+        "max_r_hat": 1.1996713616947978,
+        "min_ess_bulk": 7.8423306255849266,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 992,
+        "origin": "2023-09-01",
+        "seed": 120050
+      },
+      {
+        "fit_info_sha256": "320f8fe2839f25309dee7c49d30f56a403673305c093d2fdc43ad38a56318994",
+        "max_r_hat": 1.1359980138839314,
+        "min_ess_bulk": 16.970031571262357,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 974,
+        "origin": "2023-10-01",
+        "seed": 120051
+      },
+      {
+        "fit_info_sha256": "2ebee5fe7903054595eca62265ead32a6531df5566e2b1c57d43bbfd99bd48a1",
+        "max_r_hat": 1.109334864527167,
+        "min_ess_bulk": 15.61427712294968,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 978,
+        "origin": "2023-11-01",
+        "seed": 120052
+      },
+      {
+        "fit_info_sha256": "11de9f8218937e81c40e6c6f164962bf815f67b897319b21712b3fdd0170aa2f",
+        "max_r_hat": 1.2303788273830016,
+        "min_ess_bulk": 7.273576118868629,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 989,
+        "origin": "2023-12-01",
+        "seed": 120053
+      },
+      {
+        "fit_info_sha256": "a66350020310a039f3cefb7afc950bbfd2eec3e519aafb1e3aaeacf0ed638d30",
+        "max_r_hat": 1.0737252571779377,
+        "min_ess_bulk": 37.67585149319703,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 974,
+        "origin": "2024-01-01",
+        "seed": 132042
+      },
+      {
+        "fit_info_sha256": "6d1e6b301d898cd91618989fc3b982dd88b89a2690a5f799e9f434155ac3e42c",
+        "max_r_hat": 1.1438280858185172,
+        "min_ess_bulk": 11.801355100802494,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 985,
+        "origin": "2024-02-01",
+        "seed": 132043
+      },
+      {
+        "fit_info_sha256": "197cfb81f5db6100c07fbd35f17d9c1ac276f5777d9cdbd5bb9c32a62e36e908",
+        "max_r_hat": 1.2340121860289492,
+        "min_ess_bulk": 7.01859934045572,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 977,
+        "origin": "2024-03-01",
+        "seed": 132044
+      },
+      {
+        "fit_info_sha256": "1f855ba6deb3adac3bc8bda198ffe31a424efb13e55f2d0ad551414c03003bef",
+        "max_r_hat": 1.161099182731163,
+        "min_ess_bulk": 12.634590512691616,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 983,
+        "origin": "2024-04-01",
+        "seed": 132045
+      },
+      {
+        "fit_info_sha256": "5d4d107919cfccd65bc0ab78fb2b96aa4aad3144b234eeb55e255a985bec4bd9",
+        "max_r_hat": 1.1271696406939469,
+        "min_ess_bulk": 12.871934378339676,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 982,
+        "origin": "2024-05-01",
+        "seed": 132046
+      },
+      {
+        "fit_info_sha256": "0ca13258921a033f3a32c5ebb4edbe849fff55cb703ea1375d237a5dec16f8de",
+        "max_r_hat": 1.139148514004321,
+        "min_ess_bulk": 16.276906190263848,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 984,
+        "origin": "2024-06-01",
+        "seed": 132047
+      },
+      {
+        "fit_info_sha256": "7f82ddc7d3943020465c83bd5bca60f2807a17c1a2be53d7122d1541fa5bd0de",
+        "max_r_hat": 1.1404356249917007,
+        "min_ess_bulk": 13.833422491001848,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 986,
+        "origin": "2024-07-01",
+        "seed": 132048
+      },
+      {
+        "fit_info_sha256": "185658ff77ce53edbb231ca1506e74d381e6d729b2d2b8a053bf7ec33e96c7df",
+        "max_r_hat": 1.111666013128943,
+        "min_ess_bulk": 15.001930713849921,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 983,
+        "origin": "2024-08-01",
+        "seed": 132049
+      },
+      {
+        "fit_info_sha256": "764ab0ed307ebdfc73b9b648ea281bdbe06475820b71689b6b5d0f357a160c6a",
+        "max_r_hat": 1.156980799775103,
+        "min_ess_bulk": 10.941854672086588,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 990,
+        "origin": "2024-09-01",
+        "seed": 132050
+      },
+      {
+        "fit_info_sha256": "5baaa3cc695e63745c19e03f197825cc3546cb0f2e427d195dadfaf2d02ca0ab",
+        "max_r_hat": 1.4594621631225113,
+        "min_ess_bulk": 4.35463979550064,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 986,
+        "origin": "2024-10-01",
+        "seed": 132051
+      },
+      {
+        "fit_info_sha256": "ac38bc578f994eb3b0e9bf2a4d3ea79897db19a00fec7c41872ad15c7b7532da",
+        "max_r_hat": 1.135657816688521,
+        "min_ess_bulk": 13.447947084726549,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 984,
+        "origin": "2024-11-01",
+        "seed": 132052
+      },
+      {
+        "fit_info_sha256": "af9f9b874b8956d117223cec2ce5b7307a8c5c470b03296273d21163360a7ad8",
+        "max_r_hat": 1.1519878841218985,
+        "min_ess_bulk": 12.662413427469142,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 978,
+        "origin": "2024-12-01",
+        "seed": 132053
+      }
+    ]
+  },
+  "stage": "confirmation",
+  "stage_design": {
+    "confirmation_source_method": "nuts (all 96 confirmation manifests)",
+    "confounder_note": "development vs confirmation differ in regime, panel coverage (72-75% vs 94-95%) and source method; the stage comparison is not like-for-like and this run does not establish whether the development ordering reproduces",
+    "development_source_method": "advi (all 192 staged T-009 development manifests)",
+    "stage_median_deltas": {
+      "no_transfer": -0.0642,
+      "seasonal_reg_on": 0.3024,
+      "target_only": 0.0291,
+      "transfer_only": 0.9811
+    }
+  },
+  "staged_evidence": {
+    "smart_home": {
+      "census_transcript": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/staged-smart-home-CENSUS.txt",
+      "census_transcript_sha256": "ba9eafb3d11133c1ac34daddadd094a90d45b933472e8bcce011ee058c77d0f6",
+      "files": 73,
+      "not_staged": "forecasts_*.csv (21 MB) and data/ \u2014 B-11 caveat",
+      "reason": "leaderboard_confirmation regenerates PROGRESS.md; without these units the dashboard drops every smart-home row (a regression in a committed file)",
+      "source": ".pi/state/worktrees/T-009/fixed_case_studies/smart_home (evidence only; no smart-home run in T-012)"
+    },
+    "stocks_development": {
+      "baselines_units_files": 24,
+      "census_transcript": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/staged-dev-evidence-CENSUS.txt",
+      "census_transcript_sha256": "decc83d5637ca05b2f89789a006b2f32b63e567a577280868ed9ed3b5315b73c",
+      "manifest_files": 192,
+      "source": ".pi/state/worktrees/T-009/fixed_case_studies/stocks/results (T-009 HEAD 35c8dfa1, results at 258a391)",
+      "summary_by_config.csv": {
+        "sha256": "621c0ed3d7335df387a85b5e013b0bcbb1cbac40b086053088f033245c59b787",
+        "used_as": "development reference and 03_run_confirmation.py prerequisite"
+      },
+      "units_files": 192
+    },
+    "t008_summary_superseded": {
+      "sha256": "34d7d07370d9b8d9027313a420619b3e19e15baf7f344a6cd5265f338b72ee6c",
+      "use": "NOT USED \u2014 superseded by the D-009 smart-home beta_sd decision; disclosed, not a guard"
+    }
+  },
+  "study": "stocks",
+  "task_id": "T-012",
+  "timings": {
+    "confirmation_cell_seconds": {
+      "derivation": "cell manifest created_at minus the previous cell's created_at (first cell: the stage start); the longest inter-cell gap",
+      "max": 123.319,
+      "max_cell": {
+        "config": "seasonal_reg_on",
+        "origin": "2024-12-01"
+      },
+      "mean": 55.159,
+      "median": 60.433
+    },
+    "fetch": {
+      "cached_ticker_csvs_after": 562,
+      "cached_ticker_csvs_before": 405,
+      "command_final": "uv run python fixed_case_studies/stocks/01_fetch_data.py --origins <24 frozen origins> --ticker-chunk-size 1 --ticker-sleep-seconds 12 --ticker-attempts 4",
+      "command_first": "uv run python fixed_case_studies/run_pipeline.py --study stocks --allow-confirmation --stages fetch --run-id t012-fetch",
+      "final_pass_seconds": 2605.88,
+      "first_pass_seconds": 911.24,
+      "new_ticker_csvs": 157,
+      "note": "no development refresh; the loader reuses cached files"
+    },
+    "stage_elapsed_seconds": {
+      "baselines_confirmation": 6972.4,
+      "confirmation": 5297.4,
+      "leaderboard_confirmation": 2.8,
+      "report_confirmation": 34.7
+    },
+    "target_fit_seconds": {
+      "derivation": "cell manifest created_at minus fit_info.fit_started_at",
+      "max": 73.096,
+      "mean": 36.95
+    },
+    "whole_invocation_seconds": 12307.327
+  },
+  "universe_sha256": {
+    "2023-01-01": "364cad0a841c84be95a3ea1fd7806dcf4cb88f5c163333f888051283d81ca70e",
+    "2023-02-01": "aeb0c5299898a3d8057ef1a434a8292d6a827a64e063fa3330c16c9c8f128add",
+    "2023-03-01": "98b4dbcf005b86bd71a5c4fa57171d1d69de06ddf1f2f7899f6b281d54ba7121",
+    "2023-04-01": "3f02ee2f0b041b18ce82a4dc39a6c94f42073efa7104f19c8c1aac64bdba96e5",
+    "2023-05-01": "43f4c551c3b11445669f34a01a96184970541f6c433ad892a39c3ebbc20d69a0",
+    "2023-06-01": "a8304a72193eff458dd918fd3ebe0cd0c9807c47742382ae5b1aee7618fb315d",
+    "2023-07-01": "ac48862a744d4db836a12b6ed267e694e04f7eaaf9c4b77756b4d1e38278a48c",
+    "2023-08-01": "b49350c234098fdf3c20dd30e771c2a42415b760903e8e286ab08917e10559b4",
+    "2023-09-01": "51937c04b29141b684ec4c30e6803057d1debf1b6540b353d42da9be78195fe8",
+    "2023-10-01": "b70bdfd93671dd48fcfdbfcb8934152055cc00569293c0bbffe141b77dd58abf",
+    "2023-11-01": "5185ae20b96ec56942ecdd0573c3d6d46bda9b0d4d493454d643ca86691883a7",
+    "2023-12-01": "4a75d22ac62533e1bdac09de0ca5ad887ebfb7d4271d1e6a0e49931a0d11a7da",
+    "2024-01-01": "4c506ce0e99f6418ac547298c61d735c6c0c5223377c105a641f0d3ad37abb48",
+    "2024-02-01": "77075f9061699e45aa510a9cc597f62f2bed505ee89175c1e7bc83dc5a754128",
+    "2024-03-01": "182cd55fcfda02cee54a81c74c2e40c559aac20b429b78205ccb3752f0007113",
+    "2024-04-01": "d7d0b8a9f876bd6fca6201cbe5eaa02c82dea37fc47302683139f13bd101d481",
+    "2024-05-01": "ca861bc28c4d8e4c2b93f6752325f4d10292148814f6f5afd3ace6a9b35b92c4",
+    "2024-06-01": "25c648500888c105607d8fd0217274c420637bb02ebc3ff5097d1edc7c1f894f",
+    "2024-07-01": "a29bcead7df4ecc5c02277bb87a02891735cde5a7c0f50dda092be985f503f29",
+    "2024-08-01": "35d19e43c766ea1eb5ef7a42c8c4097a810298a85361f2ec8762f8363c93f52b",
+    "2024-09-01": "36afcb6963c06f336b73ad92e841c8cb6ce3ace676a6aecebfb2f694aa9be45f",
+    "2024-10-01": "d01171899a25c266edaf091ccc89e27681378847053b1652afbd40a0fe0c81e6",
+    "2024-11-01": "b73aa3a46eb8feab1c3ff38e0ee19d158fcd11621838c25e661f4d4c058aa89c",
+    "2024-12-01": "87783e9e123fdf6fe5245f0a6258f7a5018fd00f046fa9b463c0ecd3d4632867"
+  },
+  "uv_lock_sha256": "9e4c97d00012b7344d6cbdc040dcf70c28e0cce2d06b83d44faf51f556fd8bfc",
+  "verification": {
+    "checks": "47 assertions in verify_run.py, all passing (96/96 cells, seeds vs pre-run table, 24 source fits, summary 4 rows, both pairs equal a direct paired_transfer_comparison call, development medians reproduced at full precision, no ^GSPC/GC=F, data_hash unchanged)",
+    "transcripts": {
+      "cells": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/verify-cells.txt",
+      "cells_rerun": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/verify-cells-rerun.txt",
+      "cells_rerun_sha256": "5c1a3c2c079d1bcac235b15eaccda3443470412b28c5ed21c0557f73c90bca77",
+      "cells_sha256": "b6469c93e2c73f244cb1b1225ebf678d4d06cb3e02ec5d22322629ba4acd1ccf",
+      "claims_check_after": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/claims-check-after.txt",
+      "claims_check_after_sha256": "289fc9808e7a10c0ac9711affa470c7821e2b536d549cb3e3686ac990e9d34f6",
+      "claims_check_before": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/claims-check-before.txt",
+      "claims_check_before_sha256": "289fc9808e7a10c0ac9711affa470c7821e2b536d549cb3e3686ac990e9d34f6",
+      "dashboard_guard_red_before": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt6/red-before-fake-row.txt",
+      "dashboard_guard_red_before_sha256": "6395e56e27e725e0794d2c3d60cf30b3c131d857858e3b7fbe26450b660119e8",
+      "fixed_point": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/fixed-point-final.txt",
+      "fixed_point_note": "measured at tip 99a95cb (that attempt's manifest commit): re-running the generator there moved only MANIFEST.json (generated_at, content_commit_sha) and its SHA256SUMS line; the measurement at the attempt-12 manifest tip is archived as .pi/artifacts/tasks/T-012/attempt12/fixed-point-tip.txt because MANIFEST.json cannot contain a measurement made at its own tip. Precondition, code-verifiable: the generator counts the gitignored results trees into staged_evidence (this file's first block), so the two-field fixed point holds in a checkout that still has fixed_case_studies/smart_home/results (73 files, find | wc -l, archived as .pi/artifacts/tasks/T-012/attempt12/fixed-point-precondition.txt); in a fresh clone without that tree the same rerun would also move staged_evidence.smart_home.files to 0, so this is not a claim about an empty clone",
+      "fixed_point_sha256": "16fb8e960c28d71ec7017c04202b92ae42c5a6dcdf0cfdd2c93ec64184f93f69",
+      "integrity": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/integrity-final-tip.txt",
+      "integrity_note": "measured at tip 36c7007; the tree it describes differs from the manifest tip only in MANIFEST.json/SHA256SUMS (the fixed point re-measured in fixed-point-v2.txt); the attempt-12 tip scan is archived as .pi/artifacts/tasks/T-012/attempt12/integrity-tip.txt",
+      "integrity_sha256": "8519beed3ca3e0e356c17eb79b48c2809f6337b0ab185a18b038860810bf3e7f",
+      "provenance_guard_red_after": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/red-after-provenance-probes.txt",
+      "provenance_guard_red_after_sha256": "db0dfdbcf53624bea1408cc0e27c935e14a0f6077dd319dbd2b68ff5be6e00c5",
+      "provenance_guard_red_before": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/red-before-provenance-probes.txt",
+      "provenance_guard_red_before_sha256": "cb526e2f7c596a283a4c8cf3bc395f4980140694268f98fb752985b6daff1e1e",
+      "pytest": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/pytest-final2-head-full.txt",
+      "pytest_note": "the full suite at content head 4b8618b (attempt 9, 579 collected): 578 passed, 1 failed (F-013 re-audit freshness, red at base efdf5e1 too and tracked as T-013); the RV-022-F1 dashboard guard, the RV-023-F2 header guard and the bundle hash-chain test pass in that transcript. Attempt 12 (RV-024-F1) changes this bundle's README provenance sentence, the data-manifest recipe and four test docstrings, and adds the machine-readable data fields above plus, in tests/test_confirmation_run.py, test_the_data_manifest_provenance_is_true (helpers: _git_ok, _git_yes, _git_blob_sha256, _manifest_clauses, _assert_manifest_attribution) and test_content_commit_holds_every_bundle_file. The attempt-12 tip run is archived in .pi/artifacts/tasks/T-012/attempt12/ (pytest-tip-full.txt) and is not part of this hash-verified transcript",
+      "pytest_sha256": "c98fc155aeced40469e41f2e673a74501650de2dc08437c6e88208df43ec4bf5",
+      "resume_smoke": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/resume-smoke-run4-cached.txt",
+      "resume_smoke_sha256": "e151cdb90967dc7b0f8150c8a51c1aed85a57c93ce1b9280517b80d4c443c88c"
+    }
+  }
+}

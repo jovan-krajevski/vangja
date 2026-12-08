@@ -368,6 +368,7 @@ def run_cell(
             model=model,
             unit_df=unit_df,
             future_df=yhat,
+            tag_suffix=htag,
             extra={
                 "availability": availability,
                 "source_method": source_method,

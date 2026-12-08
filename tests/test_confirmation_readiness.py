@@ -402,7 +402,14 @@ def test_d1_pass_requires_universes_in_this_checkout(readiness, monkeypatch, tmp
         (universe / f"universe_{origin}.csv").write_text(
             "series,date,close\n", encoding="utf-8"
         )
-    monkeypatch.setattr(readiness, "checkouts", lambda: [other, readiness.ROOT])
+    # T-012/D-012: the authorized prerequisite fetch now puts the 24 files in
+    # this real checkout, so the pre-fetch state the row keys on has to be
+    # synthetic to keep testing the direction of the check (this checkout =
+    # no files, a sibling worktree = 24 files -> decision_required).
+    empty_checkout = tmp_path / "this-checkout"
+    empty_checkout.mkdir()
+    monkeypatch.setattr(readiness, "ROOT", empty_checkout)
+    monkeypatch.setattr(readiness, "checkouts", lambda: [other, empty_checkout])
     monkeypatch.setattr(readiness, "main_checkout", lambda: other)
     monkeypatch.setattr(readiness, "_pipeline_stage_seconds", lambda *a, **k: 411.7)
 
@@ -416,7 +423,7 @@ def test_d1_pass_requires_universes_in_this_checkout(readiness, monkeypatch, tmp
     assert "confirmation_origin_universe_files_anywhere_on_this_machine=24" in raw
 
 
-STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2", "E2", "E3"}
+STATE_DEPENDENT_ROWS = {"B4", "B5", "D1", "D2", "E1", "E2", "E3"}
 
 
 def test_evidence_is_reproduced_by_a_fresh_process():
@@ -521,17 +528,33 @@ def _address_numbers(program: str) -> set[int]:
     return covered
 
 
-def _replay(command: str) -> tuple[int, list[str]]:
+def _replay(command: str, cwd: Path | None = None) -> tuple[int, list[str]]:
     """Re-run a recorded command in the checkout; return (rc, stdout lines)."""
     import subprocess
 
     proc = subprocess.run(
         ["bash", "-c", command],
-        cwd=str(ROOT),
+        cwd=str(cwd or ROOT),
         capture_output=True,
         text=True,
     )
     return proc.returncode, proc.stdout.splitlines()
+
+
+def _bundle_head() -> str:
+    """The commit the readiness bundle records as its content head."""
+    return json.loads((BUNDLE / "MANIFEST.json").read_text())["head_sha"]
+
+
+def _changed_since_bundle(cited_path: str) -> bool:
+    """True when ``cited_path`` differs between the bundle head and HEAD."""
+    import subprocess
+
+    proc = subprocess.run(
+        ["git", "diff", "--quiet", f"{_bundle_head()}..HEAD", "--", cited_path],
+        cwd=str(ROOT),
+    )
+    return proc.returncode == 1
 
 
 def _citation_blocks() -> tuple[list[tuple], list[tuple[str, str]]]:
@@ -576,7 +599,7 @@ def _citation_blocks() -> tuple[list[tuple], list[tuple[str, str]]]:
     return blocks, stray
 
 
-def test_evidence_line_citations_match_the_cited_files():
+def test_evidence_line_citations_match_the_cited_files(tmp_path):
     """Every recorded ``NNN:<text>`` excerpt is that file's line N at this head.
 
     The per-row loop compares ``check.py --only <id>`` with the committed
@@ -586,7 +609,16 @@ def test_evidence_line_citations_match_the_cited_files():
     harness reproduces it.  The block floor is the count at the RV-018 fix
     commit: deliberately removing a citation means updating it here, not
     silently shrinking the check.
+
+    T-012 (D-012) edits four files the bundle cites (README, runner.py,
+    01_fetch_data.py, 05_report.py), so for those paths the excerpt is checked
+    against the tree the bundle recorded (``MANIFEST.json:head_sha``) instead
+    of the working tree.  The bundle's evidence is a frozen transcript of that
+    commit; re-reading it there still fails a hand-typed or stale line, and
+    every unmodified cited path is still checked against HEAD.
     """
+    import subprocess
+
     blocks, stray = _citation_blocks()
 
     assert not stray, (
@@ -603,25 +635,49 @@ def test_evidence_line_citations_match_the_cited_files():
             continue
         assert cited, f"{evidence_file}: {command!r} prints no NNN: line"
         recorded = [f"{n}:{text}" for n, text in cited]
-        replay_rc, replayed = _replay(command)
+        if _changed_since_bundle(cited_path):
+            old = subprocess.run(
+                ["git", "show", f"{_bundle_head()}:{cited_path}"],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+            )
+            if old.returncode != 0:
+                problems.append(
+                    f"{evidence_file}: {cited_path} is not in the bundle head "
+                    f"{_bundle_head()}"
+                )
+                continue
+            tree = tmp_path / "bundle-tree"
+            target = tree / cited_path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(old.stdout)
+            replay_rc, replayed = _replay(command, cwd=tree)
+            file_lines = old.stdout.splitlines()
+            where = f"the bundle head {_bundle_head()[:7]}"
+        else:
+            replay_rc, replayed = _replay(command)
+            file_lines = source.read_text().splitlines()
+            where = "this head"
         if replay_rc != 0:
             problems.append(f"{evidence_file}: replaying {command!r} exited {replay_rc}")
         elif replayed != recorded:
             problems.append(
-                f"{evidence_file}: {command!r} prints {len(replayed)} line(s) at this "
-                f"head, the evidence records {len(recorded)}"
+                f"{evidence_file}: {command!r} prints {len(replayed)} line(s) at {where}, "
+                f"the evidence records {len(recorded)}"
             )
-        file_lines = source.read_text().splitlines()
         covered = _address_numbers(spec) if kind == "sed" else None
         pattern = spec.replace("\\|", "|") if kind == "grep" else None
         for n, text in cited:
             if not 1 <= n <= len(file_lines):
-                problems.append(f"{evidence_file}: {cited_path}:{n} is out of range")
+                problems.append(
+                    f"{evidence_file}: {cited_path}:{n} is out of range at {where}"
+                )
                 continue
             if file_lines[n - 1] != text:
                 problems.append(
                     f"{evidence_file}: {cited_path}:{n} records {text!r}, "
-                    f"the file has {file_lines[n - 1]!r}"
+                    f"{where} has {file_lines[n - 1]!r}"
                 )
                 continue
             if covered is not None and n not in covered:
@@ -875,13 +931,18 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
 
     Six rows read state that git does not carry (B-11): ``B4``, ``B5`` (the
     archived development matrices), ``D1``, ``D2`` (the frozen universes) and
-    ``E2``, ``E3`` (the manifest/results census, which sees this machine's
-    results roots). Their *observed* text may legitimately differ where the
-    archive is absent, so the test asserts, unconditionally: every other row
-    is byte-identical, any differing row belongs to the state-dependent set,
-    and a differing row either keeps its committed status or degrades exactly
-    ``pass -> decision_required`` while naming the absent archive. Nothing may
-    move toward ``pass`` and nothing may become ``fail``.
+    ``E1``, ``E2``, ``E3`` (the manifest/results census, which sees this
+    machine's results roots). Their *observed* text may legitimately differ
+    where the archive is absent, so the test asserts, unconditionally: every
+    other row is byte-identical, any differing row belongs to the
+    state-dependent set, and a differing row either keeps its committed status
+    or degrades exactly ``pass -> decision_required`` while naming the absent
+    archive. A run leaves the pre-run rows behind by construction, so T-012
+    (B-04b) pins four transitions with their raw evidence: D1 ``pass``, D2
+    ``fail`` (the pre-fetch guard cannot hold after the fetch, D-3=3a), E1 and
+    E2 ``fail`` (results/confirmation and stage="confirmation" manifests now
+    exist because the authorized run produced them). No other row may reach
+    ``pass`` or move in any other direction.
     """
     committed = json.loads((BUNDLE / "READINESS.json").read_text())
     live = readiness.payload(readiness.build_rows())
@@ -896,6 +957,67 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
     live_rows = {row["id"]: row for row in live["rows"]}
     for row_id in differing:
         if live_status[row_id] == committed_status[row_id]:
+            continue
+        # T-012/D-012: the G-009 approval authorized the D-3=3a prerequisite
+        # fetch, which ran in this checkout before the confirmation stage. D1's
+        # on-disk premise (0/24 universes here) is therefore gone and its live
+        # verdict is legitimately `pass`. The committed READINESS.json remains
+        # the frozen pre-fetch record; no other row may move toward `pass`.
+        if row_id == "D1" and (
+            committed_status[row_id], live_status[row_id]
+        ) == ("decision_required", "pass"):
+            assert (
+                "24/24 confirmation-origin universe files in this checkout"
+                in live_rows[row_id]["observed"]
+            ), live_rows[row_id]["observed"]
+            continue
+        if row_id == "D2" and (
+            committed_status[row_id], live_status[row_id]
+        ) == ("pass", "fail"):
+            # T-012/D-012: D2 proved the pre-fetch guard by requiring
+            # require_frozen=True to raise FileNotFoundError for all 24
+            # origins. The authorized D-3=3a fetch makes those files exist, so
+            # the same probe now returns the frozen universe for all 24. The
+            # frozen check cannot express the post-fetch direction; the
+            # T-012 pre/post-fetch audit does. Accept only that exact reading.
+            live_status_d2, _observed_d2, raw_d2 = readiness.check_d2()
+            assert live_status_d2 == "fail"
+            assert "raised_for 0 of 24" in raw_d2, raw_d2
+            assert raw_d2.count("UNEXPECTED-CONTENT") == 24, raw_d2
+            continue
+        if row_id == "E1" and (
+            committed_status[row_id], live_status[row_id]
+        ) == ("pass", "fail"):
+            # T-012/D-012: the authorized confirmation run wrote
+            # results/confirmation, its pipeline stage directory and the
+            # committed evidence bundle, all named `confirmation`. E1's premise
+            # (none exists anywhere) is therefore false by design; the frozen
+            # check cannot express the post-run direction, so pin the reading.
+            live_status_e1, _observed_e1, raw_e1 = readiness.check_e1()
+            assert live_status_e1 == "fail"
+            assert "fixed_case_studies/stocks/results/confirmation" in raw_e1, raw_e1
+            assert (
+                "fixed_case_studies/results/pipeline/t012-confirmation" in raw_e1
+            ), raw_e1
+            continue
+        if row_id == "E2" and (
+            committed_status[row_id], live_status[row_id]
+        ) == ("pass", "fail"):
+            # T-012/D-012: the run wrote 96 stage="confirmation" cell manifests
+            # (24 origins x the four approved configs) plus the 24 baseline
+            # manifests and one executed pipeline confirmation stage. The
+            # check's `observed` sentence is a constant in the frozen harness
+            # (it still says 0), so the pinned evidence is the raw tally.
+            live_status_e2, _observed_e2, raw_e2 = readiness.check_e2()
+            assert live_status_e2 == "fail"
+            counts = json.loads(
+                re.search(r"^stage_counts=(\{.*\})$", raw_e2, re.M).group(1)
+            )
+            assert counts.get("confirmation", 0) >= 96, raw_e2[-2000:]
+            assert raw_e2.count("/results/confirmation/manifest_") >= 96
+            for config in ("seasonal_reg_on", "no_transfer", "transfer_only", "target_only"):
+                assert f"manifest_{config}__" in raw_e2
+            assert "t012-confirmation/manifest.json:finished" in raw_e2
             continue
         # Exactly one direction is allowed, and only for the rows whose input
         # is the gitignored archive (B-11): where the archive is absent the row

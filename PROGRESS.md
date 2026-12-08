@@ -5,18 +5,18 @@
 > target x origin units. `< 1` beats persistence; `< best baseline` is the
 > claim the paper will have to defend with the full tables.
 
-- generated: `2026-12-06T17:28:56`
-- commit: `258a39155ce51a9ac00bf0a77677d4f0c97934a8`
-- data: smart_home data manifest `da2055fe2393…`; stocks data manifest `c9de7eff312d…`
+- generated: `2026-12-08T06:43:02`
+- commit: `a08c513604a58c5d59ed8465bc7338d0c3593bf0`
+- data: smart_home data manifest `da2055fe2393…`; stocks data manifest `9db3efec5584…`
 
-**Last pipeline run** `t009-supersede-stocks` (profile `full`, commit `258a39155ce5`, ok=True)
+**Last pipeline run** `t012-confirmation` (profile `full`, commit `a08c513604a5`, ok=True)
 
 | study | stage | status | exit | elapsed s |
 |---|---|---|---:|---:|
-| stocks | `development` | finished | 0 | 9178.4 |
-| stocks | `baselines` | finished | 0 | 5608.0 |
-| stocks | `report` | finished | 0 | 11.2 |
-| stocks | `leaderboard` | finished | 0 | 2.1 |
+| stocks | `confirmation` | finished | 0 | 5297.4 |
+| stocks | `baselines_confirmation` | finished | 0 | 6972.4 |
+| stocks | `report_confirmation` | finished | 0 | 34.7 |
+| stocks | `leaderboard_confirmation` | finished | 0 | 2.8 |
 
 ## Smart home (retrospective 2016; development evidence only)
 
@@ -49,6 +49,21 @@
 
 | stage | model | median Rel. MAE | units | share < 1 | failed cells |
 |---|---|---:|---:|---:|---:|
+| confirmation | `arima_111` | 0.999 | 11421 | 54% | 0 |
+| confirmation | `arima_best` | 1.000 | 11421 | 51% | 0 |
+| confirmation | `drift` | 1.583 | 11421 | 30% | 0 |
+| confirmation | `global_mean` | 1.068 | 11421 | 40% | 0 |
+| confirmation | `hw_aa_5` | 1.823 | 11421 | 27% | 0 |
+| confirmation | `hw_da_5` | 1.002 | 11421 | 47% | 0 |
+| confirmation | `no_transfer` | 2.873 | 11421 | 4% | 0 |
+| confirmation | `persistence` | 1.000 | 11421 | 0% | 0 |
+| confirmation | `rolling_20` | 1.017 | 11421 | 44% | 0 |
+| confirmation | `rolling_5` | 1.006 | 11421 | 44% | 0 |
+| confirmation | `seasonal_reg_on` | 1.553 | 11421 | 16% | 0 |
+| confirmation | `snaive_5` | 1.009 | 11421 | 41% | 0 |
+| confirmation | `snaive_mean_5` | 1.066 | 11421 | 40% | 0 |
+| confirmation | `target_only` | 1.334 | 11421 | 22% | 0 |
+| confirmation | `transfer_only` | 2.207 | 11421 | 12% | 0 |
 | development | `arima_111` | 0.999 | 8925 | 54% | 0 |
 | development | `arima_best` | 1.000 | 8925 | 50% | 0 |
 | development | `context_group` | 4.424 | 8925 | 3% | 0 |
