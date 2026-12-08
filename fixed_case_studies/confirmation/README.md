@@ -135,11 +135,11 @@ or `config.py`.
   smart-home facility only.
 - The 2023-2024 universes are 8-11 years after the 2013-2014 development
   universes; the regime is not the development regime.
-- 31 distinct 2023-2024 constituent tickers have no price history at the
-  provider (delisted/renamed); they are recorded per origin in
-  `MANIFEST.json:availability` and excluded by the frozen presence rule, never
-  scored.
+- 37 distinct 2023-2024 constituent tickers have no price history at the
+  provider (delisted, renamed or 2023-2024 spin-offs); they are recorded per
+  origin in `MANIFEST.json:availability` and excluded by the frozen presence
+  rule, never scored.
 - The NUTS source fits (24, one per origin) mix poorly on several parameters
-  (`MANIFEST.json:source_fits`); the transfer prior is the posterior-mean
-  summary, which is the frozen mechanism, but its uncertainty is not
-  representative.
+  (worst fit: max R-hat 1.459, min ESS_bulk 4.35; `MANIFEST.json:source_fits`);
+  the transfer prior is the posterior moment summary, which is the frozen
+  mechanism, but its uncertainty is not representative.

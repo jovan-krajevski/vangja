@@ -41,7 +41,7 @@ medians per cell are in `cells.csv`.
 
 ## Classical baselines on the same units
 
-All fourteen baselines and the four vangja configurations are in
+The eleven classical baselines and the four vangja configurations are in
 `aggregate_by_config.csv`. Best per stage:
 
 | stage | best baseline | median | selected config | median |
@@ -51,7 +51,7 @@ All fourteen baselines and the four vangja configurations are in
 
 The confirmation baselines all sit at 0.999–1.068; `persistence` is 1.000 by
 construction. Every one of the four vangja configurations is above every one of
-the nine classical baselines on this stage; `seasonal_reg_on` is 55 % worse than
+the eleven classical baselines on this stage; `seasonal_reg_on` is 55 % worse than
 `arima_111` (1.553 vs 0.999).
 
 ## Paired comparisons (both pre-registered pairs)
@@ -105,9 +105,9 @@ are never pooled in any number above.
 - **Exclusions:** 0 units (`n_excluded` column); the frozen persistence-MAE
   epsilon and presence rules excluded nothing beyond the availability gaps below.
 - **Availability:** 0 origins unavailable, `availability_gaps.json` absent; per
-  origin 471–479 of 503 requested members were available, 31 distinct tickers
-  missing at the provider (delisted/renamed), recorded per origin in
-  `MANIFEST.json:availability`.
+  origin 471–479 of 503 members (504 at one origin) were available; 37
+  distinct tickers are missing at the provider (delisted, renamed or
+  2023-2024 spin-offs), recorded per origin in `MANIFEST.json:availability`.
 - **Units per configuration:** 11 421 (= Σ per-origin available members).
 
 ## Timings (measured, this run)
@@ -116,7 +116,7 @@ are never pooled in any number above.
 |---|---:|---|
 | fetch (D-3, prerequisite) | 910 s + 2 606 s | 157 new ticker CSVs cached (405 → 562); 24/24 universes written |
 | confirmation | 5 297 s | 96 cells; mean 55.2 s/cell, median 60.4 s, **max 123.3 s** (longest inter-cell gap) |
-| baselines_confirmation | 6 972 s | 24 origins, 14 baselines each |
+| baselines_confirmation | 6 972 s | 24 origins, 11 baselines each |
 | report_confirmation | 34.7 s | writes `aggregate_by_config.csv` + both paired pairs |
 | leaderboard_confirmation | 2.8 s | regenerates `PROGRESS.md` |
 | whole invocation | 12 307 s (3 h 25 min) | `03:11:02` → `06:36:09` on 2026-12-08, exit 0 |
@@ -132,13 +132,15 @@ are never pooled in any number above.
   different volatility regime. The development medians above should not be read
   as a prediction of these numbers, nor these as a refutation of the development
   ordering.
-- **Provider gaps.** 31 distinct tickers (AES, ANSS, ATVI, AVB, BK, CMA, CTLT,
-  CTRA, DAY, DFS, DISH, EA, EQR, FI, FRC, HES, HOLX, IPG, JNPR, K, KVUE, MMC,
-  MRO, PSKY, PXD, QRVO, SBNY, SEE, SIVB, TECH, WBA, WBD) have no cached history.
-  The same loader/window excluded the same class in development; nothing is
-  dropped silently.
+- **Provider gaps.** 37 distinct tickers have no cached history: AES, AMTM,
+  ANSS, ATVI, AVB, BK, CMA, CTLT, CTRA, DAY, DFS, DISH, EA, EQR, FI, FRC,
+  GEHC, GEV, HES, HOLX, IPG, JNPR, K, KVUE, MMC, MRO, PSKY, PXD, QRVO, SBNY,
+  SEE, SIVB, SOLV, TECH, VLTO, WBA, WBD. The same loader/window excluded the
+  same class in development (363–379 of 507 members per 2013-2014 origin);
+  nothing is dropped silently.
 - **NUTS source diagnostics.** The 24 source fits are under-mixed on several
-  parameters (max R-hat ≈ 1.28, min ESS_bulk ≈ 5.9, tree-depth saturation); the
+  parameters (worst fit: max R-hat 1.459, min ESS_bulk 4.35, tree-depth
+  saturation; `MANIFEST.json:source_fits`); the
   frozen mechanism passes the posterior mean/sd to the target prior, so the
   transfer strength is measured, but its uncertainty is not trustworthy. This is
   the T-009 design, unchanged here and disclosed for the paper.
