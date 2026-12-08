@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
@@ -214,6 +215,22 @@ BUNDLE = REPO_ROOT / "fixed_case_studies" / "confirmation"
 SMART_HOME_ROW = re.compile(
     r"\| `([^`]+)` \| (\d+\.\d{3}) \| (\d+) \| (\d+)% \| (\d+) \|"
 )
+LAST_RUN_ROW = re.compile(
+    r"\| (stocks|smart_home) \| `([^`]+)` \| (finished|failed|timed_out|skipped) "
+    r"\| (\d+|—) \| ([0-9.]+|—) \|"
+)
+STOCKS_ROW = re.compile(
+    r"\| (development|confirmation) \| `([^`]+)` \| (\d+\.\d{3}) "
+    r"\| (\d+) \| (\d+)% \| (\d+) \|"
+)
+TABLE_HEADERS = {
+    "| study | stage | status | exit | elapsed s |",
+    "|---|---|---|---:|---:|",
+    "| model | median Rel. MAE vs persistence | units | share < 1 | failed cells |",
+    "|---|---:|---:|---:|---:|",
+    "| stage | model | median Rel. MAE | units | share < 1 | failed cells |",
+    "|---|---|---:|---:|---:|---:|",
+}
 
 
 def _dashboard_last_run_rows() -> tuple[str, list[str]]:
@@ -232,20 +249,21 @@ def _dashboard_last_run_rows() -> tuple[str, list[str]]:
     return caption, rows
 
 
-def test_progress_dashboard_last_run_matches_the_bundle_pipeline():
-    """The dashboard's stage table must equal the committed run manifest copy.
+def _check_last_run(caption: str, rows: list[str], manifest: dict) -> None:
+    """Bind the dashboard's last-run table to the recorded confirmation run.
 
-    RV-022-F1: the generated dashboard lost its content guard, so a hand edit
-    could hide a stage, flip a status or change an elapsed time.  The
-    confirmation bundle commits the run manifest's stage records
-    (``MANIFEST.json:pipeline``, itself the hash-recorded copy of the raw
-    manifest), so every row — and the run-id/commit/ok header — is bound here.
+    Strict while the dashboard names the ``t012-confirmation`` run; when a
+    later legitimate run replaces the section, only its generated shape can be
+    checked (the raw manifest is gitignored), so the fallback is a shape check
+    and never a skip.
     """
-    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
     pipeline = manifest["pipeline"]
-    caption, rows = _dashboard_last_run_rows()
-
-    assert f"`{manifest['run_id']}`" in caption
+    if f"`{manifest['run_id']}`" not in caption:
+        assert caption.startswith("**Last pipeline run** `"), caption
+        assert "commit `" in caption and "ok=" in caption, caption
+        for row in rows:
+            assert LAST_RUN_ROW.fullmatch(row), f"unrecognised stage row: {row!r}"
+        return
     assert f"commit `{manifest['git']['run_commit_sha'][:12]}`" in caption
     assert f"ok={pipeline['ok']}" in caption
     expected = [
@@ -264,6 +282,126 @@ def test_progress_dashboard_last_run_matches_the_bundle_pipeline():
         "report_confirmation",
         "leaderboard_confirmation",
     ]
+
+
+def test_progress_dashboard_last_run_matches_the_bundle_pipeline():
+    """The dashboard's stage table must equal the recorded confirmation run.
+
+    RV-022-F1: the generated dashboard lost its content guard, so a hand edit
+    could hide a stage, flip a status or change an elapsed time.  The bundle
+    MANIFEST records the run manifest's stage rows (a projection of the raw
+    manifest, whose SHA-256 it also records), so while the dashboard names the
+    ``t012-confirmation`` run every row — and the run-id/commit/ok caption — is
+    bound to it.
+
+    A *later* legitimate real run replaces this section, and its raw manifest
+    is gitignored (B-11), so no committed file can re-derive it.  In that case
+    the test falls back to pinning the generated shape only; the scores stay
+    bound by the stocks-row guard, and the fallback is named here instead of
+    leaving a sentinel that is structurally unable to stay green (the F-013
+    failure mode).
+    """
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    caption, rows = _dashboard_last_run_rows()
+    _check_last_run(caption, rows, manifest)
+
+
+def test_last_run_fallback_accepts_only_a_well_formed_later_run():
+    """A later legitimate run is tolerated; a malformed or edited table is not.
+
+    The fallback exists so a future real run does not leave a sentinel that is
+    structurally red (the F-013 failure mode); this test proves it is a shape
+    check with teeth, and that the recorded ``t012-confirmation`` run is still
+    bound exactly when the dashboard names it.
+    """
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    later = "**Last pipeline run** `t001-full` (profile `full`, commit `abcdef123456`, ok=True)"
+    _check_last_run(later, ["| stocks | `development` | finished | 0 | 511.2 |"], manifest)
+    with pytest.raises(AssertionError):
+        _check_last_run(later, ["| stocks | `development` | finished | 0 | nope |"], manifest)
+    with pytest.raises(AssertionError):
+        _check_last_run("**Last pipeline run** (edited)", ["| stocks | `development` | finished | 0 | 1.0 |"], manifest)
+    recorded = (
+        f"**Last pipeline run** `{manifest['run_id']}` (profile `full`, "
+        f"commit `{manifest['git']['run_commit_sha'][:12]}`, ok={manifest['pipeline']['ok']})"
+    )
+    with pytest.raises(AssertionError):
+        _check_last_run(
+            recorded,
+            ["| stocks | `confirmation` | finished | 0 | 1.0 |"] * 4,
+            manifest,
+        )
+
+
+def _dashboard_table_regions(lines: list[str]) -> dict[str, list[str]]:
+    """The markdown table lines that belong to each generated table.
+
+    Position matters: a canonical-looking row appended outside its table (after
+    ``## Where the detailed tables live``, say) is a hand edit even though its
+    formatting is valid, so the regions are delimited here and every ``|`` line
+    must fall inside one of them.
+    """
+    def section(heading: str) -> list[str]:
+        start = lines.index(heading) + 1
+        out: list[str] = []
+        for line in lines[start:]:
+            if line.startswith("## "):
+                break
+            if line.startswith("|"):
+                out.append(line)
+        return out
+
+    last_run_header = "| study | stage | status | exit | elapsed s |"
+    start = lines.index(last_run_header)
+    last_run: list[str] = []
+    for line in lines[start:]:
+        if not line.startswith("|"):
+            break
+        last_run.append(line)
+    smart_heading = "## Smart home (retrospective 2016; development evidence only)"
+    return {
+        "last_run": last_run,
+        "smart_home": section(smart_heading),
+        "stocks": section("## Stocks"),
+    }
+
+
+def test_progress_dashboard_has_no_unrecognised_table_rows():
+    """Every markdown line of PROGRESS.md belongs to a known generated table.
+
+    A row that does not match its table's generated format (a 4-decimal
+    median, an extra column) is invisible to a row-by-row equality check, and
+    so is a well-formed row appended outside every table, so the shape *and the
+    placement* of the whole file are pinned too (critic R1).  Each table's
+    header and divider must be the generated ones and every other ``|`` line in
+    the file must match that table's row format.
+    """
+    lines = DASHBOARD.read_text().splitlines()
+    regions = _dashboard_table_regions(lines)
+    assert regions["last_run"], "PROGRESS.md has no last-pipeline-run table"
+    assert regions["smart_home"], "PROGRESS.md has no smart-home table"
+    assert regions["stocks"], "PROGRESS.md has no stocks table"
+    # Every pipe-prefixed line in the file belongs to exactly one region.
+    total_pipes = sum(1 for line in lines if line.startswith("|"))
+    assert total_pipes == sum(len(rows) for rows in regions.values()), (
+        "PROGRESS.md has table line(s) outside the three generated tables"
+    )
+    # Headers and dividers are exactly the generated ones.
+    for region, rows in regions.items():
+        assert rows[0] in TABLE_HEADERS, f"{region}: unexpected header {rows[0]!r}"
+        assert rows[1] in TABLE_HEADERS, f"{region}: unexpected divider {rows[1]!r}"
+    patterns = {
+        "last_run": LAST_RUN_ROW,
+        "smart_home": SMART_HOME_ROW,
+        "stocks": STOCKS_ROW,
+    }
+    unrecognised = [
+        line
+        for region, rows in regions.items()
+        for line in rows[2:]
+        if not patterns[region].fullmatch(line)
+    ]
+    assert unrecognised == [], f"unrecognised dashboard table line(s): {unrecognised}"
 
 
 def test_progress_dashboard_smart_home_rows_are_frozen_models():

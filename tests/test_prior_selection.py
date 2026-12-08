@@ -817,20 +817,35 @@ DASHBOARD_STOCKS_ROW = re.compile(
     r"\| (development|confirmation) \| `([^`]+)` \| (\d+\.\d{3}) "
     r"\| (\d+) \| (\d+)% \| (\d+) \|"
 )
+STOCKS_HEADER = "| stage | model | median Rel. MAE | units | share < 1 | failed cells |"
+STOCKS_DIVIDER = "|---|---|---:|---:|---:|---:|"
 
 
 def dashboard_stocks_rows(text: str) -> list[tuple[str, ...]]:
-    """Parse the generated stocks table of ``PROGRESS.md`` into formatted cells."""
+    """Parse the generated stocks table of ``PROGRESS.md`` into formatted cells.
+
+    Every markdown line in the section must be the generated header, the
+    divider or a canonical row: a row that does not match the generator's
+    format (a 4-decimal median, an extra column) is a hand edit too, so it is
+    rejected here rather than silently skipped by the parser.
+    """
     lines = text.splitlines()
     if "## Stocks" not in lines:
         raise AssertionError("PROGRESS.md has no '## Stocks' section")
-    rows: list[tuple[str, ...]] = []
+    section: list[str] = []
     for line in lines[lines.index("## Stocks") + 1 :]:
         if line.startswith("## "):
             break
+        section.append(line)
+    table = [line for line in section if line.startswith("|")]
+    assert table[:2] == [STOCKS_HEADER, STOCKS_DIVIDER], (
+        "the stocks table header/divider is not the generated one"
+    )
+    rows: list[tuple[str, ...]] = []
+    for line in table[2:]:
         match = DASHBOARD_STOCKS_ROW.fullmatch(line)
-        if match:
-            rows.append(match.groups())
+        assert match, f"unrecognised stocks table line: {line!r}"
+        rows.append(match.groups())
     return rows
 
 
@@ -915,6 +930,10 @@ def test_supersession_records_the_development_reruns():
     assert progress_md["generated_by"].endswith("leaderboard.py")
     assert len(progress_md["sha256"]) == 64
     present = ROOT / progress_md["path"]
+    assert present.exists(), (
+        "PROGRESS.md is a committed generated artifact; its absence is a red, "
+        "not a reason to skip the dashboard guard"
+    )
     if present.exists():
         import hashlib as _hashlib
         import subprocess
