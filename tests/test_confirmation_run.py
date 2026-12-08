@@ -528,8 +528,26 @@ def _assert_manifest_attribution(text: str, sources: dict[str, str]) -> None:
     assert not NOT_VERIFIABLE.search(smart_home_clause), smart_home_clause
     assert "committed" in smart_home_clause, smart_home_clause
     assert "recomputable" in smart_home_clause, smart_home_clause
-    assert not LUMPING.search(text), text
+    _assert_no_lumping(text)
+
+
+def _reject_lumping_phrases(text: str) -> None:
+    """Reject the literal phrasings that lump the two data manifests together."""
     assert "data manifests are gitignored" not in text, text
+    for phrase in (
+        "both data manifests",
+        "either data manifest",
+        "neither data manifest",
+        "neither digest",
+        "neither can be recomputed",
+    ):
+        assert phrase not in text.lower(), (phrase, text)
+
+
+def _assert_no_lumping(text: str) -> None:
+    """Reject a "both/neither … manifest|digest" claim about the data digests."""
+    assert not LUMPING.search(text), text
+    _reject_lumping_phrases(text)
 
 
 def test_the_data_manifest_provenance_is_true():
@@ -610,15 +628,9 @@ def test_the_data_manifest_provenance_is_true():
     assert "data_sha256.json" not in residual, (
         "the README names a data manifest outside the two recorded paths"
     )
-    for phrase in (
-        "data manifests are gitignored",
-        "both data manifests",
-        "either data manifest",
-        "neither data manifest",
-        "neither digest",
-        "neither can be recomputed",
-    ):
-        assert phrase not in residual.lower(), phrase
+    # The whole README may legitimately say "both stages"; outside the claim
+    # paragraph only the literal lumping phrasings are rejected.
+    _reject_lumping_phrases(residual)
     smart_home_claim = _manifest_clauses(claim, sources)[1]
 
     derived = hashlib.sha256(
@@ -646,14 +658,21 @@ def test_the_data_manifest_provenance_is_true():
             "the README does not quote the digest the committed smart_home "
             f"manifest yields: {derived}"
         )
-    # else: a later legitimate refetch replaced the committed manifest, so the
-    # bundle's digest is the historical record it names ("at build time") and
-    # only the layout claims above can be checked here (the F-013 failure mode).
+    # Even after a later legitimate refetch replaced the committed manifest the
+    # README must still quote the digest the bundle records: it says "reproduced
+    # … at build time", and the point of the record is that a clone can read the
+    # value the dashboard printed.  Only the live comparison is skipped above
+    # (the F-013 failure mode).
+    assert recorded["smart_home"] in smart_home_claim, (
+        "the README does not quote the digest the bundle records"
+    )
 
     recipe = data["dashboard_manifest_digest_recipe"]
     for name, relative in sources.items():
         assert relative in recipe, (name, recipe)
     _assert_manifest_attribution(recipe, sources)
+    _assert_no_lumping(str(data.get("note", "")))
+    _assert_no_lumping(str(data.get("hash_recipe", "")))
 
 
 def test_content_commit_holds_every_bundle_file():
