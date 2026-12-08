@@ -467,18 +467,19 @@ STOCKS_DATA_MANIFEST = (
 SMART_HOME_DATA_MANIFEST = REPO_ROOT / "fixed_case_studies" / "smart_home" / "data_sha256.json"
 
 
-def _git_yes(path: Path, *args: str) -> bool | None:
-    """``git <args> <path>`` exit status; ``None`` when git is not installed."""
+def _git_ok(*args: str) -> bool | None:
+    """``git <args>`` exit status (0/1); ``None`` when git cannot answer."""
     if shutil.which("git") is None:
         return None
-    done = subprocess.run(
-        ["git", *args, str(path.relative_to(REPO_ROOT))],
-        cwd=REPO_ROOT,
-        capture_output=True,
-    )
+    done = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True)
     if done.returncode not in (0, 1):
         return None
     return done.returncode == 0
+
+
+def _git_yes(path: Path, *args: str) -> bool | None:
+    """``git <args> <path>`` exit status; ``None`` when git cannot answer."""
+    return _git_ok(*args, str(path.relative_to(REPO_ROOT)))
 
 
 def _git_blob_sha256(commit: str, relative: str) -> str | None:
@@ -502,9 +503,17 @@ def _manifest_clauses(text: str, sources: dict[str, str]) -> tuple[str, str]:
     return text[stocks_at:], text[smart_home_at:stocks_at]
 
 
-# "both/neither ... manifest|data_sha256|digest" is how the RV-024-F1 defect
-# would be re-introduced without naming a path; it is banned wherever it occurs.
-LUMPING = re.compile(r"\b(both|neither)\b[^.]{0,80}\b(manifest|data_sha256|digest)\b", re.I)
+# "both/neither ... manifest(s)|data_sha256|digest" is how the RV-024-F1 defect
+# would be re-introduced without naming a path; it is banned in the claim
+# paragraph and in the manifest recipe (the two places that make the claim).
+LUMPING = re.compile(
+    r"\b(both|neither)\b[^.]{0,80}\b(manifests?|data_sha256|digests?)\b", re.I
+)
+# A negation of verifiability inside the smart_home clause would deny the very
+# claim that clause must make (the pass-3 critic's "cannot be verified" probe).
+NOT_VERIFIABLE = re.compile(
+    r"\b(not|cannot|can't|isn't|are not)\b[^.]{0,24}\b(verified|verifiable)\b", re.I
+)
 
 
 def _assert_manifest_attribution(text: str, sources: dict[str, str]) -> None:
@@ -514,7 +523,9 @@ def _assert_manifest_attribution(text: str, sources: dict[str, str]) -> None:
     assert "committed" not in stocks_clause, stocks_clause
     assert "recomputable" not in stocks_clause, stocks_clause
     assert "gitignored" not in smart_home_clause, smart_home_clause
+    assert "excluded" not in smart_home_clause, smart_home_clause
     assert "not recompute" not in smart_home_clause, smart_home_clause
+    assert not NOT_VERIFIABLE.search(smart_home_clause), smart_home_clause
     assert "committed" in smart_home_clause, smart_home_clause
     assert "recomputable" in smart_home_clause, smart_home_clause
     assert not LUMPING.search(text), text
@@ -542,17 +553,21 @@ def test_the_data_manifest_provenance_is_true():
     that make the statement must attribute *the stocks* manifest as excluded
     and not-recomputable and *the smart_home* manifest as committed and
     recomputable, quoting the digest the committed file yields.  Lumping both
-    manifests into one claim is rejected wherever it occurs.  The digest is
-    bound through the recorded source hash rather than through the dashboard
-    caption, so a caption edit does not disable it; once a later legitimate
-    refetch moves the committed manifest the bundle's digest is its historical
-    record and only the layout claims are checked (the F-013 failure mode).
+    manifests into one claim is rejected in the claim paragraph and in the
+    manifest recipe.  The digest is bound through the recorded source hash
+    (itself anchored by ``test_content_commit_holds_every_bundle_file``) and
+    not through the dashboard caption, so a caption edit does not disable it;
+    once a later legitimate refetch moves the committed manifest the bundle's
+    digest is its historical record and only the layout claims are checked
+    (the F-013 failure mode).
 
-    Residual, measured by the critic: a false sentence that never names a
-    manifest path or ``data_sha256.json`` and avoids "both"/"neither" near
-    manifest, digest or ``data_sha256`` is not detected, and a coordinated
-    rewrite of PROGRESS.md + MANIFEST.json + SHA256SUMS + README is
-    undetectable from the repository alone (RV-024 residual 8, B-11).
+    Residual: this reads the README and the manifest recipe, not every bundle
+    file (a false sentence in RESULTS.md would not be seen here), and a false
+    sentence that avoids both recorded paths, ``data_sha256.json``, the words
+    "both"/"neither" near a manifest or digest, and a negation of verifiability
+    is not detected.  A coordinated rewrite of PROGRESS.md + MANIFEST.json +
+    SHA256SUMS + README is undetectable from the repository alone (RV-024
+    residual 8, B-11).
     """
     manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
     data = manifest["data"]
@@ -639,6 +654,33 @@ def test_the_data_manifest_provenance_is_true():
     for name, relative in sources.items():
         assert relative in recipe, (name, recipe)
     _assert_manifest_attribution(recipe, sources)
+
+
+def test_content_commit_holds_every_bundle_file():
+    """The recorded content commit must actually hold the bundle it names.
+
+    ``dashboard_manifest_source_sha256`` is bound to
+    ``MANIFEST.git.content_commit_sha``; if that anchor were repointed (a bogus
+    SHA, or an older commit holding a different README) the binding would
+    silently skip.  The manifest's own note says the commit holds every other
+    bundle file, so assert it: the commit exists and is an ancestor of HEAD,
+    and every ``MANIFEST.files`` entry has the recorded blob hash there.
+    """
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    commit = manifest["git"]["content_commit_sha"]
+    exists = _git_ok("rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+    if exists is None:
+        pytest.skip("git is not installed")
+    assert exists, f"{commit} is not a commit in this repository"
+    ancestor = _git_ok("merge-base", "--is-ancestor", commit, "HEAD")
+    assert ancestor, f"{commit} is not an ancestor of HEAD"
+    assert manifest["files"], "MANIFEST.files is empty"
+    for name, digest in manifest["files"].items():
+        blob = _git_blob_sha256(commit, f"fixed_case_studies/confirmation/{name}")
+        assert blob == digest, (
+            f"{name}: the recorded content commit {commit} does not hold the "
+            f"committed file ({blob} != {digest})"
+        )
 
 
 def _sha256(path: Path) -> str:
