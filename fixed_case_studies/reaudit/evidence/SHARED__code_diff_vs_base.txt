@@ -108,26 +108,26 @@ fixed_case_studies/common.py
  fixed_case_studies/leaderboard.py                  |    35 +-
  fixed_case_studies/run_pipeline.py                 |    79 +-
  fixed_case_studies/smart_home/runner.py            |     6 +
- fixed_case_studies/stocks/01_fetch_data.py         |   433 +-
+ fixed_case_studies/stocks/01_fetch_data.py         |   461 +-
  fixed_case_studies/stocks/03_run_confirmation.py   |    25 +-
  fixed_case_studies/stocks/05_report.py             |    79 +-
- fixed_case_studies/stocks/provenance/MANIFEST.json |   384 +
- fixed_case_studies/stocks/provenance/README.md     |   230 +
+ fixed_case_studies/stocks/provenance/MANIFEST.json |   452 +
+ fixed_case_studies/stocks/provenance/README.md     |   271 +
  fixed_case_studies/stocks/provenance/SHA256SUMS    |     5 +
  .../stocks/provenance/availability_48.csv          |    49 +
- fixed_case_studies/stocks/provenance/outcomes.csv  |  1119 ++
+ fixed_case_studies/stocks/provenance/outcomes.csv  |  1125 ++
  .../stocks/provenance/universe_sha256.json         |    50 +
  fixed_case_studies/stocks/runner.py                |    23 +-
  src/vangja/time_series.py                          |    91 +
  tests/test_confirmation_readiness.py               |  1270 +++
  tests/test_confirmation_run.py                     |   948 ++
- tests/test_fetch_data.py                           |   505 +
+ tests/test_fetch_data.py                           |   608 +
  tests/test_fixed_case_studies.py                   |    81 +
  tests/test_prior_selection.py                      |   139 +-
  tests/test_reaudit_findings.py                     |   567 +
  tests/test_run_pipeline.py                         |   251 +-
  tests/test_time_series.py                          |   162 +
- 70 files changed, 34266 insertions(+), 107 deletions(-)
+ 70 files changed, 34512 insertions(+), 107 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -140,6 +140,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-2dbb2c761571a19359ad42bd2b668f838cdff640
+93db08af1fdd5d63ad1db9733f2279f9765d4889
 work/T-015-b07-stock-provenance
 

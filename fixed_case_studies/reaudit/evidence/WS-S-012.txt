@@ -2,7 +2,7 @@
 # title: main (PyPI) vs stocks_use_case slope transfer formula differ
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 2dbb2c761571a19359ad42bd2b668f838cdff640
+# audited_sha: 93db08af1fdd5d63ad1db9733f2279f9765d4889
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-015-b07-stock-provenance
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
@@ -19,7 +19,7 @@ collected 4 items
 
 tests/test_regularization.py ....                                        [100%]
 
-============================== 4 passed in 1.79s ===============================
+============================== 4 passed in 1.81s ===============================
 ---
 88-        quadratic potential ``-loss_factor * (slope - slope_transferred)^2``
 89-        (summed over groups in the multi-series pooling modes) that pulls

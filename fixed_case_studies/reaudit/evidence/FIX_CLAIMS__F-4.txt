@@ -1,7 +1,7 @@
 # fix_claim: F-4
 # claim: negative quadratic -phi*(w-w_transferred)^2 in all three pooling modes
 # verdict: supported
-# audited_sha: 2dbb2c761571a19359ad42bd2b668f838cdff640
+# audited_sha: 93db08af1fdd5d63ad1db9733f2279f9765d4889
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestTrendRegularization -q
 # exit_code: 0

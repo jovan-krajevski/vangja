@@ -3,7 +3,7 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "2dbb2c761571a19359ad42bd2b668f838cdff640",
+  "commit_sha": "93db08af1fdd5d63ad1db9733f2279f9765d4889",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "branch": "work/T-015-b07-stock-provenance",
   "seeds": {
