@@ -16,7 +16,7 @@
   "base_sha": "bc51dd5e2d89c3fde08444924968831bf203c8f2",
   "branch": "work/T-015-b07-stock-provenance",
   "code_head_semantics": "the code commit the bundle was generated from; the bundle is committed as its child, so verify file hashes at the PR head",
-  "code_head_sha": "862acf167692fde2056fbb4e66a29016d4903a85",
+  "code_head_sha": "c1c9517604b2fd28da3c434ef65ff7d06bb7d351",
   "confirmation_origins": {
     "file": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
     "sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
@@ -40,6 +40,8 @@
       "avb_rows": "0",
       "command": "uv run python - (three requests: production path AAPL into an empty cache; production path AVB; yf.download AVB start=2000-01-01)",
       "interpretation": "same code path and 1940-2026 range returns 11,355 AAPL rows and writes a cache file, so the endpoint is functional; AVB returns none at both the 1940 and the 2000 start, so the empty response is a per-symbol provider-snapshot property, not a request-range or code-path defect",
+      "script": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/positive_control/control.py",
+      "script_sha256": "4987dd760ca19addc159a83b5c6522f25115622c51d8e66c29a3fbb3c0308dde",
       "sha256": "9eb9ec1fc05b2db2b746e914c239eaad4ebe34b65e38d2144e050dc9b7453671"
     },
     "started_at": "2026-12-08T19:43:59+00:00",
@@ -91,9 +93,9 @@
   },
   "files": [
     {
-      "bytes": 17191,
+      "bytes": 17894,
       "path": "fixed_case_studies/stocks/provenance/README.md",
-      "sha256": "7334e06358ba908fbd4b659eaecfd8df9546f10cde1489691aaacaf313ee59ca"
+      "sha256": "281ae6ac7af664370a3ba89528f61bcb59842286e262d91941773bf4e8ba57d3"
     },
     {
       "bytes": 4654,
@@ -138,10 +140,10 @@
     "frozen_cache": "fixed_case_studies/stocks/data (the observed study's cache)",
     "recommended": "the corrected cache is for a future, separately authorised run only; the observed confirmation panel is frozen and is NOT rescored"
   },
-  "generated_at": "2026-12-08T20:41:26.834820+00:00",
+  "generated_at": "2026-12-08T21:01:55.572800+00:00",
   "generator": {
     "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/build_provenance.py",
-    "sha256": "4c0b11e524593cf88156a4bdf657ea5dcdf98c3500e4a18dcd28b73c5e184932"
+    "sha256": "1dec91640bc707c3f991e94d140dc1ef280dc482aea3ecadc1396f3e0c7a24d5"
   },
   "outcomes": {
     "cached": 6,
@@ -154,6 +156,24 @@
       "VLTO"
     ],
     "distinct_tickers": 37,
+    "dual_era_members": [
+      "AES",
+      "AVB",
+      "BK",
+      "CTRA",
+      "DAY",
+      "DFS",
+      "EA",
+      "EQR",
+      "FI",
+      "HES",
+      "IPG",
+      "JNPR",
+      "K",
+      "MMC",
+      "PSKY",
+      "WBA"
+    ],
     "enrichment_note": "the bundle's outcomes.csv is the raw fetch outcome record plus one `cached` row per already-cached ticker (first origin where it is a universe member) and a provider_message column parsed from the archived transcript; the raw file is in the refetch tree whose digest is recorded under refetch_data",
     "file": "fixed_case_studies/stocks/provenance/outcomes.csv",
     "final_status": {

@@ -29,10 +29,10 @@ provider would have answered.
 The fix classifies every ticker that was still uncached when a call starts:
 
 * `recovered` - a cache file now exists (row count + first/last date recorded);
-* `no_data_at_source` - at least one chunk for that ticker completed without
+* `no_data_at_source` - the **last** attempt for that ticker completed without
   raising and wrote nothing; **only** these may enter the cross-origin skip set;
-* `provider_error` - every chunk that contained it raised; it is **not**
-  returned to the caller's skip set and is retried at the next origin.
+* `provider_error` - the **last** attempt raised; it is **not** returned to the
+  caller's skip set and is retried at the next origin.
 
 A caller-supplied `skip` keeps its meaning (an explicit no-data set is never
 re-requested); `tests/test_fetch_data.py::test_download_universe_does_not_retry_known_missing_tickers`
@@ -85,10 +85,12 @@ through the production loader path (`_download_stock_data`, fixed
 first origin where the symbol is a universe member*, never retried after the
 classification.  The yfinance call (yfinance 1.6.0) returned an
 empty frame with a `Failed download` warning and wrote no cache file.  It is a
-property of the provider snapshot, **not** evidence about the issuer: 10 of the
-31 (AVB, BK, CTRA, EA, EQR, FI, HES, K, MMC, WBA) are members of the universe at
-both 2013-01-01 and 2024-12-01, i.e. listed for at least 11 years by the frozen
-universe itself.
+property of the provider snapshot, **not** evidence about the issuer:
+16 of the 31 (AES, AVB, BK, CTRA, DAY, DFS, EA, EQR, FI, HES, IPG, JNPR, K, MMC, PSKY, WBA) are
+ticker-level members of the universe at both 2013-01-01 and 2024-12-01.  Read
+that as ticker-level, not issuer-level: the reconstruction maps current symbols
+onto historical issuers (COG->CTRA, FISV->FI, VIA->PSKY, CDAY->DAY), so the
+count mixes provider absence with symbol-rename reconstruction.
 
 **Positive control (same snapshot, same code path, 3 requests).**  AAPL into an
 empty cache root returned 11,355 rows and wrote a cache file; AVB returned 0
@@ -159,6 +161,12 @@ first origin where it is a universe member) and the provider-message class
 parsed from the archived transcript, so the classification is auditable from
 the committed file even though the transcript and cache are gitignored.
 
+`status` is cache-level: `available` when a cache file exists (reason
+`cached`/`recovered`), `missing` otherwise.  It is not the frozen presence
+verdict: a cached ticker can still be absent at an origin under the presence
+rule (SBNY at 2023-01-01 is `cached` in the final-status table and
+`cached_insufficient_window` in `availability_48.csv`).
+
 ## 4. Availability for all 48 origins
 
 `availability_48.csv` has one row per origin (24 development + 24 frozen
@@ -182,11 +190,13 @@ further split into `*_measured_here` (attempts>0 at that origin) and
 23
 no-data rows are carried from earlier origins; only 2013-01-01, 2023-01-01 and
 2023-09-01 measured any of the 31.  Development origins additionally carry
-0-106
+94-106
 `uncached_not_attempted` tickers per origin (18.6%-20.9% of the 505-507-name
 universe) that are outside the recorded 37: the refetch is deliberately
 bounded to the 37, so the development unscored share (25.10%-28.40%) is **not**
 explained by this bundle and those tickers are not classified as no-data.
+Part of that share is current-symbol membership (COG->CTRA, FISV->FI, VIA->PSKY,
+CDAY->DAY), so it mixes provider absence with symbol-rename reconstruction.
 
 ## 5. Protocol fence
 
