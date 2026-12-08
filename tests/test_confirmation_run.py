@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -202,3 +203,107 @@ def test_collect_units_ignores_the_reports_own_units_dump(tmp_path):
 
     assert len(units) == len(cell), "the report's own dump is not an input"
     assert units["rel_mae"].tolist() == cell["rel_mae"].tolist()
+
+
+# ---------------------------------------------------------------------------
+# The committed dashboard is an artifact, not prose (RV-022-F1)
+# ---------------------------------------------------------------------------
+
+DASHBOARD = REPO_ROOT / "PROGRESS.md"
+BUNDLE = REPO_ROOT / "fixed_case_studies" / "confirmation"
+SMART_HOME_ROW = re.compile(
+    r"\| `([^`]+)` \| (\d+\.\d{3}) \| (\d+) \| (\d+)% \| (\d+) \|"
+)
+
+
+def _dashboard_last_run_rows() -> tuple[str, list[str]]:
+    """The run header and the stage rows of the dashboard's last-run table."""
+    lines = DASHBOARD.read_text().splitlines()
+    header = "| study | stage | status | exit | elapsed s |"
+    if header not in lines:
+        raise AssertionError("PROGRESS.md has no last-pipeline-run table")
+    start = lines.index(header) + 2
+    rows: list[str] = []
+    for line in lines[start:]:
+        if not line.startswith("| "):
+            break
+        rows.append(line)
+    caption = lines[lines.index(header) - 2]
+    return caption, rows
+
+
+def test_progress_dashboard_last_run_matches_the_bundle_pipeline():
+    """The dashboard's stage table must equal the committed run manifest copy.
+
+    RV-022-F1: the generated dashboard lost its content guard, so a hand edit
+    could hide a stage, flip a status or change an elapsed time.  The
+    confirmation bundle commits the run manifest's stage records
+    (``MANIFEST.json:pipeline``, itself the hash-recorded copy of the raw
+    manifest), so every row — and the run-id/commit/ok header — is bound here.
+    """
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    pipeline = manifest["pipeline"]
+    caption, rows = _dashboard_last_run_rows()
+
+    assert f"`{manifest['run_id']}`" in caption
+    assert f"commit `{manifest['git']['run_commit_sha'][:12]}`" in caption
+    assert f"ok={pipeline['ok']}" in caption
+    expected = [
+        f"| {manifest['study']} | `{stage['stage']}` | {stage['status']} | "
+        f"{stage['exit_code']} | {stage['elapsed_seconds']} |"
+        for stage in pipeline["stages"]
+    ]
+    assert rows == expected
+    confirmation = [s for s in pipeline["stages"] if "confirmation" in s["stage"]]
+    assert len(confirmation) == 4
+    assert all(s["status"] == "finished" and s["exit_code"] == 0 for s in confirmation)
+    # The four confirmation stages are exactly the ones the plan names.
+    assert [s["stage"] for s in confirmation] == [
+        "confirmation",
+        "baselines_confirmation",
+        "report_confirmation",
+        "leaderboard_confirmation",
+    ]
+
+
+def test_progress_dashboard_smart_home_rows_are_frozen_models():
+    """Every smart-home dashboard row names a configured model or baseline.
+
+    The smart-home numbers come from the retrospective results tree, which is
+    gitignored (B-11), so this test cannot rebind their values to a committed
+    artifact.  It does bind the row set to the code registries: a fabricated
+    model name — the RV-022-F1 probe class — cannot appear, and a model or
+    baseline that exists in code but silently produced no row makes the row
+    set mismatch, so a silent drop is caught too.  The stocks rows carry the
+    value-level guard in ``tests/test_prior_selection.py``.
+    """
+    from fixed_case_studies.smart_home import config as smart_cfg
+
+    smart_baselines = _load(
+        REPO_ROOT / "fixed_case_studies" / "smart_home" / "04_run_baselines.py",
+        "_test_04_run_baselines",
+    )
+    known = set(smart_cfg.CONFIGS) | {
+        code for code, _, _ in smart_baselines.baseline_specs()
+    }
+    lines = DASHBOARD.read_text().splitlines()
+    heading = [
+        line
+        for line in lines
+        if line.startswith("## Smart home (retrospective 2016; development evidence only)")
+    ]
+    assert len(heading) == 1
+    rows = []
+    for line in lines[lines.index(heading[0]) + 1 :]:
+        if line.startswith("## "):
+            break
+        match = SMART_HOME_ROW.fullmatch(line)
+        if match:
+            rows.append(match.groups())
+    assert rows, "the smart-home table has no rows"
+    names = [name for name, *_ in rows]
+    assert len(names) == len(set(names)), "a model is listed twice"
+    assert set(names) == known
+    # Format check: leaderboard.py renders 3-decimal medians, integer units and
+    # a whole-percent share; the parse above already enforces it.
+    assert all(0 <= int(share) <= 100 for _, _, _, share, _ in rows)
