@@ -13,6 +13,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import {
 	DEFAULT_TESTS_COMMAND,
+	checkHygiene,
 	hpcGate,
 	needsHeadEnvSync,
 	openGate,
@@ -24,14 +25,16 @@ import {
 	assertNotOnSharedHistoryRewrite,
 	commitAll,
 	currentBranch,
+	diffText,
 	ensureWorktree,
+	git as gitHelper,
 	mergeNoFf,
 	recordPr,
 	removeWorktree,
 	worktreeDirty,
 } from "../../extensions/orchestrator/git.ts";
 import { execFileSync } from "node:child_process";
-import { createSandbox, fileHashes, git, readLedger, runCli, seedTask, writeGatesConfig } from "./orchestrator_helpers.ts";
+import { TESTS_ROOT, createSandbox, fileHashes, git, readLedger, runCli, seedTask, writeGatesConfig } from "./orchestrator_helpers.ts";
 
 function makePr(
 	sandbox: ReturnType<typeof createSandbox>,
@@ -85,6 +88,62 @@ function check(run: ReturnType<typeof runPreMergeGates>, id: string) {
 	const found = run.checks.find((entry) => entry.id === id);
 	assert.ok(found, `check ${id} missing from ${run.checks.map((entry) => entry.id).join(", ")}`);
 	return found;
+}
+
+/**
+ * A throwaway repository whose base..head diff exceeds Node's 1 MiB default
+ * subprocess capture cap (the T-014 regression). `addedLines` become a new
+ * file at the head commit, so every line is an added line in the diff.
+ */
+function largeDiffFixture(label: string, addedLines: string[]): { root: string; base: string; head: string; cleanup: () => void } {
+	fs.mkdirSync(TESTS_ROOT, { recursive: true });
+	const root = fs.mkdtempSync(path.join(TESTS_ROOT, `${label}-`));
+	const run = (...args: string[]): string =>
+		execFileSync("git", ["-C", root, ...args], {
+			encoding: "utf8",
+			env: {
+				...process.env,
+				GIT_AUTHOR_NAME: "test",
+				GIT_AUTHOR_EMAIL: "test@example.invalid",
+				GIT_COMMITTER_NAME: "test",
+				GIT_COMMITTER_EMAIL: "test@example.invalid",
+			},
+		}).trim();
+	run("init", "-q", "-b", "main");
+	fs.writeFileSync(path.join(root, "README.md"), "# large-diff fixture\n");
+	run("add", "-A");
+	run("commit", "-qm", "base");
+	const base = run("rev-parse", "HEAD");
+	fs.writeFileSync(path.join(root, "large.txt"), `${addedLines.join("\n")}\n`);
+	run("add", "-A");
+	run("commit", "-qm", "large diff");
+	const head = run("rev-parse", "HEAD");
+	run("branch", "work/T-014-large-diff", head);
+	return { root, base, head, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+/** 12,000 lines of filler: a new-file diff comfortably above 1 MiB. */
+function largeDiffLines(secretLine?: string): string[] {
+	const lines = Array.from({ length: 12_000 }, (_, index) => `${String(index).padStart(5, "0")} ${"fixture text ".repeat(8)}`);
+	if (secretLine !== undefined) lines[lines.length - 1] = secretLine;
+	return lines;
+}
+
+function hygieneOptions(root: string, baseSha: string, headSha: string, branch: string): PreMergeOptions {
+	return {
+		root,
+		prId: "PR-T014",
+		taskId: "T-014",
+		baseSha,
+		headSha,
+		branch,
+		kind: "work",
+		state: "WORK",
+		artifacts: [],
+		protectedPaths: [],
+		reviewActor: "supervisor",
+		runId: null,
+	};
 }
 
 test("the default tests command is the plan's, and gates.json overrides it explicitly", () => {
@@ -234,6 +293,61 @@ test("hygiene fails when the head is not a descendant of the base (rewritten his
 		assert.match(check(run, "hygiene").detail, /not a descendant/);
 	} finally {
 		sandbox.cleanup();
+	}
+});
+
+test("hygiene scans a diff larger than Node's 1 MB default subprocess buffer", () => {
+	const fixture = largeDiffFixture("gates-large-diff", largeDiffLines());
+	try {
+		const diff = diffText(fixture.root, fixture.base, fixture.head);
+		assert.ok(diff.length > 1024 * 1024, `fixture diff must exceed the 1 MiB default, got ${diff.length} chars`);
+		const result = checkHygiene(hygieneOptions(fixture.root, fixture.base, fixture.head, "work/T-014-large-diff"));
+		assert.equal(result.status, "pass", result.detail);
+		assert.match(result.detail, /no secrets/);
+	} finally {
+		fixture.cleanup();
+	}
+});
+
+test("the secret scan covers the added lines of a >1 MB diff", () => {
+	// Assemble the marker at runtime so this test file never contains a contiguous
+	// secret-looking literal (the write guard would reject it); openai-key matches
+	// `sk-` followed by 20+ key-ish characters.
+	const fakeKey = ["sk", "fixture", "A".repeat(32)].join("-");
+	const fixture = largeDiffFixture("gates-large-diff-secret", largeDiffLines(fakeKey));
+	try {
+		const result = checkHygiene(hygieneOptions(fixture.root, fixture.base, fixture.head, "work/T-014-large-diff"));
+		assert.equal(result.status, "fail", result.detail);
+		assert.match(result.detail, /added lines contain secret-like material/);
+		assert.match(result.detail, /openai-key/);
+	} finally {
+		fixture.cleanup();
+	}
+});
+
+test("a git capture past its explicit maxBuffer fails loudly instead of returning a truncated diff", () => {
+	const fixture = largeDiffFixture("gates-buffer-overflow", largeDiffLines());
+	try {
+		assert.throws(
+			() => gitHelper(fixture.root, ["diff", "-U3", fixture.base, fixture.head], { maxBuffer: 4096 }),
+			/produced more than the 4096-byte capture limit \(ENOBUFS/,
+		);
+	} finally {
+		fixture.cleanup();
+	}
+});
+
+test("an ENOBUFS capture never falls back to allowFailure's truncated output", () => {
+	const fixture = largeDiffFixture("gates-buffer-overflow-allow", largeDiffLines());
+	try {
+		// allowFailure means "a non-zero exit is data", not "a truncated read is
+		// data": the same limit must throw so no caller scans a prefix.
+		assert.throws(
+			() => gitHelper(fixture.root, ["diff", "-U3", fixture.base, fixture.head], { allowFailure: true, maxBuffer: 4096 }),
+			/produced more than the 4096-byte capture limit \(ENOBUFS/,
+		);
+	} finally {
+		fixture.cleanup();
 	}
 });
 

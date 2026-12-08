@@ -26,15 +26,56 @@ export interface GitResult {
 	code: number;
 }
 
-export function git(root: string, args: string[], options: { allowFailure?: boolean } = {}): GitResult {
+/**
+ * Captured git output is held in memory, so Node's 1 MiB default cap is a
+ * correctness limit, not a resource tweak: a legitimate PR diff is larger than
+ * that (PR-023's is 2,034,702 bytes; T-014), and execFileSync then kills the
+ * child with ENOBUFS. `checkHygiene` recorded an `error` instead of scanning
+ * the added lines, so a multi-megabyte diff was never checked. 64 MiB is about
+ * twelve times the 5 MB per-file dump rule and leaves room for many files; it
+ * is a capture buffer, not a gate rule (the 5 MB rule and the secret rules are
+ * unchanged). Override per call for a smaller/larger deliberate probe.
+ */
+export const GIT_MAX_BUFFER_BYTES = 64 * 1024 * 1024;
+
+export interface GitOptions {
+	/** Return a non-zero exit instead of throwing (the command may fail). */
+	allowFailure?: boolean;
+	/** Captured-output cap in bytes; defaults to `GIT_MAX_BUFFER_BYTES`. */
+	maxBuffer?: number;
+}
+
+export function git(root: string, args: string[], options: GitOptions = {}): GitResult {
+	const maxBuffer = options.maxBuffer ?? GIT_MAX_BUFFER_BYTES;
 	try {
 		const stdout = execFileSync("git", ["-C", root, ...args], {
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "pipe"],
+			maxBuffer,
 		});
 		return { stdout, stderr: "", code: 0 };
 	} catch (error) {
-		const failure = error as { status?: number; stdout?: string; stderr?: string; message?: string };
+		const failure = error as {
+			status?: number;
+			stdout?: string;
+			stderr?: string;
+			message?: string;
+			code?: string | number;
+			errno?: number;
+			signal?: string;
+		};
+		// Never hand a truncated read to a gate: execFileSync keeps the captured
+		// prefix when it kills the child, and a partial diff would be scanned as if
+		// it were complete. Name the limit and the command instead of the opaque
+		// ENOBUFS that checkHygiene used to record (T-014).
+		if (failure.code === "ENOBUFS" || failure.errno === -105) {
+			throw new VangjaLoopError(
+				"PATH_INVALID",
+				`git ${args.join(" ")} in ${root} produced more than the ${maxBuffer}-byte capture limit ` +
+					`(ENOBUFS${failure.signal ? `, ${failure.signal}` : ""}); refused to use its truncated output. ` +
+					`This is a capture buffer, not a gate rule: widen maxBuffer/GIT_MAX_BUFFER_BYTES deliberately if the command is legitimate.`,
+			);
+		}
 		if (!options.allowFailure) {
 			throw new VangjaLoopError(
 				"PATH_INVALID",

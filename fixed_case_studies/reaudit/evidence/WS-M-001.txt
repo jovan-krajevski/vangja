@@ -2,10 +2,10 @@
 # title: Test-set config selection, no validation split; Vangja pool ~1,296x the baseline's
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 7827497a5f2103acff4ff04b4589d04c91d3a672
+# audited_sha: e152ed6a91db37b83d9c02f1e5f33db1891e33f6
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-013-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
+# branch: work/T-014-hygiene-large-diff
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && grep -n "no hyperparameter grid\|no test-horizon\|SELECTED_CONFIG\|MAIN_MATRIX" fixed_case_studies/stocks/config.py | head -20; echo '---'; grep -n "No selection happens\|SELECTED_CONFIG\|confirmation-approved" fixed_case_studies/stocks/02_run_development.py fixed_case_studies/stocks/03_run_confirmation.py; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m001_no_test_horizon_selection -q; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/stocks/config.py; echo '(empty above: fixed_case_studies did not exist at 8028c51)'; git show 74962f7:case_studies/stocks/run_vangja.py | grep -n "from itertools import product\|^params = product" | head -5 || true
 # exit_code: 0
@@ -26,14 +26,14 @@ fixed_case_studies/stocks/03_run_confirmation.py:68:            "Refusing to sco
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_reaudit_findings.py .                                         [100%]
 
-============================== 1 passed in 1.87s ===============================
+============================== 1 passed in 1.84s ===============================
 --- pre-fix historical snapshot ---
 (empty above: fixed_case_studies did not exist at 8028c51)
 1:from itertools import product
