@@ -16,7 +16,75 @@
   },
   "availability": {
     "file": "fixed_case_studies/stocks/data/availability.csv",
-    "missing_tickers_note": "provider has no history for these members (delisted/renamed); excluded by the frozen MIN_TRAIN_OBS presence rule, never scored",
+    "missing_tickers": {
+      "always_missing": [
+        "AES",
+        "ANSS",
+        "AVB",
+        "BK",
+        "CTLT",
+        "CTRA",
+        "DAY",
+        "DFS",
+        "EA",
+        "EQR",
+        "FI",
+        "HES",
+        "HOLX",
+        "IPG",
+        "JNPR",
+        "K",
+        "MMC",
+        "PSKY",
+        "QRVO",
+        "TECH",
+        "WBA",
+        "WBD"
+      ],
+      "distinct": 37,
+      "list": [
+        "AES",
+        "AMTM",
+        "ANSS",
+        "ATVI",
+        "AVB",
+        "BK",
+        "CMA",
+        "CTLT",
+        "CTRA",
+        "DAY",
+        "DFS",
+        "DISH",
+        "EA",
+        "EQR",
+        "FI",
+        "FRC",
+        "GEHC",
+        "GEV",
+        "HES",
+        "HOLX",
+        "IPG",
+        "JNPR",
+        "K",
+        "KVUE",
+        "MMC",
+        "MRO",
+        "PSKY",
+        "PXD",
+        "QRVO",
+        "SBNY",
+        "SEE",
+        "SIVB",
+        "SOLV",
+        "TECH",
+        "VLTO",
+        "WBA",
+        "WBD"
+      ],
+      "members_of_universe_2024_12_01": 28,
+      "missing_at_all_24_origins": 22
+    },
+    "missing_tickers_note": "excluded by the frozen presence rule, never scored. NOT established to be a provider limitation: 22 are absent at all 24 origins although 22 of those are members of the 2024-12-01 universe; the fetch transcripts show yfinance YFRateLimitError bursts and 01_fetch_data.py treats a first observed failure as permanently unavailable for later origins (unavailable.update, line 200). Routed to B-07; the scored panel is the frozen, recorded one and no cell was re-run.",
     "origins_confirmation": 24,
     "origins_total": 48,
     "per_origin": {
@@ -179,8 +247,8 @@
     "vangja": "0.3.0"
   },
   "files": {
-    "README.md": "611e219437781340af03815971b714e81ef9fccf4cb78ffeb1b9cf6f9cf1fce2",
-    "RESULTS.md": "af944fdea53a85c9825d5806c3d6ddab82362165c202b7d81027be452747ef32",
+    "README.md": "53acadc10b4662fdbe964169377f84906fe0b83d0ebc2b30fd48cda833221e8f",
+    "RESULTS.md": "2acecaf516347c2fb181151fbb2058700ab445a77e65f835e083b1061189ac7e",
     "aggregate_by_config.csv": "dfcb1fa1513091b25c3777ad5bc6ad1cf9be4a5eda8e36c9d97b50c029c472d0",
     "cells.csv": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
     "failures_by_cell.csv": "ec7138c4d7df45550e8db0f1494a57a8e086f829662ccbdacff3509cfb87e29a",
@@ -190,11 +258,11 @@
     "paired_confirmation__transfer_only__target_only.json": "3484e4516229994e5ff6f5b8212420dbb538e762b08f4d9eea325976bd64ad79",
     "summary_by_config.csv": "c171a348721f28550e0019ef737de33093e6a650b4daebbf0d05a80c6247901d"
   },
-  "generated_at": "2026-12-08T07:11:15",
+  "generated_at": "2026-12-08T07:29:30",
   "git": {
     "base_sha": "efdf5e10fbbe1e74f17084d0db791556c652f983",
     "branch": "work/T-012-b04-confirmation",
-    "content_commit_sha": "0a6be089e445c4e959cc0e5fc1e8b6a389ae9678",
+    "content_commit_sha": "1dc10bef83cf9dbb9982d92e98687a01be8a1838",
     "note": "content_commit_sha names the commit that holds every other bundle file; the commit that adds MANIFEST.json and SHA256SUMS is the fixed point \u2014 regenerating at that tip moves only this manifest (and its SHA256SUMS line). MANIFEST.json cannot contain its own hash.",
     "run_commit_sha": "a08c513604a58c5d59ed8465bc7338d0c3593bf0"
   },
@@ -299,6 +367,11 @@
       }
     },
     "note": "gitignored by .gitignore (fixed_case_studies/**/results/, **/data/); recorded by census + tree digest, not committed (B-11)",
+    "report_rerun": {
+      "note": "results/report was re-generated out-of-pipeline once (06:4x) while verifying the collect_units fix; all twelve outputs byte-identical to the stage's files (sha256sum -c)",
+      "transcript": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/report-rerun-identical.txt",
+      "transcript_sha256": "98d05ce1ae31b2e7f17295f3dc8bb5d9f2688f3c5970c61b4c81bae9770f3311"
+    },
     "source_cache": {
       "bytes": 12752689,
       "digest": "9c00c72f7e29c324d3f604ef305aa87863b3bb978ed6c63461eb58bc5a9f2e2a",
@@ -306,6 +379,13 @@
       "files": 72,
       "root": "fixed_case_studies/stocks/results/confirmation/source_cache"
     }
+  },
+  "regeneration": {
+    "generators": [
+      "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/verify_run.py",
+      "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/build_manifest.py"
+    ],
+    "note": "the generators live in the gitignored task evidence, not in the repository; a clone can verify the bundle (SHA256SUMS, cells.csv, all values) but cannot regenerate MANIFEST.json from committed files alone"
   },
   "results": {
     "paired": {
@@ -484,9 +564,24 @@
   },
   "source_fits": {
     "count": 24,
-    "diagnostics_note": "frozen T-009 mechanism (NUTS source, posterior moment matching); the MCMC diagnostics are disclosed, not re-tuned",
-    "max_r_hat_overall": 1.4594621631225113,
-    "min_ess_bulk_overall": 4.35463979550064,
+    "diagnostics_note": "every source fit is under-mixed; the frozen mechanism passes the posterior moment summary into the target prior, so what is measured is the accuracy achieved with those priors, not the transfer strength or its uncertainty",
+    "divergences": [
+      0
+    ],
+    "max_r_hat_range": [
+      1.0737252571779377,
+      1.4594621631225113
+    ],
+    "max_tree_depth_hits_range": [
+      974,
+      992
+    ],
+    "method": "nuts (2 chains, 500 tune + 500 draws)",
+    "min_ess_bulk_range": [
+      4.35463979550064,
+      37.67585149319703
+    ],
+    "n_draws_per_fit": 1000,
     "origins": [
       {
         "fit_info_sha256": "3b420c0ab181e0a2fdd440c0b6d2c30568c866e2839f1f53c4709888f6dbf5e3",
@@ -707,6 +802,17 @@
     ]
   },
   "stage": "confirmation",
+  "stage_design": {
+    "confirmation_source_method": "nuts (all 96 confirmation manifests)",
+    "confounder_note": "development vs confirmation differ in regime, panel coverage (72-75% vs 94-95%) and source method; the stage comparison is not like-for-like and this run does not establish whether the development ordering reproduces",
+    "development_source_method": "advi (all 192 staged T-009 development manifests)",
+    "stage_median_deltas": {
+      "no_transfer": -0.0642,
+      "seasonal_reg_on": 0.3024,
+      "target_only": 0.0291,
+      "transfer_only": 0.9811
+    }
+  },
   "staged_evidence": {
     "smart_home": {
       "census_transcript": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt2/staged-smart-home-CENSUS.txt",
