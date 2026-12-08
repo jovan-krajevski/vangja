@@ -481,6 +481,46 @@ def _git_yes(path: Path, *args: str) -> bool | None:
     return done.returncode == 0
 
 
+def _git_blob_sha256(commit: str, relative: str) -> str | None:
+    """SHA-256 of ``commit:relative``; ``None`` when git or the blob is absent."""
+    if shutil.which("git") is None:
+        return None
+    done = subprocess.run(
+        ["git", "show", f"{commit}:{relative}"], cwd=REPO_ROOT, capture_output=True
+    )
+    if done.returncode != 0:
+        return None
+    return hashlib.sha256(done.stdout).hexdigest()
+
+
+def _manifest_clauses(text: str, sources: dict[str, str]) -> tuple[str, str]:
+    """Split ``text`` into the clause around the stocks and smart_home paths."""
+    stocks_at = text.index(sources["stocks"])
+    smart_home_at = text.index(sources["smart_home"])
+    if stocks_at < smart_home_at:
+        return text[stocks_at:smart_home_at], text[smart_home_at:]
+    return text[stocks_at:], text[smart_home_at:stocks_at]
+
+
+# "both/neither ... manifest|data_sha256|digest" is how the RV-024-F1 defect
+# would be re-introduced without naming a path; it is banned wherever it occurs.
+LUMPING = re.compile(r"\b(both|neither)\b[^.]{0,80}\b(manifest|data_sha256|digest)\b", re.I)
+
+
+def _assert_manifest_attribution(text: str, sources: dict[str, str]) -> None:
+    """Each manifest path must be described the way the repository is."""
+    stocks_clause, smart_home_clause = _manifest_clauses(text, sources)
+    assert "gitignored" in stocks_clause or "excludes" in stocks_clause, stocks_clause
+    assert "committed" not in stocks_clause, stocks_clause
+    assert "recomputable" not in stocks_clause, stocks_clause
+    assert "gitignored" not in smart_home_clause, smart_home_clause
+    assert "not recompute" not in smart_home_clause, smart_home_clause
+    assert "committed" in smart_home_clause, smart_home_clause
+    assert "recomputable" in smart_home_clause, smart_home_clause
+    assert not LUMPING.search(text), text
+    assert "data manifests are gitignored" not in text, text
+
+
 def test_the_data_manifest_provenance_is_true():
     """RV-024-F1: say which dashboard digest a clone can actually recompute.
 
@@ -494,16 +534,25 @@ def test_the_data_manifest_provenance_is_true():
     the manifest recipe and the docstrings called both manifests gitignored, so
     the recorded verification surface was understated in a citable artifact.
 
-    The claim is checked as a claim, not as a bag of tokens: the manifest's
+    The check is structural, not a natural-language proof: the manifest's
     ``dashboard_manifest_recomputable`` flags must match ``git check-ignore``
-    for the exact source paths it records, and the README paragraph that makes
-    the provenance statement must attribute *the stocks* manifest as excluded
-    and *the smart_home* manifest as committed and recomputable, quoting the
-    digest the committed file actually yields.  The value is bound through
-    ``dashboard_manifest_source_sha256`` rather than through the dashboard
-    caption, so it survives a caption edit; once a later legitimate refetch
-    moves the committed manifest the bundle's digest is its historical record
-    and only the layout claims are checked (the F-013 failure mode).
+    and ``git ls-files`` for the exact source paths it records; its
+    ``dashboard_manifest_source_sha256`` must be the manifest blob at
+    ``git.content_commit_sha``; and the README paragraph and manifest recipe
+    that make the statement must attribute *the stocks* manifest as excluded
+    and not-recomputable and *the smart_home* manifest as committed and
+    recomputable, quoting the digest the committed file yields.  Lumping both
+    manifests into one claim is rejected wherever it occurs.  The digest is
+    bound through the recorded source hash rather than through the dashboard
+    caption, so a caption edit does not disable it; once a later legitimate
+    refetch moves the committed manifest the bundle's digest is its historical
+    record and only the layout claims are checked (the F-013 failure mode).
+
+    Residual, measured by the critic: a false sentence that never names a
+    manifest path or ``data_sha256.json`` and avoids "both"/"neither" near
+    manifest, digest or ``data_sha256`` is not detected, and a coordinated
+    rewrite of PROGRESS.md + MANIFEST.json + SHA256SUMS + README is
+    undetectable from the repository alone (RV-024 residual 8, B-11).
     """
     manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
     data = manifest["data"]
@@ -530,31 +579,32 @@ def test_the_data_manifest_provenance_is_true():
                 f"but git ls-files says tracked={tracked}"
             )
 
+    readme = (BUNDLE / "README.md").read_text()
     paragraphs = [
-        paragraph
-        for paragraph in (BUNDLE / "README.md").read_text().split("\n\n")
-        if "`- data:`" in paragraph
+        paragraph for paragraph in readme.split("\n\n") if "`- data:`" in paragraph
     ]
     assert len(paragraphs) == 1, f"{len(paragraphs)} README paragraphs name '- data:'"
     claim = " ".join(paragraphs[0].split())
-    assert "gitignored `data_sha256.json` manifests" not in claim, (
-        "the bundle still calls both data manifests gitignored"
+    _assert_manifest_attribution(claim, sources)
+    assert "not recompute" in _manifest_clauses(claim, sources)[0], claim
+    # Outside the two recorded paths the README must not talk about a data
+    # manifest at all: that is the shape of the RV-024-F1 lumping sentence.
+    residual = " ".join(readme.split())
+    for relative in sources.values():
+        residual = residual.replace(relative, "")
+    assert "data_sha256.json" not in residual, (
+        "the README names a data manifest outside the two recorded paths"
     )
-    assert "data manifests are gitignored" not in claim, claim
-    assert not re.search(r"both[^.]{0,80}data_sha256\.json[^.]{0,80}gitignored", claim, re.I), claim
-    stocks_at = claim.index(sources["stocks"])
-    smart_home_at = claim.index(sources["smart_home"])
-    assert stocks_at < smart_home_at, claim
-    stocks_claim = claim[stocks_at:smart_home_at]
-    smart_home_claim = claim[smart_home_at:]
-    assert "gitignored" in stocks_claim or "excludes" in stocks_claim, stocks_claim
-    assert "not recompute" in stocks_claim, stocks_claim
-    assert "committed" not in stocks_claim, stocks_claim
-    assert "recomputable" not in stocks_claim, stocks_claim
-    assert "gitignored" not in smart_home_claim, smart_home_claim
-    assert "not recompute" not in smart_home_claim, smart_home_claim
-    assert "committed" in smart_home_claim, smart_home_claim
-    assert "recomputable" in smart_home_claim, smart_home_claim
+    for phrase in (
+        "data manifests are gitignored",
+        "both data manifests",
+        "either data manifest",
+        "neither data manifest",
+        "neither digest",
+        "neither can be recomputed",
+    ):
+        assert phrase not in residual.lower(), phrase
+    smart_home_claim = _manifest_clauses(claim, sources)[1]
 
     derived = hashlib.sha256(
         json.dumps(
@@ -562,6 +612,14 @@ def test_the_data_manifest_provenance_is_true():
         ).encode()
     ).hexdigest()
     recorded_source = data["dashboard_manifest_source_sha256"]
+    content_commit = manifest["git"]["content_commit_sha"]
+    for name, relative in sources.items():
+        at_content = _git_blob_sha256(content_commit, relative)
+        if at_content is not None:
+            assert recorded_source[name] == at_content, (
+                f"{name}: the recorded source SHA-256 is not the manifest blob "
+                f"at content commit {content_commit}"
+            )
     if recorded_source["smart_home"] == _sha256(SMART_HOME_DATA_MANIFEST):
         # The committed manifest is still the one the bundle read: the recorded
         # digest must be exactly what it yields, and the README must quote it.
@@ -580,10 +638,7 @@ def test_the_data_manifest_provenance_is_true():
     recipe = data["dashboard_manifest_digest_recipe"]
     for name, relative in sources.items():
         assert relative in recipe, (name, recipe)
-    assert "committed" in recipe and "recomputable" in recipe, recipe
-    assert "gitignored" in recipe, recipe
-    assert "data manifests are gitignored" not in recipe, recipe
-    assert not re.search(r"both[^.]{0,80}gitignored", recipe, re.I), recipe
+    _assert_manifest_attribution(recipe, sources)
 
 
 def _sha256(path: Path) -> str:
