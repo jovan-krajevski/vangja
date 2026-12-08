@@ -2,24 +2,24 @@
 # title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: e152ed6a91db37b83d9c02f1e5f33db1891e33f6
+# audited_sha: 2dbb2c761571a19359ad42bd2b668f838cdff640
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-014-hygiene-large-diff
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
+# branch: work/T-015-b07-stock-provenance
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestTrendRegularization -q; echo '---'; grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.31s ==============================
+============================== 10 passed in 2.76s ==============================
 ---
 396:                    f"{slope_key} - loss",
 397-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),

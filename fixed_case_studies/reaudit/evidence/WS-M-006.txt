@@ -2,24 +2,24 @@
 # title: Furnace MAPEs 85%-391% degenerate; drive the '78% reduction' headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: e152ed6a91db37b83d9c02f1e5f33db1891e33f6
+# audited_sha: 2dbb2c761571a19359ad42bd2b668f838cdff640
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-014-hygiene-large-diff
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
+# branch: work/T-015-b07-stock-provenance
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestDenominatorRule::test_near_zero_persistence_excluded -q; echo '---'; grep -n "epsilon\|relative_mae\|median" fixed_case_studies/common.py | head -15; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/utils.py | grep -n "mean_absolute_percentage_error" | head -3 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.75s ===============================
 ---
 8:  the *scaled* target (the scale used for fitting). Aggregates: median
 390:    epsilon: float = REL_MAE_EPSILON,
