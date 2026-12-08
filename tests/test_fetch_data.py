@@ -18,6 +18,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -101,3 +102,65 @@ def test_download_universe_skips_cached_tickers(fetch, monkeypatch, tmp_path):
 
     assert pending == []
     assert calls == []
+
+
+def test_download_universe_does_not_retry_known_missing_tickers(
+    fetch, monkeypatch, tmp_path
+):
+    """Each origin asks for the same full history; report a no-data ticker once."""
+    calls: list[list[str]] = []
+
+    def failing_download(tickers, cache_path=None):
+        calls.append(list(tickers))
+
+    monkeypatch.setattr(fetch, "_download_stock_data", failing_download)
+    monkeypatch.setattr(fetch.time, "sleep", lambda seconds: None)
+
+    first = fetch.download_universe(
+        ["AAA", "BBB"], tmp_path, attempts=1, skip=set()
+    )
+    second = fetch.download_universe(
+        ["AAA", "BBB", "CCC"], tmp_path, attempts=1, skip=set(first)
+    )
+
+    assert first == ["AAA", "BBB"]
+    assert second == ["CCC"]
+    assert calls == [["AAA"], ["BBB"], ["CCC"]]
+
+
+def test_merge_availability_keeps_origins_not_fetched_this_time(fetch):
+    """``--origins`` is a subset: the availability record is merged, not replaced."""
+    existing = pd.DataFrame(
+        {
+            "n_requested": [500, 501],
+            "n_available_train_and_test": [400, 401],
+            "missing_from_train_or_test": ["['A']", "['B']"],
+            "origin": ["2013-01-01", "2013-02-01"],
+        }
+    )
+    rows = [
+        {
+            "n_requested": 503,
+            "n_available_train_and_test": 405,
+            "missing_from_train_or_test": "['C']",
+            "origin": "2023-01-01",
+        },
+        {
+            "n_requested": 501,
+            "n_available_train_and_test": 999,
+            "missing_from_train_or_test": "['D']",
+            "origin": "2013-02-01",
+        },
+    ]
+
+    merged = fetch.merge_availability(existing, rows)
+
+    assert merged["origin"].tolist() == [
+        "2013-01-01",
+        "2013-02-01",
+        "2023-01-01",
+    ]
+    assert merged.loc[merged["origin"] == "2013-01-01", "n_available_train_and_test"].item() == 400
+    # The re-fetched origin replaces its own row instead of being duplicated.
+    assert merged.loc[merged["origin"] == "2013-02-01", "n_available_train_and_test"].item() == 999
+    assert len(merged) == 3
