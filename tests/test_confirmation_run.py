@@ -17,6 +17,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -467,16 +468,14 @@ SMART_HOME_DATA_MANIFEST = REPO_ROOT / "fixed_case_studies" / "smart_home" / "da
 
 
 def _git_yes(path: Path, *args: str) -> bool | None:
-    """``git <args> <path>`` exit status; ``None`` when git cannot be used."""
-    try:
-        done = subprocess.run(
-            ["git", *args, str(path.relative_to(REPO_ROOT))],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError, ValueError):
+    """``git <args> <path>`` exit status; ``None`` when git is not installed."""
+    if shutil.which("git") is None:
         return None
+    done = subprocess.run(
+        ["git", *args, str(path.relative_to(REPO_ROOT))],
+        cwd=REPO_ROOT,
+        capture_output=True,
+    )
     if done.returncode not in (0, 1):
         return None
     return done.returncode == 0
