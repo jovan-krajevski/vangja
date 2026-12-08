@@ -223,14 +223,6 @@ STOCKS_ROW = re.compile(
     r"\| (development|confirmation) \| `([^`]+)` \| (\d+\.\d{3}) "
     r"\| (\d+) \| (\d+)% \| (\d+) \|"
 )
-TABLE_HEADERS = {
-    "| study | stage | status | exit | elapsed s |",
-    "|---|---|---|---:|---:|",
-    "| model | median Rel. MAE vs persistence | units | share < 1 | failed cells |",
-    "|---|---:|---:|---:|---:|",
-    "| stage | model | median Rel. MAE | units | share < 1 | failed cells |",
-    "|---|---|---:|---:|---:|---:|",
-}
 
 
 def _dashboard_last_run_rows() -> tuple[str, list[str]]:
@@ -259,8 +251,12 @@ def _check_last_run(caption: str, rows: list[str], manifest: dict) -> None:
     """
     pipeline = manifest["pipeline"]
     if f"`{manifest['run_id']}`" not in caption:
-        assert caption.startswith("**Last pipeline run** `"), caption
-        assert "commit `" in caption and "ok=" in caption, caption
+        assert re.fullmatch(
+            r"\*\*Last pipeline run\*\* `[^`]+` \(profile `[^`]+`, "
+            r"commit `[0-9a-f]{7,40}`, ok=(True|False)\)",
+            caption,
+        ), caption
+        assert rows, "a real pipeline run has at least one stage row"
         for row in rows:
             assert LAST_RUN_ROW.fullmatch(row), f"unrecognised stage row: {row!r}"
         return
@@ -333,13 +329,42 @@ def test_last_run_fallback_accepts_only_a_well_formed_later_run():
         )
 
 
+REGION_HEADERS = {
+    "last_run": (
+        "| study | stage | status | exit | elapsed s |",
+        "|---|---|---|---:|---:|",
+    ),
+    "smart_home": (
+        "| model | median Rel. MAE vs persistence | units | share < 1 | failed cells |",
+        "|---|---:|---:|---:|---:|",
+    ),
+    "stocks": (
+        "| stage | model | median Rel. MAE | units | share < 1 | failed cells |",
+        "|---|---|---:|---:|---:|---:|",
+    ),
+}
+
+
+def _is_pipe_line(line: str) -> bool:
+    """Whether GFM may render the line as a table row.
+
+    Markdown allows up to three leading spaces before a table row, so a row
+    must be found by its stripped first character, not by a column-0 ``|``: a
+    fabricated ``" | ... |"`` line renders inside the table but would otherwise
+    be invisible to both the row comparison and the placement count (critic
+    pass 2, S1).  The strict row patterns then reject any indentation.
+    """
+    return line.lstrip(" ").startswith("|")
+
+
 def _dashboard_table_regions(lines: list[str]) -> dict[str, list[str]]:
     """The markdown table lines that belong to each generated table.
 
     Position matters: a canonical-looking row appended outside its table (after
     ``## Where the detailed tables live``, say) is a hand edit even though its
-    formatting is valid, so the regions are delimited here and every ``|`` line
-    must fall inside one of them.
+    formatting is valid, so the regions are delimited here and every pipe line
+    must fall inside one of them.  Indented pipe lines are collected too, so
+    they are classified (and then rejected) instead of skipped.
     """
     def section(heading: str) -> list[str]:
         start = lines.index(heading) + 1
@@ -347,15 +372,14 @@ def _dashboard_table_regions(lines: list[str]) -> dict[str, list[str]]:
         for line in lines[start:]:
             if line.startswith("## "):
                 break
-            if line.startswith("|"):
+            if _is_pipe_line(line):
                 out.append(line)
         return out
 
-    last_run_header = "| study | stage | status | exit | elapsed s |"
-    start = lines.index(last_run_header)
+    start = lines.index(REGION_HEADERS["last_run"][0])
     last_run: list[str] = []
     for line in lines[start:]:
-        if not line.startswith("|"):
+        if not _is_pipe_line(line):
             break
         last_run.append(line)
     smart_heading = "## Smart home (retrospective 2016; development evidence only)"
@@ -381,15 +405,17 @@ def test_progress_dashboard_has_no_unrecognised_table_rows():
     assert regions["last_run"], "PROGRESS.md has no last-pipeline-run table"
     assert regions["smart_home"], "PROGRESS.md has no smart-home table"
     assert regions["stocks"], "PROGRESS.md has no stocks table"
-    # Every pipe-prefixed line in the file belongs to exactly one region.
-    total_pipes = sum(1 for line in lines if line.startswith("|"))
+    # Every pipe line in the file belongs to exactly one region.
+    total_pipes = sum(1 for line in lines if _is_pipe_line(line))
     assert total_pipes == sum(len(rows) for rows in regions.values()), (
         "PROGRESS.md has table line(s) outside the three generated tables"
     )
-    # Headers and dividers are exactly the generated ones.
+    # Each region's header and divider are exactly that table's generated ones
+    # (a flat set would let tables swap headers; critic pass 2, P7).
     for region, rows in regions.items():
-        assert rows[0] in TABLE_HEADERS, f"{region}: unexpected header {rows[0]!r}"
-        assert rows[1] in TABLE_HEADERS, f"{region}: unexpected divider {rows[1]!r}"
+        assert tuple(rows[:2]) == REGION_HEADERS[region], (
+            f"{region}: unexpected header/divider {rows[:2]!r}"
+        )
     patterns = {
         "last_run": LAST_RUN_ROW,
         "smart_home": SMART_HOME_ROW,
