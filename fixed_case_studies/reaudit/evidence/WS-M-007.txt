@@ -2,7 +2,7 @@
 # title: 'All experiments reproducible' claim not supported as stated (paper angle)
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 93db08af1fdd5d63ad1db9733f2279f9765d4889
+# audited_sha: 2bea74152d0b8a2c570e8619aabc2c2dcdd78d32
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-015-b07-stock-provenance
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
