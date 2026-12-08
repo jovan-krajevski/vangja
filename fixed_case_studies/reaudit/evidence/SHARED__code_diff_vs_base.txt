@@ -51,20 +51,77 @@ ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0
 # command: cd $(git rev-parse --show-toplevel) && git diff --name-only f95310f609e9431e6ba17487bedd250be6f5e5e1..HEAD -- src/vangja/utils.py fixed_case_studies/common.py fixed_case_studies/protocol fixed_case_studies/stocks/config.py fixed_case_studies/smart_home/config.py
 # exit_code: 0
 # --- output ---
-
+fixed_case_studies/common.py
 
 ## audited code diff base..HEAD (bundle and its test excluded)
 # command: cd $(git rev-parse --show-toplevel) && git diff --stat f95310f609e9431e6ba17487bedd250be6f5e5e1..HEAD -- src fixed_case_studies pyproject.toml tests ':!fixed_case_studies/reaudit'
 # exit_code: 0
 # --- output ---
- fixed_case_studies/README.md                     |  14 +-
- fixed_case_studies/smart_home/runner.py          |   6 +
- fixed_case_studies/stocks/03_run_confirmation.py |  11 +-
- fixed_case_studies/stocks/runner.py              |  22 +-
- src/vangja/time_series.py                        |  91 ++++
- tests/test_reaudit_findings.py                   | 567 +++++++++++++++++++++++
- tests/test_time_series.py                        | 162 +++++++
- 7 files changed, 863 insertions(+), 10 deletions(-)
+ fixed_case_studies/README.md                       |   131 +-
+ fixed_case_studies/common.py                       |     7 +-
+ fixed_case_studies/confirmation/MANIFEST.json      |   957 ++
+ fixed_case_studies/confirmation/README.md          |   189 +
+ fixed_case_studies/confirmation/RESULTS.md         |   198 +
+ fixed_case_studies/confirmation/SHA256SUMS         |    11 +
+ .../confirmation/aggregate_by_config.csv           |    35 +
+ fixed_case_studies/confirmation/cells.csv          |    97 +
+ .../confirmation/failures_by_cell.csv              |     1 +
+ .../confirmation/paired_confirmation.csv           | 11422 +++++++++++++++++++
+ .../confirmation/paired_confirmation.json          |    11 +
+ ...ed_confirmation__transfer_only__target_only.csv | 11422 +++++++++++++++++++
+ ...d_confirmation__transfer_only__target_only.json |    11 +
+ .../confirmation/summary_by_config.csv             |     5 +
+ .../confirmation_readiness/GATE_REQUEST.md         |   205 +
+ .../confirmation_readiness/MANIFEST.json           |    73 +
+ .../confirmation_readiness/READINESS.json          |   291 +
+ .../confirmation_readiness/READINESS.md            |    39 +
+ .../confirmation_readiness/README.md               |   240 +
+ .../confirmation_readiness/SHA256SUMS              |    33 +
+ fixed_case_studies/confirmation_readiness/check.py |  1780 +++
+ .../confirmation_readiness/evidence/A1.txt         |    10 +
+ .../confirmation_readiness/evidence/A2.txt         |    36 +
+ .../confirmation_readiness/evidence/A3.txt         |    11 +
+ .../confirmation_readiness/evidence/A4.txt         |     9 +
+ .../confirmation_readiness/evidence/B1.txt         |    30 +
+ .../confirmation_readiness/evidence/B2.txt         |    33 +
+ .../confirmation_readiness/evidence/B3.txt         |    27 +
+ .../confirmation_readiness/evidence/B4.txt         |   202 +
+ .../confirmation_readiness/evidence/B5.txt         |    21 +
+ .../confirmation_readiness/evidence/C1.txt         |     7 +
+ .../confirmation_readiness/evidence/C2.txt         |     8 +
+ .../confirmation_readiness/evidence/C3.txt         |     7 +
+ .../confirmation_readiness/evidence/C4.txt         |    29 +
+ .../confirmation_readiness/evidence/C5.txt         |     8 +
+ .../confirmation_readiness/evidence/C6.txt         |    15 +
+ .../confirmation_readiness/evidence/C7.txt         |    25 +
+ .../confirmation_readiness/evidence/D1.txt         |    32 +
+ .../confirmation_readiness/evidence/D2.txt         |    31 +
+ .../confirmation_readiness/evidence/D3.txt         |    15 +
+ .../confirmation_readiness/evidence/E1.txt         |     8 +
+ .../confirmation_readiness/evidence/E2.txt         |    10 +
+ .../confirmation_readiness/evidence/E3.txt         |    21 +
+ .../confirmation_readiness/evidence/F1.txt         |    25 +
+ .../confirmation_readiness/evidence/F2.txt         |    17 +
+ .../confirmation_readiness/evidence/F3.txt         |    22 +
+ .../confirmation_readiness/evidence/G1.txt         |    12 +
+ .../confirmation_readiness/evidence/G2.txt         |    13 +
+ fixed_case_studies/leaderboard.py                  |    35 +-
+ fixed_case_studies/run_pipeline.py                 |    79 +-
+ fixed_case_studies/smart_home/runner.py            |     6 +
+ fixed_case_studies/stocks/01_fetch_data.py         |   114 +-
+ fixed_case_studies/stocks/03_run_confirmation.py   |    25 +-
+ fixed_case_studies/stocks/05_report.py             |    79 +-
+ fixed_case_studies/stocks/runner.py                |    23 +-
+ src/vangja/time_series.py                          |    91 +
+ tests/test_confirmation_readiness.py               |  1270 +++
+ tests/test_confirmation_run.py                     |   948 ++
+ tests/test_fetch_data.py                           |   166 +
+ tests/test_fixed_case_studies.py                   |    81 +
+ tests/test_prior_selection.py                      |   139 +-
+ tests/test_reaudit_findings.py                     |   567 +
+ tests/test_run_pipeline.py                         |   251 +-
+ tests/test_time_series.py                          |   162 +
+ 64 files changed, 31783 insertions(+), 95 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -77,6 +134,6 @@ ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-245b22051b43d88a22798d8c9aa1fdc67037bae9
-work/T-010-b03-reaudit
+7827497a5f2103acff4ff04b4589d04c91d3a672
+work/T-013-reaudit-freshness
 
