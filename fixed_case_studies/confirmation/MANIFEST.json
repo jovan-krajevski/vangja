@@ -263,11 +263,11 @@
     "paired_confirmation__transfer_only__target_only.json": "3484e4516229994e5ff6f5b8212420dbb538e762b08f4d9eea325976bd64ad79",
     "summary_by_config.csv": "c171a348721f28550e0019ef737de33093e6a650b4daebbf0d05a80c6247901d"
   },
-  "generated_at": "2026-12-08T11:49:52",
+  "generated_at": "2026-12-08T11:55:49",
   "git": {
     "base_sha": "efdf5e10fbbe1e74f17084d0db791556c652f983",
     "branch": "work/T-012-b04-confirmation",
-    "content_commit_sha": "2765648a2fc1f261054d6e26e33d5a9d67506780",
+    "content_commit_sha": "eaab4103565af861fc1cfa204a82d675af0130a7",
     "note": "content_commit_sha names the commit that holds every other bundle file; the commit that adds MANIFEST.json and SHA256SUMS is the fixed point \u2014 regenerating at that tip moves only this manifest (and its SHA256SUMS line). MANIFEST.json cannot contain its own hash.",
     "run_commit_sha": "a08c513604a58c5d59ed8465bc7338d0c3593bf0"
   },
