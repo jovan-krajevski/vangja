@@ -18,9 +18,10 @@ not beat persistence and is not the best of the four pre-registered
 configurations.** `seasonal_reg_on` scores a median Relative MAE of **1.553**
 (n = 11 421 units, 16 % below 1); `target_only` — the arm that removes pooling
 *and* transfer together — scores **1.334**; the best classical baseline
-(`arima_111`) scores **0.999**. The transfer treatment still helps against
-hierarchical-only pooling (`no_transfer` 2.873): pair 0 is negative and its sign
-is stable (every origin block, 22 of the 24 origins). Pair 1 goes the other way:
+(`arima_111`) scores **0.999**. Pair 0 — transfer *plus* partial pooling *plus*
+the seasonal cap — beats hierarchical-only pooling (`no_transfer` 2.873), and its
+sign is stable (every origin block, 22 of the 24 origins). The clean
+single-factor transfer contrast is pair 1, and there transfer loses:
 `transfer_only` 2.207 is worse than `target_only` 1.334 (every block, 21 of 24
 origins). The intervals below are descriptive, not nominal-coverage CIs — see
 the bootstrap caveat.
@@ -130,9 +131,10 @@ are never pooled in any number above.
   2024-12-01 universe and 22 are missing at **all 24** origins
   (`MANIFEST.json:availability`). That pattern is not a pure delisting effect:
   the fetch transcripts show yfinance rate-limit errors in the chunked pass
-  (`fetch2-transcript.txt`), and `01_fetch_data.py` treats a first observed
-  failure as permanently unavailable for the later origins (`unavailable.update`
-  at line 200). Whether those symbols are genuinely absent or the fetch was
+  (`.pi/artifacts/tasks/T-012/fetch2-transcript.txt`, sha256 in
+  `MANIFEST.json:raw_artifacts.fetch_transcripts.second_pass`), and
+  `01_fetch_data.py:204` treats a first observed failure as permanently
+  unavailable for the later origins (`unavailable.update`). Whether those symbols are genuinely absent or the fetch was
   defectively incomplete is unresolved and routed to **B-07**; the scored panel
   is the frozen, recorded one and no cell was re-run.
 - **Units per configuration:** 11 421 (= Σ per-origin available members).
@@ -171,9 +173,11 @@ are never pooled in any number above.
 - **Provider gaps.** 37 distinct tickers have no cached history: AES, AMTM,
   ANSS, ATVI, AVB, BK, CMA, CTLT, CTRA, DAY, DFS, DISH, EA, EQR, FI, FRC,
   GEHC, GEV, HES, HOLX, IPG, JNPR, K, KVUE, MMC, MRO, PSKY, PXD, QRVO, SBNY,
-  SEE, SIVB, SOLV, TECH, VLTO, WBA, WBD. The same loader/window excluded the
-  same class in development (363–379 of 507 members per 2013-2014 origin);
-  nothing is dropped silently.
+  SEE, SIVB, SOLV, TECH, VLTO, WBA, WBD. Development lost the same *class* but
+  a larger share (363–379 of 505–507 members, 72–75 %, partly delisted members);
+  its missing set is recorded the same way and has the same fetch-side
+  ambiguity, which is why the B-07 routing covers both stages. Nothing is
+  dropped silently.
 - **NUTS source diagnostics.** All 24 source fits are under-mixed: per fit, max
   R-hat 1.074–1.459, min ESS_bulk 4.35–37.7, 974–992 of 2×500 draws hitting the
   max tree depth, 0 divergences (`MANIFEST.json:source_fits`; 2 chains, 500
