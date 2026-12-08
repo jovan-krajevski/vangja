@@ -236,7 +236,7 @@
       "smart_home": "da2055fe2393c071f7b7fdd919131e942e920509d6853ffb1534491a20ee629a",
       "stocks": "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f"
     },
-    "dashboard_manifest_digest_recipe": "leaderboard.py:data_hash_line's value per study: sha256 of json.dumps(data_sha256.json['files'], sort_keys=True); the data manifests are gitignored (B-11), so this record lets the committed dashboard header be bound to the bundle",
+    "dashboard_manifest_digest_recipe": "leaderboard.py:data_hash_line's value per study: sha256 of json.dumps(data_sha256.json['files'], sort_keys=True). fixed_case_studies/smart_home/data_sha256.json is committed, so its digest is recomputable from the repository (hashing its files mapping yields the value below); fixed_case_studies/stocks/data/data_sha256.json is gitignored (.gitignore:182, B-11), so its digest is recorded here and can only be verified against the bundle",
     "files": 614,
     "hash": "e055259066e6898f5d4476fade7043ddbfbe0ae9f64c05a4498fcc12d65a88dc",
     "hash_recipe": "sha256 over sorted '<repo-relative path> <sha256>' lines of every file under fixed_case_studies/{stocks,smart_home}/data",
@@ -252,7 +252,7 @@
     "vangja": "0.3.0"
   },
   "files": {
-    "README.md": "b5bfacb3b906015c23eef6e5a08b51ae7a6784d8ece766ed837df63609ed43ab",
+    "README.md": "137fa65d00034b8aa683256b9faabcb3ac9b767e16a6d151c0d6331958f30b15",
     "RESULTS.md": "eecd306b9bf5412bdbe6f6e6f3c934231c07ea89076fa7e2fea715ad02d6a41f",
     "aggregate_by_config.csv": "dfcb1fa1513091b25c3777ad5bc6ad1cf9be4a5eda8e36c9d97b50c029c472d0",
     "cells.csv": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
@@ -263,11 +263,11 @@
     "paired_confirmation__transfer_only__target_only.json": "3484e4516229994e5ff6f5b8212420dbb538e762b08f4d9eea325976bd64ad79",
     "summary_by_config.csv": "c171a348721f28550e0019ef737de33093e6a650b4daebbf0d05a80c6247901d"
   },
-  "generated_at": "2026-12-08T11:22:05",
+  "generated_at": "2026-12-08T11:49:52",
   "git": {
     "base_sha": "efdf5e10fbbe1e74f17084d0db791556c652f983",
     "branch": "work/T-012-b04-confirmation",
-    "content_commit_sha": "4b8618b2e3912e770db9d7d7190e4e0fa3b8e032",
+    "content_commit_sha": "2765648a2fc1f261054d6e26e33d5a9d67506780",
     "note": "content_commit_sha names the commit that holds every other bundle file; the commit that adds MANIFEST.json and SHA256SUMS is the fixed point \u2014 regenerating at that tip moves only this manifest (and its SHA256SUMS line). MANIFEST.json cannot contain its own hash.",
     "run_commit_sha": "a08c513604a58c5d59ed8465bc7338d0c3593bf0"
   },
@@ -926,17 +926,17 @@
       "dashboard_guard_red_before": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt6/red-before-fake-row.txt",
       "dashboard_guard_red_before_sha256": "6395e56e27e725e0794d2c3d60cf30b3c131d857858e3b7fbe26450b660119e8",
       "fixed_point": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/fixed-point-final.txt",
-      "fixed_point_note": "measured at tip 99a95cb (that attempt's manifest commit): re-running the generator there moved only MANIFEST.json (generated_at, content_commit_sha) and its SHA256SUMS line; the measurement at the final tip is archived as .pi/artifacts/tasks/T-012/attempt9/fixed-point-v2.txt because MANIFEST.json cannot contain a measurement made at its own tip",
+      "fixed_point_note": "measured at tip 99a95cb (that attempt's manifest commit): re-running the generator there moved only MANIFEST.json (generated_at, content_commit_sha) and its SHA256SUMS line; the measurement at the attempt-12 manifest tip is archived as .pi/artifacts/tasks/T-012/attempt12/fixed-point-tip.txt because MANIFEST.json cannot contain a measurement made at its own tip",
       "fixed_point_sha256": "16fb8e960c28d71ec7017c04202b92ae42c5a6dcdf0cfdd2c93ec64184f93f69",
       "integrity": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/integrity-final-tip.txt",
-      "integrity_note": "measured at tip 36c7007; the tree it describes differs from the manifest tip only in MANIFEST.json/SHA256SUMS (the fixed point re-measured in fixed-point-v2.txt)",
+      "integrity_note": "measured at tip 36c7007; the tree it describes differs from the manifest tip only in MANIFEST.json/SHA256SUMS (the fixed point re-measured in fixed-point-v2.txt); the attempt-12 tip scan is archived as .pi/artifacts/tasks/T-012/attempt12/integrity-tip.txt",
       "integrity_sha256": "8519beed3ca3e0e356c17eb79b48c2809f6337b0ab185a18b038860810bf3e7f",
       "provenance_guard_red_after": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/red-after-provenance-probes.txt",
       "provenance_guard_red_after_sha256": "db0dfdbcf53624bea1408cc0e27c935e14a0f6077dd319dbd2b68ff5be6e00c5",
       "provenance_guard_red_before": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/red-before-provenance-probes.txt",
       "provenance_guard_red_before_sha256": "cb526e2f7c596a283a4c8cf3bc395f4980140694268f98fb752985b6daff1e1e",
       "pytest": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/attempt9/pytest-final2-head-full.txt",
-      "pytest_note": "the full suite at the final content head (579 collected): 578 passed, 1 failed (F-013 re-audit freshness, red at base efdf5e1 too and tracked as T-013); the RV-022-F1 dashboard guard, the RV-023-F2 header guard and the bundle hash-chain test pass",
+      "pytest_note": "the full suite at content head 4b8618b (attempt 9, 579 collected): 578 passed, 1 failed (F-013 re-audit freshness, red at base efdf5e1 too and tracked as T-013); the RV-022-F1 dashboard guard, the RV-023-F2 header guard and the bundle hash-chain test pass in that transcript. Attempt 12 (RV-024-F1) changes only this bundle's README provenance sentence, the data-manifest recipe and three test docstrings, and adds tests/test_confirmation_run.py::test_the_data_manifest_provenance_is_true; the attempt-12 tip run is archived in .pi/artifacts/tasks/T-012/attempt12/ (pytest-tip-full.txt) and is not part of this hash-verified transcript",
       "pytest_sha256": "c98fc155aeced40469e41f2e673a74501650de2dc08437c6e88208df43ec4bf5",
       "resume_smoke": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/resume-smoke-run4-cached.txt",
       "resume_smoke_sha256": "e151cdb90967dc7b0f8150c8a51c1aed85a57c93ce1b9280517b80d4c443c88c"
