@@ -481,6 +481,11 @@ def main() -> None:
             stages = [s for s in stages if s.name in allow]
         for stage in stages:
             key = stage_key(study, stage, args.profile)
+            if study == "mechanism":
+                # The mechanism experiment is pre-declared with a stable run id;
+                # a *new* run id must not inherit a previous run's finished
+                # state, while the same run id resumes normally.
+                key = f"{key}:run={rid}"
             if state.get(key, {}).get("status") == "finished" and not args.force:
                 print(f"[skip] {key} (finished; use --force to re-run)")
                 manifest["stages"].append({"study": study, **state[key], "skipped": True})
