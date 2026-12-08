@@ -216,6 +216,10 @@ instructions.md
 *.sif
 *.pdf
 
+# T-016: the synthetic-mechanism evidence figure is part of the committed,
+# SHA256SUMS-covered bundle (never a paper/container build artifact).
+!fixed_case_studies/mechanism/summary/figure_mechanism.pdf
+
 # .pi/lib is hand-written TypeScript (the S0 shared library), not a Python
 # build output: the generic lib/ rule above must not swallow it.
 !.pi/lib/
