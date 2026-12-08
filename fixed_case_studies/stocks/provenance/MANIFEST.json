@@ -7,14 +7,16 @@
     "frozen_source": "fixed_case_studies/stocks/data/availability.csv",
     "frozen_source_sha256": "22c607501e7252de4d3d827bcb784153f2da2dc2504c2db65c5915cc708d6417",
     "newly_available_sum": 0,
+    "no_data_carried_total": 1087,
+    "no_data_measured_total": 31,
     "rows": 48,
-    "sha256": "2441d47ab3522e3873b5fee0f5d82c84bf2475b9db432f7b38822851dd72e1cd"
+    "sha256": "e3d3b32e41efd338b3d9c6b65b7f7ea7b0ca331310124f09f68127f667af97b8"
   },
   "backlog_item": "B-07",
   "base_sha": "bc51dd5e2d89c3fde08444924968831bf203c8f2",
   "branch": "work/T-015-b07-stock-provenance",
-  "code_head_semantics": "the commit whose 01_fetch_data.py/tests produced the refetch; the bundle is committed as its child, so verify file hashes at the PR head",
-  "code_head_sha": "99d45b785a30d74c430317db4d707ed23fa04147",
+  "code_head_semantics": "the code commit the bundle was generated from; the bundle is committed as its child, so verify file hashes at the PR head",
+  "code_head_sha": "862acf167692fde2056fbb4e66a29016d4903a85",
   "confirmation_origins": {
     "file": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
     "sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
@@ -30,7 +32,18 @@
   "fetch": {
     "command": "uv run python fixed_case_studies/stocks/01_fetch_data.py --tickers AES AMTM ANSS ATVI AVB BK CMA CTLT CTRA DAY DFS DISH EA EQR FI FRC GEHC GEV HES HOLX IPG JNPR K KVUE MMC MRO PSKY PXD QRVO SBNY SEE SIVB SOLV TECH VLTO WBA WBD --cache-root .pi/artifacts/tasks/T-015/refetch/tickers --out-root .pi/artifacts/tasks/T-015/refetch --constituents-root .pi/artifacts/tasks/T-015/refetch/sp500_constituents --ticker-chunk-size 1 --ticker-sleep-seconds 12 --ticker-attempts 4",
     "finished_at": "2026-12-08T20:15:06.538299+00:00",
-    "started_at": "2026-12-08T20:17:09.175060+00:00",
+    "finished_at_basis": "last write to the archived transcript",
+    "positive_control": {
+      "aapl_rows": "11355",
+      "artifact": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/positive_control/control.log",
+      "avb_clamped_rows": "0",
+      "avb_rows": "0",
+      "command": "uv run python - (three requests: production path AAPL into an empty cache; production path AVB; yf.download AVB start=2000-01-01)",
+      "interpretation": "same code path and 1940-2026 range returns 11,355 AAPL rows and writes a cache file, so the endpoint is functional; AVB returns none at both the 1940 and the 2000 start, so the empty response is a per-symbol provider-snapshot property, not a request-range or code-path defect",
+      "sha256": "9eb9ec1fc05b2db2b746e914c239eaad4ebe34b65e38d2144e050dc9b7453671"
+    },
+    "started_at": "2026-12-08T19:43:59+00:00",
+    "started_at_basis": "birth time of the refetch root (the frozen seed copy; the fetch was launched immediately after)",
     "ticker_attempts": 4,
     "ticker_chunk_size": 1,
     "ticker_sleep_seconds": 12.0,
@@ -78,19 +91,19 @@
   },
   "files": [
     {
-      "bytes": 13457,
+      "bytes": 17191,
       "path": "fixed_case_studies/stocks/provenance/README.md",
-      "sha256": "d8d2a09385080f4a859505d8e061f7bd8bf9d3087f15a7b904541d32c4bb000e"
+      "sha256": "7334e06358ba908fbd4b659eaecfd8df9546f10cde1489691aaacaf313ee59ca"
     },
     {
-      "bytes": 4355,
+      "bytes": 4654,
       "path": "fixed_case_studies/stocks/provenance/availability_48.csv",
-      "sha256": "2441d47ab3522e3873b5fee0f5d82c84bf2475b9db432f7b38822851dd72e1cd"
+      "sha256": "e3d3b32e41efd338b3d9c6b65b7f7ea7b0ca331310124f09f68127f667af97b8"
     },
     {
-      "bytes": 53804,
+      "bytes": 88074,
       "path": "fixed_case_studies/stocks/provenance/outcomes.csv",
-      "sha256": "6302088de1e9e13d8bfeb1fe6c5c15e61b4c36a44bfd92e305934291d0907e81"
+      "sha256": "7e3f9a7cec94df243b2dd6973e3ce61719539960c443d4d4011778f4fff1d7b5"
     },
     {
       "bytes": 4035,
@@ -125,214 +138,267 @@
     "frozen_cache": "fixed_case_studies/stocks/data (the observed study's cache)",
     "recommended": "the corrected cache is for a future, separately authorised run only; the observed confirmation panel is frozen and is NOT rescored"
   },
-  "generated_at": "2026-12-08T20:18:02.558835+00:00",
+  "generated_at": "2026-12-08T20:41:26.834820+00:00",
   "generator": {
     "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-015/build_provenance.py",
-    "sha256": "36c4dfadd54ebca9cedd26910a57e36d90fe56a9ba7cc432b3d21fc24bd618aa"
+    "sha256": "4c0b11e524593cf88156a4bdf657ea5dcdf98c3500e4a18dcd28b73c5e184932"
   },
   "outcomes": {
     "cached": 6,
+    "cached_tickers_added": [
+      "AMTM",
+      "GEHC",
+      "GEV",
+      "SBNY",
+      "SOLV",
+      "VLTO"
+    ],
     "distinct_tickers": 37,
+    "enrichment_note": "the bundle's outcomes.csv is the raw fetch outcome record plus one `cached` row per already-cached ticker (first origin where it is a universe member) and a provider_message column parsed from the archived transcript; the raw file is in the refetch tree whose digest is recorded under refetch_data",
     "file": "fixed_case_studies/stocks/provenance/outcomes.csv",
     "final_status": {
       "AES": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_price_data",
         "status": "no_data_at_source"
       },
       "AMTM": {
         "first_date": "2024-09-24",
         "last_date": "2025-12-31",
         "n_rows": 319,
+        "provider_message": "",
         "status": "cached"
       },
       "ANSS": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "ATVI": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "AVB": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "BK": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "CMA": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "CTLT": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "CTRA": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "DAY": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "DFS": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "DISH": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "EA": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "EQR": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "FI": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "FRC": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "GEHC": {
         "first_date": "2022-12-15",
         "last_date": "2025-12-31",
         "n_rows": 763,
+        "provider_message": "",
         "status": "cached"
       },
       "GEV": {
         "first_date": "2024-03-27",
         "last_date": "2025-12-31",
         "n_rows": 443,
+        "provider_message": "",
         "status": "cached"
       },
       "HES": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "HOLX": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "IPG": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_price_data",
         "status": "no_data_at_source"
       },
       "JNPR": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "K": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_price_data",
         "status": "no_data_at_source"
       },
       "KVUE": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "MMC": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "MRO": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "PSKY": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "PXD": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "QRVO": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "SBNY": {
         "first_date": "2024-08-15",
         "last_date": "2025-12-31",
         "n_rows": 346,
+        "provider_message": "",
         "status": "cached"
       },
       "SEE": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       },
       "SIVB": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "SOLV": {
         "first_date": "2024-03-26",
         "last_date": "2025-12-31",
         "n_rows": 444,
+        "provider_message": "",
         "status": "cached"
       },
       "TECH": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_price_data",
         "status": "no_data_at_source"
       },
       "VLTO": {
         "first_date": "2023-10-04",
         "last_date": "2025-12-31",
         "n_rows": 563,
+        "provider_message": "",
         "status": "cached"
       },
       "WBA": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "possibly_delisted_no_timezone",
         "status": "no_data_at_source"
       },
       "WBD": {
         "attempts": 4,
         "last_error_type": "",
+        "provider_message": "data_does_not_exist_for_range",
         "status": "no_data_at_source"
       }
     },
     "no_data_at_source": 31,
     "provider_error": 0,
+    "provider_message_classes": {
+      "data_does_not_exist_for_range": 502,
+      "possibly_delisted_no_price_data": 168,
+      "possibly_delisted_no_timezone": 448
+    },
     "recovered": 0,
     "recovered_members_of_universe_2024_12_01": [],
-    "rows": 1118,
-    "sha256": "6302088de1e9e13d8bfeb1fe6c5c15e61b4c36a44bfd92e305934291d0907e81",
+    "rows": 1124,
+    "scope_tickers": 37,
+    "sha256": "7e3f9a7cec94df243b2dd6973e3ce61719539960c443d4d4011778f4fff1d7b5",
+    "tickers_with_attempted_fetch": 31,
     "uncached_attempted": 31
   },
   "protocol_fence": {
@@ -345,6 +411,8 @@
     "protocol_changed": false,
     "study_or_confirmation_stage_run": false
   },
+  "refetch_code_note": "the commit whose 01_fetch_data.py the running fetch process loaded. The later review-round commit only changes the last-attempt classification and outcome merging; 0 chunks raised in this run, so it is output-neutral for the fetched rows.",
+  "refetch_code_sha": "99d45b785a30d74c430317db4d707ed23fa04147",
   "refetch_data": {
     "additive": true,
     "bytes": 565325393,

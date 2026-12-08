@@ -1,4 +1,4 @@
-# Stock data provenance for every origin (B-07 / WS-R-015)
+# Stock data provenance record: 48 origins, 37 panel-missing tickers (B-07 / WS-R-015)
 
 Task T-015, base `bc51dd5e2d89c3fde08444924968831bf203c8f2`.  This bundle is
 additive evidence for the stock case study's data-availability record: it fixes
@@ -74,65 +74,90 @@ uv run python fixed_case_studies/stocks/01_fetch_data.py --tickers AES AMTM ANSS
 ```
 
 Result: **0 recovered of 37**.  Of the 37, 6
-already had a cached history in the frozen tree (recorded as `cached` with
-row counts and dates) and 31
+already had a cached history in the frozen tree (recorded as `cached` with row
+counts and dates) and 31
 had no cache file and were attempted: 31 ended
-`no_data_at_source` (the provider answered the chunk and wrote no rows) and
-0 ended as `provider_error`.  The yfinance endpoint
-(1.6.0, frozen Wikipedia universe) returned no price rows for
-the 31 uncached symbols at every attempted origin, so the corrected
-availability is unchanged: the first-failure skip was real, but on this
-provider snapshot it was not hiding recoverable series.
+`no_data_at_source` and 0 `provider_error`.
+
+**What `no_data_at_source` means here (operational definition).**  One symbol,
+through the production loader path (`_download_stock_data`, fixed
+1940-01-01 -> 2026-01-01 range), `--ticker-chunk-size 1`, 4 attempts at *the
+first origin where the symbol is a universe member*, never retried after the
+classification.  The yfinance call (yfinance 1.6.0) returned an
+empty frame with a `Failed download` warning and wrote no cache file.  It is a
+property of the provider snapshot, **not** evidence about the issuer: 10 of the
+31 (AVB, BK, CTRA, EA, EQR, FI, HES, K, MMC, WBA) are members of the universe at
+both 2013-01-01 and 2024-12-01, i.e. listed for at least 11 years by the frozen
+universe itself.
+
+**Positive control (same snapshot, same code path, 3 requests).**  AAPL into an
+empty cache root returned 11,355 rows and wrote a cache file; AVB returned 0
+rows through the same production path, and 0 rows again with a clamped
+2000-01-01 start.  The endpoint and the request range are therefore functional;
+the empty responses are per-symbol.  Transcript:
+`.pi/artifacts/tasks/T-015/positive_control/control.log`
+(sha256 `9eb9ec1fc05b2db2b746e914c239eaad4ebe34b65e38d2144e050dc9b7453671`).
+
+The corrected availability is unchanged (delta 0 on all 48 origins): the
+first-failure skip was real, but on this provider snapshot it was not hiding
+recoverable series.  A later snapshot that recovers any of the 31 would refute
+this snapshot-bound statement and make adopting the corrected panel for an
+observed result a protocol amendment.
 
 Recovered and member of the 2024-12-01 universe: none.
 
 ### Per-ticker final status
 
-| ticker | final status | evidence |
-|---|---|---|
-| AES | no_data_at_source | attempts=4, last_error_type=none |
-| AMTM | cached | n_rows=319, first=2024-09-24, last=2025-12-31 |
-| ANSS | no_data_at_source | attempts=4, last_error_type=none |
-| ATVI | no_data_at_source | attempts=4, last_error_type=none |
-| AVB | no_data_at_source | attempts=4, last_error_type=none |
-| BK | no_data_at_source | attempts=4, last_error_type=none |
-| CMA | no_data_at_source | attempts=4, last_error_type=none |
-| CTLT | no_data_at_source | attempts=4, last_error_type=none |
-| CTRA | no_data_at_source | attempts=4, last_error_type=none |
-| DAY | no_data_at_source | attempts=4, last_error_type=none |
-| DFS | no_data_at_source | attempts=4, last_error_type=none |
-| DISH | no_data_at_source | attempts=4, last_error_type=none |
-| EA | no_data_at_source | attempts=4, last_error_type=none |
-| EQR | no_data_at_source | attempts=4, last_error_type=none |
-| FI | no_data_at_source | attempts=4, last_error_type=none |
-| FRC | no_data_at_source | attempts=4, last_error_type=none |
-| GEHC | cached | n_rows=763, first=2022-12-15, last=2025-12-31 |
-| GEV | cached | n_rows=443, first=2024-03-27, last=2025-12-31 |
-| HES | no_data_at_source | attempts=4, last_error_type=none |
-| HOLX | no_data_at_source | attempts=4, last_error_type=none |
-| IPG | no_data_at_source | attempts=4, last_error_type=none |
-| JNPR | no_data_at_source | attempts=4, last_error_type=none |
-| K | no_data_at_source | attempts=4, last_error_type=none |
-| KVUE | no_data_at_source | attempts=4, last_error_type=none |
-| MMC | no_data_at_source | attempts=4, last_error_type=none |
-| MRO | no_data_at_source | attempts=4, last_error_type=none |
-| PSKY | no_data_at_source | attempts=4, last_error_type=none |
-| PXD | no_data_at_source | attempts=4, last_error_type=none |
-| QRVO | no_data_at_source | attempts=4, last_error_type=none |
-| SBNY | cached | n_rows=346, first=2024-08-15, last=2025-12-31 |
-| SEE | no_data_at_source | attempts=4, last_error_type=none |
-| SIVB | no_data_at_source | attempts=4, last_error_type=none |
-| SOLV | cached | n_rows=444, first=2024-03-26, last=2025-12-31 |
-| TECH | no_data_at_source | attempts=4, last_error_type=none |
-| VLTO | cached | n_rows=563, first=2023-10-04, last=2025-12-31 |
-| WBA | no_data_at_source | attempts=4, last_error_type=none |
-| WBD | no_data_at_source | attempts=4, last_error_type=none |
+| ticker | final status | evidence | provider message |
+|---|---|---|---|
+| AES | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_price_data |
+| AMTM | cached | n_rows=319, first=2024-09-24, last=2025-12-31 | - |
+| ANSS | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| ATVI | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| AVB | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| BK | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| CMA | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| CTLT | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| CTRA | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| DAY | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| DFS | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| DISH | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| EA | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| EQR | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| FI | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| FRC | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| GEHC | cached | n_rows=763, first=2022-12-15, last=2025-12-31 | - |
+| GEV | cached | n_rows=443, first=2024-03-27, last=2025-12-31 | - |
+| HES | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| HOLX | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| IPG | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_price_data |
+| JNPR | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| K | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_price_data |
+| KVUE | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| MMC | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| MRO | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| PSKY | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| PXD | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| QRVO | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| SBNY | cached | n_rows=346, first=2024-08-15, last=2025-12-31 | - |
+| SEE | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
+| SIVB | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| SOLV | cached | n_rows=444, first=2024-03-26, last=2025-12-31 | - |
+| TECH | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_price_data |
+| VLTO | cached | n_rows=563, first=2023-10-04, last=2025-12-31 | - |
+| WBA | no_data_at_source | attempts=4, last_error_type=none | possibly_delisted_no_timezone |
+| WBD | no_data_at_source | attempts=4, last_error_type=none | data_does_not_exist_for_range |
 
 `outcomes.csv` gives one row per (origin, ticker) for every ticker that was
 still uncached, with `attempts`, `last_error_type`, `first_date`, `last_date`,
-`n_rows` and `reason` in {cached, recovered, no_data_at_source, provider_error}.
-A ticker carried as no-data from an earlier origin has `attempts=0`; a ticker
-whose chunk raised at one origin has `provider_error` with the exception class.
+`n_rows`, `provider_message` and `reason` in
+{cached, recovered, no_data_at_source, provider_error}.  A ticker carried as
+no-data from an earlier origin has `attempts=0`; a ticker whose last attempt
+raised has `provider_error` with the exception class.  The committed CSV adds
+the 6 `cached` rows (one per already-cached ticker, at the
+first origin where it is a universe member) and the provider-message class
+parsed from the archived transcript, so the classification is auditable from
+the committed file even though the transcript and cache are gitignored.
 
 ## 4. Availability for all 48 origins
 
@@ -151,10 +176,17 @@ of 503-504).
 
 The corrected run splits each origin's `missing_from_train_or_test` by reason
 (`provider_error`, `no_data_at_source`, `cached_insufficient_window`,
-`uncached_not_attempted`) and never reports `unknown`.  Development origins
-carry `uncached_not_attempted` tickers that are outside the recorded 37: the
-refetch is deliberately bounded to the 37 and their absence is unchanged from
-the frozen record.
+`uncached_not_attempted`) and never reports `unknown`.  `no_data_at_source` is
+further split into `*_measured_here` (attempts>0 at that origin) and
+`*_carried` (the cross-origin skip set, attempts=0): at 2024-12-01 all
+23
+no-data rows are carried from earlier origins; only 2013-01-01, 2023-01-01 and
+2023-09-01 measured any of the 31.  Development origins additionally carry
+0-106
+`uncached_not_attempted` tickers per origin (18.6%-20.9% of the 505-507-name
+universe) that are outside the recorded 37: the refetch is deliberately
+bounded to the 37, so the development unscored share (25.10%-28.40%) is **not**
+explained by this bundle and those tickers are not classified as no-data.
 
 ## 5. Protocol fence
 
@@ -214,8 +246,15 @@ The fetch transcript is archived at `.pi/artifacts/tasks/T-015/refetch_fetch.log
 
 * The provider snapshot is what it is: the 31 uncached tickers returned no
   rows, so the frozen panel's ~5-6% unscored share is unchanged and the bias
-  direction remains untestable.  This bundle establishes **why** each ticker is
-  missing, not that the missing tickers would have changed any result.
+  direction remains untestable.  This bundle establishes each ticker's final
+  status on this snapshot, not that the missing tickers would have changed any
+  result.  A soft rate limit that returns an empty frame is indistinguishable
+  from genuine absence at the yfinance layer; the positive control bounds that
+  risk for a known-good symbol, not for each of the 31.
+* Falsifier: re-run the recorded command on a later provider snapshot.  If any
+  of the 31 yields a cache file, the snapshot-bound sentence is refuted, the
+  corrected availability delta becomes non-zero, and adopting the corrected
+  panel for any observed result would be a protocol amendment (not this task).
 * Six of the 37 already had a cached history.  Their absence at specific
   origins is the frozen presence rule (fewer than 50 trading days in the
   91-day window, or no row in the 365-day horizon), not a failed fetch: AMTM,
@@ -223,8 +262,10 @@ The fetch transcript is archived at `.pi/artifacts/tasks/T-015/refetch_fetch.log
   2024-08-15 (the ticker was reassigned after Signature Bank failed in 2023),
   so it never covers a 2023-2024 origin where SBNY is a member.  They are
   recorded as `cached` with row counts and dates, never as recovered.
-* The raw price data and the refetch tree are gitignored (B-11): a clone can
-  verify this bundle's hashes and re-run the classification, but cannot re-fit
-  from the repository alone.
+* The raw price data, the refetch tree and the fetch transcript are gitignored
+  (B-11): a clone can verify this bundle's hashes, outcomes and availability,
+  and can recompute `universe_sha256.json`, but cannot re-download or re-fit
+  from the repository alone.  The generator script is local evidence under
+  `.pi/artifacts/tasks/T-015/`, not part of the bundle.
 * No data file is committed here; only hashes, outcomes and the availability
   record.
