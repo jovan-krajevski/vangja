@@ -17,6 +17,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -359,10 +360,13 @@ DATA_SEGMENT = re.compile(
 def _assert_dashboard_data_shape(line: str) -> None:
     """Pin the generated shape of the ``- data:`` line.
 
-    The digests themselves are computed from the gitignored
-    ``data_sha256.json`` manifests, so only shape can be checked when a later
-    legitimate run replaces the header (B-11); while the dashboard names the
-    recorded run the value-level check in ``_check_provenance`` applies.
+    The digests themselves are computed from the per-study ``data_sha256.json``
+    manifests, and a clone can re-derive only the smart_home half: that
+    manifest is committed, while the stocks one is gitignored (B-11; see
+    ``test_the_data_manifest_provenance_is_true``).  So only shape can be
+    checked when a later legitimate run replaces the header; while the
+    dashboard names the recorded run the value-level check in
+    ``_check_provenance`` applies.
     """
     assert line.startswith("- data: "), line
     segments = line[len("- data: ") :].split("; ")
@@ -377,9 +381,11 @@ def _assert_dashboard_data_shape(line: str) -> None:
 def _manifest_data_line(manifest: dict) -> str:
     """The ``- data:`` line the committed bundle MANIFEST records.
 
-    ``leaderboard.py:data_hash_line`` hashes the files mapping of the
-    **gitignored** ``<study>/data_sha256.json``; a clone cannot recompute that,
-    so the manifest records both digests at build time
+    ``leaderboard.py:data_hash_line`` hashes the files mapping of each
+    ``<study>/data_sha256.json``.  The stocks manifest is gitignored (B-11);
+    the smart_home manifest is committed, so its digest *is* recomputable from
+    the repository.  A clone can therefore recompute one half and verify both,
+    which is why the manifest records the pair at build time
     (``data.dashboard_manifest_digest``) and the dashboard is bound to it.
     """
     digests = manifest["data"]["dashboard_manifest_digest"]
@@ -402,8 +408,10 @@ def _check_provenance(
     ``- commit:`` names the commit whose results the dashboard reads.  While
     the dashboard names the recorded ``t012-confirmation`` run it must equal
     ``MANIFEST.json:git.run_commit_sha``, and ``- data:`` must equal the two
-    digests the manifest records (``data.dashboard_manifest_digest``, computed
-    from the gitignored data manifests — the B-11 caveat).  A later legitimate
+    digests the manifest records (``data.dashboard_manifest_digest``; the
+    smart_home digest is recomputable from its committed manifest, the stocks
+    one only verifiable because that manifest is gitignored — B-11).  A later
+    legitimate
     run replaces the header with values no committed file can re-derive, so —
     mirroring ``_check_last_run`` — the fallback pins the generated shape only
     instead of leaving a sentinel that is structurally red (the F-013 failure
@@ -414,9 +422,9 @@ def _check_provenance(
     run id alone (to switch a recorded run into the fallback) leaves the
     header red.  A *coordinated* rewrite of the caption and the header is only
     shape-checked: a later legitimate run's values come from its own
-    gitignored manifest, which no committed file can re-derive (B-11), and
-    pinning them would recreate the F-013 structural red.  The substantive
-    numbers stay bound by the committed-table guards above.
+    gitignored results manifest, which no committed file can re-derive
+    (B-11), and pinning them would recreate the F-013 structural red.  The
+    substantive numbers stay bound by the committed-table guards above.
     """
     header = re.fullmatch(r"- commit: `([0-9a-f]{7,40})`", commit_line)
     assert header is not None, commit_line
@@ -441,14 +449,95 @@ def test_progress_dashboard_provenance_header_is_bound():
     RV-023-F2: before this test, replacing ``- commit: a08c5136...`` with a
     deadbeef SHA and ``stocks data manifest 9db3efec5584…`` with a deadbeef
     digest left every dashboard test green.  The manifest now records the run
-    commit and both dashboard digests (``data.dashboard_manifest_digest``);
-    the digests derive from the gitignored ``data_sha256.json`` files, so a
-    clone can verify the committed record but not recompute it (B-11).
+    commit and both dashboard digests (``data.dashboard_manifest_digest``).
+    The stocks digest derives from a gitignored manifest (B-11) and can only
+    be verified; the smart_home digest derives from a committed manifest and
+    is recomputable, which ``test_the_data_manifest_provenance_is_true`` pins.
     """
     manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
     _, commit_line, data_line = _dashboard_provenance_lines()
     caption, _ = _dashboard_last_run_rows()
     _check_provenance(commit_line, data_line, manifest, caption)
+
+
+STOCKS_DATA_MANIFEST = (
+    REPO_ROOT / "fixed_case_studies" / "stocks" / "data" / "data_sha256.json"
+)
+SMART_HOME_DATA_MANIFEST = REPO_ROOT / "fixed_case_studies" / "smart_home" / "data_sha256.json"
+
+
+def _git_yes(path: Path, *args: str) -> bool | None:
+    """``git <args> <path>`` exit status; ``None`` when git cannot be used."""
+    try:
+        done = subprocess.run(
+            ["git", *args, str(path.relative_to(REPO_ROOT))],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if done.returncode not in (0, 1):
+        return None
+    return done.returncode == 0
+
+
+def test_the_data_manifest_provenance_is_true():
+    """RV-024-F1: say which dashboard digest a clone can actually recompute.
+
+    ``fixed_case_studies/stocks/data/data_sha256.json`` is gitignored
+    (``.gitignore:182``, B-11), so the stocks digest the dashboard prints can
+    only be verified against the bundle's record.
+    ``fixed_case_studies/smart_home/data_sha256.json`` is **committed**: hashing
+    its ``files`` mapping with ``leaderboard.py:data_hash_line``'s recipe
+    reproduces ``data.dashboard_manifest_digest.smart_home``, so that digest
+    *is* recomputable from the repository.  Before this test the bundle README,
+    the manifest recipe and the docstrings called both manifests gitignored, so
+    the recorded verification surface was understated in a citable artifact.
+
+    The value binding applies while the dashboard still names the recorded
+    run; a later legitimate smart_home refetch moves the committed manifest
+    (and the dashboard it feeds), and the recorded digest then becomes the
+    bundle's historical record, so this is not a permanent sentinel that would
+    be structurally red for the next task (the F-013 failure mode).
+    """
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    recorded = manifest["data"]["dashboard_manifest_digest"]
+
+    stocks_ignored = _git_yes(STOCKS_DATA_MANIFEST, "check-ignore", "--quiet")
+    smart_home_tracked = _git_yes(SMART_HOME_DATA_MANIFEST, "ls-files", "--error-unmatch")
+    if stocks_ignored is not None and smart_home_tracked is not None:
+        assert stocks_ignored, (
+            "the stocks data manifest is not gitignored; the bundle's B-11 "
+            "statement is wrong"
+        )
+        assert smart_home_tracked, (
+            "the smart_home data manifest is not committed; the bundle says its "
+            "digest is recomputable from the repository"
+        )
+
+    readme = " ".join((BUNDLE / "README.md").read_text().split())
+    assert "fixed_case_studies/stocks/data/data_sha256.json" in readme
+    assert "gitignored `data_sha256.json` manifests" not in readme, (
+        "the bundle still calls both data manifests gitignored"
+    )
+    assert "fixed_case_studies/smart_home/data_sha256.json" in readme
+    assert "is committed" in readme
+
+    recipe = manifest["data"]["dashboard_manifest_digest_recipe"]
+    assert "committed" in recipe and "recomputable" in recipe, recipe
+
+    derived = hashlib.sha256(
+        json.dumps(
+            json.loads(SMART_HOME_DATA_MANIFEST.read_text())["files"], sort_keys=True
+        ).encode()
+    ).hexdigest()
+    caption, _ = _dashboard_last_run_rows()
+    if f"`{manifest['run_id']}`" in caption:
+        assert derived == recorded["smart_home"], (
+            "the committed smart_home manifest yields a different digest than "
+            "the bundle records while the dashboard still names that run"
+        )
 
 
 def _sha256(path: Path) -> str:
