@@ -410,8 +410,13 @@ def _check_provenance(
     mode).
 
     In both modes the header's commit must be prefix-compatible with the
-    commit the same file's last-run caption names, so editing only the caption
-    (to switch a recorded run into the fallback) cannot unguard the header.
+    commit the same file's last-run caption names, so editing the caption's
+    run id alone (to switch a recorded run into the fallback) leaves the
+    header red.  A *coordinated* rewrite of the caption and the header is only
+    shape-checked: a later legitimate run's values come from its own
+    gitignored manifest, which no committed file can re-derive (B-11), and
+    pinning them would recreate the F-013 structural red.  The substantive
+    numbers stay bound by the committed-table guards above.
     """
     header = re.fullmatch(r"- commit: `([0-9a-f]{7,40})`", commit_line)
     assert header is not None, commit_line

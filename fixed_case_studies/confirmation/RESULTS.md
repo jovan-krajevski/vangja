@@ -194,5 +194,5 @@ are never pooled in any number above.
   confirmation forecasts + 1.37 GB of baseline forecasts + 13 MB of source
   pickles (7.82 GB with the 97 baseline manifests). The per-cell units,
   manifests and summaries also exist only in the gitignored results tree
-  (staged in the task worktree, never committed); the committed bundle carries
+  (present on disk in the task worktree, never committed); the committed bundle carries
   the derived CSVs. `MANIFEST.json:raw_artifacts` digests what exists locally.
