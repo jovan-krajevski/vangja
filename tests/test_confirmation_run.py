@@ -345,43 +345,33 @@ REGION_HEADERS = {
 }
 
 
-def _is_pipe_line(line: str) -> bool:
-    """Whether GFM may render the line as a table row.
+SMART_HOME_LABEL = "**all configurations and baselines**"
 
-    Markdown allows up to three leading spaces before a table row, so a row
-    must be found by its stripped first character, not by a column-0 ``|``: a
-    fabricated ``" | ... |"`` line renders inside the table but would otherwise
-    be invisible to both the row comparison and the placement count (critic
-    pass 2, S1).  The strict row patterns then reject any indentation.
+
+def _dashboard_regions(lines: list[str]) -> dict[str, list[tuple[int, str]]]:
+    """The line ranges of the three generated tables, as (index, text) pairs.
+
+    Position matters: a row appended outside its table (after ``## Where the
+    detailed tables live``, say) is a hand edit even when its formatting is
+    valid.  The regions are delimited by their surroundings, and every line
+    inside them is validated — including prose, and including rows that omit
+    the outer pipes (GFM renders those as rows; critic pass-3 S1').
     """
-    return line.lstrip(" ").startswith("|")
-
-
-def _dashboard_table_regions(lines: list[str]) -> dict[str, list[str]]:
-    """The markdown table lines that belong to each generated table.
-
-    Position matters: a canonical-looking row appended outside its table (after
-    ``## Where the detailed tables live``, say) is a hand edit even though its
-    formatting is valid, so the regions are delimited here and every pipe line
-    must fall inside one of them.  Indented pipe lines are collected too, so
-    they are classified (and then rejected) instead of skipped.
-    """
-    def section(heading: str) -> list[str]:
+    def section(heading: str) -> list[tuple[int, str]]:
         start = lines.index(heading) + 1
-        out: list[str] = []
-        for line in lines[start:]:
-            if line.startswith("## "):
+        out: list[tuple[int, str]] = []
+        for index in range(start, len(lines)):
+            if lines[index].startswith("## "):
                 break
-            if _is_pipe_line(line):
-                out.append(line)
+            out.append((index, lines[index]))
         return out
 
     start = lines.index(REGION_HEADERS["last_run"][0])
-    last_run: list[str] = []
-    for line in lines[start:]:
-        if not _is_pipe_line(line):
+    last_run: list[tuple[int, str]] = []
+    for index in range(start, len(lines)):
+        if not lines[index].strip():
             break
-        last_run.append(line)
+        last_run.append((index, lines[index]))
     smart_heading = "## Smart home (retrospective 2016; development evidence only)"
     return {
         "last_run": last_run,
@@ -391,43 +381,48 @@ def _dashboard_table_regions(lines: list[str]) -> dict[str, list[str]]:
 
 
 def test_progress_dashboard_has_no_unrecognised_table_rows():
-    """Every markdown line of PROGRESS.md belongs to a known generated table.
+    """Every line of PROGRESS.md inside a table region is a generated table line.
 
-    A row that does not match its table's generated format (a 4-decimal
-    median, an extra column) is invisible to a row-by-row equality check, and
-    so is a well-formed row appended outside every table, so the shape *and the
-    placement* of the whole file are pinned too (critic R1).  Each table's
-    header and divider must be the generated ones and every other ``|`` line in
-    the file must match that table's row format.
+    Row comparison alone cannot see a fabricated row that breaks the generated
+    format (a 4-decimal median, an extra column), a row appended outside the
+    tables, an indented row or a row that omits the outer pipes — GFM renders
+    all of them as table rows (critic passes 1-3, R1/S1/S1').  So the three
+    regions are delimited by their surroundings, every line of each region is
+    checked, and no pipe-bearing line may exist outside a region.
     """
     lines = DASHBOARD.read_text().splitlines()
-    regions = _dashboard_table_regions(lines)
+    regions = _dashboard_regions(lines)
     assert regions["last_run"], "PROGRESS.md has no last-pipeline-run table"
-    assert regions["smart_home"], "PROGRESS.md has no smart-home table"
     assert regions["stocks"], "PROGRESS.md has no stocks table"
-    # Every pipe line in the file belongs to exactly one region.
-    total_pipes = sum(1 for line in lines if _is_pipe_line(line))
-    assert total_pipes == sum(len(rows) for rows in regions.values()), (
-        "PROGRESS.md has table line(s) outside the three generated tables"
-    )
-    # Each region's header and divider are exactly that table's generated ones
-    # (a flat set would let tables swap headers; critic pass 2, P7).
-    for region, rows in regions.items():
-        assert tuple(rows[:2]) == REGION_HEADERS[region], (
-            f"{region}: unexpected header/divider {rows[:2]!r}"
-        )
-    patterns = {
-        "last_run": LAST_RUN_ROW,
-        "smart_home": SMART_HOME_ROW,
-        "stocks": STOCKS_ROW,
-    }
-    unrecognised = [
+
+    covered = {index for region in regions.values() for index, _ in region}
+    stray = [
         line
-        for region, rows in regions.items()
-        for line in rows[2:]
-        if not patterns[region].fullmatch(line)
+        for index, line in enumerate(lines)
+        if "|" in line and index not in covered
     ]
-    assert unrecognised == [], f"unrecognised dashboard table line(s): {unrecognised}"
+    assert stray == [], f"pipe-bearing line(s) outside the generated tables: {stray}"
+
+    # Last run: header, divider, then stage rows only, until the blank line.
+    last_run = [line for _, line in regions["last_run"]]
+    assert tuple(last_run[:2]) == REGION_HEADERS["last_run"], last_run[:2]
+    for line in last_run[2:]:
+        assert LAST_RUN_ROW.fullmatch(line), f"unrecognised stage row: {line!r}"
+
+    # Stocks: header, divider, then canonical rows only.
+    stocks = [line for _, line in regions["stocks"] if line.strip()]
+    assert stocks, "PROGRESS.md has no stocks table rows"
+    assert tuple(stocks[:2]) == REGION_HEADERS["stocks"], stocks[:2]
+    for line in stocks[2:]:
+        assert STOCKS_ROW.fullmatch(line), f"unrecognised stocks row: {line!r}"
+
+    # Smart home: the generated label, the header/divider, canonical rows.
+    smart = [line for _, line in regions["smart_home"] if line.strip()]
+    assert smart.count(SMART_HOME_LABEL) == 1, "the smart-home label moved or doubled"
+    smart = [line for line in smart if line != SMART_HOME_LABEL]
+    assert tuple(smart[:2]) == REGION_HEADERS["smart_home"], smart[:2]
+    for line in smart[2:]:
+        assert SMART_HOME_ROW.fullmatch(line), f"unrecognised smart-home row: {line!r}"
 
 
 def test_progress_dashboard_smart_home_rows_are_frozen_models():

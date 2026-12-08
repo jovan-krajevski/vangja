@@ -836,13 +836,16 @@ def dashboard_stocks_rows(text: str) -> list[tuple[str, ...]]:
     for line in lines[lines.index("## Stocks") + 1 :]:
         if line.startswith("## "):
             break
-        section.append(line)
-    table = [line for line in section if line.startswith("|")]
-    assert table[:2] == [STOCKS_HEADER, STOCKS_DIVIDER], (
+        if line.strip():
+            section.append(line)
+    # GFM table rows may omit the outer pipes, so any non-blank line in the
+    # section is potentially a rendered row: all of them must be the generated
+    # header, the divider or a canonical row (critic pass-3 S1').
+    assert section[:2] == [STOCKS_HEADER, STOCKS_DIVIDER], (
         "the stocks table header/divider is not the generated one"
     )
     rows: list[tuple[str, ...]] = []
-    for line in table[2:]:
+    for line in section[2:]:
         match = DASHBOARD_STOCKS_ROW.fullmatch(line)
         assert match, f"unrecognised stocks table line: {line!r}"
         rows.append(match.groups())
