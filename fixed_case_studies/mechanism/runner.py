@@ -138,7 +138,11 @@ def install_signal_handlers(profile: str) -> None:
             f"[mechanism] signal {signum}: progress flushed to {path}; resume with "
             "the same command\n"
         )
-        sys.exit(code)
+        sys.stderr.flush()
+        # The signal may be delivered to a non-main thread (numba/JAX workers),
+        # where ``sys.exit`` would only end that thread and the fit loop would
+        # continue.  The checkpoint is already fsynced, so terminate hard.
+        os._exit(code)
 
     signal.signal(signal.SIGTERM, handler)
     signal.signal(signal.SIGINT, handler)
