@@ -409,20 +409,47 @@ def test_progress_dashboard_has_no_unrecognised_table_rows():
     for line in last_run[2:]:
         assert LAST_RUN_ROW.fullmatch(line), f"unrecognised stage row: {line!r}"
 
-    # Stocks: header, divider, then canonical rows only.
-    stocks = [line for _, line in regions["stocks"] if line.strip()]
+    def assert_contiguous(content: list[str], header: str) -> None:
+        """The table must render as one table: no blank line may split it.
+
+        A blank line ends a GFM table, so a row after one renders as text; the
+        raw lines would still pass a per-line format check (critic pass-4 R1).
+        """
+        header_at = content.index(header)
+        last = max(index for index, line in enumerate(content) if line.strip())
+        assert last > header_at, "the table has no rows"
+        for line in content[header_at : last + 1]:
+            assert line.strip(), "a blank line splits the generated table"
+
+    # Stocks: header, divider, then canonical rows only, contiguous.
+    stocks_content = [line for _, line in regions["stocks"]]
+    stocks = [line for line in stocks_content if line.strip()]
     assert stocks, "PROGRESS.md has no stocks table rows"
     assert tuple(stocks[:2]) == REGION_HEADERS["stocks"], stocks[:2]
     for line in stocks[2:]:
         assert STOCKS_ROW.fullmatch(line), f"unrecognised stocks row: {line!r}"
+    assert not any(line.strip() for line in stocks_content[: stocks_content.index(stocks[0])])
+    assert_contiguous(stocks_content, REGION_HEADERS["stocks"][0])
 
-    # Smart home: the generated label, the header/divider, canonical rows.
-    smart = [line for _, line in regions["smart_home"] if line.strip()]
-    assert smart.count(SMART_HOME_LABEL) == 1, "the smart-home label moved or doubled"
-    smart = [line for line in smart if line != SMART_HOME_LABEL]
+    # Smart home: the generated label first, then the header/divider, then
+    # canonical rows, with no blank line inside the table (critic pass-4 R2:
+    # the label may not sit between the header and the divider).
+    smart_content = [line for _, line in regions["smart_home"]]
+    nonblank_at = [index for index, line in enumerate(smart_content) if line.strip()]
+    assert nonblank_at, "the smart-home table is empty"
+    assert smart_content[nonblank_at[0]] == SMART_HOME_LABEL, (
+        "the generated smart-home label is not the first line of the section"
+    )
+    assert sum(line == SMART_HOME_LABEL for line in smart_content) == 1, (
+        "the smart-home label is duplicated"
+    )
+    smart = [
+        line for line in smart_content if line.strip() and line != SMART_HOME_LABEL
+    ]
     assert tuple(smart[:2]) == REGION_HEADERS["smart_home"], smart[:2]
     for line in smart[2:]:
         assert SMART_HOME_ROW.fullmatch(line), f"unrecognised smart-home row: {line!r}"
+    assert_contiguous(smart_content, REGION_HEADERS["smart_home"][0])
 
 
 def test_progress_dashboard_smart_home_rows_are_frozen_models():
