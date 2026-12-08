@@ -13,6 +13,7 @@ Two things are pinned here, offline, without fitting a model:
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import re
@@ -407,14 +408,25 @@ def _check_provenance(
     mirroring ``_check_last_run`` — the fallback pins the generated shape only
     instead of leaving a sentinel that is structurally red (the F-013 failure
     mode).
+
+    In both modes the header's commit must be prefix-compatible with the
+    commit the same file's last-run caption names, so editing only the caption
+    (to switch a recorded run into the fallback) cannot unguard the header.
     """
+    header = re.fullmatch(r"- commit: `([0-9a-f]{7,40})`", commit_line)
+    assert header is not None, commit_line
+    caption_commit = re.search(r"commit `([0-9a-f]{7,40})`", caption)
+    assert caption_commit is not None, caption
+    header_sha, caption_sha = header.group(1), caption_commit.group(1)
+    assert header_sha.startswith(caption_sha) or caption_sha.startswith(header_sha), (
+        f"header commit {header_sha!r} and last-run caption commit {caption_sha!r} disagree"
+    )
     if f"`{manifest['run_id']}`" in caption:
         expected_commit = f"- commit: `{manifest['git']['run_commit_sha']}`"
         assert commit_line == expected_commit, commit_line
         expected_data = _manifest_data_line(manifest)
         assert data_line == expected_data, (data_line, expected_data)
         return
-    assert re.fullmatch(r"- commit: `[0-9a-f]{7,40}`", commit_line), commit_line
     _assert_dashboard_data_shape(data_line)
 
 
@@ -432,6 +444,37 @@ def test_progress_dashboard_provenance_header_is_bound():
     _, commit_line, data_line = _dashboard_provenance_lines()
     caption, _ = _dashboard_last_run_rows()
     _check_provenance(commit_line, data_line, manifest, caption)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def test_confirmation_bundle_is_a_hash_chain():
+    """MANIFEST.files, SHA256SUMS and the files on disk must agree.
+
+    The dashboard header is bound to MANIFEST.json, so an edit *to the
+    manifest* (the natural way to make a fabricated '- data:' digest pass the
+    strict binding) must not go unnoticed: every MANIFEST.files entry is
+    re-hashed against its file, and SHA256SUMS must carry the actual
+    MANIFEST.json digest plus exactly the other bundle files.  A coordinated
+    PROGRESS.md + MANIFEST.json edit is red here unless the whole SHA-256 chain
+    is rewritten; MANIFEST.json cannot contain its own hash (the fixed-point
+    caveat), which is why SHA256SUMS carries it.
+    """
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    for name, digest in manifest["files"].items():
+        assert _sha256(BUNDLE / name) == digest, name
+    sums: dict[str, str] = {}
+    for line in (BUNDLE / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split()
+        sums[name] = digest
+    assert sums.pop("MANIFEST.json") == _sha256(BUNDLE / "MANIFEST.json")
+    assert sums == manifest["files"]
 
 
 def test_provenance_fallback_accepts_only_a_well_formed_later_run():
