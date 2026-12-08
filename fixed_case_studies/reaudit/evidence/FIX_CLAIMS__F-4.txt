@@ -1,7 +1,7 @@
 # fix_claim: F-4
 # claim: negative quadratic -phi*(w-w_transferred)^2 in all three pooling modes
 # verdict: supported
-# audited_sha: 7827497a5f2103acff4ff04b4589d04c91d3a672
+# audited_sha: e152ed6a91db37b83d9c02f1e5f33db1891e33f6
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestTrendRegularization -q
 # exit_code: 0
@@ -26,14 +26,14 @@
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.27s ==============================
+============================== 10 passed in 2.31s ==============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py

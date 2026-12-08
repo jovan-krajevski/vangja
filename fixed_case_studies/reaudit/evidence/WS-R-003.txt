@@ -2,10 +2,10 @@
 # title: Singularity container pins Docker+Python but NOT PyMC or JAX
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: 7827497a5f2103acff4ff04b4589d04c91d3a672
+# audited_sha: e152ed6a91db37b83d9c02f1e5f33db1891e33f6
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-013-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-013
+# branch: work/T-014-hygiene-large-diff
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-014
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && git ls-tree 8028c51 case_studies/singularity.def case_studies/singularity_gpu.def; echo '---'; git ls-tree HEAD case_studies/singularity.def case_studies/singularity_gpu.def; echo '---'; grep -n "pymc\|jax" case_studies/singularity.def case_studies/singularity_gpu.def | head; echo '---'; grep -n "HPC/Singularity is retired" AGENTS.md; echo '---'; git ls-tree HEAD uv.lock
 # exit_code: 0

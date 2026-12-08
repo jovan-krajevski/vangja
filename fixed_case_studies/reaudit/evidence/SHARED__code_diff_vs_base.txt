@@ -134,6 +134,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-7827497a5f2103acff4ff04b4589d04c91d3a672
-work/T-013-reaudit-freshness
+e152ed6a91db37b83d9c02f1e5f33db1891e33f6
+work/T-014-hygiene-large-diff
 
