@@ -337,6 +337,20 @@ test("a git capture past its explicit maxBuffer fails loudly instead of returnin
 	}
 });
 
+test("an ENOBUFS capture never falls back to allowFailure's truncated output", () => {
+	const fixture = largeDiffFixture("gates-buffer-overflow-allow", largeDiffLines());
+	try {
+		// allowFailure means "a non-zero exit is data", not "a truncated read is
+		// data": the same limit must throw so no caller scans a prefix.
+		assert.throws(
+			() => gitHelper(fixture.root, ["diff", "-U3", fixture.base, fixture.head], { allowFailure: true, maxBuffer: 4096 }),
+			/produced more than the 4096-byte capture limit \(ENOBUFS/,
+		);
+	} finally {
+		fixture.cleanup();
+	}
+});
+
 test("worktrees are created under .pi/state/worktrees on work/T-###-slug and reused", () => {
 	const sandbox = createSandbox("gates-worktree");
 	try {

@@ -61,13 +61,14 @@ export function git(root: string, args: string[], options: GitOptions = {}): Git
 			stderr?: string;
 			message?: string;
 			code?: string | number;
+			errno?: number;
 			signal?: string;
 		};
 		// Never hand a truncated read to a gate: execFileSync keeps the captured
 		// prefix when it kills the child, and a partial diff would be scanned as if
 		// it were complete. Name the limit and the command instead of the opaque
 		// ENOBUFS that checkHygiene used to record (T-014).
-		if (failure.code === "ENOBUFS") {
+		if (failure.code === "ENOBUFS" || failure.errno === -105) {
 			throw new VangjaLoopError(
 				"PATH_INVALID",
 				`git ${args.join(" ")} in ${root} produced more than the ${maxBuffer}-byte capture limit ` +
