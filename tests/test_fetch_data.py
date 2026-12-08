@@ -128,6 +128,109 @@ def test_download_universe_does_not_retry_known_missing_tickers(
     assert calls == [["AAA"], ["BBB"], ["CCC"]]
 
 
+def test_empty_then_raised_is_provider_error(fetch, monkeypatch, tmp_path):
+    """A raise on the final attempt wins over an earlier empty response.
+
+    The last evidence is an error, not a completed empty request, so the
+    ticker is retried at the next origin instead of joining the no-data skip
+    set (critic T-015 S2).
+    """
+    calls: list[list[str]] = []
+
+    def fake_download(tickers, cache_path=None):
+        calls.append(list(tickers))
+        if len(calls) == 2:
+            raise FakeRateLimitError("429 Too Many Requests")
+        # First attempt completes and writes nothing.
+
+    monkeypatch.setattr(fetch, "_download_stock_data", fake_download)
+    monkeypatch.setattr(fetch.time, "sleep", lambda seconds: None)
+
+    outcomes: list[dict] = []
+    pending = fetch.download_universe(
+        ["AAA"],
+        tmp_path,
+        chunk_size=1,
+        attempts=2,
+        origin="2023-01-01",
+        outcomes=outcomes,
+    )
+
+    row = outcomes[0]
+    assert pending == []
+    assert row["reason"] == "provider_error"
+    assert row["attempts"] == 2
+    assert row["last_error_type"] == "FakeRateLimitError"
+
+    # The next origin retries it.
+    calls.clear()
+
+    def recovering_download(tickers, cache_path=None):
+        calls.append(list(tickers))
+        _write_cache(cache_path, list(tickers))
+
+    monkeypatch.setattr(fetch, "_download_stock_data", recovering_download)
+    second = fetch.download_universe(
+        ["AAA"], tmp_path, attempts=1, skip=set(pending), origin="2023-02-01"
+    )
+    assert second == []
+    assert calls == [["AAA"]]
+    assert (tmp_path / "AAA.csv").exists()
+
+
+def test_merge_outcomes_keeps_origins_not_fetched_this_time(fetch):
+    """A partial --origins run must not erase other origins' outcomes."""
+    existing = pd.DataFrame(
+        {
+            "ticker": ["AAA", "AAA"],
+            "origin": ["2013-01-01", "2013-02-01"],
+            "attempts": [4, 4],
+            "status": ["missing", "missing"],
+            "reason": ["no_data_at_source", "provider_error"],
+            "first_date": ["", ""],
+            "last_date": ["", ""],
+            "n_rows": [0, 0],
+            "last_error_type": ["", "FakeRateLimitError"],
+        }
+    )
+    rows = [
+        {
+            "ticker": "AAA",
+            "origin": "2013-01-01",
+            "attempts": 1,
+            "status": "available",
+            "reason": "recovered",
+            "first_date": "2024-01-02",
+            "last_date": "2024-01-03",
+            "n_rows": 2,
+            "last_error_type": "",
+        },
+        {
+            "ticker": "BBB",
+            "origin": "2013-03-01",
+            "attempts": 4,
+            "status": "missing",
+            "reason": "no_data_at_source",
+            "first_date": "",
+            "last_date": "",
+            "n_rows": 0,
+            "last_error_type": "",
+        },
+    ]
+
+    merged = fetch.merge_outcomes(existing, rows)
+
+    assert merged["origin"].tolist() == ["2013-01-01", "2013-02-01", "2013-03-01"]
+    row = merged[merged["origin"] == "2013-01-01"].iloc[0]
+    assert row["reason"] == "recovered"
+    assert row["n_rows"] == 2
+    # The origin not fetched this time keeps its provider_error evidence.
+    kept = merged[merged["origin"] == "2013-02-01"].iloc[0]
+    assert kept["reason"] == "provider_error"
+    assert kept["last_error_type"] == "FakeRateLimitError"
+    assert len(merged) == 3
+
+
 def test_merge_availability_keeps_origins_not_fetched_this_time(fetch):
     """``--origins`` is a subset: the availability record is merged, not replaced."""
     existing = pd.DataFrame(

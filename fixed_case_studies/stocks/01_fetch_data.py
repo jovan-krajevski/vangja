@@ -130,17 +130,20 @@ def download_universe(
 
     Every ticker that was still uncached when the call started gets exactly
     one outcome (appended to ``outcomes`` when given): ``recovered`` if a
-    cache file now exists, ``no_data_at_source`` if at least one chunk for
+    cache file now exists, ``no_data_at_source`` if the **last** attempt for
     that ticker completed without raising and wrote nothing, otherwise
-    ``provider_error`` (every chunk that contained it raised).  ``status`` is
-    ``available`` for the first, ``missing`` for the other two.
+    ``provider_error`` (the last attempt raised).  ``status`` is ``available``
+    for the first, ``missing`` for the other two.
 
     ``skip`` is the caller's explicit no-data set (from an earlier origin);
     a skipped ticker is never re-requested.  Only ``no_data_at_source``
     tickers are returned, because only they may be added to that cross-origin
     set: a ``provider_error`` ticker (rate limit, network, any exception) is
     not evidence that the provider has no data, so the next origin retries
-    it.
+    it.  The classification uses the **last** attempt: a ticker that once
+    completed empty but raised on its final attempt is a ``provider_error``
+    (the last evidence is an error), while a ticker that raised and then
+    completed empty on the final attempt is ``no_data_at_source``.
 
     Returns
     -------
@@ -159,7 +162,7 @@ def download_universe(
     pending = [t for t in _missing_tickers(tickers, cache_path) if t not in skip]
     attempted = list(pending)
     n_attempts = {ticker: 0 for ticker in attempted}
-    completed = {ticker: False for ticker in attempted}
+    last_completed = {ticker: False for ticker in attempted}
     last_error = {ticker: "" for ticker in attempted}
 
     for attempt in range(attempts):
@@ -183,9 +186,8 @@ def download_universe(
                 )
             for ticker in chunk:
                 n_attempts[ticker] += 1
-                if chunk_ok:
-                    completed[ticker] = True
-                else:
+                last_completed[ticker] = chunk_ok
+                if not chunk_ok:
                     last_error[ticker] = error_name
             if start + chunk_size < len(pending):
                 time.sleep(sleep_seconds)
@@ -223,7 +225,7 @@ def download_universe(
             reason = REASON_RECOVERED
             status = "available"
             summary = _cache_summary(cache_path, ticker)
-        elif completed[ticker]:
+        elif last_completed[ticker]:
             reason = REASON_NO_DATA
             status = "missing"
             summary = empty
@@ -270,6 +272,30 @@ def merge_availability(
         ]
         merged = pd.concat([kept, new], ignore_index=True)
     return merged.sort_values("origin").reset_index(drop=True)
+
+
+def merge_outcomes(
+    existing: pd.DataFrame | None, rows: list[dict]
+) -> pd.DataFrame:
+    """Merge per-(origin, ticker) outcomes into the committed record.
+
+    A partial ``--origins`` run must not erase the outcomes of origins it did
+    not fetch.  Rows are keyed by (origin, ticker); a re-fetched origin
+    replaces its own rows and the others are kept, sorted by origin/ticker.
+    """
+    new = pd.DataFrame(rows, columns=OUTCOME_FIELDS)
+    if new.empty:
+        return existing if existing is not None else new
+    if existing is None or existing.empty:
+        merged = new
+    else:
+        new_keys = set(zip(new["origin"].astype(str), new["ticker"].astype(str)))
+        keep = [
+            (str(origin), str(ticker)) not in new_keys
+            for origin, ticker in zip(existing["origin"], existing["ticker"])
+        ]
+        merged = pd.concat([existing[keep], new], ignore_index=True)
+    return merged.sort_values(["origin", "ticker"]).reset_index(drop=True)
 
 
 def membership_dates(cache_path: Path) -> dict[str, str]:
@@ -449,10 +475,12 @@ def main() -> None:
 
     if outcome_rows:
         outcomes_path = out_root / "outcomes.csv"
-        pd.DataFrame(outcome_rows, columns=OUTCOME_FIELDS).sort_values(
-            ["origin", "ticker"]
-        ).to_csv(outcomes_path, index=False)
-        print(f"Wrote {len(outcome_rows)} per-(origin, ticker) outcome rows:")
+        existing_outcomes = (
+            pd.read_csv(outcomes_path) if outcomes_path.exists() else None
+        )
+        merged_outcomes = merge_outcomes(existing_outcomes, outcome_rows)
+        merged_outcomes.to_csv(outcomes_path, index=False)
+        print(f"Wrote {len(merged_outcomes)} per-(origin, ticker) outcome rows:")
         print(outcomes_path)
 
     hashes = common.record_sidecars(cache_root)
