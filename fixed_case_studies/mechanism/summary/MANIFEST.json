@@ -1,0 +1,246 @@
+{
+  "bootstrap": {
+    "caveat": "With 5 draws the interval is descriptive, not a nominal-coverage CI; the distinct bootstrap compositions are few.",
+    "cluster": "draw",
+    "interval": "2.5 / 97.5 percentiles",
+    "method": "resample the 5 draw clusters with replacement and take all units of a selected draw",
+    "n_iter": 10000,
+    "seed": 20261208
+  },
+  "census": {
+    "accounted": 800,
+    "complete": true,
+    "exclusion_rows": 20,
+    "failure_rows": 0,
+    "fit_attempts": 800,
+    "fits_run": 810,
+    "grid_cells": 800,
+    "per_unit_rows": 780,
+    "run_manifest_source_fits_run": 10,
+    "run_manifest_target_fits_run": 800,
+    "source_fits": 10,
+    "target_fits": 800
+  },
+  "code_head_sha": "9177788865ac3afc6d0edac05222ce622747ec1f",
+  "command": "uv run python fixed_case_studies/run_pipeline.py --study mechanism --profile full --run-id mechanism-full-2b2b013",
+  "counts": {
+    "exclusion_rows": 20,
+    "failure_rows": 0,
+    "fit_attempts": 800,
+    "fits_run": 810,
+    "grid_cells": 800,
+    "per_unit_rows": 780,
+    "run_manifest_source_fits_run": 10,
+    "run_manifest_target_fits_run": 800,
+    "source_fits": 10,
+    "target_fits": 800
+  },
+  "data_hash_note": "Synthetic; the protocol sha256 is the data identity. No dataset, cache or network resource is read.",
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "estimator": {
+    "source": {
+      "method": "advi",
+      "n": 20000,
+      "samples": 2000,
+      "scale_mode": "complete",
+      "scaler": "maxabs",
+      "sigma_pool_type": "individual"
+    },
+    "target": {
+      "method": "mapx",
+      "scale_mode": "complete",
+      "scaler": "maxabs",
+      "sigma_pool_type": "individual"
+    },
+    "transfer": "trend_transfer and both_transfer add the LinearTrend parametric prior N(source posterior mean, source posterior sd) on the slope and the -loss*(slope - source mean)^2 potential (loss=1.0). seasonal_transfer and both_transfer add the FourierSeasonality parametric prior N(beta mean, beta sd) per coefficient. The seasonal amplitude cap is inactive: period 7 <= 2*min group size (14 or 56), so lam=0 in the cap; the seasonal arm therefore tests the parametric prior only. The ADVI posterior is mean-field: its moment-matched prior is diagonal, and the study measures accuracy under this frozen mechanism, not sampler adequacy or covariance preservation."
+  },
+  "files": {
+    "REPORT.md": "c85147fd50a9a7786242429aed6b37519d0932c3095c56967f9bce6f974750c7",
+    "aggregate.csv": "de05717826b7cb99348b626731a787ed4446b2e95d29ff7adca5c639cf8316ba",
+    "diagnostics.csv": "afcfdea2a7bfb6311413800ef5fa6e318016333b2322eeb34108f588c36c080a",
+    "exclusions.csv": "56185f623b209abd1da16bc2b061db3f5e3f356acdb8396a822b169745abf69d",
+    "failures.csv": "0c62341285c24ccafa2d05e0f5843ff2e09f0c2a821baf7f3e7a56741f1b1c82",
+    "figure_mechanism.pdf": "a03ee601d11eccad22952d388ab5380b6ead3295aeac726b39b3408d45a778ad",
+    "negative_transfer.csv": "add09e91e15503dc01acf82b8db3f0a354252cae81590e355a5b9d437f62f519",
+    "per_unit.csv": "935a4d5e23c288e1643691736f963d4769881c5ac5947f81d5f22908056b2f4c",
+    "series_hashes.csv": "4e5c8c5c0fb6b597c2a0a67d306f804c15590e09ac6b572550dc24629f2d7f42",
+    "table_mechanism.tex": "7b2309b3f8bd0926046e3ae58044a057964ef1d2b3d15f7739fe09d943d72976"
+  },
+  "fixed_point": "MANIFEST.json cannot contain its own sha256. `files` covers every bundle file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file including MANIFEST.json. The bundle is reproducible from the per-cell artifacts; the run manifest it cites is gitignored (B-11 class).",
+  "frozen_series_hashes_sha256": "4e5c8c5c0fb6b597c2a0a67d306f804c15590e09ac6b572550dc24629f2d7f42",
+  "grid_sha256": "bfec8be4621b1f0eefd098ccb27f6388b7633614f263b5e40a260259f4dd7370",
+  "hypotheses": [
+    {
+      "evidence": {
+        "cell_median_ratios": [
+          0.925249178506231,
+          0.7060763832413022,
+          0.7856975736935252,
+          0.5575765192326435
+        ],
+        "margin": 0.10000000000000009,
+        "overall_median_ratio": 0.7794966189246747
+      },
+      "id": "H1",
+      "prediction": "both_transfer helps vs target_only",
+      "rule": "supported if the overall median ratio < 0.90 AND each of the 4 (horizon x context) cell medians < 0.90; not_supported if the overall median > 1.10; inconclusive otherwise.",
+      "verdict": "inconclusive"
+    },
+    {
+      "evidence": {
+        "headline": "both history readings give the same verdict",
+        "margin": 0.10000000000000009,
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and the headline is the weaker verdict when they disagree. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result.",
+        "readings": {
+          "long": {
+            "cell_both_median_ratios": [
+              18.44217039038199,
+              27.02357836004433,
+              21.990399245113107,
+              45.49320046207686
+            ],
+            "overall_both_median_ratio": 20.42655843934461,
+            "overall_trend_median_ratio": 20.42894398057296,
+            "verdict": "supported"
+          },
+          "short": {
+            "cell_both_median_ratios": [
+              5.534592996209221,
+              10.2345902892487,
+              5.822965053581406,
+              17.868146581685263
+            ],
+            "overall_both_median_ratio": 7.244165065396379,
+            "overall_trend_median_ratio": 7.244984903288834,
+            "verdict": "supported"
+          }
+        }
+      },
+      "id": "H2",
+      "prediction": "both_transfer hurts vs target_only, and trend_transfer explains most of the harm",
+      "rule": "supported if the overall both median > 1.10 AND each of the 4 cell medians > 1.10 AND the overall trend_transfer median > 1.10; not_supported if the overall both median < 0.90; inconclusive otherwise.",
+      "verdict": "supported"
+    },
+    {
+      "evidence": {
+        "headline": "the two history readings disagree; the headline takes the weaker verdict (inconclusive) rather than selecting the grouping on results",
+        "margin": 0.10000000000000009,
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and the headline is the weaker verdict when they disagree. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result.",
+        "readings": {
+          "long": {
+            "cell_seasonal_median_ratios": [
+              0.9938320583593178,
+              1.000098412509927,
+              0.9999209265878176,
+              1.0000156052500422
+            ],
+            "overall_both_median_ratio": 0.9994126900557565,
+            "overall_seasonal_median_ratio": 0.999992901665037,
+            "verdict": "inconclusive"
+          },
+          "short": {
+            "cell_seasonal_median_ratios": [
+              0.9941917338291922,
+              1.0000037527976768,
+              0.9932713652572489,
+              1.000002965459968
+            ],
+            "overall_both_median_ratio": 0.8127370438634185,
+            "overall_seasonal_median_ratio": 0.9998224175404884,
+            "verdict": "supported"
+          }
+        }
+      },
+      "id": "H3",
+      "prediction": "the seasonal prior alone is inert, while both_transfer still helps because the trend matches",
+      "rule": "supported if |seasonal_transfer overall median - 1| <= 0.10 AND all 4 seasonal cell medians are within [0.90, 1.10] AND both_transfer overall median < 0.90; not_supported if |seasonal overall - 1| > 0.10 OR both overall > 1.10; inconclusive otherwise.",
+      "verdict": "inconclusive"
+    },
+    {
+      "evidence": {
+        "headline": "both history readings give the same verdict",
+        "margin": 0.10000000000000009,
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and the headline is the weaker verdict when they disagree. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result.",
+        "readings": {
+          "long": {
+            "cell_both_median_ratios": [
+              10.238749338005466,
+              13.023517534151212,
+              10.963287915986465,
+              18.625185024554916
+            ],
+            "overall_both_median_ratio": 11.039512986593813,
+            "verdict": "supported"
+          },
+          "short": {
+            "cell_both_median_ratios": [
+              2.827636663382495,
+              5.3836295665254115,
+              5.0285595275510016,
+              7.464380384544208
+            ],
+            "overall_both_median_ratio": 5.407629014851876,
+            "verdict": "supported"
+          }
+        }
+      },
+      "id": "H4",
+      "prediction": "both_transfer hurts vs target_only",
+      "rule": "supported if the overall both median > 1.10 AND each of the 4 cell medians > 1.10; not_supported if the overall both median < 0.90; inconclusive otherwise.",
+      "verdict": "supported"
+    }
+  ],
+  "implemented_arms": [
+    "target_only",
+    "pooled_context",
+    "trend_transfer",
+    "seasonal_transfer",
+    "both_transfer"
+  ],
+  "known_limitations": [
+    "Synthetic DGP only; external validity to real data is not established.",
+    "ADVI mean-field source posterior; accuracy under the frozen mechanism, not sampler adequacy.",
+    "One DGP family; no trend/seasonal/noise-family sensitivity.",
+    "Seasonal amplitude cap inactive (period 7 <= 2*min group size); seasonal arm tests the parametric prior.",
+    "Complete pooling and 0 changepoints: mechanism analogues, not the stocks arms.",
+    "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
+    "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and the headline takes the weaker verdict when they disagree."
+  ],
+  "material_tolerance": 0.10000000000000009,
+  "profile": "full",
+  "protocol_sha256": "27f71baf7c0cd6f2e38cdcf2cab0d5c96b7d4059e60b2135804e6ae12e20e6f4",
+  "report_code_commit": "9177788865ac3afc6d0edac05222ce622747ec1f",
+  "resume_command": "uv run python fixed_case_studies/run_pipeline.py --study mechanism --profile full --run-id mechanism-full-2b2b013",
+  "resume_note": "The run is resumable: a completed cell JSON is skipped and its file is untouched; the same command with the same --run-id resumes.",
+  "run_id": "mechanism-full-2b2b013",
+  "run_manifest_sha256": "9a5a968863c4960289d6efe51154d940615b35a3da3903416dc78a72e31c9b6c",
+  "schema": "vangja-mechanism-bundle/1.0",
+  "seeds": {
+    "base": 20261208,
+    "draw_seeds": [
+      20361209,
+      20361210,
+      20361211,
+      20361212,
+      20361213,
+      20371209,
+      20371210,
+      20371211,
+      20371212,
+      20371213
+    ],
+    "rule": "All seeds derive from base 20261208. With ci = context index (short=0, long=1), mi = match index (aligned=0, opposite_trend=1, seasonal_phase_mismatch=2, target_has_no_signal=3), hi = history index (short=0, long=1), oi = horizon index (1_cycle=0, 4_cycles=1), d = draw (1..5): source_dgp = base + 100000 + 10000*ci + d; source_fit = base + 200000 + 10000*ci + d; target_dgp = base + 300000 + 10000*ci + 1000*mi + d; target_fit = base + 400000 + 10000*ci + 1000*mi + 100*hi + 10*oi + d. The target_fit seed is identical across arms of a (scenario, draw); only the model differs."
+  },
+  "series_hashes_sha256": "4e5c8c5c0fb6b597c2a0a67d306f804c15590e09ac6b572550dc24629f2d7f42",
+  "study": "mechanism",
+  "task_id": "T-016",
+  "title": "Synthetic mechanism study: when does transfer help, do nothing, or hurt?"
+}

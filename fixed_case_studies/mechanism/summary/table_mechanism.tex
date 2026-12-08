@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Mechanism study: paired relative-MAE ratios (arm / target\_only) by match and target history. Values below 1 favour the arm; 1.10 is the frozen material-worsening tolerance. Median [2.5, 97.5] draw-cluster bootstrap interval. Generated from \texttt{aggregate.csv} and \texttt{negative\_transfer.csv}.}
+\label{tab:mechanism}
+\begin{tabular}{llrrrrrr}
+\toprule
+Match & History & both/target & pooled/target & trend/target & seasonal/target & both/pooled & neg.\ material \\
+\midrule
+aligned & short & 0.779 [0.455, 0.929] & 0.545 [0.378, 0.664] & 0.783 [0.457, 0.931] & 0.999 [0.997, 1.000] & 1.364 [1.192, 1.650] & 0.050 \\
+aligned & long & 0.998 [0.988, 1.000] & 0.900 [0.828, 0.944] & 0.998 [0.988, 1.000] & 1.000 [1.000, 1.000] & 1.109 [1.059, 1.190] & 0.000 \\
+opposite trend & short & 7.244 [4.018, 12.388] & 12.200 [5.906, 18.116] & 7.245 [4.019, 12.389] & 1.000 [0.999, 1.000] & 0.695 [0.670, 0.704] & 0.900 \\
+opposite trend & long & 20.427 [13.956, 35.471] & 40.120 [27.114, 67.774] & 20.429 [13.957, 35.473] & 1.000 [0.999, 1.000] & 0.525 [0.521, 0.526] & 0.900 \\
+seasonal mismatch & short & 0.813 [0.517, 0.914] & 4.046 [2.466, 4.460] & 0.809 [0.517, 0.922] & 1.000 [0.997, 1.003] & 0.216 [0.158, 0.237] & 0.050 \\
+seasonal mismatch & long & 0.999 [0.996, 1.000] & 5.323 [4.440, 6.780] & 1.000 [0.998, 1.000] & 1.000 [1.000, 1.000] & 0.188 [0.151, 0.225] & 0.000 \\
+no signal & short & 5.408 [4.471, 5.949] & 3.428 [2.599, 3.997] & 5.408 [4.475, 5.952] & 1.000 [0.997, 1.000] & 1.375 [1.351, 1.404] & 1.000 \\
+no signal & long & 11.040 [5.887, 14.399] & 4.013 [2.549, 4.643] & 11.044 [5.893, 14.406] & 1.000 [1.000, 1.002] & 2.424 [2.384, 2.700] & 0.889 \\
+\bottomrule
+\end{tabular}
+\end{table}

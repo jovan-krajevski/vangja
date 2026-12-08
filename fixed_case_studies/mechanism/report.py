@@ -557,6 +557,146 @@ def _cells(negative: pd.DataFrame, arm: str, match: str, hist: str) -> list[floa
     return [float(v) for v in sub["median_ratio"].dropna().tolist()]
 
 
+def _regime_cell(
+    negative: pd.DataFrame,
+    arm: str,
+    match: str,
+    hist: str,
+    horizon: str,
+    context: str,
+) -> float | None:
+    """Median ratio of one (match, history, arm, horizon, context) regime row."""
+    sub = negative[
+        (negative["scope"] == "regime")
+        & (negative["arm"] == arm)
+        & (negative["match"] == match)
+        & (negative["target_history"] == hist)
+        & (negative["horizon"] == horizon)
+        & (negative["context_certainty"] == context)
+    ]
+    if sub.empty or pd.isna(sub.iloc[0]["median_ratio"]):
+        return None
+    return float(sub.iloc[0]["median_ratio"])
+
+
+def _contrast_row(
+    aggregate: pd.DataFrame, arm: str, comparator: str, match: str, hist: str
+) -> dict | None:
+    """The aggregate row (median and interval) for one match x history contrast."""
+    row = aggregate[
+        (aggregate["scope"] != "regime")
+        & (aggregate["arm"] == arm)
+        & (aggregate["comparator"] == comparator)
+        & (aggregate["match"] == match)
+        & (aggregate["target_history"] == hist)
+    ]
+    if row.empty or pd.isna(row.iloc[0]["median_ratio"]):
+        return None
+    return row.iloc[0].to_dict()
+
+
+def _contrast_reading(median, lo, hi, material: float) -> str:
+    """Classify a paired ratio with the frozen 0.10 margin and the interval.
+
+    Material requires both the median to be outside [1 - margin, 1 + margin]
+    and the interval to exclude 1; otherwise the contrast is reported as no
+    material difference.  This rule is stated in REPORT.md and reads only the
+    committed CSV rows.
+    """
+    if median is None or (isinstance(median, float) and not math.isfinite(median)):
+        return "not estimable"
+    try:
+        if pd.isna(median):
+            return "not estimable"
+    except (TypeError, ValueError):  # pragma: no cover - numeric input only
+        return "not estimable"
+    median = float(median)
+    lo_ok = lo is None or pd.isna(lo) or float(lo) > 1.0
+    hi_ok = hi is None or pd.isna(hi) or float(hi) < 1.0
+    if median < 1.0 - material and hi_ok:
+        return "materially helps"
+    if median > 1.0 + material and lo_ok:
+        return "materially hurts"
+    return "no material difference"
+
+
+def _group_reading(
+    hid: str,
+    hist: str,
+    aggregate: pd.DataFrame,
+    negative: pd.DataFrame,
+    low: float,
+    high: float,
+) -> dict:
+    """Evaluate one target-history group of H2/H3/H4 with the frozen rule.
+
+    The frozen rule text names "4 cell medians" (horizon x context) while the
+    named regime contains both target histories (8 history x horizon x context
+    cells).  This helper evaluates one history group so the caller can report
+    every admissible reading instead of choosing a grouping on the results.
+    """
+    if hid == "H2":
+        match = "opposite_trend"
+        overall = _overall(aggregate, "both_transfer", "target_only", match, hist)
+        trend = _overall(aggregate, "trend_transfer", "target_only", match, hist)
+        cells = _cells(negative, "both_transfer", match, hist)
+        if overall is None or len(cells) != 4 or trend is None:
+            verdict = "inconclusive"
+        elif overall > high and all(c > high for c in cells) and trend > high:
+            verdict = "supported"
+        elif overall < low:
+            verdict = "not_supported"
+        else:
+            verdict = "inconclusive"
+        return {
+            "verdict": verdict,
+            "overall_both_median_ratio": overall,
+            "cell_both_median_ratios": cells,
+            "overall_trend_median_ratio": trend,
+        }
+    if hid == "H3":
+        match = "seasonal_phase_mismatch"
+        seasonal = _overall(aggregate, "seasonal_transfer", "target_only", match, hist)
+        both = _overall(aggregate, "both_transfer", "target_only", match, hist)
+        cells = _cells(negative, "seasonal_transfer", match, hist)
+        if seasonal is None or both is None or len(cells) != 4:
+            verdict = "inconclusive"
+        elif (
+            abs(seasonal - 1.0) <= (1.0 - low)
+            and all(low <= c <= high for c in cells)
+            and both < low
+        ):
+            verdict = "supported"
+        elif abs(seasonal - 1.0) > (1.0 - low) or both > high:
+            verdict = "not_supported"
+        else:
+            verdict = "inconclusive"
+        return {
+            "verdict": verdict,
+            "overall_seasonal_median_ratio": seasonal,
+            "cell_seasonal_median_ratios": cells,
+            "overall_both_median_ratio": both,
+        }
+    if hid == "H4":
+        match = "target_has_no_signal"
+        overall = _overall(aggregate, "both_transfer", "target_only", match, hist)
+        cells = _cells(negative, "both_transfer", match, hist)
+        if overall is None or len(cells) != 4:
+            verdict = "inconclusive"
+        elif overall > high and all(c > high for c in cells):
+            verdict = "supported"
+        elif overall < low:
+            verdict = "not_supported"
+        else:
+            verdict = "inconclusive"
+        return {
+            "verdict": verdict,
+            "overall_both_median_ratio": overall,
+            "cell_both_median_ratios": cells,
+        }
+    raise ValueError(f"unknown hypothesis {hid!r}")  # pragma: no cover
+
+
 def hypothesis_verdicts(
     protocol: dict,
     aggregate: pd.DataFrame,
@@ -580,81 +720,51 @@ def hypothesis_verdicts(
                 verdict = "not_supported"
             else:
                 verdict = "inconclusive"
-            evidence = {"overall_median_ratio": overall, "cell_median_ratios": cells, "margin": material}
-        elif hid == "H2":
-            match, hist = "opposite_trend", "short"
-            overall = _overall(aggregate, "both_transfer", "target_only", match, hist)
-            overall_long = _overall(aggregate, "both_transfer", "target_only", match, "long")
-            cells = _cells(negative, "both_transfer", match, hist)
-            trend = _overall(aggregate, "trend_transfer", "target_only", match, hist)
-            if overall is None or len(cells) != 4 or trend is None:
-                verdict = "inconclusive"
-            elif overall > high and all(c > high for c in cells) and trend > high:
-                verdict = "supported"
-            elif overall < low:
-                verdict = "not_supported"
-            else:
-                verdict = "inconclusive"
             evidence = {
-                "overall_median_ratio_short": overall,
-                "overall_median_ratio_long": overall_long,
-                "cell_median_ratios_short": cells,
-                "trend_overall_median_ratio_short": trend,
+                "overall_median_ratio": overall,
+                "cell_median_ratios": cells,
                 "margin": material,
-                "history_note": "the frozen rule names four cells; the short-history group is the primary grouping and the long-history values are reported as evidence only",
             }
-        elif hid == "H3":
-            match, hist = "seasonal_phase_mismatch", "short"
-            seasonal = _overall(aggregate, "seasonal_transfer", "target_only", match, hist)
-            seasonal_long = _overall(aggregate, "seasonal_transfer", "target_only", match, "long")
-            both = _overall(aggregate, "both_transfer", "target_only", match, hist)
-            both_long = _overall(aggregate, "both_transfer", "target_only", match, "long")
-            cells = _cells(negative, "seasonal_transfer", match, hist)
-            if seasonal is None or both is None or len(cells) != 4:
-                verdict = "inconclusive"
-            elif (
-                abs(seasonal - 1.0) <= material
-                and all(low <= c <= high for c in cells)
-                and both < low
-            ):
-                verdict = "supported"
-            elif abs(seasonal - 1.0) > material or both > high:
-                verdict = "not_supported"
-            else:
-                verdict = "inconclusive"
-            evidence = {
-                "seasonal_overall_median_ratio_short": seasonal,
-                "seasonal_overall_median_ratio_long": seasonal_long,
-                "both_overall_median_ratio_short": both,
-                "both_overall_median_ratio_long": both_long,
-                "seasonal_cell_median_ratios_short": cells,
-                "margin": material,
-                "history_note": "the frozen rule names four cells; the short-history group is the primary grouping and the long-history values are reported as evidence only",
+        elif hid in {"H2", "H3", "H4"}:
+            readings = {
+                hist: _group_reading(hid, hist, aggregate, negative, low, high)
+                for hist in ("short", "long")
             }
-        elif hid == "H4":
-            match, hist = "target_has_no_signal", "short"
-            overall = _overall(aggregate, "both_transfer", "target_only", match, hist)
-            overall_long = _overall(aggregate, "both_transfer", "target_only", match, "long")
-            cells = _cells(negative, "both_transfer", match, hist)
-            if overall is None or len(cells) != 4:
-                verdict = "inconclusive"
-            elif overall > high and all(c > high for c in cells):
-                verdict = "supported"
-            elif overall < low:
-                verdict = "not_supported"
+            distinct = {r["verdict"] for r in readings.values()}
+            if len(distinct) == 1:
+                verdict = next(iter(distinct))
+                headline = "both history readings give the same verdict"
             else:
                 verdict = "inconclusive"
+                headline = (
+                    "the two history readings disagree; the headline takes the weaker "
+                    "verdict (inconclusive) rather than selecting the grouping on results"
+                )
             evidence = {
-                "overall_median_ratio_short": overall,
-                "overall_median_ratio_long": overall_long,
-                "cell_median_ratios_short": cells,
+                "readings": readings,
+                "headline": headline,
                 "margin": material,
-                "history_note": "the frozen rule names four cells; the short-history group is the primary grouping and the long-history values are reported as evidence only",
+                "reading_note": (
+                    "the frozen rule names four cells; the named regime contains both "
+                    "target histories (8 history x horizon x context cells), so the rule "
+                    "was evaluated for each history group and the headline is the weaker "
+                    "verdict when they disagree. Both readings are reported with their "
+                    "numbers; the frozen rule text is unchanged and no reading is "
+                    "selected on the result."
+                ),
             }
         else:  # pragma: no cover - the protocol has H1..H4
             verdict = "inconclusive"
             evidence = {}
-        out.append({"id": hid, "prediction": h["prediction"], "rule": h["rule"], "verdict": verdict, "evidence": evidence})
+        out.append(
+            {
+                "id": hid,
+                "prediction": h["prediction"],
+                "rule": h["rule"],
+                "verdict": verdict,
+                "evidence": evidence,
+            }
+        )
     return out
 
 
@@ -840,6 +950,8 @@ def _report_section_lines(
     protocol: dict,
     run_manifest: dict,
     census: dict,
+    per_unit: pd.DataFrame,
+    exclusions: pd.DataFrame,
     aggregate: pd.DataFrame,
     negative: pd.DataFrame,
     diagnostics: pd.DataFrame,
@@ -847,6 +959,39 @@ def _report_section_lines(
 ) -> list[str]:
     run_sha = run_manifest.get("_sha256")
     material = material_tolerance(protocol)
+    if len(exclusions):
+        statuses = pd.concat(
+            [
+                per_unit[["scenario_id", "draw", "arm", "status"]],
+                exclusions[["scenario_id", "draw", "arm", "status"]],
+            ]
+        )
+        mixed = int(
+            (statuses.groupby(["scenario_id", "draw"])["status"].nunique() > 1).sum()
+        )
+        dist = (
+            exclusions.groupby(
+                ["match", "target_history", "horizon", "context_certainty"]
+            )
+            .size()
+            .reset_index(name="n")
+        )
+        dist_txt = "; ".join(
+            f"{r.match} / {r.target_history} / {r.horizon} / {r.context_certainty}: {r.n}"
+            for r in dist.itertuples()
+        )
+        exclusion_note = (
+            f"Epsilon exclusions: {len(exclusions)} of {census['grid_cells']} cells "
+            "(frozen rule: persistence MAE on the model's scaled target strictly below 1e-3). "
+            f"They occur in: {dist_txt}. All five arms of each affected (scenario, draw) were "
+            f"excluded together ({mixed} (scenario, draw) groups with a mixed status), so no "
+            "paired contrast loses only one side; `aggregate.csv`'s `n_dropped_pairs` records the "
+            "pairs that became undefined. The rule uses only the target and the model scale, never "
+            "the forecast, so it does not select on arm accuracy; the direction of bias on the "
+            "surviving contrasts is not identified."
+        )
+    else:
+        exclusion_note = "Epsilon exclusions: 0."
     lines = [
         "# Synthetic mechanism study: when does transfer help, do nothing, or hurt?",
         "",
@@ -915,9 +1060,53 @@ def _report_section_lines(
         "Source: `aggregate.csv` rows `scope != regime` (primary and secondary contrasts). "
         "`n_dropped_pairs` records any pair lost to an exclusion or failure.",
         "",
+        "## When does transfer help, hurt, or do nothing?",
+        "",
+        "Reading rule, fixed here and applied to the committed rows: a contrast is called "
+        f"material when the median paired ratio is outside [{1.0 - material:.2f}, {1.0 + material:.2f}] "
+        "and the draw-cluster interval excludes 1.0; otherwise it is reported as no material "
+        "difference. Ratios below 1 favour the arm; the intervals are descriptive (five draws). "
+        "Source: `aggregate.csv`, rows `scope == primary` (`both_transfer` vs `target_only`) and "
+        "`scope == secondary` (`both_transfer` vs `pooled_context`, `pooled_context` vs `target_only`).",
+        "",
+    ]
+    reading_counts = {"materially helps": 0, "materially hurts": 0, "no material difference": 0}
+    for match in MATCH_DISPLAY:
+        parts = []
+        for arm, comp, label in (
+            ("both_transfer", "target_only", "`both_transfer` vs `target_only`"),
+            ("both_transfer", "pooled_context", "`both_transfer` vs `pooled_context`"),
+            ("pooled_context", "target_only", "pooling alone (`pooled_context` vs `target_only`)"),
+        ):
+            pieces = []
+            for hist in ("short", "long"):
+                row = _contrast_row(aggregate, arm, comp, match, hist)
+                if row is None:
+                    pieces.append(f"{hist}: --")
+                    continue
+                reading = _contrast_reading(
+                    row["median_ratio"], row["ci_median_low"], row["ci_median_high"], material
+                )
+                pieces.append(
+                    f"{hist} {_fmt(row['median_ratio'])} "
+                    f"[{_fmt(row['ci_median_low'])}, {_fmt(row['ci_median_high'])}] ({reading})"
+                )
+                if arm == "both_transfer" and comp == "target_only":
+                    reading_counts[reading] = reading_counts.get(reading, 0) + 1
+            parts.append(f"{label}: " + "; ".join(pieces))
+        lines += [f"- **{MATCH_DISPLAY[match]}.** " + ". ".join(parts) + "."]
+    n_read = sum(reading_counts.values())
+    lines += [
+        "",
+        f"Across the {n_read} (match x target_history) groups, `both_transfer` materially helps vs "
+        f"`target_only` in {reading_counts['materially helps']}, materially hurts in "
+        f"{reading_counts['materially hurts']}, and shows no material difference in "
+        f"{reading_counts['no material difference']}.",
+        "",
         "## Negative transfer",
         "",
-        f"Material worsening is `ratio > {material:.2f}`; any worsening is `ratio > 1.0`. "
+        f"Material worsening is `ratio > {1.0 + material:.2f}` (a {material:.0%} relative worsening); "
+        "any worsening is `ratio > 1.0`. "
         "The table reports the share of paired units and the draw-cluster bootstrap interval. "
         "Source: `negative_transfer.csv` rows `scope == match_x_history`.",
         "",
@@ -945,11 +1134,95 @@ def _report_section_lines(
 
     lines += [
         "",
-        "## Context and horizon dependence",
+        "### Dependence on target history",
         "",
-        "Read from the 32 `scope == regime` rows of `negative_transfer.csv`; the regime median ratios "
-        "are descriptive. The aligned/opposite-trend/no-signal cells move with the match level; the "
-        "reported intervals are wide enough that no context or horizon ordering is claimed as a test.",
+    ]
+    hist_pairs = []
+    for match in MATCH_DISPLAY:
+        for arm in TRANSFER_ARMS:
+            rows = {
+                hist: negative[
+                    (negative["scope"] == "match_x_history")
+                    & (negative["arm"] == arm)
+                    & (negative["match"] == match)
+                    & (negative["target_history"] == hist)
+                ]
+                for hist in ("short", "long")
+            }
+            if rows["short"].empty or rows["long"].empty:
+                continue
+            hist_pairs.append(
+                (
+                    arm,
+                    float(rows["short"].iloc[0]["neg_rate_any"]),
+                    float(rows["long"].iloc[0]["neg_rate_any"]),
+                    float(rows["short"].iloc[0]["neg_rate_material"]),
+                    float(rows["long"].iloc[0]["neg_rate_material"]),
+                )
+            )
+    n_hist = len(hist_pairs)
+    any_up = sum(1 for _, s, l, _, _ in hist_pairs if s > l)
+    mat_up = sum(1 for _, _, _, s, l in hist_pairs if s > l)
+    both_pairs = [p for p in hist_pairs if p[0] == "both_transfer"]
+    both_any_up = sum(1 for _, s, l, _, _ in both_pairs if s > l)
+    both_mat_up = sum(1 for _, _, _, s, l in both_pairs if s > l)
+    lines += [
+        "The `match_x_history` rows above give the history dependence of the "
+        "negative-transfer rate for each arm. Across the "
+        f"{n_hist} (match x arm) comparisons with both histories scored, the any-worsening "
+        f"rate is higher at short history in {any_up} and the material-worsening rate is higher "
+        f"in {mat_up}; for `both_transfer` the counts are {both_any_up} of {len(both_pairs)} "
+        f"(any) and {both_mat_up} of {len(both_pairs)} (material). With five draws no history "
+        "ordering is claimed as a test.",
+        "",
+        "### Dependence on horizon and source length",
+        "",
+        "Median paired ratio `arm/target_only` in each of the eight (target history x horizon x "
+        "context certainty) regimes. Rows are aggregated over draws and over the paired units of "
+        "the cell. Source: `negative_transfer.csv` rows `scope == regime`.",
+        "",
+        "| Match | History | Arm | 1 cycle, 365 d | 1 cycle, 1460 d | 4 cycles, 365 d | 4 cycles, 1460 d |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for match in MATCH_DISPLAY:
+        for hist in ("short", "long"):
+            for arm in TRANSFER_ARMS:
+                cells = [
+                    _regime_cell(negative, arm, match, hist, horizon, context)
+                    for horizon in ("1_cycle", "4_cycles")
+                    for context in ("short_context", "long_context")
+                ]
+                lines.append(
+                    f"| {MATCH_DISPLAY[match]} | {hist} | {arm} | "
+                    + " | ".join("--" if c is None else _fmt(c) for c in cells)
+                    + " |"
+                )
+    horizon_groups = []
+    context_groups = []
+    for match in MATCH_DISPLAY:
+        for hist in ("short", "long"):
+            for arm in TRANSFER_ARMS:
+                for context in ("short_context", "long_context"):
+                    c1 = _regime_cell(negative, arm, match, hist, "1_cycle", context)
+                    c4 = _regime_cell(negative, arm, match, hist, "4_cycles", context)
+                    if c1 is not None and c4 is not None:
+                        horizon_groups.append((c4, c1))
+                for horizon in ("1_cycle", "4_cycles"):
+                    cs = _regime_cell(negative, arm, match, hist, horizon, "short_context")
+                    cl = _regime_cell(negative, arm, match, hist, horizon, "long_context")
+                    if cs is not None and cl is not None:
+                        context_groups.append((cs, cl))
+    n_h = len(horizon_groups)
+    n_h_up = sum(1 for c4, c1 in horizon_groups if c4 > c1)
+    n_c = len(context_groups)
+    n_c_up = sum(1 for cs, cl in context_groups if cs > cl)
+    lines += [
+        "",
+        f"Across the {n_h} (match x history x arm x context) groups with both horizons scored, "
+        f"the 4-cycle median ratio exceeds the 1-cycle median in {n_h_up}; across the {n_c} groups "
+        f"with both source lengths scored, the 365-day-source median exceeds the 1460-day-source "
+        f"median in {n_c_up}. These are descriptive counts over the regime medians: the intervals "
+        "are wide and no horizon or context ordering is claimed as a test.",
         "",
         "## Pre-registered hypotheses",
         "",
@@ -964,6 +1237,9 @@ def _report_section_lines(
             "(from `aggregate.csv` and `negative_transfer.csv`; margins in ratio units).",
             "",
         ]
+        note = v["evidence"].get("reading_note")
+        if note:
+            lines += [f"Reading note: {note}", ""]
 
     diag_note = "not run (smoke profile)"
     if not diagnostics.empty and "kind" in diagnostics:
@@ -989,12 +1265,14 @@ def _report_section_lines(
         diag_note,
         "Source: `diagnostics.csv`.",
         "",
-        "## Failures and their direction of bias",
+        "## Failures, exclusions and their direction of bias",
         "",
         f"Terminal failures: {census['failure_rows']}. Every failed cell is listed in `failures.csv` "
         "with its attempt count and error; it is not dropped from the accounting. If failures are "
         "non-zero, the contrasts are conditional on the completed cells and their direction of bias "
         "is not identified without a refit.",
+        "",
+        exclusion_note,
         "",
         "## What this does NOT establish",
         "",
@@ -1089,7 +1367,15 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
 
     environment = run_manifest.get("environment", {})
     report_lines = _report_section_lines(
-        protocol, run_manifest, tables["census"], aggregate, negative, diagnostics, verdicts
+        protocol,
+        run_manifest,
+        tables["census"],
+        tables["per_unit"],
+        tables["exclusions"],
+        aggregate,
+        negative,
+        diagnostics,
+        verdicts,
     )
     (bundle / "REPORT.md").write_text("\n".join(report_lines), encoding="utf-8")
 
@@ -1148,6 +1434,7 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
             "Seasonal amplitude cap inactive (period 7 <= 2*min group size); seasonal arm tests the parametric prior.",
             "Complete pooling and 0 changepoints: mechanism analogues, not the stocks arms.",
             "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
+            "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and the headline takes the weaker verdict when they disagree.",
         ],
         "resume_note": "The run is resumable: a completed cell JSON is skipped and its file is untouched; the same command with the same --run-id resumes.",
     }
@@ -1164,13 +1451,28 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
     return manifest
 
 
+def _sums_entry(bundle: Path, name: str) -> str:
+    """Path written into SHA256SUMS: repo-root relative when inside the repo.
+
+    The project's newest bundles (fixed_case_studies/stocks/provenance) list
+    repo-root-relative paths so that ``sha256sum -c <bundle>/SHA256SUMS`` works
+    from the repository root; a bundle outside the repo (the temporary bundles
+    tests build) falls back to the bare file name.
+    """
+    path = (bundle / name).resolve()
+    try:
+        return path.relative_to(_REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        return name
+
+
 def _write_sha256sums(bundle: Path) -> None:
     lines = []
     for name in BUNDLE_FILES:
         path = bundle / name
         if name == "SHA256SUMS" or not path.exists():
             continue
-        lines.append(f"{sha256_file(path)}  {name}")
+        lines.append(f"{sha256_file(path)}  {_sums_entry(bundle, name)}")
     (bundle / "SHA256SUMS").write_text("\n".join(sorted(lines)) + "\n", encoding="utf-8")
 
 
@@ -1306,7 +1608,9 @@ def check_bundle(protocol: dict, bundle: Path, *, verbose: bool = True) -> list[
         if not line:
             continue
         digest, name = line.split(None, 1)
-        listed[name.strip()] = digest
+        # Entries are repo-root relative for the committed bundle and bare file
+        # names for a temporary bundle; key on the basename either way.
+        listed[Path(name.strip()).name] = digest
     expected_sums = {name for name in BUNDLE_FILES if name != "SHA256SUMS"}
     if set(listed) != expected_sums:
         diffs.append(

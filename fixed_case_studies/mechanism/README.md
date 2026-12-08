@@ -51,7 +51,12 @@ The entities are additive synthetic series generated from frozen seeds.
   `> 1.10` (material) per regime and per match x history.  The 10 % tolerance
   is fixed before any formal result.
 - **Hypotheses H1-H4** and their fixed verdict rules are in
-  `protocol.json:hypotheses`; the report evaluates them once.
+  `protocol.json:hypotheses`; the report evaluates them once.  The H2-H4
+  rules name "four cell medians" while their regimes span both target
+  histories (eight history x horizon x context cells); the report therefore
+  evaluates the rule for each history group and the headline takes the weaker
+  verdict when the two readings disagree, so no grouping is selected on the
+  result.
 - **Diagnostics**: a pre-registered 8-cell NUTS subset (aligned and seasonal
   mismatch x 2 contexts x `both_transfer`/`target_only`, long history,
   4-cycle horizon, draw 1).  It is reported as measured and is never used to
@@ -97,7 +102,7 @@ Verify it without the gitignored results tree:
 
 ```bash
 uv run python fixed_case_studies/mechanism/report.py --check
-sha256sum -c fixed_case_studies/mechanism/summary/SHA256SUMS
+sha256sum -c fixed_case_studies/mechanism/summary/SHA256SUMS  # entries are repo-root relative
 uv run pytest tests/test_mechanism.py -q
 ```
 
@@ -118,7 +123,9 @@ uv run pytest tests/test_mechanism.py -q
   frozen mechanism, not sampler adequacy or covariance preservation.
 - "Supported" in the H1-H4 verdicts means the fixed directional rule at the
   0.10 material margin is met in every named cell; it is not a significance
-  test.  "Inconclusive" is a real outcome and is reported as such.
+  test.  "Inconclusive" is a real outcome and is reported as such.  Where the
+  frozen rule's "four cells" is ambiguous between the two target histories,
+  both readings are printed and the headline is the weaker verdict.
 
 ## What this does not establish
 

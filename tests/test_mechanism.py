@@ -12,6 +12,7 @@ import ast
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -381,6 +382,11 @@ def test_report_check_recomputes_with_zero_differences_and_detects_tamper(tmp_pa
     report.write_bundle(PROTOCOL, "smoke", results, summary)
     assert report.check_bundle(PROTOCOL, summary, verbose=False) == []
 
+    # The frozen material margin is 1.10, not the 0.10 tolerance it is derived from.
+    report_text = (summary / "REPORT.md").read_text(encoding="utf-8")
+    assert "ratio > 1.10" in report_text
+    assert "Reading note:" in report_text
+
     aggregate_path = summary / "aggregate.csv"
     agg = pd.read_csv(aggregate_path)
     mask = (agg["scope"] == "primary") & (agg["arm"] == "both_transfer")
@@ -419,6 +425,108 @@ def test_excluded_and_failed_cells_are_accounted_and_pairs_dropped(tmp_path):
 # ---------------------------------------------------------------------------
 # Profile and import fences
 # ---------------------------------------------------------------------------
+
+
+def _hypothesis_frames(both_long: float):
+    """Minimal aggregate/negative frames for the H3 reading logic."""
+    rows = []
+    for hist, both in (("short", 0.80), ("long", both_long)):
+        rows.append(
+            {
+                "scope": "secondary",
+                "arm": "seasonal_transfer",
+                "comparator": "target_only",
+                "match": "seasonal_phase_mismatch",
+                "target_history": hist,
+                "median_ratio": 1.0,
+            }
+        )
+        rows.append(
+            {
+                "scope": "primary",
+                "arm": "both_transfer",
+                "comparator": "target_only",
+                "match": "seasonal_phase_mismatch",
+                "target_history": hist,
+                "median_ratio": both,
+            }
+        )
+    negative_rows = []
+    for hist in ("short", "long"):
+        for horizon in ("1_cycle", "4_cycles"):
+            for context in ("short_context", "long_context"):
+                negative_rows.append(
+                    {
+                        "scope": "regime",
+                        "arm": "seasonal_transfer",
+                        "comparator": "target_only",
+                        "match": "seasonal_phase_mismatch",
+                        "target_history": hist,
+                        "horizon": horizon,
+                        "context_certainty": context,
+                        "median_ratio": 1.0,
+                    }
+                )
+    return pd.DataFrame(rows), pd.DataFrame(negative_rows)
+
+
+def test_disagreeing_history_readings_make_the_headline_inconclusive():
+    """The frozen H2-H4 rule names four cells but the regime spans both histories.
+
+    When the two readings disagree the headline must be the weaker verdict
+    (inconclusive), never the reading that happens to support the prediction.
+    """
+    aggregate, negative = _hypothesis_frames(both_long=1.0)
+    verdicts = {v["id"]: v for v in report.hypothesis_verdicts(PROTOCOL, aggregate, negative)}
+    h3 = verdicts["H3"]
+    assert h3["evidence"]["readings"]["short"]["verdict"] == "supported"
+    assert h3["evidence"]["readings"]["long"]["verdict"] == "inconclusive"
+    assert h3["verdict"] == "inconclusive"
+    assert "disagree" in h3["evidence"]["headline"]
+
+    aggregate, negative = _hypothesis_frames(both_long=0.80)
+    h3 = {v["id"]: v for v in report.hypothesis_verdicts(PROTOCOL, aggregate, negative)}["H3"]
+    assert h3["evidence"]["readings"]["short"]["verdict"] == "supported"
+    assert h3["evidence"]["readings"]["long"]["verdict"] == "supported"
+    assert h3["verdict"] == "supported"
+
+
+def test_committed_summary_sha256sums_verify_from_the_repo_root():
+    """The committed bundle's SHA256SUMS lists repo-root-relative paths."""
+    bundle = generate.SUMMARY_DIR
+    sums = bundle / "SHA256SUMS"
+    if not sums.exists():
+        pytest.skip("the committed summary bundle is not generated")
+    entries = [
+        line.split(None, 1)[1].strip()
+        for line in sums.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert entries
+    assert all(e.startswith("fixed_case_studies/mechanism/summary/") for e in entries)
+    if not shutil_which("sha256sum"):
+        pytest.skip("sha256sum is not installed")
+    proc = subprocess.run(
+        ["sha256sum", "-c", "fixed_case_studies/mechanism/summary/SHA256SUMS"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "FAILED" not in proc.stdout
+
+
+def test_committed_summary_bundle_recomputes_with_zero_differences():
+    bundle = generate.SUMMARY_DIR
+    if not (bundle / "MANIFEST.json").exists():
+        pytest.skip("the committed summary bundle is not generated")
+    assert report.check_bundle(PROTOCOL, bundle, verbose=False) == []
+
+
+def shutil_which(name: str) -> str | None:
+    import shutil
+
+    return shutil.which(name)
 
 
 def test_smoke_paths_never_touch_mechanism_results():
