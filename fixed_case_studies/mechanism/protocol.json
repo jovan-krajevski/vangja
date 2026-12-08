@@ -1,0 +1,862 @@
+{
+  "schema": "vangja-mechanism-protocol/1.0",
+  "study": "mechanism",
+  "task_id": "T-016",
+  "origin": "PLAN:B-08",
+  "title": "Synthetic mechanism study: when does transfer help, do nothing, or hurt?",
+  "created_at": "2026-12-08T23:38:03",
+  "base_sha": "2b2b0137680c27ae32ba9b78221378745c2aabe4",
+  "branch": "work/T-016-b08-mechanism-study",
+  "scope": "Synthetic only. No real data, no network, no GPUs, no stocks/smart-home/confirmation run, no paper edit.",
+  "freeze": {
+    "protocol": "fixed_case_studies/mechanism/protocol.json",
+    "hash_file": "fixed_case_studies/mechanism/PROTOCOL.sha256",
+    "series_hashes": "fixed_case_studies/mechanism/SERIES_HASHES.csv",
+    "rule": "runner.py and report.py recompute the sha256 of protocol.json at startup and exit non-zero with MECHANISM_PROTOCOL_HASH_MISMATCH if it differs from PROTOCOL.sha256. The protocol and SERIES_HASHES.csv are committed before any cell artifact exists; fixed_case_studies/mechanism/results/ is absent at the freeze commit."
+  },
+  "dgp": {
+    "family": "Additive trend + weekly seasonality (two harmonics) + iid Gaussian noise.",
+    "formula": "y(t) = level0 + slope*t + amp1*sin(2*pi*(t+phase)/7) + amp2*sin(4*pi*(t+phase)/7) + Normal(0, sigma)",
+    "start_date": "2015-01-01",
+    "level_at_day_zero": 10.0,
+    "slope_per_day": {
+      "distribution": "uniform",
+      "low": 0.06,
+      "high": 0.14,
+      "justification": "A 0.06-0.14 daily rise produces a 0.8-2.0 absolute move over 14 days against a 0.2-0.4 noise sd, so the short-history slope is estimable but not trivial."
+    },
+    "weekly_harmonics": [
+      {
+        "order": 1,
+        "amplitude": {
+          "distribution": "uniform",
+          "low": 0.8,
+          "high": 1.2
+        }
+      },
+      {
+        "order": 2,
+        "amplitude": 0.3
+      }
+    ],
+    "phase_days": {
+      "distribution": "uniform",
+      "low": 0.0,
+      "high": 7.0,
+      "justification": "A random phase makes the transferred Fourier coefficients vary across draws instead of always being a pure sine."
+    },
+    "noise_sd": {
+      "distribution": "uniform",
+      "low": 0.2,
+      "high": 0.4
+    },
+    "source": {
+      "days": "context_certainty level (365 or 1460)",
+      "end": "day C-1 is the origin",
+      "noise": "independent realisation per (context, draw) from the source seed"
+    },
+    "target": {
+      "train_window": "the last L days up to the origin (days C-L .. C-1)",
+      "test_window": "the H days after the origin (days C .. C+H-1)",
+      "geometry_note": "This matches the real study: the context ends at the origin, the target history is the tail of the context window, and predict(horizon=H) starts at the origin.",
+      "noise": "independent realisation per (match, context, draw) from the target seed; the source and target never share a noise draw"
+    },
+    "matches": {
+      "aligned": "signal = level0 + slope*t + wave(t)",
+      "opposite_trend": "signal = anchor - slope*(t-anchor_day) + wave(t), with anchor at the first training day; the trend is the negative of the source's.",
+      "seasonal_phase_mismatch": "signal = level0 + slope*t - wave(t); a pi phase shift of both weekly harmonics, trend aligned.",
+      "target_has_no_signal": "signal = level0 + slope*(C-1), a constant at the source's trend level at the origin; no trend and no weekly component."
+    },
+    "canonical_hash": {
+      "recipe": "sha256 of canonical JSON {ds: [ISO dates], y: [float.hex(value)]} (sort_keys, compact separators); float.hex is exact, so the hash is bit-level.",
+      "source_identity": "one hash per (context_certainty, draw)",
+      "target_identity": "one hash per (match, target_history, horizon, context_certainty, draw) over the train+test frame",
+      "data_hash_note": "Synthetic; the protocol sha256 is the data identity. No dataset, cache or network resource is read."
+    },
+    "no_real_data": "No loader from vangja.datasets or fixed_case_studies.stocks/smart_home/confirmation is imported; no data/ directory is read.",
+    "design_pilot": {
+      "what": "A small pre-freeze pilot (ad-hoc, seeds based on 42, archived at .pi/artifacts/tasks/T-016/design-pilot.txt) checked that the DGP separates the five arms numerically and that a cell fit is fast. No pilot result is reported as study evidence.",
+      "seed_separation": "The formal study uses base 20261208 and draws 1..5; the pilot's draw seeds are disjoint from the formal seed list.",
+      "not_used_for": "The pilot did not select a grid level, arm, tolerance, endpoint or hypothesis; the grid levels come from the brief and the tolerances are fixed a priori.",
+      "timing_probe_nuts": "The timing probe also ran one NUTS fit on the probe cell (aligned, long history, 4-cycle horizon, long context, draw 1, both_transfer) to size the diagnostic stage. That fit is a timing measurement, not a study result; the formal NUTS subset is reported as measured and never used to drop a cell or arm."
+    }
+  },
+  "grid": {
+    "factors": {
+      "match": {
+        "levels": [
+          {
+            "name": "aligned",
+            "justification": "The target's trend and weekly waveform equal the source's; a correct prior should help."
+          },
+          {
+            "name": "opposite_trend",
+            "justification": "The target's slope is the negative of the source's; a correct-sign prior becomes wrong-signed."
+          },
+          {
+            "name": "seasonal_phase_mismatch",
+            "justification": "The target's weekly waveform is sign-flipped (pi phase shift) while the trend matches; isolates the seasonal prior."
+          },
+          {
+            "name": "target_has_no_signal",
+            "justification": "The target is a constant level plus noise; any transferred trend or seasonality is spurious."
+          }
+        ],
+        "justification": "Four pre-registered relationships between the target and the context; the brief requires these four levels."
+      },
+      "target_history": {
+        "levels": [
+          {
+            "name": "short",
+            "days": 14,
+            "cycles": 2,
+            "justification": "2 weekly cycles: below the 3-cycle rule of thumb for identifying a weekly phase."
+          },
+          {
+            "name": "long",
+            "days": 56,
+            "cycles": 8,
+            "justification": "8 weekly cycles: enough target data to identify the weekly phase without the prior."
+          }
+        ],
+        "justification": "Short and long histories bracket the 3-cycle phase-identification rule of thumb."
+      },
+      "horizon": {
+        "levels": [
+          {
+            "name": "1_cycle",
+            "days": 7,
+            "cycles": 1,
+            "justification": "One weekly period: a short-horizon forecast."
+          },
+          {
+            "name": "4_cycles",
+            "days": 28,
+            "cycles": 4,
+            "justification": "Four weekly periods: a slope or phase error accumulates over one month."
+          }
+        ],
+        "justification": "One and four weekly periods separate a short from an accumulating-error forecast."
+      },
+      "context_certainty": {
+        "levels": [
+          {
+            "name": "short_context",
+            "source_days": 365,
+            "justification": "One year (365 days): a noisier source posterior."
+          },
+          {
+            "name": "long_context",
+            "source_days": 1460,
+            "justification": "Four years (1460 days): a tighter source posterior."
+          }
+        ],
+        "justification": "One and four years of context change the source posterior precision."
+      }
+    },
+    "scenarios": [
+      {
+        "scenario_id": "m0_aligned__t14__H7__c365",
+        "match": "aligned",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m0_aligned__t14__H7__c1460",
+        "match": "aligned",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m0_aligned__t14__H28__c365",
+        "match": "aligned",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m0_aligned__t14__H28__c1460",
+        "match": "aligned",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m0_aligned__t56__H7__c365",
+        "match": "aligned",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m0_aligned__t56__H7__c1460",
+        "match": "aligned",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m0_aligned__t56__H28__c365",
+        "match": "aligned",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m0_aligned__t56__H28__c1460",
+        "match": "aligned",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m1_opposite_trend__t14__H7__c365",
+        "match": "opposite_trend",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m1_opposite_trend__t14__H7__c1460",
+        "match": "opposite_trend",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m1_opposite_trend__t14__H28__c365",
+        "match": "opposite_trend",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m1_opposite_trend__t14__H28__c1460",
+        "match": "opposite_trend",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m1_opposite_trend__t56__H7__c365",
+        "match": "opposite_trend",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m1_opposite_trend__t56__H7__c1460",
+        "match": "opposite_trend",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m1_opposite_trend__t56__H28__c365",
+        "match": "opposite_trend",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m1_opposite_trend__t56__H28__c1460",
+        "match": "opposite_trend",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m2_seasonal_phase_mismatch__t14__H7__c365",
+        "match": "seasonal_phase_mismatch",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m2_seasonal_phase_mismatch__t14__H7__c1460",
+        "match": "seasonal_phase_mismatch",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m2_seasonal_phase_mismatch__t14__H28__c365",
+        "match": "seasonal_phase_mismatch",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m2_seasonal_phase_mismatch__t14__H28__c1460",
+        "match": "seasonal_phase_mismatch",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m2_seasonal_phase_mismatch__t56__H7__c365",
+        "match": "seasonal_phase_mismatch",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m2_seasonal_phase_mismatch__t56__H7__c1460",
+        "match": "seasonal_phase_mismatch",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m2_seasonal_phase_mismatch__t56__H28__c365",
+        "match": "seasonal_phase_mismatch",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m2_seasonal_phase_mismatch__t56__H28__c1460",
+        "match": "seasonal_phase_mismatch",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m3_target_has_no_signal__t14__H7__c365",
+        "match": "target_has_no_signal",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m3_target_has_no_signal__t14__H7__c1460",
+        "match": "target_has_no_signal",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m3_target_has_no_signal__t14__H28__c365",
+        "match": "target_has_no_signal",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m3_target_has_no_signal__t14__H28__c1460",
+        "match": "target_has_no_signal",
+        "target_history": "short",
+        "target_history_days": 14,
+        "target_history_cycles": 2,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m3_target_has_no_signal__t56__H7__c365",
+        "match": "target_has_no_signal",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m3_target_has_no_signal__t56__H7__c1460",
+        "match": "target_has_no_signal",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "1_cycle",
+        "horizon_days": 7,
+        "horizon_cycles": 1,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      },
+      {
+        "scenario_id": "m3_target_has_no_signal__t56__H28__c365",
+        "match": "target_has_no_signal",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "short_context",
+        "source_days": 365
+      },
+      {
+        "scenario_id": "m3_target_has_no_signal__t56__H28__c1460",
+        "match": "target_has_no_signal",
+        "target_history": "long",
+        "target_history_days": 56,
+        "target_history_cycles": 8,
+        "horizon": "4_cycles",
+        "horizon_days": 28,
+        "horizon_cycles": 4,
+        "context_certainty": "long_context",
+        "source_days": 1460
+      }
+    ],
+    "draws": {
+      "ids": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "per_scenario": 5,
+      "rule": "Draws 1..5 of the formal seed base 20261208. The cost rule sets 5 draws if the projected wall clock is <= 6 h; otherwise 3. The pilot used disjoint seeds and its draws are not in this grid."
+    },
+    "arms_order": [
+      "target_only",
+      "pooled_context",
+      "trend_transfer",
+      "seasonal_transfer",
+      "both_transfer"
+    ],
+    "scenario_count": 32,
+    "grid_size": 800,
+    "grid_size_derivation": "32 scenarios x 5 draws x 5 arms = 800 target cells; 10 unique ADVI source fits (2 context lengths x 5 draws)."
+  },
+  "arms": {
+    "target_only": {
+      "description": "No transfer and no context group; the isolated target model.",
+      "lt_tune": null,
+      "fs_tune": null,
+      "use_source_idata": false,
+      "include_source_in_target": false,
+      "real_study_mapping": "Role analogue of stocks target_only (fixed_case_studies/stocks/config.py target_only; runner.py:239-271). The mechanism arm uses complete pooling and 0 changepoints, so it is a mechanism analogue, not the study arm."
+    },
+    "pooled_context": {
+      "description": "The source series is appended as an extra group under complete pooling; no posterior and no transfer potential.",
+      "lt_tune": null,
+      "fs_tune": null,
+      "use_source_idata": false,
+      "include_source_in_target": true,
+      "real_study_mapping": "Role analogue of stocks context_group / no_transfer (source as an extra hierarchical group, fixed_case_studies/stocks/config.py; runner.py:239-271). Complete pooling here, partial pooling in the study."
+    },
+    "trend_transfer": {
+      "description": "Parametric prior from the source posterior on LinearTrend only.",
+      "lt_tune": "parametric",
+      "fs_tune": null,
+      "use_source_idata": true,
+      "include_source_in_target": false,
+      "real_study_mapping": "Trend-only analogue of the transfer in stocks main/transfer_only (fixed_case_studies/stocks/runner.py:239-271, tune_method prior_from_idata). The mechanism uses parametric moment matching, complete pooling and 0 changepoints."
+    },
+    "seasonal_transfer": {
+      "description": "Parametric prior from the source posterior on FourierSeasonality only.",
+      "lt_tune": null,
+      "fs_tune": "parametric",
+      "use_source_idata": true,
+      "include_source_in_target": false,
+      "real_study_mapping": "Seasonal-only analogue of the transfer in stocks seasonal_reg_on (fixed_case_studies/stocks/runner.py:239-271). The seasonal amplitude cap is inactive here (period 7 <= 2*14), so this arm tests the parametric prior only."
+    },
+    "both_transfer": {
+      "description": "Parametric priors on both LinearTrend and FourierSeasonality; the primary transfer arm.",
+      "lt_tune": "parametric",
+      "fs_tune": "parametric",
+      "use_source_idata": true,
+      "include_source_in_target": false,
+      "real_study_mapping": "Combined parametric analogue of stocks main/seasonal_reg_on (fixed_case_studies/stocks/runner.py:239-271). The study uses prior_from_idata + partial pooling; the mechanism uses parametric + complete pooling."
+    }
+  },
+  "seeds": {
+    "base": 20261208,
+    "rule": "All seeds derive from base 20261208. With ci = context index (short=0, long=1), mi = match index (aligned=0, opposite_trend=1, seasonal_phase_mismatch=2, target_has_no_signal=3), hi = history index (short=0, long=1), oi = horizon index (1_cycle=0, 4_cycles=1), d = draw (1..5): source_dgp = base + 100000 + 10000*ci + d; source_fit = base + 200000 + 10000*ci + d; target_dgp = base + 300000 + 10000*ci + 1000*mi + d; target_fit = base + 400000 + 10000*ci + 1000*mi + 100*hi + 10*oi + d. The target_fit seed is identical across arms of a (scenario, draw); only the model differs.",
+    "draw_ids": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "source_fit_count": 10,
+    "target_fit_count": 800,
+    "map_seed": "target_fit seed; ADVI seed = source_fit seed"
+  },
+  "estimator": {
+    "source_model": {
+      "components": "LinearTrend + FourierSeasonality(period=7)",
+      "n_changepoints": 0,
+      "slope_sd": 5.0,
+      "intercept_sd": 5.0,
+      "delta_side": "right",
+      "pool_type": "complete",
+      "delta_pool_type": "complete",
+      "loss_factor_for_tune": 1.0,
+      "shrinkage_strength": 100,
+      "weekly_period": 7.0,
+      "weekly_series_order": 3,
+      "beta_sd": 5.0,
+      "justification": "The 0-changepoint linear trend and a 3-harmonic weekly Fourier component are exactly the DGP families; series_order 3 matches the real study's weekly component (stocks/runner.py weekly FourierSeasonality)."
+    },
+    "source_fit": {
+      "method": "advi",
+      "n": 20000,
+      "samples": 2000,
+      "scaler": "maxabs",
+      "scale_mode": "complete",
+      "sigma_pool_type": "individual"
+    },
+    "target_model": {
+      "components": "LinearTrend + FourierSeasonality(period=7)",
+      "n_changepoints": 0,
+      "slope_sd": 5.0,
+      "intercept_sd": 5.0,
+      "delta_side": "right",
+      "pool_type": "complete",
+      "delta_pool_type": "complete",
+      "loss_factor_for_tune": 1.0,
+      "shrinkage_strength": 100,
+      "weekly_period": 7.0,
+      "weekly_series_order": 3,
+      "beta_sd": 5.0,
+      "identical_across_arms": "Every component, pool, tune/loss and changepoint kwarg is identical across arms; only the arm's tune_method, idata and include_source_in_target differ."
+    },
+    "target_fit": {
+      "method": "mapx",
+      "scaler": "maxabs",
+      "scale_mode": "complete",
+      "sigma_pool_type": "individual"
+    },
+    "transfer_mechanism": "trend_transfer and both_transfer add the LinearTrend parametric prior N(source posterior mean, source posterior sd) on the slope and the -loss*(slope - source mean)^2 potential (loss=1.0). seasonal_transfer and both_transfer add the FourierSeasonality parametric prior N(beta mean, beta sd) per coefficient. The seasonal amplitude cap is inactive: period 7 <= 2*min group size (14 or 56), so lam=0 in the cap; the seasonal arm therefore tests the parametric prior only. The ADVI posterior is mean-field: its moment-matched prior is diagonal, and the study measures accuracy under this frozen mechanism, not sampler adequacy or covariance preservation.",
+    "estimator_limitation": "ADVI mean-field sources give a diagonal moment-matched prior; the 8-cell NUTS subset is a diagnostic, not a replacement. A source failure propagates to the arms that need its posterior; target_only and pooled_context do not."
+  },
+  "metrics": {
+    "metric": "Relative MAE vs persistence on the target group only, in the scaled target space.",
+    "definition": "rel_mae = MAE(y_scaled, yhat_scaled) / MAE(y_scaled, persistence_scaled), computed with vangja.utils.relative_mae (src/vangja/utils.py:325) and vangja.utils.persistence_forecast (:383).",
+    "epsilon": 0.001,
+    "epsilon_rule": "A unit is excluded when persistence MAE on the scaled target is strictly below 1e-3; the boundary 1e-3 is included (not excluded). Excluded cells are listed in exclusions.csv with the reason and are never silently dropped.",
+    "scaled_space": "maxabs/complete scaling of the fitted model; scale = y_max - y_min, y_min=0 for maxabs.",
+    "context_never_scored": "The source group is never scored; only the target group enters per_unit.csv.",
+    "columns": "per_unit.csv carries cell_id, scenario keys, draw, arm, rel_mae, mae, mae_persistence, mae_original, mae_persistence_original, n_train, n_test, status, target_series_sha256, source_series_sha256, seed fields.",
+    "accounting": "per_unit rows + exclusions rows + failures rows = grid size exactly; the report recomputes this invariant and writes the census into MANIFEST.json.",
+    "scaling_note": "Each arm is scored in its own fitted model's complete maxabs scale (target_only on the target train range; pooled_context and the transfer arms include the source range in the scale). Relative MAE is invariant to a common affine rescaling, so the paired ratio is unaffected; the epsilon exclusion is applied per fitted model as in the real study. If one side of a pair is excluded and the other is not, the pair is dropped and counted (no cell is removed from the accounting tables)."
+  },
+  "negative_transfer": {
+    "unit": "A paired unit is (scenario, draw, arm) vs the same (scenario, draw) target_only cell; ratio = rel_mae_arm / rel_mae_target_only.",
+    "any_worsening": "ratio > 1.0 (strict)",
+    "material_worsening": "ratio > 1.10 (strict)",
+    "tolerance_justification": "10 % relative MAE is the pre-registered smallest difference the project treats as practically meaningful; the same 0.10 margin defines the hypothesis verdicts. It is fixed before any formal result.",
+    "regime": "The 4-factor scenario (match x target_history x horizon x context_certainty): 32 regimes.",
+    "headline_group": "match x target_history (8 groups), as the primary endpoint requires.",
+    "arms_reported": [
+      "trend_transfer",
+      "seasonal_transfer",
+      "both_transfer"
+    ],
+    "missing_pairs": "If either side of a pair is excluded or failed, the pair is undefined; the pair is dropped from that contrast and n_dropped_pairs is recorded. No cell is removed from per_unit/exclusions/failures."
+  },
+  "endpoints": {
+    "primary": "both_transfer vs target_only: paired within (scenario, draw), ratio of rel_mae (equivalently MAE, because the persistence denominator is identical within a pair), summarized per match x target_history as median and mean across the 4 horizon x context cells x 5 draws.",
+    "secondary": [
+      "trend_transfer vs target_only",
+      "seasonal_transfer vs target_only",
+      "both_transfer vs pooled_context",
+      "pooled_context vs target_only"
+    ],
+    "bootstrap": {
+      "n_iter": 10000,
+      "seed": 20261208,
+      "cluster": "draw",
+      "interval": "2.5 / 97.5 percentiles",
+      "method": "resample the 5 draw clusters with replacement and take all units of a selected draw",
+      "caveat": "With 5 draws the interval is descriptive, not a nominal-coverage CI; the distinct bootstrap compositions are few."
+    },
+    "descriptive_contrasts": "Context-certainty and horizon effects are read from the 32 regime rows of negative_transfer.csv; they are descriptive, not separately tested.",
+    "no_selection": "No endpoint, tolerance, arm, seed or scenario is selected or revised after the first result."
+  },
+  "hypotheses": [
+    {
+      "id": "H1",
+      "regime": "aligned x short target history",
+      "prediction": "both_transfer helps vs target_only",
+      "reasoning": "14 observations (2 weekly cycles) under-identify the slope and the weekly phase; the source prior is correct in sign and shape, so a correctly transferred prior should reduce MAE.",
+      "rule": "supported if the overall median ratio < 0.90 AND each of the 4 (horizon x context) cell medians < 0.90; not_supported if the overall median > 1.10; inconclusive otherwise."
+    },
+    {
+      "id": "H2",
+      "regime": "opposite_trend",
+      "prediction": "both_transfer hurts vs target_only, and trend_transfer explains most of the harm",
+      "reasoning": "The source slope prior is wrong-signed; the target's short/long history is pulled toward a positive trend that the target does not have. The trend arm carries the mechanism, so it should show the same direction.",
+      "rule": "supported if the overall both median > 1.10 AND each of the 4 cell medians > 1.10 AND the overall trend_transfer median > 1.10; not_supported if the overall both median < 0.90; inconclusive otherwise."
+    },
+    {
+      "id": "H3",
+      "regime": "seasonal_phase_mismatch",
+      "prediction": "the seasonal prior alone is inert, while both_transfer still helps because the trend matches",
+      "reasoning": "The sign-flipped weekly waveform makes the source beta wrong-signed, but the ADVI mean-field posterior sd is comparable to the seasonal coefficients, so the parametric seasonal prior may be too weak to change the forecast. If so, a seasonal mismatch alone is not sufficient for negative transfer; the trend prior can still help.",
+      "rule": "supported if |seasonal_transfer overall median - 1| <= 0.10 AND all 4 seasonal cell medians are within [0.90, 1.10] AND both_transfer overall median < 0.90; not_supported if |seasonal overall - 1| > 0.10 OR both overall > 1.10; inconclusive otherwise."
+    },
+    {
+      "id": "H4",
+      "regime": "target_has_no_signal",
+      "prediction": "both_transfer hurts vs target_only",
+      "reasoning": "A flat target has no trend or seasonality; any transferred trend or weekly prior is spurious and extrapolates a slope the target does not have.",
+      "rule": "supported if the overall both median > 1.10 AND each of the 4 cell medians > 1.10; not_supported if the overall both median < 0.90; inconclusive otherwise."
+    }
+  ],
+  "cost_rule": {
+    "purpose": "Pick the draw count before any formal result exists, from a measured per-cell cost, never from a result.",
+    "probe_scenario": "aligned, target_history=long (56), horizon=4_cycles (28), context_certainty=long (1460), draw=1; this is the largest source frame and the longest target fit.",
+    "probe_cells": "one ADVI source fit per context length (365, 1460) + one target fit per arm on the probe scenario + one NUTS fit on both_transfer.",
+    "command": "uv run python fixed_case_studies/mechanism/probe_timing.py --out .pi/artifacts/tasks/T-016/timing-probe.txt",
+    "projection": "projected_hours = 1.25 * (D * sum_arms(measured_arm_seconds) * 32 + D * sum_contexts(measured_source_seconds) + 8 * measured_nuts_seconds) / 3600",
+    "decision_rule": "If projected_hours <= 6.0 with D=5, use D=5. Else if projected_hours <= 6.0 with D=3, use D=3. Else stop and report BLOCKED; do not shrink the grid by taste.",
+    "selected_draws": 5,
+    "measured": {
+      "source_seconds": {
+        "365": 6.159697532653809,
+        "1460": 5.397669792175293
+      },
+      "arm_seconds": {
+        "target_only": 0.4754030704498291,
+        "pooled_context": 0.3652327060699463,
+        "trend_transfer": 0.3216986656188965,
+        "seasonal_transfer": 0.33081531524658203,
+        "both_transfer": 0.3254973888397217
+      },
+      "nuts_seconds": 4.953433275222778,
+      "projected_hours_at_5": 0.13486036327150133,
+      "projected_hours_at_3": 0.08642003271314833,
+      "selected_draws": 5
+    },
+    "projected_hours_at_5": 0.13486036327150133,
+    "projected_hours_at_3": 0.08642003271314833,
+    "decision": "D=5 selected: projected 0.135 h <= 6 h with the 1.25 safety factor, so all five draws are used; no grid shrink, no taste-based change.",
+    "transcript": ".pi/artifacts/tasks/T-016/timing-probe.txt"
+  },
+  "diagnostics": {
+    "subset_size": 8,
+    "selection": "aligned and seasonal_phase_mismatch, long target history (56), 4-cycle horizon (28), both context lengths, arms both_transfer and target_only, draw 1. Fixed before any fit; never used to drop a cell or an arm.",
+    "cells": [
+      {
+        "cell_id": "m0_aligned__t56__H28__c365__d01__both_transfer",
+        "scenario_id": "m0_aligned__t56__H28__c365",
+        "draw": 1,
+        "arm": "both_transfer"
+      },
+      {
+        "cell_id": "m0_aligned__t56__H28__c365__d01__target_only",
+        "scenario_id": "m0_aligned__t56__H28__c365",
+        "draw": 1,
+        "arm": "target_only"
+      },
+      {
+        "cell_id": "m0_aligned__t56__H28__c1460__d01__both_transfer",
+        "scenario_id": "m0_aligned__t56__H28__c1460",
+        "draw": 1,
+        "arm": "both_transfer"
+      },
+      {
+        "cell_id": "m0_aligned__t56__H28__c1460__d01__target_only",
+        "scenario_id": "m0_aligned__t56__H28__c1460",
+        "draw": 1,
+        "arm": "target_only"
+      },
+      {
+        "cell_id": "m2_seasonal_phase_mismatch__t56__H28__c365__d01__both_transfer",
+        "scenario_id": "m2_seasonal_phase_mismatch__t56__H28__c365",
+        "draw": 1,
+        "arm": "both_transfer"
+      },
+      {
+        "cell_id": "m2_seasonal_phase_mismatch__t56__H28__c365__d01__target_only",
+        "scenario_id": "m2_seasonal_phase_mismatch__t56__H28__c365",
+        "draw": 1,
+        "arm": "target_only"
+      },
+      {
+        "cell_id": "m2_seasonal_phase_mismatch__t56__H28__c1460__d01__both_transfer",
+        "scenario_id": "m2_seasonal_phase_mismatch__t56__H28__c1460",
+        "draw": 1,
+        "arm": "both_transfer"
+      },
+      {
+        "cell_id": "m2_seasonal_phase_mismatch__t56__H28__c1460__d01__target_only",
+        "scenario_id": "m2_seasonal_phase_mismatch__t56__H28__c1460",
+        "draw": 1,
+        "arm": "target_only"
+      }
+    ],
+    "fit": {
+      "scaler": "maxabs",
+      "scale_mode": "complete",
+      "sigma_pool_type": "individual",
+      "samples": 500,
+      "tune": 500,
+      "chains": 2,
+      "cores": 2,
+      "nuts_sampler": "nutpie",
+      "target_accept": 0.9
+    },
+    "reporting": "diagnostics.csv reports max R-hat, min ESS bulk, min ESS tail, divergences and max tree depth as measured, including failures; no cell or arm is dropped on a diagnostic."
+  },
+  "failure_policy": {
+    "max_attempts": 2,
+    "retry": "A failed cell is retried once within the same invocation; after 2 attempts it is terminal and appears in failures.csv with its error and attempt count.",
+    "source_failure": "A failed ADVI source fit makes the three transfer arms of that (scenario, draw) fail; target_only and pooled_context still run. The failure is recorded per cell.",
+    "no_silent_drop": "Every grid cell terminates in per_unit, exclusions or failures; the report refuses to write a bundle whose counts do not equal the grid size.",
+    "run_exit": "The run stage exits 0 when every cell has a terminal artifact, even if some failed (they are reported); it exits non-zero when every cell failed or the protocol/hash is invalid."
+  },
+  "integrity": {
+    "protected_paths_expected_empty": [
+      "fixed_case_studies/protocol/",
+      "fixed_case_studies/confirmation/",
+      "PROGRESS.md",
+      "fixed_case_studies/stocks/config.py",
+      "paper/",
+      "Vangja-project/",
+      "AGENTS.md",
+      ".pi/state/"
+    ],
+    "import_fence": "fixed_case_studies/mechanism/** must not import fixed_case_studies.stocks, fixed_case_studies.smart_home or fixed_case_studies.confirmation and must not read a real-data results tree.",
+    "no_network": "No network call is made; the data are generated from numpy default_rng seeds.",
+    "no_selection": "The grid, arms, seeds, metric, epsilon, exclusions, tolerances, endpoints and hypotheses were fixed before the first formal cell; no observed stocks/smart-home/confirmation result informed any choice.",
+    "claim_note": "A paper claim that cites these numbers needs a PAPER-state CLAIMS.json entry in a separate task; this task edits no paper file."
+  }
+}
