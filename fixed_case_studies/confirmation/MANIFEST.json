@@ -248,7 +248,7 @@
   },
   "files": {
     "README.md": "53acadc10b4662fdbe964169377f84906fe0b83d0ebc2b30fd48cda833221e8f",
-    "RESULTS.md": "2acecaf516347c2fb181151fbb2058700ab445a77e65f835e083b1061189ac7e",
+    "RESULTS.md": "259c3dbb8a3e43656b66574c5ad54a9258c5ab5344c3533b0fac915c1fb457a2",
     "aggregate_by_config.csv": "dfcb1fa1513091b25c3777ad5bc6ad1cf9be4a5eda8e36c9d97b50c029c472d0",
     "cells.csv": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
     "failures_by_cell.csv": "ec7138c4d7df45550e8db0f1494a57a8e086f829662ccbdacff3509cfb87e29a",
@@ -258,11 +258,11 @@
     "paired_confirmation__transfer_only__target_only.json": "3484e4516229994e5ff6f5b8212420dbb538e762b08f4d9eea325976bd64ad79",
     "summary_by_config.csv": "c171a348721f28550e0019ef737de33093e6a650b4daebbf0d05a80c6247901d"
   },
-  "generated_at": "2026-12-08T07:29:30",
+  "generated_at": "2026-12-08T07:48:10",
   "git": {
     "base_sha": "efdf5e10fbbe1e74f17084d0db791556c652f983",
     "branch": "work/T-012-b04-confirmation",
-    "content_commit_sha": "1dc10bef83cf9dbb9982d92e98687a01be8a1838",
+    "content_commit_sha": "638721307ecb968e60ace5a83f2ba6a5dddb58e2",
     "note": "content_commit_sha names the commit that holds every other bundle file; the commit that adds MANIFEST.json and SHA256SUMS is the fixed point \u2014 regenerating at that tip moves only this manifest (and its SHA256SUMS line). MANIFEST.json cannot contain its own hash.",
     "run_commit_sha": "a08c513604a58c5d59ed8465bc7338d0c3593bf0"
   },
@@ -356,6 +356,11 @@
       "first_pass": {
         "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/fetch-transcript.txt",
         "sha256": "abe7445543cc4cef2e23710f41b75719282f2518e72b6bf303f38aa3e4fc7742"
+      },
+      "second_pass": {
+        "note": "the chunked retry pass; carries the yfinance YFRateLimitError bursts cited in RESULTS.md",
+        "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/fetch2-transcript.txt",
+        "sha256": "85c17078abbd3ec5a2dac69fa789810b4b2721c0ba8517d5e1fb6da0e5783769"
       },
       "time_final": {
         "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-012/fetch3-time.txt",
