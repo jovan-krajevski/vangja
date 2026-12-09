@@ -269,33 +269,161 @@ def test_r015_is_still_open_because_prices_are_not_archived():
 
 
 def test_audited_code_is_unchanged_since_generation():
-    """No audited code changed after the evidence was generated.
+    """Freshness is per cited path now, not a global file-touch pin (F-013).
 
-    The bundle is committed as a child of the audited SHA.  If a later commit
-    touches anything outside ``fixed_case_studies/reaudit/`` the evidence is
-    stale and must be regenerated; this test is the freshness gate for the
-    rows' ``audited_sha`` header.
+    Still covered here:
+
+    * ``CITATIONS.json`` declares every one of the 27 rows and 9 fix claims,
+      names the same audited head as ``MANIFEST.json``, and is sealed into
+      ``MANIFEST.files`` and ``SHA256SUMS`` (the bundle's fixed point);
+    * ``test_cited_paths_are_unchanged_since_generation`` compares every
+      recorded digest with the current bytes without running a command;
+    * ``run_audit.py --check`` still replays every row command at the head
+      (opt-in: the ~95 s replay is deliberately not part of this suite).
+
+    Deliberately NOT covered:
+
+    * a path that no row cites and that changes without changing any replayed
+      command's output.  That path cannot make an adjudication stale, and the
+      replay still runs every row's command.  The previous global
+      ``git diff --name-only <audited_sha>..HEAD`` pin was retired because it
+      forced a mechanical 43-file regeneration on every PR that edited any
+      non-reaudit path (F-013; ADR D-019 supersedes D-015's regeneration
+      convention only for future PRs that touch no cited path).
     """
-    import subprocess
-
+    citations = json.loads((BUNDLE / "CITATIONS.json").read_text())
     manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
-    audited = manifest["head_sha"]
-    proc = subprocess.run(
-        ["git", "diff", "--name-only", f"{audited}..HEAD"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
+    expected = set(MASTER_S1_IDS) | set(FIX_CLAIM_IDS)
+    assert citations["schema"] == "vangja-reaudit-citations/1"
+    assert citations["audited_sha"] == manifest["head_sha"]
+    assert set(citations["citations"]) == expected
+    assert all(paths for paths in citations["citations"].values())
+    manifest_files = {item["path"] for item in manifest["files"]}
+    assert "fixed_case_studies/reaudit/CITATIONS.json" in manifest_files
+    sums = (BUNDLE / "SHA256SUMS").read_text()
+    assert "  fixed_case_studies/reaudit/CITATIONS.json" in sums
+
+
+def test_cited_paths_are_unchanged_since_generation():
+    """Every cited row/claim path still has the bytes recorded at generation.
+
+    This is the F-013 replacement for the global file-touch pin.  It hashes the
+    exact paths declared in ``run_audit.py`` and recorded in ``CITATIONS.json``,
+    with no audit command executed.  A one-byte change in any cited path reds
+    it; uncited paths are deliberately excluded (see the ADR).
+    """
+    import hashlib
+
+    payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
+    expected = set(MASTER_S1_IDS) | set(FIX_CLAIM_IDS)
+    assert set(payload["citations"]) == expected
+    checked = 0
+    for finding_id, paths in payload["citations"].items():
+        assert paths, f"{finding_id}: no cited paths"
+        for rel, recorded in paths.items():
+            path = ROOT / rel
+            assert path.is_file(), f"{finding_id}: cited path is missing: {rel}"
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            assert digest == recorded, (
+                f"{finding_id}: cited path changed since generation: {rel}"
+            )
+            checked += 1
+    assert checked > 0
+
+
+def test_citations_cover_every_row_and_fix_claim():
+    """All 36 ids are present; print id -> path count for auditability."""
+    payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
+    expected = set(MASTER_S1_IDS) | set(FIX_CLAIM_IDS)
+    assert set(payload["citations"]) == expected
+    counts = {
+        finding_id: len(paths)
+        for finding_id, paths in payload["citations"].items()
+    }
+    assert len(counts) == 36
+    assert all(count > 0 for count in counts.values())
+    print(json.dumps(counts, indent=2, sort_keys=True))
+
+
+def _run_audit_module():
+    """Load ``fixed_case_studies/reaudit/run_audit.py`` without running it."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "reaudit_run_audit_for_tests", BUNDLE / "run_audit.py"
     )
-    assert proc.returncode == 0, proc.stderr
-    stale = [
-        line
-        for line in proc.stdout.splitlines()
-        if line and not line.startswith("fixed_case_studies/reaudit/")
-    ]
-    assert stale == [], (
-        "audited code changed after evidence generation; regenerate the bundle "
-        f"and commit it last: {stale}"
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_replay_normalization_is_symmetric_and_keeps_substance():
+    """Volatile-only differences normalize away; substantive ones do not."""
+    module = _run_audit_module()
+    roots = (
+        "/home/author/.pi/state/worktrees/T-017",
+        "/home/checkout/.pi/state/worktrees/T-018",
     )
+    recorded = (
+        "rootdir: /home/author/.pi/state/worktrees/T-017\n"
+        "============================== 1 passed in 9.32s ==============================\n"
+        "  /home/author/.pi/state/worktrees/T-017/.venv/lib/python3.14/"
+        "site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value\n"
+        "70:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:\n"
+        "generated_at: 2026-12-09T13:00:00+00:00\n"
+        "branch: work/T-017-b11-provenance-gate\n"
+    )
+    live = (
+        "rootdir: /home/checkout/.pi/state/worktrees/T-018\n"
+        "============================== 1 passed in 10.02s ==============================\n"
+        "  /home/checkout/.pi/state/worktrees/T-018/.venv/lib/python3.14/"
+        "site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value\n"
+        "70:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:\n"
+        "generated_at: 2026-12-10T01:02:03+00:00\n"
+        "branch: work/T-018-reaudit-freshness\n"
+    )
+    # (i) a volatile-only change does not differentiate, in either direction.
+    assert module._normalize(recorded, roots) == module._normalize(live, roots)
+    assert module._normalize(live, roots) == module._normalize(recorded, roots)
+    # (ii) a changed substantive token (text or number) still differences.
+    changed_text = live.replace("70:def", "71:def")
+    assert module._normalize(recorded, roots) != module._normalize(
+        changed_text, roots
+    )
+    changed_number = live.replace("313:", "314:")
+    assert module._normalize(recorded, roots) != module._normalize(
+        changed_number, roots
+    )
+
+
+def test_replay_normalization_on_a_real_row():
+    """The recorded WS-S-007 row replays across checkouts; a line change differs."""
+    module = _run_audit_module()
+    text = (BUNDLE / "evidence" / "WS-S-007.txt").read_text()
+    recorded_cwd = module._recorded_cwd(text)
+    assert recorded_cwd
+    body = module._evidence_body(text)
+    roots = (recorded_cwd, str(ROOT))
+    live = body.replace(recorded_cwd, str(ROOT))
+    live = re.sub(r"in \d+\.\d+s", "in 10.02s", live)
+    assert module._normalize(body, roots) == module._normalize(live, roots)
+    mutated = live.replace("70:def _mcmc_diagnostics", "71:def _mcmc_diagnostics")
+    assert module._normalize(body, roots) != module._normalize(mutated, roots)
+
+
+def test_replay_normalization_does_not_swallow_ordinary_text():
+    """Each pattern matches its own token shape, not prose with numbers/paths."""
+    module = _run_audit_module()
+    text = (
+        "the study ran in 2.5s without a pytest summary line\n"
+        "a prose sentence with the number 3 in 4 places\n"
+        "see /home/jovan/data/raw.csv for the input\n"
+        "generated_at is a key, not a line: the audit ran on 2026-12-09\n"
+        "the branch: main is mentioned mid-sentence\n"
+        "313: the line number alone is not a path\n"
+    )
+    assert module._normalize(text, (str(ROOT),)) == text
 
 
 def test_fix_derivations_resolve_at_head():
