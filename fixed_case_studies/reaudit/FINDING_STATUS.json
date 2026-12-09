@@ -3,8 +3,8 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "2bea74152d0b8a2c570e8619aabc2c2dcdd78d32",
-  "branch": "work/T-015-b07-stock-provenance",
+  "audited_sha": "f2691df3d89d6ea84d90f7af8742934a1f086bdb",
+  "branch": "work/T-016-b08-mechanism-study",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
     ".pi/audit/calibration/historical-8028c51/ is a harness-calibration register with a different ID space and is not the findings list"

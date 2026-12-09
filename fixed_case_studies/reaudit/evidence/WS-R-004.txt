@@ -2,24 +2,24 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 2bea74152d0b8a2c570e8619aabc2c2dcdd78d32
+# audited_sha: f2691df3d89d6ea84d90f7af8742934a1f086bdb
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-015-b07-stock-provenance
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
+# branch: work/T-016-b08-mechanism-study
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "random_seed" src/vangja/time_series.py | head -18; echo '---'; grep -rn "BASE_SEED\|seed_for" fixed_case_studies/common.py fixed_case_studies/stocks/runner.py | head; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "random_seed" || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 4.10s ===============================
+============================== 8 passed in 4.00s ===============================
 ---
 404:        random_seed: int | np.random.Generator | None = None,
 458:        random_seed: int | np.random.Generator | None

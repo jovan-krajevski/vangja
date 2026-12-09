@@ -2,24 +2,24 @@
 # title: main (PyPI) vs stocks_use_case slope transfer formula differ
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 2bea74152d0b8a2c570e8619aabc2c2dcdd78d32
+# audited_sha: f2691df3d89d6ea84d90f7af8742934a1f086bdb
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-015-b07-stock-provenance
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
+# branch: work/T-016-b08-mechanism-study
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestSlopeTransferDefinition -q; echo '---'; grep -n "delta_side == .left.\|sum(axis=-1)\|end-of-history" -B 2 -A 3 src/vangja/components/linear_trend.py | head -30
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 4 items
 
 tests/test_regularization.py ....                                        [100%]
 
-============================== 4 passed in 1.80s ===============================
+============================== 4 passed in 1.79s ===============================
 ---
 88-        quadratic potential ``-loss_factor * (slope - slope_transferred)^2``
 89-        (summed over groups in the multi-series pooling modes) that pulls

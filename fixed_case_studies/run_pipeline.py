@@ -24,6 +24,7 @@ Stages
 smart_home:  fetch -> main -> baselines -> report -> leaderboard
 stocks:      fetch -> development -> baselines -> report -> leaderboard
              (confirmation is opt-in with ``--allow-confirmation``)
+mechanism:   run -> diagnostics -> report  (synthetic; never part of --study all)
 
 Profiles
 --------
@@ -230,6 +231,47 @@ def stocks_stages(profile: str, allow_confirmation: bool) -> list[Stage]:
     return stages
 
 
+def mechanism_stages(profile: str) -> list[Stage]:
+    """The synthetic mechanism study: run -> diagnostics -> report.
+
+    It is deliberately not part of ``--study all``: it is a separate,
+    synthetic study with its own frozen protocol and its own results tree.
+    The profile smoke grid is one scenario x five arms x one draw (five target
+    cells), which is the minimum that proves the kill/resume path while
+    touching every arm.
+    """
+    from fixed_case_studies.mechanism import generate
+
+    protocol = generate.verify_protocol()
+    grid = generate.grid_cells(protocol, profile)
+    stages = [
+        Stage(
+            "run",
+            "fixed_case_studies/mechanism/runner.py",
+            args=["--profile", profile, "--stage", "run"],
+            total=len(grid),
+        )
+    ]
+    if profile == "full":
+        stages.append(
+            Stage(
+                "diagnostics",
+                "fixed_case_studies/mechanism/runner.py",
+                args=["--profile", profile, "--stage", "diagnostics"],
+                total=len(protocol["diagnostics"]["cells"]),
+            )
+        )
+    stages.append(
+        Stage(
+            "report",
+            "fixed_case_studies/mechanism/report.py",
+            args=["--profile", profile],
+            total=1,
+        )
+    )
+    return stages
+
+
 def run_id() -> str:
     sha = "nogit"
     try:
@@ -369,7 +411,9 @@ def hash_outputs(paths: list[Path]) -> dict[str, str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--study", choices=["smart_home", "stocks", "all"], default="all")
+    ap.add_argument(
+        "--study", choices=["smart_home", "stocks", "mechanism", "all"], default="all"
+    )
     ap.add_argument("--profile", choices=["full", "smoke"], default="full")
     ap.add_argument("--stages", nargs="*", default=None, help="run only these stage names")
     ap.add_argument("--allow-confirmation", action="store_true")
@@ -409,6 +453,7 @@ def main() -> None:
         rid = args.run_id
     else:
         rid = run_id()
+    os.environ["VANGJA_RUN_ID"] = rid
     run_dir = args.out_root / rid
     run_dir.mkdir(parents=True, exist_ok=True)
     state = load_state()
@@ -425,16 +470,22 @@ def main() -> None:
     }
     rc_total = 0
     for study in studies:
-        stages = (
-            smart_home_stages(args.profile)
-            if study == "smart_home"
-            else stocks_stages(args.profile, args.allow_confirmation)
-        )
+        if study == "smart_home":
+            stages = smart_home_stages(args.profile)
+        elif study == "mechanism":
+            stages = mechanism_stages(args.profile)
+        else:
+            stages = stocks_stages(args.profile, args.allow_confirmation)
         if args.stages:
             allow = set(args.stages)
             stages = [s for s in stages if s.name in allow]
         for stage in stages:
             key = stage_key(study, stage, args.profile)
+            if study == "mechanism":
+                # The mechanism experiment is pre-declared with a stable run id;
+                # a *new* run id must not inherit a previous run's finished
+                # state, while the same run id resumes normally.
+                key = f"{key}:run={rid}"
             if state.get(key, {}).get("status") == "finished" and not args.force:
                 print(f"[skip] {key} (finished; use --force to re-run)")
                 manifest["stages"].append({"study": study, **state[key], "skipped": True})

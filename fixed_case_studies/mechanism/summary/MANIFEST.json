@@ -1,0 +1,290 @@
+{
+  "bootstrap": {
+    "caveat": "With 5 draws the interval is descriptive, not a nominal-coverage CI; the distinct bootstrap compositions are few.",
+    "cluster": "draw",
+    "interval": "2.5 / 97.5 percentiles",
+    "method": "resample the 5 draw clusters with replacement and take all units of a selected draw",
+    "n_iter": 10000,
+    "seed": 20261208
+  },
+  "census": {
+    "accounted": 800,
+    "complete": true,
+    "exclusion_rows": 20,
+    "failure_rows": 0,
+    "fit_attempts": 800,
+    "fits_run": 810,
+    "grid_cells": 800,
+    "per_unit_rows": 780,
+    "run_manifest_source_fits_run": 10,
+    "run_manifest_target_fits_run": 800,
+    "source_fits": 10,
+    "target_fits": 800
+  },
+  "code_head_sha": "9177788865ac3afc6d0edac05222ce622747ec1f",
+  "command": "uv run python fixed_case_studies/run_pipeline.py --study mechanism --profile full --run-id mechanism-full-2b2b013",
+  "counts": {
+    "exclusion_rows": 20,
+    "failure_rows": 0,
+    "fit_attempts": 800,
+    "fits_run": 810,
+    "grid_cells": 800,
+    "per_unit_rows": 780,
+    "run_manifest_source_fits_run": 10,
+    "run_manifest_target_fits_run": 800,
+    "source_fits": 10,
+    "target_fits": 800
+  },
+  "data_hash_note": "Synthetic; the protocol sha256 is the data identity. No dataset, cache or network resource is read.",
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "estimator": {
+    "source": {
+      "method": "advi",
+      "n": 20000,
+      "samples": 2000,
+      "scale_mode": "complete",
+      "scaler": "maxabs",
+      "sigma_pool_type": "individual"
+    },
+    "target": {
+      "method": "mapx",
+      "scale_mode": "complete",
+      "scaler": "maxabs",
+      "sigma_pool_type": "individual"
+    },
+    "transfer": "trend_transfer and both_transfer add the LinearTrend parametric prior N(source posterior mean, source posterior sd) on the slope and the -loss*(slope - source mean)^2 potential (loss=1.0). seasonal_transfer and both_transfer add the FourierSeasonality parametric prior N(beta mean, beta sd) per coefficient. The seasonal amplitude cap is inactive: period 7 <= 2*min group size (14 or 56), so lam=0 in the cap; the seasonal arm therefore tests the parametric prior only. The ADVI posterior is mean-field: its moment-matched prior is diagonal, and the study measures accuracy under this frozen mechanism, not sampler adequacy or covariance preservation."
+  },
+  "files": {
+    "REPORT.md": "56398c17d823d1b7a4aa09474fb2dede01b6b5988e53eefddf880c2f00415dd7",
+    "aggregate.csv": "de05717826b7cb99348b626731a787ed4446b2e95d29ff7adca5c639cf8316ba",
+    "diagnostics.csv": "afcfdea2a7bfb6311413800ef5fa6e318016333b2322eeb34108f588c36c080a",
+    "exclusions.csv": "56185f623b209abd1da16bc2b061db3f5e3f356acdb8396a822b169745abf69d",
+    "failures.csv": "0c62341285c24ccafa2d05e0f5843ff2e09f0c2a821baf7f3e7a56741f1b1c82",
+    "figure_mechanism.pdf": "a03ee601d11eccad22952d388ab5380b6ead3295aeac726b39b3408d45a778ad",
+    "negative_transfer.csv": "add09e91e15503dc01acf82b8db3f0a354252cae81590e355a5b9d437f62f519",
+    "per_unit.csv": "935a4d5e23c288e1643691736f963d4769881c5ac5947f81d5f22908056b2f4c",
+    "series_hashes.csv": "4e5c8c5c0fb6b597c2a0a67d306f804c15590e09ac6b572550dc24629f2d7f42",
+    "table_mechanism.tex": "7b2309b3f8bd0926046e3ae58044a057964ef1d2b3d15f7739fe09d943d72976"
+  },
+  "fixed_point": "MANIFEST.json cannot contain its own sha256, so `files` covers every bundle file except MANIFEST.json and the SHA256SUMS wrapper (the checksum file is not covered by `files`; this is the fixed point and follows the confirmation bundle's precedent). SHA256SUMS covers every file including MANIFEST.json. The bundle is reproducible from the per-cell artifacts; the run manifest it cites is gitignored (B-11 class). `report_code_commit` names the commit whose report.py reproduces this bundle byte for byte; the bundle is committed as its child. `local_evidence` records the sha256 of the gitignored local transcripts/scripts; a clone cannot recompute them, and a regeneration without them leaves the field empty. `check_bundle` re-derives the aggregates, negative-transfer rows, series hashes, counts and hypothesis verdicts and verifies files/SHA256SUMS; it does not regenerate REPORT.md, the table or the figure (those need the gitignored run manifest).",
+  "frozen_series_hashes_sha256": "4e5c8c5c0fb6b597c2a0a67d306f804c15590e09ac6b572550dc24629f2d7f42",
+  "grid_sha256": "bfec8be4621b1f0eefd098ccb27f6388b7633614f263b5e40a260259f4dd7370",
+  "hypotheses": [
+    {
+      "evidence": {
+        "cell_median_ratios": [
+          0.925249178506231,
+          0.7060763832413022,
+          0.7856975736935252,
+          0.5575765192326435
+        ],
+        "history_note": "the headline evaluates the short-history group exactly as the pre-result run-commit code did; the long-history reading is printed as a sensitivity and cannot change the headline.",
+        "margin": 0.10000000000000009,
+        "overall_median_ratio": 0.7794966189246747,
+        "readings": {
+          "long": {
+            "cell_median_ratios": [
+              0.9983578626795419,
+              0.9964037446707585,
+              0.9992986404595543,
+              0.9974240532220059
+            ],
+            "overall_median_ratio": 0.9978909579507739,
+            "verdict": "inconclusive"
+          },
+          "short": {
+            "cell_median_ratios": [
+              0.925249178506231,
+              0.7060763832413022,
+              0.7856975736935252,
+              0.5575765192326435
+            ],
+            "overall_median_ratio": 0.7794966189246747,
+            "verdict": "inconclusive"
+          }
+        },
+        "sensitivity_verdict": "inconclusive"
+      },
+      "id": "H1",
+      "prediction": "both_transfer helps vs target_only",
+      "rule": "supported if the overall median ratio < 0.90 AND each of the 4 (horizon x context) cell medians < 0.90; not_supported if the overall median > 1.10; inconclusive otherwise.",
+      "verdict": "inconclusive"
+    },
+    {
+      "evidence": {
+        "headline": "the headline is the run-commit short-history reading (the pre-result rule application); the both-histories reading (any disagreement yields inconclusive) is printed as a disclosed sensitivity and cannot change the headline",
+        "margin": 0.10000000000000009,
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells). The headline uses the short-history reading exactly as the pre-result run-commit code did; the both-histories reading (any disagreement yields inconclusive, added after the run at `fec4371`) is printed as a sensitivity. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result. The sensitivity cannot change the headline.",
+        "readings": {
+          "long": {
+            "cell_both_median_ratios": [
+              18.44217039038199,
+              27.02357836004433,
+              21.990399245113107,
+              45.49320046207686
+            ],
+            "overall_both_median_ratio": 20.42655843934461,
+            "overall_trend_median_ratio": 20.42894398057296,
+            "verdict": "supported"
+          },
+          "short": {
+            "cell_both_median_ratios": [
+              5.534592996209221,
+              10.2345902892487,
+              5.822965053581406,
+              17.868146581685263
+            ],
+            "overall_both_median_ratio": 7.244165065396379,
+            "overall_trend_median_ratio": 7.244984903288834,
+            "verdict": "supported"
+          }
+        },
+        "sensitivity_verdict": "supported"
+      },
+      "id": "H2",
+      "prediction": "both_transfer hurts vs target_only, and trend_transfer explains most of the harm",
+      "rule": "supported if the overall both median > 1.10 AND each of the 4 cell medians > 1.10 AND the overall trend_transfer median > 1.10; not_supported if the overall both median < 0.90; inconclusive otherwise.",
+      "verdict": "supported"
+    },
+    {
+      "evidence": {
+        "headline": "the headline is the run-commit short-history reading (the pre-result rule application); the both-histories reading (any disagreement yields inconclusive) is printed as a disclosed sensitivity and cannot change the headline",
+        "margin": 0.10000000000000009,
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells). The headline uses the short-history reading exactly as the pre-result run-commit code did; the both-histories reading (any disagreement yields inconclusive, added after the run at `fec4371`) is printed as a sensitivity. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result. The sensitivity cannot change the headline.",
+        "readings": {
+          "long": {
+            "cell_seasonal_median_ratios": [
+              0.9938320583593178,
+              1.000098412509927,
+              0.9999209265878176,
+              1.0000156052500422
+            ],
+            "max_mean_ratio_short_context": 0.9981701978274483,
+            "overall_both_median_ratio": 0.9994126900557565,
+            "overall_seasonal_median_ratio": 0.999992901665037,
+            "verdict": "inconclusive"
+          },
+          "short": {
+            "cell_seasonal_median_ratios": [
+              0.9941917338291922,
+              1.0000037527976768,
+              0.9932713652572489,
+              1.000002965459968
+            ],
+            "max_mean_ratio_short_context": 1.798299186545529,
+            "overall_both_median_ratio": 0.8127370438634185,
+            "overall_seasonal_median_ratio": 0.9998224175404884,
+            "verdict": "supported"
+          }
+        },
+        "seasonal_mean_note": "the seasonal arm is median-inert, but not in every cell's mean: in the 365-day-source cells its regime mean ratios reach 1.80 (short history) and 1.00 (long history) (`negative_transfer.csv`); the frozen H3 text and the verdict rule are about medians, and this note is descriptive.",
+        "sensitivity_verdict": "inconclusive"
+      },
+      "id": "H3",
+      "prediction": "the seasonal prior alone is inert, while both_transfer still helps because the trend matches",
+      "rule": "supported if |seasonal_transfer overall median - 1| <= 0.10 AND all 4 seasonal cell medians are within [0.90, 1.10] AND both_transfer overall median < 0.90; not_supported if |seasonal overall - 1| > 0.10 OR both overall > 1.10; inconclusive otherwise.",
+      "verdict": "supported"
+    },
+    {
+      "evidence": {
+        "headline": "the headline is the run-commit short-history reading (the pre-result rule application); the both-histories reading (any disagreement yields inconclusive) is printed as a disclosed sensitivity and cannot change the headline",
+        "margin": 0.10000000000000009,
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells). The headline uses the short-history reading exactly as the pre-result run-commit code did; the both-histories reading (any disagreement yields inconclusive, added after the run at `fec4371`) is printed as a sensitivity. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result. The sensitivity cannot change the headline.",
+        "readings": {
+          "long": {
+            "cell_both_median_ratios": [
+              10.238749338005466,
+              13.023517534151212,
+              10.963287915986465,
+              18.625185024554916
+            ],
+            "overall_both_median_ratio": 11.039512986593813,
+            "verdict": "supported"
+          },
+          "short": {
+            "cell_both_median_ratios": [
+              2.827636663382495,
+              5.3836295665254115,
+              5.0285595275510016,
+              7.464380384544208
+            ],
+            "overall_both_median_ratio": 5.407629014851876,
+            "verdict": "supported"
+          }
+        },
+        "sensitivity_verdict": "supported"
+      },
+      "id": "H4",
+      "prediction": "both_transfer hurts vs target_only",
+      "rule": "supported if the overall both median > 1.10 AND each of the 4 cell medians > 1.10; not_supported if the overall both median < 0.90; inconclusive otherwise.",
+      "verdict": "supported"
+    }
+  ],
+  "implemented_arms": [
+    "target_only",
+    "pooled_context",
+    "trend_transfer",
+    "seasonal_transfer",
+    "both_transfer"
+  ],
+  "known_limitations": [
+    "Synthetic DGP only; external validity to real data is not established.",
+    "ADVI mean-field source posterior; accuracy under the frozen mechanism, not sampler adequacy. The 10 source fits carry no convergence diagnostic.",
+    "One DGP family; no trend/seasonal/noise-family sensitivity.",
+    "The match levels are exact by construction (aligned = the source's signal family; opposite_trend negates the trend only; seasonal_phase_mismatch negates the weekly wave only) and the model is correctly specified: the large ratios are bounds, not typical effect sizes.",
+    "Seasonal amplitude cap inactive (period 7 <= 2*min group size); seasonal arm tests the parametric prior.",
+    "Complete pooling and 0 changepoints: mechanism analogues, not the stocks arms.",
+    "Every arm, including target_only, uses the source's time normalization (t_scale_params); the four non-pooling arms share no y value with the source, while pooled_context adds the source series as an extra group by design.",
+    "Target fits are single-start MAP; optimiser diagnostics are in the gitignored cell JSONs.",
+    "The 8-cell NUTS subset fails the project gate (R-hat < 1.01, ESS > 400) in all 8 cells and is a diagnostic, not validation.",
+    "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
+    "The epsilon exclusion is applied on each model's own maxabs scale; pooled_context's scale includes the source group and is 0.19 % larger in the example cell (0.000-14.618 %, median 0.358 %, across the 156 scenario-draw groups), so the arm-symmetric exclusions are an outcome, not a design guarantee, and the frozen protocol's scaling_note is inaccurate.",
+    "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the headline uses the pre-result run-commit short-history reading and the both-histories reading (any disagreement yields inconclusive, added after the run at fec4371) is printed as a disclosed sensitivity that cannot change the headline.",
+    "The frozen protocol calls the design pilot pre-freeze, but its transcript is dated 23 minutes after the freeze commit; it could not have selected the frozen design.",
+    "The timing probe ran on an unarchived pre-freeze draft protocol; only its measured seconds entered the frozen cost rule."
+  ],
+  "local_evidence": {
+    ".pi/artifacts/tasks/T-016/design-pilot.txt": "d832cf95519e8b6b8898f4cdb8001d31224fba3ae3680179061406994669e5f9",
+    ".pi/artifacts/tasks/T-016/pilot/proto2.py": "a9150dde337232868a3db11a0200c7ba518e93ce6707a205b601115278dd43ac",
+    ".pi/artifacts/tasks/T-016/pilot/proto3.py": "37521875ee5ae88fa0e48c3f6a2cf1f08ec0a4785223dd915f68952204903075",
+    ".pi/artifacts/tasks/T-016/smoke-resume.txt": "c8de3ef890180bbf8294e497ef4f7d3e55b63c574f3250336a451b071d10cd2f",
+    ".pi/artifacts/tasks/T-016/timing-probe.txt": "aa0a3ee8ca99b720e29f121849404b715e6432930255721c9a6595ba35a15bdb"
+  },
+  "material_tolerance": 0.10000000000000009,
+  "profile": "full",
+  "protocol_sha256": "27f71baf7c0cd6f2e38cdcf2cab0d5c96b7d4059e60b2135804e6ae12e20e6f4",
+  "report_code_commit": "625e87b68719532a83678b7ec112567aeb17305f",
+  "resume_command": "uv run python fixed_case_studies/run_pipeline.py --study mechanism --profile full --run-id mechanism-full-2b2b013",
+  "resume_note": "The run is resumable: a completed cell JSON is skipped and its file is untouched; the same command with the same --run-id resumes.",
+  "run_id": "mechanism-full-2b2b013",
+  "run_manifest_sha256": "9a5a968863c4960289d6efe51154d940615b35a3da3903416dc78a72e31c9b6c",
+  "schema": "vangja-mechanism-bundle/1.0",
+  "seeds": {
+    "base": 20261208,
+    "draw_seeds": [
+      20361209,
+      20361210,
+      20361211,
+      20361212,
+      20361213,
+      20371209,
+      20371210,
+      20371211,
+      20371212,
+      20371213
+    ],
+    "rule": "All seeds derive from base 20261208. With ci = context index (short=0, long=1), mi = match index (aligned=0, opposite_trend=1, seasonal_phase_mismatch=2, target_has_no_signal=3), hi = history index (short=0, long=1), oi = horizon index (1_cycle=0, 4_cycles=1), d = draw (1..5): source_dgp = base + 100000 + 10000*ci + d; source_fit = base + 200000 + 10000*ci + d; target_dgp = base + 300000 + 10000*ci + 1000*mi + d; target_fit = base + 400000 + 10000*ci + 1000*mi + 100*hi + 10*oi + d. The target_fit seed is identical across arms of a (scenario, draw); only the model differs."
+  },
+  "series_hashes_sha256": "4e5c8c5c0fb6b597c2a0a67d306f804c15590e09ac6b572550dc24629f2d7f42",
+  "study": "mechanism",
+  "task_id": "T-016",
+  "title": "Synthetic mechanism study: when does transfer help, do nothing, or hurt?"
+}
