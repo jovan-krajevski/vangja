@@ -162,6 +162,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-f2691df3d89d6ea84d90f7af8742934a1f086bdb
-work/T-016-b08-mechanism-study
+9f823dd2827c2368f6a806250282faa48506a874
+work/T-017-b11-provenance-gate
 

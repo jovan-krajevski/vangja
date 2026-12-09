@@ -2,10 +2,10 @@
 # title: Paper case-study code only on un-named stocks_use_case; main/src differ
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: f2691df3d89d6ea84d90f7af8742934a1f086bdb
+# audited_sha: 9f823dd2827c2368f6a806250282faa48506a874
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-016-b08-mechanism-study
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
+# branch: work/T-017-b11-provenance-gate
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && git ls-tree 8028c51 fixed_case_studies/run_pipeline.py; echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py src/vangja/time_series.py; echo '---'; git ls-tree main fixed_case_studies/run_pipeline.py; echo '---'; git branch -a --list '*stocks_use_case*' '*main' | head
 # exit_code: 0
