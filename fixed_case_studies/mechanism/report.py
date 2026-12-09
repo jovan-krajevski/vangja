@@ -63,6 +63,8 @@ LOCAL_EVIDENCE_NAMES = (
     "timing-probe.txt",
     "design-pilot.txt",
     "smoke-resume.txt",
+    "pilot/proto2.py",
+    "pilot/proto3.py",
 )
 ARMS = ("target_only", "pooled_context", "trend_transfer", "seasonal_transfer", "both_transfer")
 TRANSFER_ARMS = ("trend_transfer", "seasonal_transfer", "both_transfer")
@@ -820,8 +822,8 @@ def hypothesis_verdicts(
                 long_mean = readings["long"].get("max_mean_ratio_short_context")
                 if short_mean is not None and long_mean is not None:
                     evidence["seasonal_mean_note"] = (
-                        "the seasonal arm is median-inert but not mean-inert: in the "
-                        "365-day-source cells its regime mean ratios reach "
+                        "the seasonal arm is median-inert, but not in every cell's mean: "
+                        "in the 365-day-source cells its regime mean ratios reach "
                         f"{short_mean:.2f} (short history) and {long_mean:.2f} (long history) "
                         "(`negative_transfer.csv`); the frozen H3 text and the verdict rule are "
                         "about medians, and this note is descriptive."
@@ -1660,7 +1662,9 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
             "including MANIFEST.json. The bundle is reproducible from the per-cell "
             "artifacts; the run manifest it cites is gitignored (B-11 class). "
             "`report_code_commit` names the commit whose report.py reproduces this bundle "
-            "byte for byte; the bundle is committed as its child. `check_bundle` re-derives "
+            "byte for byte; the bundle is committed as its child. `local_evidence` records "
+            "the sha256 of the gitignored local transcripts/scripts; a clone cannot recompute "
+            "them, and a regeneration without them drops the field. `check_bundle` re-derives "
             "the aggregates, negative-transfer rows, series hashes, counts and hypothesis "
             "verdicts and verifies files/SHA256SUMS; it does not regenerate REPORT.md, the "
             "table or the figure (those need the gitignored run manifest)."
@@ -1669,10 +1673,10 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
             "Synthetic DGP only; external validity to real data is not established.",
             "ADVI mean-field source posterior; accuracy under the frozen mechanism, not sampler adequacy. The 10 source fits carry no convergence diagnostic.",
             "One DGP family; no trend/seasonal/noise-family sensitivity.",
-            "The match levels are exact (same signal, exact negative, exact sign flip) and the model is correctly specified: the large ratios are bounds, not typical effect sizes.",
+            "The match levels are exact by construction (aligned = the source's signal family; opposite_trend negates the trend only; seasonal_phase_mismatch negates the weekly wave only) and the model is correctly specified: the large ratios are bounds, not typical effect sizes.",
             "Seasonal amplitude cap inactive (period 7 <= 2*min group size); seasonal arm tests the parametric prior.",
             "Complete pooling and 0 changepoints: mechanism analogues, not the stocks arms.",
-            "Every arm, including target_only, uses the source's time normalization (t_scale_params); no y value is shared.",
+            "Every arm, including target_only, uses the source's time normalization (t_scale_params); the four non-pooling arms share no y value with the source, while pooled_context adds the source series as an extra group by design.",
             "Target fits are single-start MAP; optimiser diagnostics are in the gitignored cell JSONs.",
             "The 8-cell NUTS subset fails the project gate (R-hat < 1.01, ESS > 400) in all 8 cells and is a diagnostic, not validation.",
             "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
