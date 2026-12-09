@@ -63,7 +63,7 @@
     "transfer": "trend_transfer and both_transfer add the LinearTrend parametric prior N(source posterior mean, source posterior sd) on the slope and the -loss*(slope - source mean)^2 potential (loss=1.0). seasonal_transfer and both_transfer add the FourierSeasonality parametric prior N(beta mean, beta sd) per coefficient. The seasonal amplitude cap is inactive: period 7 <= 2*min group size (14 or 56), so lam=0 in the cap; the seasonal arm therefore tests the parametric prior only. The ADVI posterior is mean-field: its moment-matched prior is diagonal, and the study measures accuracy under this frozen mechanism, not sampler adequacy or covariance preservation."
   },
   "files": {
-    "REPORT.md": "235a4cbe5bb9efef86a49c63f72aaacde16387c056b7f097199c294df587667c",
+    "REPORT.md": "225c57e508e104a75057f4ff9cad8a5047e2e53e2f904bfcde2da783a1caef12",
     "aggregate.csv": "de05717826b7cb99348b626731a787ed4446b2e95d29ff7adca5c639cf8316ba",
     "diagnostics.csv": "afcfdea2a7bfb6311413800ef5fa6e318016333b2322eeb34108f588c36c080a",
     "exclusions.csv": "56185f623b209abd1da16bc2b061db3f5e3f356acdb8396a822b169745abf69d",
@@ -142,6 +142,7 @@
               0.9999209265878176,
               1.0000156052500422
             ],
+            "max_mean_ratio_short_context": 0.9981701978274483,
             "overall_both_median_ratio": 0.9994126900557565,
             "overall_seasonal_median_ratio": 0.999992901665037,
             "verdict": "inconclusive"
@@ -153,11 +154,13 @@
               0.9932713652572489,
               1.000002965459968
             ],
+            "max_mean_ratio_short_context": 1.798299186545529,
             "overall_both_median_ratio": 0.8127370438634185,
             "overall_seasonal_median_ratio": 0.9998224175404884,
             "verdict": "supported"
           }
-        }
+        },
+        "seasonal_mean_note": "the seasonal arm is median-inert but not mean-inert: in the 365-day-source cells its regime mean ratios reach 1.80 (short history) and 1.00 (long history) (`negative_transfer.csv`); the frozen H3 text and the verdict rule are about medians, and this note is descriptive."
       },
       "id": "H3",
       "prediction": "the seasonal prior alone is inert, while both_transfer still helps because the trend matches",
@@ -216,14 +219,20 @@
     "Target fits are single-start MAP; optimiser diagnostics are in the gitignored cell JSONs.",
     "The 8-cell NUTS subset fails the project gate (R-hat < 1.01, ESS > 400) in all 8 cells and is a diagnostic, not validation.",
     "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
+    "The epsilon exclusion is applied on each model's own maxabs scale; pooled_context's scale includes the source group (measured 0.011955 vs 0.011978), so the arm-symmetric exclusions are an outcome, not a design guarantee, and the frozen protocol's scaling_note is inaccurate.",
     "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and any disagreement yields inconclusive (the run-commit short-history reading is also printed).",
     "The frozen protocol calls the design pilot pre-freeze, but its transcript is dated 23 minutes after the freeze commit; it could not have selected the frozen design.",
     "The timing probe ran on an unarchived pre-freeze draft protocol; only its measured seconds entered the frozen cost rule."
   ],
+  "local_evidence": {
+    ".pi/artifacts/tasks/T-016/design-pilot.txt": "d832cf95519e8b6b8898f4cdb8001d31224fba3ae3680179061406994669e5f9",
+    ".pi/artifacts/tasks/T-016/smoke-resume.txt": "c8de3ef890180bbf8294e497ef4f7d3e55b63c574f3250336a451b071d10cd2f",
+    ".pi/artifacts/tasks/T-016/timing-probe.txt": "aa0a3ee8ca99b720e29f121849404b715e6432930255721c9a6595ba35a15bdb"
+  },
   "material_tolerance": 0.10000000000000009,
   "profile": "full",
   "protocol_sha256": "27f71baf7c0cd6f2e38cdcf2cab0d5c96b7d4059e60b2135804e6ae12e20e6f4",
-  "report_code_commit": "435d515ee3a4e0989561b754203d4e706f40daab",
+  "report_code_commit": "0b526246df8ad70aa8a1d1d349eb1f89df9de045",
   "resume_command": "uv run python fixed_case_studies/run_pipeline.py --study mechanism --profile full --run-id mechanism-full-2b2b013",
   "resume_note": "The run is resumable: a completed cell JSON is skipped and its file is untouched; the same command with the same --run-id resumes.",
   "run_id": "mechanism-full-2b2b013",
