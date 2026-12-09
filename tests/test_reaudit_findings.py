@@ -356,20 +356,23 @@ def test_citations_cover_every_row_and_fix_claim():
 
 
 def test_i011_citations_cover_the_negative_search_space():
-    """WS-I-011's evidence is the absence of a match in every study .py file.
+    """WS-I-011's citation set covers the search space its row command scans.
 
-    The row grep scans ``fixed_case_studies/`` and ``case_studies/`` with
-    ``--exclude-dir=reaudit``; its citation set must cover that whole search
-    space, and a new ``.py`` file must red this test until the bundle is
-    regenerated.  No audit command is run.
+    The row's grep scans the roots/include/exclude constants in run_audit.py;
+    the citation set must cover that whole space, and adding or removing a
+    study ``.py`` file must red this test until the bundle is regenerated.  A
+    green result proves the pinned bytes are unchanged since adjudication; it
+    does not re-prove the semantic absence of a Prophet benchmark.  No audit
+    command is run.
     """
+    module = _run_audit_module()
     payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
     cited = set(payload["citations"]["WS-I-011"])
     scanned = {
         path.relative_to(ROOT).as_posix()
-        for root_name in ("fixed_case_studies", "case_studies")
-        for path in (ROOT / root_name).rglob("*.py")
-        if "reaudit" not in path.parts
+        for root_name in module.I011_SEARCH_ROOTS
+        for path in (ROOT / root_name).rglob(module.I011_SEARCH_INCLUDE)
+        if module.I011_SEARCH_EXCLUDE not in path.parts
     }
     assert "README.md" in cited
     assert cited - {"README.md"} == scanned

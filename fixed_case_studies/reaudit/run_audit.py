@@ -68,6 +68,14 @@ DISCRIMINATION = {
 }
 BASE_SHA = "f95310f609e9431e6ba17487bedd250be6f5e5e1"
 
+# WS-I-011's negative search: the row asserts that no committed study script
+# measures a Prophet benchmark.  The command, the checked-in citation set and
+# the coverage test all read these constants, so the search space has one
+# source of truth.
+I011_SEARCH_ROOTS = ("fixed_case_studies", "case_studies")
+I011_SEARCH_INCLUDE = "*.py"
+I011_SEARCH_EXCLUDE = "reaudit"
+
 # ---------------------------------------------------------------------------
 # The 27 master S1 rows (Vangja-project/audit/FINDINGS.md §A.1)
 # ---------------------------------------------------------------------------
@@ -416,8 +424,9 @@ ROWS = [
         "disposition": "routed:B-10",
         "command": (
             "grep -n \"significantly faster than fitting sequentially with Facebook Prophet\" README.md; "
-            "echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' "
-            "--exclude-dir=reaudit fixed_case_studies/ case_studies/ | head; echo '---'; "
+            "echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" "
+            f"--include='{I011_SEARCH_INCLUDE}' --exclude-dir={I011_SEARCH_EXCLUDE} "
+            f"{' '.join(f'{root}/' for root in I011_SEARCH_ROOTS)} | head; echo '---'; "
             "grep -n \"Vangja vs Facebook Prophet\" -A 8 README.md | head -12"
         ),
         "test": "",
@@ -928,12 +937,12 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "src/vangja/time_series.py",
         "tests/test_time_series.py",
     ),
-    # WS-I-011 is a negative search: the absence of a match in every study
-    # .py file is the evidence, so its citation set is the full search space,
-    # not only the files that currently match.  The test
-    # test_i011_citations_cover_the_negative_search_space keeps the set in
-    # sync when a file is added; a truncated `| head` replay cannot prove
-    # lines beyond its window.
+    # WS-I-011 is a negative search: the row's grep over every study .py file
+    # (perf_counter/timeit/elapsed/import prophet) is the evidence, so its
+    # citation set is the full search space, not only the files that currently
+    # match.  The test test_i011_citations_cover_the_negative_search_space
+    # keeps the set in sync when a file is added; a truncated `| head` replay
+    # cannot prove lines beyond its window.
     "WS-I-011": (
         "README.md",
         "case_studies/smart_home/run_baselines.py",
