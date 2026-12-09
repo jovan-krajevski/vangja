@@ -366,6 +366,12 @@ def test_i011_citations_cover_the_negative_search_space():
     command is run.
     """
     module = _run_audit_module()
+    # Freeze the search-space width independently of the shared constants: a
+    # future narrowing of the constants must red this test, not silently
+    # shrink the pin and the command together.
+    assert module.I011_SEARCH_ROOTS == ("fixed_case_studies", "case_studies")
+    assert module.I011_SEARCH_INCLUDE == "*.py"
+    assert module.I011_SEARCH_EXCLUDE == "reaudit"
     payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
     cited = set(payload["citations"]["WS-I-011"])
     scanned = {
