@@ -1,7 +1,7 @@
 # fix_claim: P0-13
 # claim: fit(include_source_in_target=True, source_data=...) appends the context as a hierarchical group
 # verdict: supported
-# audited_sha: cbebb99ea49fe131b4a918744aa394ebb371966e
+# audited_sha: 3bf2a947f963600c25fc2ee88aedffa565a389c7
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "include_source_in_target\|source_data" src/vangja/time_series.py | head -15; echo '---'; uv run pytest tests/test_time_series.py::TestIncludeSourceInTarget -q
 # exit_code: 0
@@ -27,7 +27,7 @@ collected 2 items
 
 tests/test_time_series.py ..                                             [100%]
 
-============================== 2 passed in 2.52s ===============================
+============================== 2 passed in 2.51s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'include_source_in_target' --oneline -- src/vangja/time_series.py

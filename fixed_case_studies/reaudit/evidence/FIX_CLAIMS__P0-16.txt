@@ -1,7 +1,7 @@
 # fix_claim: P0-16
 # claim: public get_sp500_tickers_at_date() reconstructs membership at a historical date
 # verdict: supported
-# audited_sha: cbebb99ea49fe131b4a918744aa394ebb371966e
+# audited_sha: 3bf2a947f963600c25fc2ee88aedffa565a389c7
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "def get_sp500_tickers_at_date\|def get_sp500_tickers_for_range" -A 4 src/vangja/datasets/stocks.py; echo '---'; uv run pytest tests/test_stocks.py::TestGetSP500ConstituentsAtDate -q
 # exit_code: 0

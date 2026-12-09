@@ -3,7 +3,7 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "cbebb99ea49fe131b4a918744aa394ebb371966e",
+  "audited_sha": "3bf2a947f963600c25fc2ee88aedffa565a389c7",
   "branch": "work/T-018-reaudit-freshness",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
@@ -327,7 +327,7 @@
       "title": "'Faster than Prophet' README claim not benchmarked against Prophet",
       "status": "still-open",
       "disposition": "routed:B-10",
-      "command": "grep -n \"significantly faster than fitting sequentially with Facebook Prophet\" README.md; echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' --exclude-dir=reaudit fixed_case_studies/ case_studies/ | head; echo '---'; grep -n \"Vangja vs Facebook Prophet\" -A 8 README.md | head -12",
+      "command": "grep -n \"significantly faster than fitting sequentially with Facebook Prophet\" README.md; echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" --include='*.py' --exclude-dir=reaudit fixed_case_studies/ case_studies/ | LC_ALL=C sort; echo '---'; grep -n \"Vangja vs Facebook Prophet\" -A 8 README.md | head -12",
       "test": "",
       "notes": "README.md:17/63 still makes the claim and no committed benchmark runs Prophet; the only timing evidence is Vangja-vs-Vangja and CPU-vs-GPU. This is a public README/packaging claim -> B-10.",
       "discrimination": "",

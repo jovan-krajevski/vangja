@@ -2,26 +2,102 @@
 # title: 'Faster than Prophet' README claim not benchmarked against Prophet
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: cbebb99ea49fe131b4a918744aa394ebb371966e
+# audited_sha: 3bf2a947f963600c25fc2ee88aedffa565a389c7
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-018-reaudit-freshness
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
-# command: cd $(git rev-parse --show-toplevel) && grep -n "significantly faster than fitting sequentially with Facebook Prophet" README.md; echo '---'; grep -rn "perf_counter\|timeit\|elapsed\|import prophet" --include='*.py' --exclude-dir=reaudit fixed_case_studies/ case_studies/ | head; echo '---'; grep -n "Vangja vs Facebook Prophet" -A 8 README.md | head -12
+# command: cd $(git rev-parse --show-toplevel) && grep -n "significantly faster than fitting sequentially with Facebook Prophet" README.md; echo '---'; grep -rn "perf_counter\|timeit\|elapsed\|import prophet" --include='*.py' --exclude-dir=reaudit fixed_case_studies/ case_studies/ | LC_ALL=C sort; echo '---'; grep -n "Vangja vs Facebook Prophet" -A 8 README.md | head -12
 # exit_code: 0
 # --- output ---
 17:* 🚀 **Vectorized Multi-Series Fitting** — Fit multiple time series simultaneously with vectorized computations, significantly faster than fitting sequentially with Facebook Prophet
 ---
+case_studies/smart_home/run_baselines.py:112:    Returns (forecast, elapsed_seconds, best_order_string).
+case_studies/smart_home/run_baselines.py:160:    elapsed = time.time() - t0
+case_studies/smart_home/run_baselines.py:168:    return forecast, elapsed, best_label
+case_studies/smart_home/run_baselines.py:468:                elapsed = 0.0
+case_studies/smart_home/run_baselines.py:471:                elapsed = 0.0
+case_studies/smart_home/run_baselines.py:474:                elapsed = 0.0
+case_studies/smart_home/run_baselines.py:477:                elapsed = 0.0
+case_studies/smart_home/run_baselines.py:480:                elapsed = 0.0
+case_studies/smart_home/run_baselines.py:483:                elapsed = 0.0
+case_studies/smart_home/run_baselines.py:486:                elapsed = 0.0
+case_studies/smart_home/run_baselines.py:488:                forecast, elapsed = fit_arima_fixed(train_y, horizon, (1, 1, 1))
+case_studies/smart_home/run_baselines.py:490:                forecast, elapsed = fit_arima_fixed(train_y, horizon, (2, 1, 1))
+case_studies/smart_home/run_baselines.py:492:                forecast, elapsed = fit_arima_fixed(
+case_studies/smart_home/run_baselines.py:496:                forecast, elapsed, best_order = fit_arima_best(train_y, horizon)
+case_studies/smart_home/run_baselines.py:499:                forecast, elapsed = fit_holt_winters(
+case_studies/smart_home/run_baselines.py:503:                forecast, elapsed = fit_holt_winters(
+case_studies/smart_home/run_baselines.py:507:                forecast, elapsed = fit_holt_winters(
+case_studies/smart_home/run_baselines.py:511:                forecast, elapsed = fit_holt_winters(
+case_studies/smart_home/run_baselines.py:515:                forecast, elapsed = fit_temp_regression(
+case_studies/smart_home/run_baselines.py:519:                forecast, elapsed = fit_temp_only_regression(
+case_studies/smart_home/run_baselines.py:528:            m["elapsed"] = elapsed
+case_studies/smart_home/run_baselines.py:541:            print(f"RMSE={m['rmse']:.4f}{extra_info}, time={elapsed:.2f}s")
+case_studies/smart_home/run_baselines.py:551:    summary = metrics_df.groupby("model")[["rmse", "mae", "mape", "elapsed"]].mean()
+case_studies/stocks/run_baselines.py:127:    Returns (forecast, elapsed_seconds, best_order_string).
+case_studies/stocks/run_baselines.py:173:    elapsed = time.time() - t0
+case_studies/stocks/run_baselines.py:181:    return forecast, elapsed, best_label
+case_studies/stocks/run_baselines.py:495:                elapsed = time.time() - t_start
+case_studies/stocks/run_baselines.py:500:                m["elapsed"] = elapsed
+case_studies/stocks/run_baselines.py:516:        summary = metrics_df.groupby("model")[["rmse", "mae", "mape", "elapsed"]].mean()
+fixed_case_studies/baselines.py:314:    (unit_df, forecasts_df, elapsed)
+fixed_case_studies/baselines.py:317:        ``baseline``, ``yhat``); ``elapsed`` per-baseline wall seconds.
+fixed_case_studies/baselines.py:321:    elapsed: dict[str, float] = {}
+fixed_case_studies/baselines.py:325:        t0 = time.perf_counter()
+fixed_case_studies/baselines.py:345:        elapsed[code] = time.perf_counter() - t0
+fixed_case_studies/baselines.py:374:    return unit_df, forecasts_df, elapsed
+fixed_case_studies/baselines.py:405:    unit_df, forecasts_df, elapsed = evaluate_baselines(
+fixed_case_studies/baselines.py:430:                code: {"name": name, "elapsed_s": round(elapsed.get(code, 0.0), 3)}
 fixed_case_studies/confirmation_readiness/check.py:1366:                and entry.get("elapsed_seconds") is not None
 fixed_case_studies/confirmation_readiness/check.py:1368:                return float(entry["elapsed_seconds"])
 fixed_case_studies/confirmation_readiness/check.py:1397:            "$ python -c \"<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch-final/manifest.json>\"",
 fixed_case_studies/confirmation_readiness/check.py:1398:            f"  t008-fetch-final fetch elapsed_seconds={fetch_total if fetch_total is not None else 'archived manifest absent (B-11)'}",
 fixed_case_studies/device_benchmark.py:180:        started = time.perf_counter()
 fixed_case_studies/device_benchmark.py:182:        seconds.append(time.perf_counter() - started)
-fixed_case_studies/baselines.py:314:    (unit_df, forecasts_df, elapsed)
-fixed_case_studies/baselines.py:317:        ``baseline``, ``yhat``); ``elapsed`` per-baseline wall seconds.
-fixed_case_studies/baselines.py:321:    elapsed: dict[str, float] = {}
-fixed_case_studies/baselines.py:325:        t0 = time.perf_counter()
+fixed_case_studies/hyperparams/bayesian.py:194:    t0 = time.perf_counter()
+fixed_case_studies/hyperparams/bayesian.py:196:    wall = time.perf_counter() - t0
+fixed_case_studies/hyperparams/ts_cv.py:219:        t0 = time.perf_counter()
+fixed_case_studies/hyperparams/ts_cv.py:232:        wall = time.perf_counter() - t0
+fixed_case_studies/leaderboard.py:232:        "| study | stage | status | exit | elapsed s |",
+fixed_case_studies/leaderboard.py:239:        elapsed = "—" if skipped else stage.get("elapsed_seconds", "—")
+fixed_case_studies/leaderboard.py:242:            f"{exit_code} | {elapsed} |"
+fixed_case_studies/mechanism/probe_timing.py:101:        elapsed = time.time() - t0
+fixed_case_studies/mechanism/probe_timing.py:102:        arm_times[arm] = elapsed
+fixed_case_studies/mechanism/probe_timing.py:103:        say(f"target arm={arm:18s} train={len(train_df):3d} elapsed={elapsed:.3f}s")
+fixed_case_studies/mechanism/probe_timing.py:126:    nuts_elapsed = time.time() - t0
+fixed_case_studies/mechanism/probe_timing.py:129:        "nuts both_transfer elapsed=%.3fs max_r_hat=%s min_ess_bulk=%s "
+fixed_case_studies/mechanism/probe_timing.py:132:            nuts_elapsed,
+fixed_case_studies/mechanism/probe_timing.py:144:            "nuts_seconds": nuts_elapsed,
+fixed_case_studies/mechanism/probe_timing.py:151:            + 8 * nuts_elapsed
+fixed_case_studies/mechanism/probe_timing.py:68:        elapsed = time.time() - t0
+fixed_case_studies/mechanism/probe_timing.py:70:        source_times[source_days] = elapsed
+fixed_case_studies/mechanism/probe_timing.py:73:            f"fitted_this_call={fitted} elapsed={elapsed:.3f}s"
+fixed_case_studies/mechanism/runner.py:1096:                elapsed = time.time() - t_fit
+fixed_case_studies/mechanism/runner.py:1115:                    "elapsed_s": round(elapsed, 3),
+fixed_case_studies/mechanism/runner.py:1179:                    "elapsed_s": meta.get("elapsed_s"),
+fixed_case_studies/mechanism/runner.py:1201:            "elapsed_seconds": round(time.time() - t0, 3),
+fixed_case_studies/mechanism/runner.py:168:    elapsed_s: float
+fixed_case_studies/mechanism/runner.py:179:            "elapsed_s": round(float(self.elapsed_s), 4),
+fixed_case_studies/mechanism/runner.py:280:        elapsed_s=0.0,
+fixed_case_studies/mechanism/runner.py:316:                    elapsed_s=float(meta.get("elapsed_s", 0.0)),
+fixed_case_studies/mechanism/runner.py:347:    elapsed = time.time() - started
+fixed_case_studies/mechanism/runner.py:365:        "elapsed_s": round(elapsed, 4),
+fixed_case_studies/mechanism/runner.py:380:            elapsed_s=elapsed,
+fixed_case_studies/mechanism/runner.py:602:        source_elapsed = time.time() - source_started
+fixed_case_studies/mechanism/runner.py:606:        source_elapsed = 0.0
+fixed_case_studies/mechanism/runner.py:619:    fit_elapsed = time.time() - fit_started
+fixed_case_studies/mechanism/runner.py:642:        "source_s": round(float(source_elapsed), 4),
+fixed_case_studies/mechanism/runner.py:643:        "target_s": round(float(fit_elapsed), 4),
+fixed_case_studies/prior_selection/finalize.py:108:                "elapsed_s": round(
+fixed_case_studies/prior_selection/finalize.py:1092:        cold_source = f"`{cold['log']}:{cold['log_line']}` (first block's elapsed time)"
+fixed_case_studies/prior_selection/finalize.py:109:                    float(stage.get("elapsed_seconds") or stage.get("elapsed_s") or 0.0), 1
+fixed_case_studies/prior_selection/finalize.py:1381:                f"`{s['stage']}` {s['status']} (exit {s['exit']}, {s['elapsed_s']} s)"
+fixed_case_studies/prior_selection/finalize.py:174:    """Return (line number, seconds) of the first parameter block's elapsed."""
+fixed_case_studies/prior_selection/run.py:498:                "elapsed_s": (pd.Timestamp.now() - t0).total_seconds(),
+fixed_case_studies/prior_selection/run.py:511:        _log(f"{param}: done in {results[param]['elapsed_s']:.1f}s (started {started})")
+fixed_case_studies/run_pipeline.py:381:            "elapsed_seconds": round(time.time() - started, 1),
+fixed_case_studies/run_pipeline.py:529:                    "elapsed_seconds": round(time.time() - started, 1),
 ---
 375:### Vangja vs Facebook Prophet vs TimeSeers
 376-

@@ -3,7 +3,7 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "cbebb99ea49fe131b4a918744aa394ebb371966e",
+  "commit_sha": "3bf2a947f963600c25fc2ee88aedffa565a389c7",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "branch": "work/T-018-reaudit-freshness",
   "seeds": {
