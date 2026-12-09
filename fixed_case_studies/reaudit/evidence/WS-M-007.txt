@@ -2,7 +2,7 @@
 # title: 'All experiments reproducible' claim not supported as stated (paper angle)
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 9166d55618c9b149efc6358cf36f4baa50baca60
+# audited_sha: 276da36b81b178d4a3c2d928704ffa7b89abf5ef
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-016-b08-mechanism-study
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016

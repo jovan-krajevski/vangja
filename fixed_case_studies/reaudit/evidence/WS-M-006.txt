@@ -2,7 +2,7 @@
 # title: Furnace MAPEs 85%-391% degenerate; drive the '78% reduction' headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 9166d55618c9b149efc6358cf36f4baa50baca60
+# audited_sha: 276da36b81b178d4a3c2d928704ffa7b89abf5ef
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-016-b08-mechanism-study
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.74s ===============================
 ---
 8:  the *scaled* target (the scale used for fitting). Aggregates: median
 390:    epsilon: float = REL_MAE_EPSILON,
