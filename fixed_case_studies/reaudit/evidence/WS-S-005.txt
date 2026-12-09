@@ -2,24 +2,24 @@
 # title: fit() exposes no target_accept; NUTS stuck at the default 0.8
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 2bea74152d0b8a2c570e8619aabc2c2dcdd78d32
+# audited_sha: d3040e4c683571045adf9c5924e48da0b4020389
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-015-b07-stock-provenance
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
+# branch: work/T-016-b08-mechanism-study
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg -q; echo '---'; grep -n "target_accept" src/vangja/time_series.py | head -12
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-015
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_time_series.py .                                              [100%]
 
-============================== 1 passed in 1.84s ===============================
+============================== 1 passed in 1.83s ===============================
 ---
 405:        target_accept: float | None = None,
 464:        target_accept: float | None
