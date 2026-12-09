@@ -451,7 +451,7 @@ test("provenance covers a declared file by a declared ancestor directory, not a 
 		);
 		const run = (artifacts: string[]) =>
 			check(runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts })), "provenance");
-		const covered = run(["bundle", "bundle", "bundle/evidence.txt"]);
+		const covered = run(["bundle", "bundle/", "bundle/evidence.txt"]);
 		assert.equal(covered.status, "pass", covered.detail);
 		assert.match(covered.detail, /bundle\/evidence\.txt \(covered by bundle\)/);
 		assert.equal((covered.detail.match(/bundle \(manifest/g) ?? []).length, 1, "a repeated declaration is checked once");
@@ -607,8 +607,10 @@ test("provenance still rejects a declared results/data file even inside a valid 
 
 test("provenance fails a declared symlink instead of following it into committed evidence", () => {
 	const sandbox = createSandbox("gates-provenance-symlink");
+	const outside = fs.mkdtempSync(path.join(TESTS_ROOT, "t017-outside-"));
 	try {
 		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		writeTree(outside, { "sub/MANIFEST.json": bundleManifest(parent) });
 		const fixture = makePr(sandbox, (worktree) => {
 			writeTree(worktree, {
 				"absolute-real/MANIFEST.json": bundleManifest(parent),
@@ -617,6 +619,11 @@ test("provenance fails a declared symlink instead of following it into committed
 			fs.symlinkSync("absolute-real", path.join(worktree, "link"));
 			fs.mkdirSync(path.join(worktree, "bundle"), { recursive: true });
 			fs.symlinkSync("../outside.json", path.join(worktree, "bundle", "manifest.json"));
+			// An absolute symlink to a directory outside the repo: a declared path
+			// through it (`escape/sub`) resolves a valid manifest outside the head
+			// tree unless every path component is checked.
+			fs.symlinkSync(outside, path.join(worktree, "escape"));
+			fs.symlinkSync("missing-target", path.join(worktree, "dead"));
 		});
 		const run = (artifacts: string[]) =>
 			check(runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts })), "provenance");
@@ -627,7 +634,18 @@ test("provenance fails a declared symlink instead of following it into committed
 		const linkedManifest = run(["bundle"]);
 		assert.equal(linkedManifest.status, "fail", linkedManifest.detail);
 		assert.match(linkedManifest.detail, /manifest bundle\/manifest\.json is a symbolic link/);
+		const escaped = run(["escape/sub"]);
+		assert.equal(escaped.status, "fail", escaped.detail);
+		assert.match(escaped.detail, /escape\/sub: passes through the symlinked path escape/);
+		assert.match(escaped.detail, /a symlink lands only the link, not the evidence/);
+		// A dangling committed symlink is a link, not an absent path: the remedy is
+		// not "omit local-only evidence".
+		const dead = run(["dead"]);
+		assert.equal(dead.status, "fail", dead.detail);
+		assert.match(dead.detail, /dead: is a symbolic link at the head/);
+		assert.doesNotMatch(dead.detail, /local-only/);
 	} finally {
+		fs.rmSync(outside, { recursive: true, force: true });
 		sandbox.cleanup();
 	}
 });

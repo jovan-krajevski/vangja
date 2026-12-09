@@ -55,11 +55,13 @@ it and no declared ancestor, fails.
 The results/data rule is unchanged and is checked **before** the local-only
 exemption and before coverage: a declared `.csv`, `.h5`, `.nc`, `.parquet`, or
 path under `data/` or `results/` fails even when it is absent and gitignored.
-Commit the manifest, not the data.
+The extension match is case-sensitive, as it always has been. Commit the
+manifest, not the data.
 
-A declared path or a manifest file that is a committed **symlink** fails. A
-symlink lands only the link, not the evidence, and following it would let a
-bundle resolve outside the head tree.
+A declared path or manifest that is a committed **symlink** fails, including a
+path that only *passes through* a symlinked component: a symlink lands only the
+link, not the evidence, and following one could resolve a manifest outside the
+head tree.
 
 ## Local-only evidence
 

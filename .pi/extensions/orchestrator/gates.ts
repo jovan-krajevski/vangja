@@ -617,6 +617,26 @@ function isProperAncestor(parent: string, child: string): boolean {
 	return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
+/**
+ * The first symlinked component of a head-relative path, or null.
+ *
+ * Rejecting only the final component is not enough: git commits a symlink and a
+ * later component (`link/sub`) would be resolved through it, so a manifest could
+ * be read from an absolute path outside the head tree (critic R2).
+ */
+function symlinkComponent(headRoot: string, rel: string): string | null {
+	let current = "";
+	for (const segment of rel.split("/")) {
+		current = current === "" ? segment : `${current}/${segment}`;
+		try {
+			if (fs.lstatSync(path.join(headRoot, current)).isSymbolicLink()) return current;
+		} catch {
+			return null;
+		}
+	}
+	return null;
+}
+
 interface ManifestInspection {
 	file: string;
 	rel: string;
@@ -718,8 +738,16 @@ export function checkProvenance(options: PreMergeOptions): GateCheck {
 	const headRoot = options.headRoot as string;
 	const problems: string[] = [];
 	const resolved: ResolvedArtifact[] = [];
-	// A footer may repeat a path; checking it twice would only duplicate detail.
-	const declaredArtifacts = [...new Set(options.artifacts)];
+	// A footer may repeat a path (with or without a trailing slash); checking it
+	// twice would only duplicate detail.
+	const declaredArtifacts: string[] = [];
+	const seenArtifacts = new Set<string>();
+	for (const artifact of options.artifacts) {
+		const key = artifact.replace(/\/+$/, "");
+		if (seenArtifacts.has(key)) continue;
+		seenArtifacts.add(key);
+		declaredArtifacts.push(artifact);
+	}
 	// Declared directories that exist at the head, including ones whose manifest
 	// is invalid: a declared child names its parent in the failure.
 	const declaredDirectories: Array<{ artifact: string; abs: string }> = [];
@@ -751,7 +779,21 @@ export function checkProvenance(options: PreMergeOptions): GateCheck {
 			);
 			continue;
 		}
-		if (!fs.existsSync(abs)) {
+		// lstat first: a dangling symlink fails existsSync, but it is still a
+		// committed link and must not be reported as merely absent.
+		let leaf: fs.Stats | null = null;
+		try {
+			leaf = fs.lstatSync(abs);
+		} catch {
+			leaf = null;
+		}
+		if (leaf?.isSymbolicLink()) {
+			problems.push(
+				`${artifact}: is a symbolic link at the head; commit the bundle directory and its files (a symlink lands only the link, not the evidence)`,
+			);
+			continue;
+		}
+		if (!leaf) {
 			if (localOnlyEvidence(headRoot, options.headSha, rel)) {
 				resolved.push({ artifact, rel, abs, kind: "local-only" });
 			} else {
@@ -761,20 +803,14 @@ export function checkProvenance(options: PreMergeOptions): GateCheck {
 			}
 			continue;
 		}
-		let stat: fs.Stats;
-		try {
-			stat = fs.lstatSync(abs);
-		} catch (error) {
-			problems.push(`${artifact}: cannot be read at the head checkout (${(error as Error).message}); declare the committed bundle directory`);
-			continue;
-		}
-		if (stat.isSymbolicLink()) {
+		const linked = symlinkComponent(headRoot, rel);
+		if (linked) {
 			problems.push(
-				`${artifact}: is a symbolic link at the head; commit the bundle directory and its files (a symlink lands only the link, not the evidence)`,
+				`${artifact}: passes through the symlinked path ${linked} at the head; commit the real directory and its files (a symlink lands only the link, not the evidence)`,
 			);
 			continue;
 		}
-		if (!stat.isDirectory()) {
+		if (!leaf.isDirectory()) {
 			// Coverage is decided after every declaration is resolved: a declared
 			// directory later in the list must be able to cover this file.
 			resolved.push({ artifact, rel, abs, kind: "file" });
