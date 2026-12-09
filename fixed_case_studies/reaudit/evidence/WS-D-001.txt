@@ -2,7 +2,7 @@
 # title: MAPE has no zero/near-zero safeguard; Furnace MAPEs drive headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 64f9bcf5575db2482da4afe9021f99016c1d05de
+# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-018-reaudit-freshness
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_utils.py .                                                    [100%]
 
-============================== 1 passed in 1.79s ===============================
+============================== 1 passed in 1.81s ===============================
 ---
 39:    mean_absolute_percentage_error,
 320:        metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)
