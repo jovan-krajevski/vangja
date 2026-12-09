@@ -3,7 +3,7 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "c6523216b6e58f408bd436a0f7ac57b4768c9f06",
+  "commit_sha": "f18f38de8de3f4b300c3fd47e1c1b1f2485f7d1c",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "branch": "work/T-016-b08-mechanism-study",
   "seeds": {

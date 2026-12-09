@@ -107,15 +107,15 @@ fixed_case_studies/common.py
  .../confirmation_readiness/evidence/G2.txt         |    13 +
  fixed_case_studies/leaderboard.py                  |    35 +-
  fixed_case_studies/mechanism/PROTOCOL.sha256       |     1 +
- fixed_case_studies/mechanism/README.md             |   211 +
+ fixed_case_studies/mechanism/README.md             |   214 +
  fixed_case_studies/mechanism/SERIES_HASHES.csv     |   171 +
  fixed_case_studies/mechanism/__init__.py           |    11 +
  fixed_case_studies/mechanism/generate.py           |   498 +
  fixed_case_studies/mechanism/probe_timing.py       |   171 +
  fixed_case_studies/mechanism/protocol.json         |   862 ++
- fixed_case_studies/mechanism/report.py             |  1997 ++++
+ fixed_case_studies/mechanism/report.py             |  2019 ++++
  fixed_case_studies/mechanism/runner.py             |  1247 ++
- fixed_case_studies/mechanism/summary/MANIFEST.json |   263 +
+ fixed_case_studies/mechanism/summary/MANIFEST.json |   266 +
  fixed_case_studies/mechanism/summary/REPORT.md     |   207 +
  fixed_case_studies/mechanism/summary/SHA256SUMS    |    11 +
  fixed_case_studies/mechanism/summary/aggregate.csv |    73 +
@@ -144,12 +144,12 @@ fixed_case_studies/common.py
  tests/test_confirmation_run.py                     |   948 ++
  tests/test_fetch_data.py                           |   608 +
  tests/test_fixed_case_studies.py                   |    81 +
- tests/test_mechanism.py                            |   611 +
+ tests/test_mechanism.py                            |   609 +
  tests/test_prior_selection.py                      |   139 +-
  tests/test_reaudit_findings.py                     |   567 +
  tests/test_run_pipeline.py                         |   251 +-
  tests/test_time_series.py                          |   162 +
- 92 files changed, 42067 insertions(+), 113 deletions(-)
+ 92 files changed, 42093 insertions(+), 113 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -162,6 +162,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-c6523216b6e58f408bd436a0f7ac57b4768c9f06
+f18f38de8de3f4b300c3fd47e1c1b1f2485f7d1c
 work/T-016-b08-mechanism-study
 

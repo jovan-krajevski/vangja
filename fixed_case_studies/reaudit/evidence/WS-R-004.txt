@@ -2,7 +2,7 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: c6523216b6e58f408bd436a0f7ac57b4768c9f06
+# audited_sha: f18f38de8de3f4b300c3fd47e1c1b1f2485f7d1c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-016-b08-mechanism-study
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
@@ -19,7 +19,7 @@ collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.99s ===============================
+============================== 8 passed in 3.98s ===============================
 ---
 404:        random_seed: int | np.random.Generator | None = None,
 458:        random_seed: int | np.random.Generator | None
