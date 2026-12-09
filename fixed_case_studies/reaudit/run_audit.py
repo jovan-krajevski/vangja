@@ -828,25 +828,31 @@ for _claim in FIX_CLAIMS:
 # Per-row / per-claim content citations (F-013 / T-018)
 # ---------------------------------------------------------------------------
 # Every id names the repository paths whose bytes the recorded evidence
-# depends on: the files the row command reads, the test node it runs, and the
-# module the test exercises.  The list is explicit (declared here, never
-# inferred by a regex at test time); ``_write_citations`` hashes exactly these
-# paths into ``CITATIONS.json``.  A search glob is represented by the files
-# that exist at generation time; a new match in an uncited path is caught by
-# the ``--check`` replay, not by the content pin.  See ADR D-019/D-020 for
+# depends on: the files the row command reads, the test node it runs, the
+# module the test exercises, and ``tests/conftest.py`` for every id whose
+# command runs pytest (an autouse fixture or warning filter there changes the
+# captured window without touching the named test file --- RV-032 critic
+# round 3).  The list is explicit (declared here, never inferred by a regex
+# at test time); ``_write_citations`` hashes exactly these paths into
+# ``CITATIONS.json``.  A search glob is represented by the files that exist at
+# generation time; a new match in an uncited path is caught by the
+# ``--check`` replay, not by the content pin.  See ADR D-019/D-020/D-026 for
 # the honest trade-off.
 CITATIONS: dict[str, tuple[str, ...]] = {
     "WS-M-001": (
+        "tests/conftest.py",
         "fixed_case_studies/stocks/config.py",
         "fixed_case_studies/stocks/02_run_development.py",
         "fixed_case_studies/stocks/03_run_confirmation.py",
         "tests/test_reaudit_findings.py",
     ),
     "WS-M-002": (
+        "tests/conftest.py",
         "fixed_case_studies/baselines.py",
         "tests/test_reaudit_findings.py",
     ),
     "WS-M-003": (
+        "tests/conftest.py",
         "fixed_case_studies/README.md",
         "fixed_case_studies/baselines.py",
         "fixed_case_studies/common.py",
@@ -854,6 +860,7 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "tests/test_fixed_case_studies.py",
     ),
     "WS-M-004": (
+        "tests/conftest.py",
         "fixed_case_studies/smart_home/01_fetch_data.py",
         "fixed_case_studies/smart_home/02_select_hyperparams.py",
         "fixed_case_studies/smart_home/03_run_main.py",
@@ -873,14 +880,17 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "tests/test_reaudit_findings.py",
     ),
     "WS-M-005": (
+        "tests/conftest.py",
         "fixed_case_studies/common.py",
         "tests/test_fixed_case_studies.py",
     ),
     "WS-M-006": (
+        "tests/conftest.py",
         "fixed_case_studies/common.py",
         "tests/test_fixed_case_studies.py",
     ),
     "WS-M-007": (
+        "tests/conftest.py",
         "fixed_case_studies/common.py",
         "fixed_case_studies/leaderboard.py",
         "fixed_case_studies/run_pipeline.py",
@@ -893,18 +903,22 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "src/vangja/components/linear_trend.py",
     ),
     "WS-S-002": (
+        "tests/conftest.py",
         "src/vangja/components/linear_trend.py",
         "tests/test_regularization.py",
     ),
     "WS-S-003": (
+        "tests/conftest.py",
         "src/vangja/components/fourier_seasonality.py",
         "tests/test_regularization.py",
     ),
     "WS-S-005": (
+        "tests/conftest.py",
         "src/vangja/time_series.py",
         "tests/test_time_series.py",
     ),
     "WS-S-006": (
+        "tests/conftest.py",
         "fixed_case_studies/README.md",
         "fixed_case_studies/common.py",
         "fixed_case_studies/stocks/runner.py",
@@ -912,10 +926,12 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "tests/test_reaudit_findings.py",
     ),
     "WS-S-007": (
+        "tests/conftest.py",
         "src/vangja/time_series.py",
         "tests/test_time_series.py",
     ),
     "WS-S-008": (
+        "tests/conftest.py",
         "fixed_case_studies/stocks/02_run_development.py",
         "fixed_case_studies/stocks/03_run_confirmation.py",
         "fixed_case_studies/stocks/runner.py",
@@ -927,14 +943,17 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "src/vangja/time_series.py",
     ),
     "WS-S-012": (
+        "tests/conftest.py",
         "src/vangja/components/linear_trend.py",
         "tests/test_regularization.py",
     ),
     "WS-D-001": (
+        "tests/conftest.py",
         "src/vangja/utils.py",
         "tests/test_utils.py",
     ),
     "WS-I-002": (
+        "tests/conftest.py",
         "src/vangja/time_series.py",
         "tests/test_time_series.py",
     ),
@@ -1001,6 +1020,7 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/stocks/runner.py",
     ),
     "WS-R-001": (
+        "tests/conftest.py",
         "pyproject.toml",
         "tests/test_reaudit_findings.py",
         "uv.lock",
@@ -1012,12 +1032,14 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "uv.lock",
     ),
     "WS-R-004": (
+        "tests/conftest.py",
         "fixed_case_studies/common.py",
         "fixed_case_studies/stocks/runner.py",
         "src/vangja/time_series.py",
         "tests/test_time_series.py",
     ),
     "WS-R-005": (
+        "tests/conftest.py",
         "case_studies/smart_home/run_baselines.py",
         "case_studies/smart_home/run_prophet.py",
         "case_studies/smart_home/run_timeseers.py",
@@ -1039,49 +1061,60 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/run_pipeline.py",
     ),
     "WS-R-015": (
+        "tests/conftest.py",
         ".gitignore",
         "src/vangja/datasets/stocks.py",
         "tests/test_reaudit_findings.py",
     ),
     "WS-H-001": (
+        "tests/conftest.py",
         "fixed_case_studies/smart_home/config.py",
         "fixed_case_studies/stocks/config.py",
         "tests/test_reaudit_findings.py",
     ),
     "F-4": (
+        "tests/conftest.py",
         "src/vangja/components/linear_trend.py",
         "tests/test_regularization.py",
     ),
     "F-5": (
+        "tests/conftest.py",
         "src/vangja/components/fourier_seasonality.py",
         "tests/test_regularization.py",
     ),
     "F-6": (
+        "tests/conftest.py",
         "src/vangja/components/linear_trend.py",
         "tests/test_regularization.py",
     ),
     "F-7": (
+        "tests/conftest.py",
         "src/vangja/components/linear_trend.py",
         "tests/test_regularization.py",
     ),
     "F-9": (
+        "tests/conftest.py",
         "src/vangja/datasets/loaders.py",
         "src/vangja/datasets/stocks.py",
         "tests/test_stocks.py",
     ),
     "F-11": (
+        "tests/conftest.py",
         "src/vangja/time_series.py",
         "tests/test_time_series.py",
     ),
     "P0-10": (
+        "tests/conftest.py",
         "src/vangja/utils.py",
         "tests/test_utils.py",
     ),
     "P0-13": (
+        "tests/conftest.py",
         "src/vangja/time_series.py",
         "tests/test_time_series.py",
     ),
     "P0-16": (
+        "tests/conftest.py",
         "src/vangja/datasets/stocks.py",
         "tests/test_stocks.py",
     ),

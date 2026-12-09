@@ -289,11 +289,10 @@ def test_audited_code_is_unchanged_since_generation():
     Deliberately NOT covered:
 
     * a path that no row cites and that changes without changing any replayed
-      command's output window.  That path cannot make an adjudication stale;
-      the replay still runs every row's command.  Some commands truncate their
-      output (documented per row), so the compared window is not proof about
-      lines beyond the truncation; the per-row citation set is the coverage
-      claim.  The previous global ``git diff --name-only <audited_sha>..HEAD``
+      command's output window.  Such a path is caught only by the opt-in
+      replay, and only when it does change a window.  ``tests/conftest.py``
+      was exactly that case and is now cited by every id whose command runs
+      pytest (ADR D-026).  The previous global ``git diff --name-only <audited_sha>..HEAD``
       pin was retired because it forced a mechanical 43-file regeneration on
       every PR that edited any non-reaudit path (F-013; ADR D-019/D-020
       supersedes D-015's regeneration convention only for future PRs that
@@ -337,6 +336,30 @@ def test_cited_paths_are_unchanged_since_generation():
             )
             checked += 1
     assert checked > 0
+
+
+def test_pytest_rows_cite_the_conftest_wrapper():
+    """Every id whose command runs pytest also cites ``tests/conftest.py``.
+
+    An autouse fixture or a warning filter in conftest changes the captured
+    pytest window without touching the named test file, so it is an input of
+    those commands and belongs in the pin (RV-032 critic round 3).
+    """
+    module = _run_audit_module()
+    payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
+    ids = {
+        row["id"] for row in module.ROWS if "pytest" in row["command"]
+    } | {
+        claim["id"]
+        for claim in module.FIX_CLAIMS
+        if "pytest" in claim["command"]
+    }
+    assert len(ids) >= 30
+    for finding_id in ids:
+        assert "tests/conftest.py" in module.CITATIONS[finding_id], finding_id
+        assert "tests/conftest.py" in payload["citations"][finding_id], finding_id
+    # The file really exists and is pinned by digest, not only by name.
+    assert (ROOT / "tests" / "conftest.py").is_file()
 
 
 def test_citations_cover_every_row_and_fix_claim():

@@ -87,8 +87,9 @@ not by a global file-touch diff: `fixed_case_studies/reaudit/CITATIONS.json`
 records the sha256 of every repository path the evidence depends on, and
 `tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation`
 reds when any cited byte changes without running a command. Paths that no row
-cites are deliberately not pinned (they cannot make an adjudication stale),
-and `--check` still replays every row command at the PR head itself, under the
+cites are deliberately not pinned: an edit to such a path is caught only when
+it changes a replayed command's output and someone runs the opt-in `--check`.
+`--check` still replays every row command at the PR head itself, under the
 `command_environment` recorded in `MANIFEST.json`/`manifest.json`.
 
 The historical snapshots are local git objects, never a network fetch:
