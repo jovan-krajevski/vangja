@@ -545,8 +545,12 @@ ROWS = [
         "command": (
             "uv run pytest tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen -q; "
             "echo '---'; grep -n \"oldid=\\|Frozen revision\" src/vangja/datasets/stocks.py | head; "
-            "echo '---'; ls fixed_case_studies/stocks/data/data_sha256.json 2>&1; echo '---'; "
-            "git ls-tree HEAD fixed_case_studies/stocks/data/ 2>&1; echo '---'; grep -n \"^data/\" .gitignore"
+            "echo '---'; git ls-tree HEAD fixed_case_studies/stocks/data/ 2>&1; echo '---'; "
+            "git cat-file -e HEAD:fixed_case_studies/stocks/data/data_sha256.json 2>/dev/null "
+            "&& echo 'data_sha256.json IS committed at HEAD' "
+            "|| echo 'data_sha256.json is not committed at HEAD'; echo '---'; "
+            "git check-ignore -v fixed_case_studies/stocks/data/ 2>&1; echo '---'; "
+            "grep -n \"^data/\" .gitignore"
         ),
         "test": "tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen",
         "notes": (
@@ -810,6 +814,208 @@ for _claim in FIX_CLAIMS:
         f"git log -S'{_claim['fix_symbol']}' --oneline -- {_claim['fix_path']}"
     )
 
+# ---------------------------------------------------------------------------
+# Per-row / per-claim content citations (F-013 / T-018)
+# ---------------------------------------------------------------------------
+# Every id names the repository paths whose bytes the recorded evidence
+# depends on: the files the row command reads, the test node it runs, and the
+# module the test exercises.  The list is explicit (declared here, never
+# inferred by a regex at test time); ``_write_citations`` hashes exactly these
+# paths into ``CITATIONS.json``.  A search glob is represented by the files
+# that exist at generation time; a new match in an uncited path is caught by
+# the ``--check`` replay, not by the content pin.  See ADR D-019 for the
+# honest trade-off.
+CITATIONS: dict[str, tuple[str, ...]] = {
+    "WS-M-001": (
+        "fixed_case_studies/stocks/config.py",
+        "fixed_case_studies/stocks/02_run_development.py",
+        "fixed_case_studies/stocks/03_run_confirmation.py",
+        "tests/test_reaudit_findings.py",
+    ),
+    "WS-M-002": (
+        "fixed_case_studies/baselines.py",
+        "tests/test_reaudit_findings.py",
+    ),
+    "WS-M-003": (
+        "fixed_case_studies/README.md",
+        "fixed_case_studies/baselines.py",
+        "fixed_case_studies/common.py",
+        "fixed_case_studies/stocks/05_report.py",
+        "tests/test_fixed_case_studies.py",
+    ),
+    "WS-M-004": (
+        "fixed_case_studies/smart_home/01_fetch_data.py",
+        "fixed_case_studies/smart_home/02_select_hyperparams.py",
+        "fixed_case_studies/smart_home/03_run_main.py",
+        "fixed_case_studies/smart_home/04_run_baselines.py",
+        "fixed_case_studies/smart_home/05_report.py",
+        "fixed_case_studies/smart_home/__init__.py",
+        "fixed_case_studies/smart_home/config.py",
+        "fixed_case_studies/smart_home/runner.py",
+        "fixed_case_studies/stocks/01_fetch_data.py",
+        "fixed_case_studies/stocks/02_run_development.py",
+        "fixed_case_studies/stocks/03_run_confirmation.py",
+        "fixed_case_studies/stocks/04_run_baselines.py",
+        "fixed_case_studies/stocks/05_report.py",
+        "fixed_case_studies/stocks/__init__.py",
+        "fixed_case_studies/stocks/config.py",
+        "fixed_case_studies/stocks/runner.py",
+        "tests/test_reaudit_findings.py",
+    ),
+    "WS-M-005": (
+        "fixed_case_studies/common.py",
+        "tests/test_fixed_case_studies.py",
+    ),
+    "WS-M-006": (
+        "fixed_case_studies/common.py",
+        "tests/test_fixed_case_studies.py",
+    ),
+    "WS-M-007": (
+        "fixed_case_studies/common.py",
+        "fixed_case_studies/leaderboard.py",
+        "fixed_case_studies/run_pipeline.py",
+        "tests/test_run_pipeline.py",
+    ),
+    "WS-S-001": (
+        "fixed_case_studies/README.md",
+        "src/vangja/components/flat_trend.py",
+        "src/vangja/components/fourier_seasonality.py",
+        "src/vangja/components/linear_trend.py",
+    ),
+    "WS-S-002": (
+        "src/vangja/components/linear_trend.py",
+        "tests/test_regularization.py",
+    ),
+    "WS-S-003": (
+        "src/vangja/components/fourier_seasonality.py",
+        "tests/test_regularization.py",
+    ),
+    "WS-S-005": (
+        "src/vangja/time_series.py",
+        "tests/test_time_series.py",
+    ),
+    "WS-S-006": (
+        "fixed_case_studies/README.md",
+        "fixed_case_studies/common.py",
+        "fixed_case_studies/stocks/runner.py",
+        "tests/test_fixed_case_studies.py",
+        "tests/test_reaudit_findings.py",
+    ),
+    "WS-S-007": (
+        "src/vangja/time_series.py",
+        "tests/test_time_series.py",
+    ),
+    "WS-S-008": (
+        "fixed_case_studies/stocks/02_run_development.py",
+        "fixed_case_studies/stocks/03_run_confirmation.py",
+        "fixed_case_studies/stocks/runner.py",
+        "tests/test_reaudit_findings.py",
+    ),
+    "WS-S-010": (
+        "docs/source/uncertainty.md",
+        "fixed_case_studies/README.md",
+        "src/vangja/time_series.py",
+    ),
+    "WS-S-012": (
+        "src/vangja/components/linear_trend.py",
+        "tests/test_regularization.py",
+    ),
+    "WS-D-001": (
+        "src/vangja/utils.py",
+        "tests/test_utils.py",
+    ),
+    "WS-I-002": (
+        "src/vangja/time_series.py",
+        "tests/test_time_series.py",
+    ),
+    "WS-I-011": ("README.md",),
+    "WS-R-001": (
+        "pyproject.toml",
+        "tests/test_reaudit_findings.py",
+        "uv.lock",
+    ),
+    "WS-R-003": (
+        "AGENTS.md",
+        "case_studies/singularity.def",
+        "case_studies/singularity_gpu.def",
+        "uv.lock",
+    ),
+    "WS-R-004": (
+        "fixed_case_studies/common.py",
+        "fixed_case_studies/stocks/runner.py",
+        "src/vangja/time_series.py",
+        "tests/test_time_series.py",
+    ),
+    "WS-R-005": (
+        "case_studies/smart_home/run_baselines.py",
+        "case_studies/smart_home/run_prophet.py",
+        "case_studies/smart_home/run_timeseers.py",
+        "case_studies/smart_home/run_vangja.py",
+        "case_studies/stocks/run_baselines.py",
+        "case_studies/stocks/run_bayesian_workflow.py",
+        "case_studies/stocks/run_prophet.py",
+        "case_studies/stocks/run_timeseers.py",
+        "case_studies/stocks/run_vangja.py",
+        "case_studies/submit_ablation.slurm",
+        "tests/test_reaudit_findings.py",
+    ),
+    "WS-R-009": (
+        "fixed_case_studies/run_pipeline.py",
+        "src/vangja/time_series.py",
+    ),
+    "WS-R-014": (
+        ".gitignore",
+        "fixed_case_studies/run_pipeline.py",
+    ),
+    "WS-R-015": (
+        ".gitignore",
+        "src/vangja/datasets/stocks.py",
+        "tests/test_reaudit_findings.py",
+    ),
+    "WS-H-001": (
+        "fixed_case_studies/smart_home/config.py",
+        "fixed_case_studies/stocks/config.py",
+        "tests/test_reaudit_findings.py",
+    ),
+    "F-4": (
+        "src/vangja/components/linear_trend.py",
+        "tests/test_regularization.py",
+    ),
+    "F-5": (
+        "src/vangja/components/fourier_seasonality.py",
+        "tests/test_regularization.py",
+    ),
+    "F-6": (
+        "src/vangja/components/linear_trend.py",
+        "tests/test_regularization.py",
+    ),
+    "F-7": (
+        "src/vangja/components/linear_trend.py",
+        "tests/test_regularization.py",
+    ),
+    "F-9": (
+        "src/vangja/datasets/loaders.py",
+        "src/vangja/datasets/stocks.py",
+        "tests/test_stocks.py",
+    ),
+    "F-11": (
+        "src/vangja/time_series.py",
+        "tests/test_time_series.py",
+    ),
+    "P0-10": (
+        "src/vangja/utils.py",
+        "tests/test_utils.py",
+    ),
+    "P0-13": (
+        "src/vangja/time_series.py",
+        "tests/test_time_series.py",
+    ),
+    "P0-16": (
+        "src/vangja/datasets/stocks.py",
+        "tests/test_stocks.py",
+    ),
+}
+
 
 def _run(command: str) -> tuple[int, str]:
     completed = subprocess.run(
@@ -838,6 +1044,56 @@ def _environment() -> dict:
         except metadata.PackageNotFoundError:
             out[package] = None
     return out
+
+
+def _write_citations() -> None:
+    """Hash every explicitly cited path into ``CITATIONS.json``.
+
+    The mapping is the per-row/per-claim content pin: every id in the bundle
+    must have at least one cited path, every path must exist at the generating
+    commit, and the recorded digest describes that file's bytes.  A path that
+    disappears is a hard error, not an empty citation.
+    """
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True
+    ).stdout.strip()
+    ids = [row["id"] for row in ROWS] + [claim["id"] for claim in FIX_CLAIMS]
+    if len(ids) != len(set(ids)):
+        raise SystemExit("duplicate id in ROWS/FIX_CLAIMS")
+    if set(CITATIONS) != set(ids):
+        raise SystemExit(
+            "CITATIONS must cover exactly the 27 rows + 9 fix claims; "
+            f"missing={sorted(set(ids) - set(CITATIONS))} "
+            f"extra={sorted(set(CITATIONS) - set(ids))}"
+        )
+    mapping: dict[str, dict[str, str]] = {}
+    for finding_id in ids:
+        paths = CITATIONS[finding_id]
+        if not paths:
+            raise SystemExit(f"{finding_id}: no cited paths")
+        hashes: dict[str, str] = {}
+        for rel in paths:
+            path = ROOT / rel
+            if not path.is_file():
+                raise SystemExit(f"{finding_id}: cited path does not exist: {rel}")
+            hashes[rel] = _sha256(path)
+        mapping[finding_id] = dict(sorted(hashes.items()))
+    payload = {
+        "schema": "vangja-reaudit-citations/1",
+        "audited_sha": head,
+        "description": (
+            "sha256 of every repository path each row and fix claim cites; "
+            "tests/test_reaudit_findings.py::"
+            "test_cited_paths_are_unchanged_since_generation compares these "
+            "digests with the current tree without running an audit command. "
+            "Uncited paths are deliberately not pinned; run_audit.py --check "
+            "replays every row command at the head."
+        ),
+        "citations": mapping,
+    }
+    (BUNDLE / "CITATIONS.json").write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    )
 
 
 def _write_evidence(rows) -> None:
@@ -890,9 +1146,11 @@ def _write_evidence(rows) -> None:
                     f"# branch: {branch}",
                     f"# cwd: {ROOT}",
                     "# audited_code_note: the diff from base to the next commits is "
-                    "listed in evidence/SHARED__code_diff_vs_base.txt; the test "
-                    "test_audited_code_is_unchanged_since_generation proves no audited "
-                    "code changed after this generation commit",
+                    "listed in evidence/SHARED__code_diff_vs_base.txt; the per-row "
+                    "content pin (tests/test_reaudit_findings.py::"
+                    "test_cited_paths_are_unchanged_since_generation) proves every "
+                    "cited path is unchanged, and run_audit.py --check replays "
+                    "every row command at the head",
                     f"# command: cd $(git rev-parse --show-toplevel) && {row['command']}",
                     f"# exit_code: {code}",
                     "# --- output ---",
@@ -1022,12 +1280,68 @@ def _write_shared_evidence() -> None:
     (EVIDENCE / "SHARED__code_diff_vs_base.txt").write_text("\n".join(blocks) + "\n")
 
 
-_PYTEST_TIME = re.compile(r" in \d+\.\d+s")
+# ---------------------------------------------------------------------------
+# Replay comparison: volatile tokens are normalized on BOTH sides
+# ---------------------------------------------------------------------------
+
+# Only these token shapes change between two checkouts of the same commit:
+#   * pytest's ``rootdir: <absolute path>`` header;
+#   * the whole pytest summary line, because its ``=`` padding depends on the
+#     wall-clock duration's digit width (``9.32s`` vs ``10.02s``);
+#   * absolute virtualenv paths in warnings and tracebacks;
+#   * absolute repository/worktree paths;
+#   * the evidence header's generated_at/branch/cwd/audited_sha values.
+# Every pattern is deliberately narrow: it matches its own line or token shape,
+# not a number or a path embedded in prose.  Normalization is applied only when
+# the recorded and live outputs are compared; the stored bytes are never
+# rewritten.
+_PYTEST_ROOTDIR = re.compile(r"(?m)^rootdir: .*$")
+_PYTEST_DURATION = re.compile(
+    r"(?m)^=+ (.*?) in \d+\.\d+s(?: \(\d+:\d+:\d+\))? =+$"
+)
+_VENV_SITE_PACKAGES = re.compile(
+    r"(?P<venv>/[^\s'\"`]*?/\.venv)/lib/(?P<py>python\d+\.\d+)/"
+    r"(?P<rest>site-packages/[^\s:'\"`]*)"
+)
+_WORKTREE_ROOT = re.compile(
+    r"(?P<root>/[^\s'\"`]*?/\.pi/state/worktrees/[A-Za-z0-9._-]+)"
+)
+_GENERATED_AT_LINE = re.compile(r'(?m)^(\s*"?generated_at"?\s*:\s*).*$')
+_BRANCH_LINE = re.compile(r'(?m)^(\s*"?branch"?\s*:\s*).*$')
+_CWD_HEADER = re.compile(r"(?m)^# cwd: .*$")
+_AUDITED_SHA_HEADER = re.compile(r"(?m)^# audited_sha: .*$")
 
 
-def _normalize(text: str) -> str:
-    """Strip volatile pytest wall-clock durations from a comparison."""
-    return _PYTEST_TIME.sub(" in <TIME>s", text)
+def _normalize(text: str, roots: tuple[str, ...] = ()) -> str:
+    """Normalize the documented volatile tokens for a replay comparison.
+
+    ``roots`` are the absolute checkout paths of the recorded and the live
+    side.  Both sets are passed on both sides, so the transformation is
+    symmetric.  The function never sorts, truncates or drops lines.
+    """
+    text = _PYTEST_ROOTDIR.sub("rootdir: <ROOT>", text)
+    # The summary line's ``=`` padding follows the duration string's width, so
+    # normalize the whole line instead of only the duration token.
+    text = _PYTEST_DURATION.sub(lambda m: f"= {m.group(1)} in <DUR>s =", text)
+    text = _VENV_SITE_PACKAGES.sub(
+        lambda m: f"<VENV>/lib/{m.group('py')}/{m.group('rest')}", text
+    )
+    text = _WORKTREE_ROOT.sub("<REPO>", text)
+    for root in sorted({root for root in roots if root}, key=len, reverse=True):
+        text = re.sub(re.escape(root) + r"(?![A-Za-z0-9_.-])", "<REPO>", text)
+    text = _GENERATED_AT_LINE.sub(r"\1<GENERATED_AT>", text)
+    text = _BRANCH_LINE.sub(r"\1<BRANCH>", text)
+    text = _CWD_HEADER.sub("# cwd: <REPO>", text)
+    text = _AUDITED_SHA_HEADER.sub("# audited_sha: <SHA>", text)
+    return text
+
+
+def _recorded_cwd(text: str) -> str:
+    """Return the ``# cwd:`` checkout root recorded in an evidence file."""
+    for line in text.splitlines():
+        if line.startswith("# cwd: "):
+            return line[len("# cwd: ") :].strip()
+    return ""
 
 
 def _evidence_body(text: str) -> str:
@@ -1051,7 +1365,12 @@ def _fix_body(text: str) -> str | None:
 
 
 def _check(rows) -> int:
-    """Re-run every command at the current head and compare with the evidence."""
+    """Re-run every command at the current head and compare with the evidence.
+
+    The recorded and the live output are normalized with the same function and
+    the same roots; only the documented volatile tokens differ.  The comparison
+    is line-ordered: no sorting, set comparison, truncation or row dropping.
+    """
     failures = 0
     for row in rows:
         path = EVIDENCE / f"{row['id']}.txt"
@@ -1060,12 +1379,17 @@ def _check(rows) -> int:
             failures += 1
             continue
         text = path.read_text()
+        roots = (str(ROOT), _recorded_cwd(text))
         code, output = _run(row["command"])
-        same = _normalize(_evidence_body(text)) == _normalize(output.rstrip("\n"))
+        same = _normalize(_evidence_body(text), roots) == _normalize(
+            output.rstrip("\n"), roots
+        )
         fix_same = True
         if row.get("fix_command"):
             _fix_code, fix_output = _run(row["fix_command"])
-            fix_same = _fix_body(text) == fix_output.rstrip("\n")
+            fix_same = _normalize(_fix_body(text), roots) == _normalize(
+                fix_output.rstrip("\n"), roots
+            )
         if same and fix_same:
             print(f"OK   {row['id']}")
         else:
@@ -1081,10 +1405,15 @@ def _check(rows) -> int:
             failures += 1
             continue
         text = path.read_text()
+        roots = (str(ROOT), _recorded_cwd(text))
         code, output = _run(claim["command"])
         _fix_code, fix_output = _run(claim["fix_command"])
-        same = _normalize(_evidence_body(text)) == _normalize(output.rstrip("\n"))
-        fix_same = _fix_body(text) == fix_output.rstrip("\n")
+        same = _normalize(_evidence_body(text), roots) == _normalize(
+            output.rstrip("\n"), roots
+        )
+        fix_same = _normalize(_fix_body(text), roots) == _normalize(
+            fix_output.rstrip("\n"), roots
+        )
         if same and fix_same:
             print(f"OK   {claim['id']}")
         else:
@@ -1223,6 +1552,19 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
         ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, capture_output=True, text=True
     ).stdout.strip()
     environment = _environment()
+    citations_path = BUNDLE / "CITATIONS.json"
+    if not citations_path.exists():
+        raise SystemExit("CITATIONS.json is missing; run --write before --manifest-only")
+    citations = json.loads(citations_path.read_text())
+    if citations.get("audited_sha") != head:
+        raise SystemExit(
+            "CITATIONS.json audited_sha does not match the manifest head: "
+            f"{citations.get('audited_sha')} != {head}"
+        )
+    if set(citations.get("citations", {})) != {
+        row["id"] for row in ROWS
+    } | {claim["id"] for claim in FIX_CLAIMS}:
+        raise SystemExit("CITATIONS.json does not cover all 27 rows + 9 fix claims")
     # Lowercase manifest.json is the provenance shape the pre-merge gate reads
     # (commit_sha + seeds); MANIFEST.json below is the full audit manifest.  It
     # deliberately carries no self-referential file list so that it can be
@@ -1328,11 +1670,19 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "The historical snapshots 8028c51 and 74962f7 are local git objects; no network "
             "fetch was used.",
             "head_sha is the code commit the commands ran at; the bundle is "
-            "committed as its child. tests/test_reaudit_findings.py::"
-            "test_audited_code_is_unchanged_since_generation asserts the diff "
-            "from head_sha to the PR head is confined to fixed_case_studies/reaudit/. "
-            "run_audit.py --check re-runs every command at the PR head and compares "
-            "it with the committed evidence.",
+            "committed as its child. CITATIONS.json records the sha256 of every "
+            "repository path each row and fix claim cites; "
+            "tests/test_reaudit_findings.py::"
+            "test_cited_paths_are_unchanged_since_generation compares those "
+            "digests with the current tree without running a command, and "
+            "test_audited_code_is_unchanged_since_generation is the named "
+            "F-013 pin retirement (per-row content, not a global file touch). "
+            "run_audit.py --check re-runs every command at the PR head and "
+            "compares it with the committed evidence after normalizing only "
+            "the documented volatile tokens.",
+            "Every cited path is pinned by content in CITATIONS.json (all 36 "
+            "ids). Paths no row cites are deliberately not pinned; every row "
+            "command is still replayed by run_audit.py --check. See ADR D-019.",
             "manifest.json (lowercase) is the provenance manifest the pre-merge "
             "gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
         ],
@@ -1617,6 +1967,7 @@ def main() -> int:
     _write_evidence(ROWS)
     _write_shared_evidence()
     _write_status(ROWS)
+    _write_citations()
     _write_manifest(ROWS)
     print(f"wrote {len(ROWS)} evidence files and the bundle under {BUNDLE}")
     return 0
