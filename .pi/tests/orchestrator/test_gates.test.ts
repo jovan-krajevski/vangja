@@ -451,9 +451,10 @@ test("provenance covers a declared file by a declared ancestor directory, not a 
 		);
 		const run = (artifacts: string[]) =>
 			check(runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts })), "provenance");
-		const covered = run(["bundle", "bundle/evidence.txt"]);
+		const covered = run(["bundle", "bundle", "bundle/evidence.txt"]);
 		assert.equal(covered.status, "pass", covered.detail);
 		assert.match(covered.detail, /bundle\/evidence\.txt \(covered by bundle\)/);
+		assert.equal((covered.detail.match(/bundle \(manifest/g) ?? []).length, 1, "a repeated declaration is checked once");
 		// `here2/` has the string prefix of `here/` but is not its child: a valid
 		// `here/` must not cover it.
 		const leaked = run(["here", "here2/evidence.txt"]);
@@ -476,6 +477,7 @@ test("provenance fails a declared file with no manifest and no declared ancestor
 		assert.equal(provenance.status, "fail");
 		assert.match(provenance.detail, /bundle\/evidence\.txt: no manifest next to the artifact/);
 		assert.match(provenance.detail, /declare the committed bundle directory/);
+		assert.match(provenance.detail, /move the file into that bundle/);
 	} finally {
 		sandbox.cleanup();
 	}
@@ -592,6 +594,39 @@ test("provenance still rejects a declared results/data file even inside a valid 
 		assert.equal(withCsv.status, "fail");
 		assert.match(withCsv.detail, /bundle\/table\.csv: results\/data file/);
 		assert.match(withCsv.detail, /omit the data file from the footer/);
+		// The predicate runs before the local-only exemption: an absent, gitignored
+		// data path must fail, never slide through as local-only evidence.
+		const absentData = run([".pi/artifacts/tasks/T-999/table.csv"]);
+		assert.equal(absentData.status, "fail", absentData.detail);
+		assert.match(absentData.detail, /results\/data file/);
+		assert.doesNotMatch(absentData.detail, /local-only/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance fails a declared symlink instead of following it into committed evidence", () => {
+	const sandbox = createSandbox("gates-provenance-symlink");
+	try {
+		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		const fixture = makePr(sandbox, (worktree) => {
+			writeTree(worktree, {
+				"absolute-real/MANIFEST.json": bundleManifest(parent),
+				"outside.json": JSON.stringify({ code_head_sha: parent, seeds: [1] }),
+			});
+			fs.symlinkSync("absolute-real", path.join(worktree, "link"));
+			fs.mkdirSync(path.join(worktree, "bundle"), { recursive: true });
+			fs.symlinkSync("../outside.json", path.join(worktree, "bundle", "manifest.json"));
+		});
+		const run = (artifacts: string[]) =>
+			check(runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts })), "provenance");
+		const linked = run(["link"]);
+		assert.equal(linked.status, "fail", linked.detail);
+		assert.match(linked.detail, /link: is a symbolic link at the head/);
+		assert.match(linked.detail, /a symlink lands only the link, not the evidence/);
+		const linkedManifest = run(["bundle"]);
+		assert.equal(linkedManifest.status, "fail", linkedManifest.detail);
+		assert.match(linkedManifest.detail, /manifest bundle\/manifest\.json is a symbolic link/);
 	} finally {
 		sandbox.cleanup();
 	}
