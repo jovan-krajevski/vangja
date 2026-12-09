@@ -465,6 +465,7 @@ def _hypothesis_frames(both_long: float):
                         "horizon": horizon,
                         "context_certainty": context,
                         "median_ratio": 1.0,
+                        "mean_ratio": 1.0,
                     }
                 )
     return pd.DataFrame(rows), pd.DataFrame(negative_rows)
@@ -529,6 +530,14 @@ def test_committed_summary_bundle_recomputes_with_zero_differences():
     if not (bundle / "MANIFEST.json").exists():
         pytest.skip("the committed summary bundle is not generated")
     assert report.check_bundle(PROTOCOL, bundle, verbose=False) == []
+
+
+def test_frame_diff_detects_a_missing_column():
+    """--check must not silently ignore a dropped aggregate column."""
+    a = pd.DataFrame({"k": [1, 2], "x": [1.0, 2.0], "mean_ratio": [0.5, 0.6]})
+    b = pd.DataFrame({"k": [1, 2], "x": [1.0, 2.0]})
+    diffs = report._frame_diff(a, b, ["k"])
+    assert any("column set" in d for d in diffs), diffs
 
 
 def test_committed_manifest_names_an_unchanged_report_code_commit():

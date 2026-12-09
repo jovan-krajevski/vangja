@@ -57,9 +57,9 @@ The entities are additive synthetic series generated from frozen seeds.
   `protocol.json:hypotheses`; the report evaluates them once.  The H2-H4
   rules name "four cell medians" while their regimes span both target
   histories (eight history x horizon x context cells); the report therefore
-  evaluates the rule for each history group and the headline takes the weaker
-  verdict when the two readings disagree, so no grouping is selected on the
-  result.
+  evaluates the rule for each history group and any disagreement between the
+  two readings yields `inconclusive` (the run-commit short-history reading is
+  printed alongside), so no grouping is selected on the result.
 - **Diagnostics**: a pre-registered 8-cell NUTS subset (aligned and seasonal
   mismatch x 2 contexts x `both_transfer`/`target_only`, long history,
   4-cycle horizon, draw 1).  It is reported as measured and is never used to
@@ -122,8 +122,11 @@ reproduces the bundle byte for byte; the bundle is committed as its child.
 ## How to read the numbers
 
 - A ratio **below 1** means the arm has a lower MAE than the comparator on the
-  same target and draw; **above 1** means it is worse.  The ratio is
-  scale-free because the persistence denominator is identical within a pair.
+  same target and draw; **above 1** means it is worse.  For the four
+  non-pooling arms the persistence denominator is identical within a pair, so
+  the ratio is exactly MAE(arm)/MAE(comparator); `pooled_context`'s maxabs
+  scale differs slightly (measured 0.011955 vs 0.011978), so its ratio is
+  rel_mae-based.
 - `both_transfer / target_only` is the primary endpoint.  `pooled_context /
   target_only` separates pooling from the transfer potential; `both_transfer /
   pooled_context` asks whether the posterior prior adds beyond co-learning.
@@ -164,13 +167,17 @@ reproduces the bundle byte for byte; the bundle is committed as its child.
   here; partial pooling and 25 changepoints there).
 - A nominal-coverage confidence interval (five draws; the bootstrap interval is
   descriptive).
-- Typical effect sizes: the aligned/opposite/mismatch targets are the source
-  signal, its exact negative and its exact sign flip, and the target model is
-  correctly specified, so the large ratios are bounds for this DGP family.
+- Typical effect sizes: the aligned target is the source's signal family,
+  `opposite_trend` negates the trend while keeping the weekly wave and
+  `seasonal_phase_mismatch` negates the wave while keeping the trend, and the
+  target model is correctly specified, so the large ratios are bounds for this
+  DGP family.
 - Source-posterior adequacy: the ADVI source fits carry no convergence
   diagnostic and the 8-cell NUTS subset is under-mixed by the project gate.
 - Strict isolation of `target_only`: every arm uses the source's time
-  normalisation (`t_scale_params`); no y value is shared.
+  normalisation (`t_scale_params`); the four non-pooling arms share no y value
+  with the source, but `pooled_context` deliberately adds the source series as
+  an extra group (that is the pooling arm).
 - Any paper claim: this bundle is claim-ready evidence, but putting a number
   in the manuscript requires a PAPER-state `CLAIMS.json` entry.
 
@@ -183,14 +190,18 @@ reproduces the bundle byte for byte; the bundle is committed as its child.
   smart-home, confirmation or `vangja.datasets` packages.
 - No scenario, arm, seed, metric, epsilon, exclusion, horizon, endpoint,
   tolerance or hypothesis changed after the first formal cell.  The one
-  evaluator change after the run (H2-H4's ambiguous "four cells") is printed
-  in `REPORT.md` with both verdicts; it can only downgrade, never upgrade, a
-  verdict.
+  evaluator change after the run (H2-H4's ambiguous "four cells", commit
+  `fec4371`) is printed in `REPORT.md` with both verdicts.  It can downgrade
+  (H3 supported -> inconclusive here) and it also softens a refuted reading
+  to inconclusive, because any disagreement yields inconclusive; that price is
+  disclosed rather than presented as a pure improvement.
 - Provenance notes: the design pilot's transcript is dated 23 minutes after
-  the freeze commit and 4 minutes before the formal run (the frozen protocol
-  text calls it "pre-freeze", which is inaccurate; it cannot have selected
-  the frozen design); the timing probe ran on an unarchived pre-freeze draft
-  protocol and only its measured seconds entered the frozen cost rule.
+  the freeze commit and 4 minutes before the formal run, and it ran the
+  short-history, 4-cycle cell (L=14, H=28); the frozen protocol text calls it
+  "pre-freeze", which is inaccurate, and it cannot have selected the frozen
+  design.  The timing probe ran on an unarchived pre-freeze draft protocol and
+  only its measured seconds entered the frozen cost rule.  The transcripts are
+  gitignored; their sha256 are recorded in `MANIFEST.local_evidence`.
 - The per-cell results tree and the source cache are gitignored (the B-11
   class); the committed bundle records their hashes and the run manifest
   sha256, and `report.py --check` re-derives the aggregates and every series
