@@ -579,6 +579,28 @@ def _regime_cell(
     return float(sub.iloc[0]["median_ratio"])
 
 
+def _regime_n(
+    negative: pd.DataFrame,
+    arm: str,
+    match: str,
+    hist: str,
+    horizon: str,
+    context: str,
+) -> int | None:
+    """Paired-unit count of one regime row (n_pairs), or None when absent."""
+    sub = negative[
+        (negative["scope"] == "regime")
+        & (negative["arm"] == arm)
+        & (negative["match"] == match)
+        & (negative["target_history"] == hist)
+        & (negative["horizon"] == horizon)
+        & (negative["context_certainty"] == context)
+    ]
+    if sub.empty or pd.isna(sub.iloc[0]["n_pairs"]):
+        return None
+    return int(sub.iloc[0]["n_pairs"])
+
+
 def _contrast_row(
     aggregate: pd.DataFrame, arm: str, comparator: str, match: str, hist: str
 ) -> dict | None:
@@ -737,8 +759,8 @@ def hypothesis_verdicts(
             else:
                 verdict = "inconclusive"
                 headline = (
-                    "the two history readings disagree; the headline takes the weaker "
-                    "verdict (inconclusive) rather than selecting the grouping on results"
+                    "the two history readings disagree; any disagreement yields inconclusive, so "
+                    "the headline never selects the reading that supports the prediction"
                 )
             evidence = {
                 "readings": readings,
@@ -747,10 +769,11 @@ def hypothesis_verdicts(
                 "reading_note": (
                     "the frozen rule names four cells; the named regime contains both "
                     "target histories (8 history x horizon x context cells), so the rule "
-                    "was evaluated for each history group and the headline is the weaker "
-                    "verdict when they disagree. Both readings are reported with their "
-                    "numbers; the frozen rule text is unchanged and no reading is "
-                    "selected on the result."
+                    "was evaluated for each history group and any disagreement between the "
+                    "two readings yields inconclusive. Both readings are reported with their "
+                    "numbers; the frozen rule text is unchanged and no reading is selected "
+                    "on the result. The run-commit evaluator (short-history primary) is also "
+                    "reported for each hypothesis."
                 ),
             }
         else:  # pragma: no cover - the protocol has H1..H4
@@ -959,6 +982,9 @@ def _report_section_lines(
 ) -> list[str]:
     run_sha = run_manifest.get("_sha256")
     material = material_tolerance(protocol)
+    mixed = 0
+    dist_txt = ""
+    excluded_ratios = []
     if len(exclusions):
         statuses = pd.concat(
             [
@@ -980,15 +1006,69 @@ def _report_section_lines(
             f"{r.match} / {r.target_history} / {r.horizon} / {r.context_certainty}: {r.n}"
             for r in dist.itertuples()
         )
+        piv = exclusions.pivot_table(
+            index=["scenario_id", "draw"], columns="arm", values="mae"
+        )
+        if {"both_transfer", "target_only"} <= set(piv.columns):
+            grouped = (
+                piv["both_transfer"] / piv["target_only"]
+            ).dropna()
+            excluded_ratios = sorted(float(v) for v in grouped.tolist())
+    scale_example = ""
+    if not per_unit.empty:
+        example = per_unit.sort_values("cell_id").iloc[0]
+        grp = per_unit[
+            (per_unit["scenario_id"] == example["scenario_id"])
+            & (per_unit["draw"] == example["draw"])
+        ]
+        pers = {
+            a: float(grp[grp["arm"] == a].iloc[0]["mae_persistence"])
+            for a in ARMS
+            if (grp["arm"] == a).any()
+        }
+        orig = {
+            a: float(grp[grp["arm"] == a].iloc[0]["mae_persistence_original"])
+            for a in ARMS
+            if (grp["arm"] == a).any()
+        }
+        parts = [f"{a} {pers[a]:.6f}" for a in ARMS if a in pers]
+        scale_example = (
+            f"Measured in `per_unit.csv` cell group `{example['scenario_id']}` / draw "
+            f"{int(example['draw'])}: `mae_persistence` is " + ", ".join(parts)
+            + f"; `mae_persistence_original` is {min(orig.values()):.6f}-"
+            f"{max(orig.values()):.6f} across the arms. "
+            "The four non-pooling arms therefore share the target's own maxabs scale while "
+            "`pooled_context` includes the source group; the frozen protocol's "
+            "`metrics.scaling_note` sentence that the transfer arms 'include the source range in "
+            "the scale' does not match the measured values. The epsilon rule is applied on each "
+            "model's own scale, so the arm-symmetric exclusions measured here "
+            f"({mixed} (scenario, draw) groups with a mixed status) are an outcome of these "
+            "data, not a design guarantee."
+        )
+    scale_note = scale_example or "No scored cell to describe."
+    if len(exclusions):
+        ratio_txt = ""
+        if excluded_ratios:
+            ratio_txt = (
+                " The excluded cells' own `mae`/`mae_persistence` give the implied "
+                "`both_transfer/target_only` MAE ratios "
+                + ", ".join(f"{r:.2f}" for r in excluded_ratios)
+                + f": all exceed the {1.0 + material:.2f} material threshold, so the exclusion "
+                "does not create the no-signal harm (it is if anything conservative for it)."
+            )
         exclusion_note = (
             f"Epsilon exclusions: {len(exclusions)} of {census['grid_cells']} cells "
             "(frozen rule: persistence MAE on the model's scaled target strictly below 1e-3). "
             f"They occur in: {dist_txt}. All five arms of each affected (scenario, draw) were "
             f"excluded together ({mixed} (scenario, draw) groups with a mixed status), so no "
             "paired contrast loses only one side; `aggregate.csv`'s `n_dropped_pairs` records the "
-            "pairs that became undefined. The rule uses only the target and the model scale, never "
-            "the forecast, so it does not select on arm accuracy; the direction of bias on the "
-            "surviving contrasts is not identified."
+            "pairs that became undefined."
+            + ratio_txt
+            + " The rule uses only the target and the model scale, never the forecast, so it does "
+            "not select on arm accuracy. These exclusions are a maxabs-level artefact of the "
+            "no-signal DGP (the target is a constant at the source trend level, ~10 + slope*(C-1), "
+            "with noise sd 0.2-0.4, so its scaled persistence MAE is ~1e-3), not a claim that "
+            "the no-signal regime is degenerate."
         )
     else:
         exclusion_note = "Epsilon exclusions: 0."
@@ -1018,6 +1098,10 @@ def _report_section_lines(
         f"accounted: {census['accounted']} (complete: {census['complete']}).",
         "- Source: `per_unit.csv`, `exclusions.csv`, `failures.csv`; the accounting identity is "
         "`per_unit + exclusions + failures = grid`.",
+        "",
+        "## Scaling and the epsilon exclusion",
+        "",
+        scale_note,
         "",
         "## Primary endpoint",
         "",
@@ -1060,9 +1144,33 @@ def _report_section_lines(
         "Source: `aggregate.csv` rows `scope != regime` (primary and secondary contrasts). "
         "`n_dropped_pairs` records any pair lost to an exclusion or failure.",
         "",
+        "The protocol asks for the median and the mean; the means (with the same draw-cluster "
+        "interval) are:",
+        "",
+        "| Match | History | both/target mean [CI] | both/pooled mean [CI] |",
+        "|---|---|---|---|",
+    ]
+    for match in MATCH_DISPLAY:
+        for hist in ("short", "long"):
+            parts = []
+            for comp in ("target_only", "pooled_context"):
+                row = _contrast_row(aggregate, "both_transfer", comp, match, hist)
+                if row is None:
+                    parts.append("--")
+                else:
+                    parts.append(
+                        f"{_fmt(row['mean_ratio'])} ["
+                        f"{_fmt(row['ci_mean_low'])}, {_fmt(row['ci_mean_high'])}]"
+                    )
+            lines.append(f"| {MATCH_DISPLAY[match]} | {hist} | {parts[0]} | {parts[1]} |")
+    lines += [
+        "",
+        "Source: `aggregate.csv` columns `mean_ratio`, `ci_mean_low`, `ci_mean_high`.",
+        "",
         "## When does transfer help, hurt, or do nothing?",
         "",
-        "Reading rule, fixed here and applied to the committed rows: a contrast is called "
+        "Reading rule (post-hoc descriptive, not pre-registered; it reads only the committed rows): "
+        "a contrast is called "
         f"material when the median paired ratio is outside [{1.0 - material:.2f}, {1.0 + material:.2f}] "
         "and the draw-cluster interval excludes 1.0; otherwise it is reported as no material "
         "difference. Ratios below 1 favour the arm; the intervals are descriptive (five draws). "
@@ -1088,8 +1196,8 @@ def _report_section_lines(
                     row["median_ratio"], row["ci_median_low"], row["ci_median_high"], material
                 )
                 pieces.append(
-                    f"{hist} {_fmt(row['median_ratio'])} "
-                    f"[{_fmt(row['ci_median_low'])}, {_fmt(row['ci_median_high'])}] ({reading})"
+                    f"{hist} {_fmt(row['median_ratio'], 4)} "
+                    f"[{_fmt(row['ci_median_low'], 4)}, {_fmt(row['ci_median_high'], 4)}] ({reading})"
                 )
                 if arm == "both_transfer" and comp == "target_only":
                     reading_counts[reading] = reading_counts.get(reading, 0) + 1
@@ -1181,8 +1289,8 @@ def _report_section_lines(
         "context certainty) regimes. Rows are aggregated over draws and over the paired units of "
         "the cell. Source: `negative_transfer.csv` rows `scope == regime`.",
         "",
-        "| Match | History | Arm | 1 cycle, 365 d | 1 cycle, 1460 d | 4 cycles, 365 d | 4 cycles, 1460 d |",
-        "|---|---|---|---|---|---|---|",
+        "| Match | History | Arm | 1 cycle, 365 d | 1 cycle, 1460 d | 4 cycles, 365 d | 4 cycles, 1460 d | min n_pairs |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for match in MATCH_DISPLAY:
         for hist in ("short", "long"):
@@ -1192,10 +1300,16 @@ def _report_section_lines(
                     for horizon in ("1_cycle", "4_cycles")
                     for context in ("short_context", "long_context")
                 ]
+                ns = [
+                    _regime_n(negative, arm, match, hist, horizon, context)
+                    for horizon in ("1_cycle", "4_cycles")
+                    for context in ("short_context", "long_context")
+                ]
+                ns = [n for n in ns if n is not None]
                 lines.append(
                     f"| {MATCH_DISPLAY[match]} | {hist} | {arm} | "
                     + " | ".join("--" if c is None else _fmt(c) for c in cells)
-                    + " |"
+                    + " | " + ("--" if not ns else str(min(ns))) + " |"
                 )
     horizon_groups = []
     context_groups = []
@@ -1240,6 +1354,17 @@ def _report_section_lines(
         note = v["evidence"].get("reading_note")
         if note:
             lines += [f"Reading note: {note}", ""]
+        readings = v["evidence"].get("readings")
+        if readings:
+            lines += [
+                "Verdict history: the evaluator at the run commit (short-history primary, i.e. the "
+                f"pre-result code at `9177788`) returned **{readings['short']['verdict']}**; the final "
+                "evaluator (any disagreement between the two history readings is inconclusive) returns "
+                f"**{v['verdict']}**. Both readings are printed above; the headline is the final, more "
+                "conservative one, and the change of evaluator after the run is disclosed rather than "
+                "presented as a frozen-rule verdict.",
+                "",
+            ]
 
     diag_note = "not run (smoke profile)"
     if not diagnostics.empty and "kind" in diagnostics:
@@ -1248,16 +1373,41 @@ def _report_section_lines(
         if len(target):
             rhat = pd.to_numeric(target["max_r_hat"], errors="coerce").dropna()
             ess = pd.to_numeric(target["min_ess_bulk"], errors="coerce").dropna()
+            ess_tail = pd.to_numeric(target["min_ess_tail"], errors="coerce").dropna()
             div = pd.to_numeric(target["n_divergences"], errors="coerce").dropna()
             depth = pd.to_numeric(target["max_tree_depth"], errors="coerce").dropna()
             n_failed = int((target["status"] == "failed").sum())
+            gates = pd.DataFrame(
+                {
+                    "rhat": pd.to_numeric(target["max_r_hat"], errors="coerce"),
+                    "ess": pd.to_numeric(target["min_ess_bulk"], errors="coerce"),
+                    "tail": pd.to_numeric(target["min_ess_tail"], errors="coerce"),
+                }
+            )
+            fail = (gates["rhat"] >= 1.01) | (gates["ess"] <= 400) | (gates["tail"] <= 400)
+            passing = int((~fail).sum())
+            hits = (
+                pd.to_numeric(target["n_max_tree_depth_hits"], errors="coerce").dropna()
+                if "n_max_tree_depth_hits" in target
+                else pd.Series(dtype=float)
+            )
             diag_note = (
                 f"{len(target)} NUTS target cells ({n_failed} failed), max R-hat "
                 f"{_fmt(float(rhat.max())) if len(rhat) else '--'}, min ESS bulk "
-                f"{_fmt(float(ess.min())) if len(ess) else '--'}, divergences "
+                f"{_fmt(float(ess.min())) if len(ess) else '--'}, min ESS tail "
+                f"{_fmt(float(ess_tail.min())) if len(ess_tail) else '--'}, divergences "
                 f"{int(div.sum()) if len(div) else '--'}, max tree depth "
-                f"{int(depth.max()) if len(depth) else '--'}; {len(sources)} ADVI source fits. "
-                "These are reported as measured and were never used to drop a cell or arm."
+                f"{int(depth.max()) if len(depth) else '--'} "
+                f"({int(hits.sum()) if len(hits) else '--'} depth-limit hits); {len(sources)} ADVI "
+                "source fits. Under the project's convergence gate (R-hat < 1.01, ESS_bulk > 400, "
+                f"ESS_tail > 400) {passing} of {len(target)} cells pass: "
+                f"{int((gates['rhat'] >= 1.01).sum())} fail R-hat, "
+                f"{int((gates['ess'] <= 400).sum())} fail ESS_bulk, "
+                f"{int((gates['tail'] <= 400).sum())} fail ESS_tail. The subset is a pre-registered "
+                "diagnostic, not a validation of the reported numbers, and was never used to drop "
+                "a cell or arm. The ADVI source fits carry no convergence diagnostic in the "
+                "committed bundle (the source cache is gitignored); the transfer prior is a "
+                "mean-field moment match, and target fits are single-start MAP."
             )
     lines += [
         "## Diagnostics",
@@ -1281,14 +1431,32 @@ def _report_section_lines(
         "- Real-data transfer strength: the source posterior is ADVI mean-field; the study measures "
         "accuracy under the frozen parametric mechanism, not sampler adequacy or covariance preservation.",
         "- Sensitivity to one DGP family: no alternative trend, seasonal or noise family is run.",
+        "- Magnitudes as typical transfer: the match levels are exact (the aligned, opposite-trend and "
+        "phase-mismatch targets are the source signal, its exact negative and its exact sign flip) and "
+        "the target model family is correctly specified, so the large ratios are bounds for this DGP, "
+        "not expected effect sizes for real series.",
         "- The seasonal amplitude cap is inactive here (period 7 <= 2*min group size), so the seasonal "
         "arm tests the parametric prior only; the study does not measure the cap.",
         "- The arms are mechanism analogues, not the stocks study's exact configurations "
         "(complete pooling and 0 changepoints here; partial pooling and 25 changepoints there).",
+        "- Strict isolation of the baseline: every arm, including `target_only`, is fitted with the "
+        "source's time normalization (`t_scale_params`); no y value is shared, but the baseline is not "
+        "a from-scratch fit on its own time scale.",
+        "- Source-posterior adequacy: the 10 ADVI source fits carry no convergence diagnostic in the "
+        "committed bundle; the transfer prior is a mean-field moment match and the 8-cell NUTS subset "
+        "is under-mixed by the project gate (see Diagnostics).",
+        "- Target-fit optimisation: the target fits are single-start MAP; the optimiser diagnostics live "
+        "in the gitignored cell JSONs, not in this bundle.",
         "- The five-draw bootstrap is descriptive; it is not a nominal-coverage CI.",
+        "- The H3 mechanism sentence (the ADVI seasonal sd being comparable to the seasonal "
+        "coefficients) is a pre-registered hypothesis, not evidenced by a committed beta summary.",
         "- No observed stocks, smart-home or confirmation result informed the grid, arms, seeds, "
-        "metric, epsilon, tolerance, endpoints or hypotheses. A synthetic design pilot on disjoint "
-        "seeds checked identifiability and timing; it is archived in the task evidence and is not a result.",
+        "metric, epsilon, tolerance, endpoints or hypotheses. The design pilot is archived but its "
+        "transcript is dated 23 minutes after the freeze commit (so it could not have selected the "
+        "frozen design) and 4 minutes before the formal run; the frozen protocol text calls it "
+        "'pre-freeze', which is inaccurate. The timing probe ran on a pre-freeze draft protocol "
+        "(sha256 061f0ede..., not archived); only its measured seconds were carried into the frozen "
+        "cost rule, and the D=5 decision has a 44x margin.",
         "",
         "## Reproduce and check",
         "",
@@ -1298,8 +1466,12 @@ def _report_section_lines(
         "uv run pytest tests/test_mechanism.py -q",
         "```",
         "",
-        "`MANIFEST.json` cannot contain its own hash; `SHA256SUMS` records it (the fixed point is stated "
-        "in the manifest). The report, table and figure were generated from the committed CSVs.",
+        "`--check` re-derives `per_unit`'s accounting, every aggregate and negative-transfer row, "
+        "every series hash from the protocol and seeds, the counts and the hypothesis verdicts, and "
+        "verifies `MANIFEST.files` and `SHA256SUMS`. It does not regenerate `REPORT.md`, the table or "
+        "the figure, because those need the gitignored run manifest; they were generated from the "
+        "committed CSVs and are covered by `MANIFEST.files` and `SHA256SUMS`. `MANIFEST.json` cannot "
+        "contain its own hash; `SHA256SUMS` records it, and `files` covers every other bundle file.",
         "",
     ]
     return lines
@@ -1425,16 +1597,27 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
             "MANIFEST.json cannot contain its own sha256. `files` covers every bundle "
             "file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file "
             "including MANIFEST.json. The bundle is reproducible from the per-cell "
-            "artifacts; the run manifest it cites is gitignored (B-11 class)."
+            "artifacts; the run manifest it cites is gitignored (B-11 class). "
+            "`report_code_commit` names the commit whose report.py reproduces this bundle "
+            "byte for byte; the bundle is committed as its child. `check_bundle` re-derives "
+            "the aggregates, negative-transfer rows, series hashes, counts and hypothesis "
+            "verdicts and verifies files/SHA256SUMS; it does not regenerate REPORT.md, the "
+            "table or the figure (those need the gitignored run manifest)."
         ),
         "known_limitations": [
             "Synthetic DGP only; external validity to real data is not established.",
-            "ADVI mean-field source posterior; accuracy under the frozen mechanism, not sampler adequacy.",
+            "ADVI mean-field source posterior; accuracy under the frozen mechanism, not sampler adequacy. The 10 source fits carry no convergence diagnostic.",
             "One DGP family; no trend/seasonal/noise-family sensitivity.",
+            "The match levels are exact (same signal, exact negative, exact sign flip) and the model is correctly specified: the large ratios are bounds, not typical effect sizes.",
             "Seasonal amplitude cap inactive (period 7 <= 2*min group size); seasonal arm tests the parametric prior.",
             "Complete pooling and 0 changepoints: mechanism analogues, not the stocks arms.",
+            "Every arm, including target_only, uses the source's time normalization (t_scale_params); no y value is shared.",
+            "Target fits are single-start MAP; optimiser diagnostics are in the gitignored cell JSONs.",
+            "The 8-cell NUTS subset fails the project gate (R-hat < 1.01, ESS > 400) in all 8 cells and is a diagnostic, not validation.",
             "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
-            "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and the headline takes the weaker verdict when they disagree.",
+            "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and any disagreement yields inconclusive (the run-commit short-history reading is also printed).",
+            "The frozen protocol calls the design pilot pre-freeze, but its transcript is dated 23 minutes after the freeze commit; it could not have selected the frozen design.",
+            "The timing probe ran on an unarchived pre-freeze draft protocol; only its measured seconds entered the frozen cost rule.",
         ],
         "resume_note": "The run is resumable: a completed cell JSON is skipped and its file is untouched; the same command with the same --run-id resumes.",
     }

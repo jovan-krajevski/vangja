@@ -473,8 +473,9 @@ def _hypothesis_frames(both_long: float):
 def test_disagreeing_history_readings_make_the_headline_inconclusive():
     """The frozen H2-H4 rule names four cells but the regime spans both histories.
 
-    When the two readings disagree the headline must be the weaker verdict
-    (inconclusive), never the reading that happens to support the prediction.
+    Any disagreement between the two readings yields inconclusive: the rule must
+    never select the reading that supports the prediction, and it must not
+    "soften" a reading that refutes it either.
     """
     aggregate, negative = _hypothesis_frames(both_long=1.0)
     verdicts = {v["id"]: v for v in report.hypothesis_verdicts(PROTOCOL, aggregate, negative)}
@@ -483,6 +484,13 @@ def test_disagreeing_history_readings_make_the_headline_inconclusive():
     assert h3["evidence"]["readings"]["long"]["verdict"] == "inconclusive"
     assert h3["verdict"] == "inconclusive"
     assert "disagree" in h3["evidence"]["headline"]
+
+    # A supported/refuted pair is also inconclusive, not silently softened.
+    aggregate, negative = _hypothesis_frames(both_long=1.30)
+    h3 = {v["id"]: v for v in report.hypothesis_verdicts(PROTOCOL, aggregate, negative)}["H3"]
+    assert h3["evidence"]["readings"]["short"]["verdict"] == "supported"
+    assert h3["evidence"]["readings"]["long"]["verdict"] == "not_supported"
+    assert h3["verdict"] == "inconclusive"
 
     aggregate, negative = _hypothesis_frames(both_long=0.80)
     h3 = {v["id"]: v for v in report.hypothesis_verdicts(PROTOCOL, aggregate, negative)}["H3"]
@@ -521,6 +529,35 @@ def test_committed_summary_bundle_recomputes_with_zero_differences():
     if not (bundle / "MANIFEST.json").exists():
         pytest.skip("the committed summary bundle is not generated")
     assert report.check_bundle(PROTOCOL, bundle, verbose=False) == []
+
+
+def test_committed_manifest_names_an_unchanged_report_code_commit():
+    """The recorded generator commit must still carry the report code."""
+    bundle = generate.SUMMARY_DIR
+    manifest_path = bundle / "MANIFEST.json"
+    if not manifest_path.exists():
+        pytest.skip("the committed summary bundle is not generated")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    commit = manifest["report_code_commit"]
+    proc = subprocess.run(
+        ["git", "diff", "--name-only", f"{commit}..HEAD", "--",
+         "fixed_case_studies/mechanism/report.py"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "", (
+        "report.py changed after the bundle's recorded generation commit; "
+        "regenerate the bundle and commit it last"
+    )
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", commit, "HEAD"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert ancestor.returncode == 0, ancestor.stderr
 
 
 def shutil_which(name: str) -> str | None:

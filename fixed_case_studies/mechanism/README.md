@@ -27,7 +27,10 @@ The entities are additive synthetic series generated from frozen seeds.
 - **Grid**: 32 scenarios (4 match x 2 target-history x 2 horizon x 2
   context-certainty) x 5 draws x 5 arms = 800 target cells, 10 unique ADVI
   source fits.  The 5 draws were selected by the pre-registered timing rule
-  (projected 0.135 h at D=5, see `protocol.json:cost_rule`).
+  (projected 0.135 h at D=5, see `protocol.json:cost_rule`).  The probe
+  transcript records protocol sha256 `061f0ede...`, an unarchived pre-freeze
+  draft with the same grid; only its measured seconds entered the frozen
+  `cost_rule.measured`, and the D=5 decision has a 44x margin.
 - **Arms**: `target_only`, `pooled_context` (source as an extra complete-pooling
   group, no posterior), `trend_transfer`, `seasonal_transfer`, `both_transfer`
   (parametric priors from the source's ADVI posterior).  Every component,
@@ -60,7 +63,10 @@ The entities are additive synthetic series generated from frozen seeds.
 - **Diagnostics**: a pre-registered 8-cell NUTS subset (aligned and seasonal
   mismatch x 2 contexts x `both_transfer`/`target_only`, long history,
   4-cycle horizon, draw 1).  It is reported as measured and is never used to
-  drop a cell or an arm.
+  drop a cell or an arm.  All 8 cells fail the project's convergence gate
+  (R-hat < 1.01, ESS_bulk/ESS_tail > 400) and the 10 ADVI source fits carry no
+  convergence diagnostic, so the subset is a diagnostic, not a validation of
+  the reported numbers.
 
 ## Run it
 
@@ -106,6 +112,13 @@ sha256sum -c fixed_case_studies/mechanism/summary/SHA256SUMS  # entries are repo
 uv run pytest tests/test_mechanism.py -q
 ```
 
+`--check` re-derives the accounting, every aggregate and negative-transfer row,
+every series hash from the protocol and seeds, the counts and the hypothesis
+verdicts, and verifies `MANIFEST.files` and `SHA256SUMS`; it does not
+regenerate `REPORT.md`, the table or the figure (those need the gitignored run
+manifest).  `MANIFEST.report_code_commit` names the commit whose `report.py`
+reproduces the bundle byte for byte; the bundle is committed as its child.
+
 ## How to read the numbers
 
 - A ratio **below 1** means the arm has a lower MAE than the comparator on the
@@ -125,7 +138,19 @@ uv run pytest tests/test_mechanism.py -q
   0.10 material margin is met in every named cell; it is not a significance
   test.  "Inconclusive" is a real outcome and is reported as such.  Where the
   frozen rule's "four cells" is ambiguous between the two target histories,
-  both readings are printed and the headline is the weaker verdict.
+  both readings are printed and any disagreement yields the conservative
+  `inconclusive` headline.  The evaluator at the run commit used the
+  short-history reading; for H3 that returned `supported`, while the final
+  both-readings evaluator returns `inconclusive`.  Both verdicts and both
+  readings are printed in `REPORT.md`; the frozen rule text, grid, seeds,
+  metric, epsilon and tolerance are unchanged.
+- The epsilon exclusion is applied on each fitted model's own maxabs scale.
+  Measured in `per_unit.csv`, `pooled_context` differs slightly from the
+  other four arms (it includes the source group in the fit); the protocol's
+  `scaling_note` sentence that the transfer arms include the source range does
+  not match the measured values.  Exclusions were arm-symmetric in this run
+  and the excluded no-signal cells have material both/target MAE ratios
+  (4.62-30.56), so the exclusion does not create the no-signal harm.
 
 ## What this does not establish
 
@@ -139,6 +164,13 @@ uv run pytest tests/test_mechanism.py -q
   here; partial pooling and 25 changepoints there).
 - A nominal-coverage confidence interval (five draws; the bootstrap interval is
   descriptive).
+- Typical effect sizes: the aligned/opposite/mismatch targets are the source
+  signal, its exact negative and its exact sign flip, and the target model is
+  correctly specified, so the large ratios are bounds for this DGP family.
+- Source-posterior adequacy: the ADVI source fits carry no convergence
+  diagnostic and the 8-cell NUTS subset is under-mixed by the project gate.
+- Strict isolation of `target_only`: every arm uses the source's time
+  normalisation (`t_scale_params`); no y value is shared.
 - Any paper claim: this bundle is claim-ready evidence, but putting a number
   in the manuscript requires a PAPER-state `CLAIMS.json` entry.
 
@@ -150,7 +182,15 @@ uv run pytest tests/test_mechanism.py -q
 - No module under `fixed_case_studies/mechanism/` imports the stocks,
   smart-home, confirmation or `vangja.datasets` packages.
 - No scenario, arm, seed, metric, epsilon, exclusion, horizon, endpoint,
-  tolerance or hypothesis changed after the first formal cell.
+  tolerance or hypothesis changed after the first formal cell.  The one
+  evaluator change after the run (H2-H4's ambiguous "four cells") is printed
+  in `REPORT.md` with both verdicts; it can only downgrade, never upgrade, a
+  verdict.
+- Provenance notes: the design pilot's transcript is dated 23 minutes after
+  the freeze commit and 4 minutes before the formal run (the frozen protocol
+  text calls it "pre-freeze", which is inaccurate; it cannot have selected
+  the frozen design); the timing probe ran on an unarchived pre-freeze draft
+  protocol and only its measured seconds entered the frozen cost rule.
 - The per-cell results tree and the source cache are gitignored (the B-11
   class); the committed bundle records their hashes and the run manifest
   sha256, and `report.py --check` re-derives the aggregates and every series
