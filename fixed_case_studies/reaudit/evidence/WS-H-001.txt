@@ -2,7 +2,7 @@
 # title: Smart-home 'best per-series' MAPE != ablation 'reference' MAPE; paper silent
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 7c011dba80d310820e737579db93425448824fbf
+# audited_sha: 9166d55618c9b149efc6358cf36f4baa50baca60
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-016-b08-mechanism-study
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
