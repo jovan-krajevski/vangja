@@ -146,10 +146,10 @@ fixed_case_studies/common.py
  tests/test_fixed_case_studies.py                   |    81 +
  tests/test_mechanism.py                            |   617 +
  tests/test_prior_selection.py                      |   139 +-
- tests/test_reaudit_findings.py                     |   742 ++
+ tests/test_reaudit_findings.py                     |   748 ++
  tests/test_run_pipeline.py                         |   251 +-
  tests/test_time_series.py                          |   162 +
- 92 files changed, 42335 insertions(+), 113 deletions(-)
+ 92 files changed, 42341 insertions(+), 113 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -162,6 +162,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-c76d1c7212e1ae786cdeb167b1f8244371bf90bb
+cbebb99ea49fe131b4a918744aa394ebb371966e
 work/T-018-reaudit-freshness
 

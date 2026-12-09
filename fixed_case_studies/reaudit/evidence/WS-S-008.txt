@@ -2,7 +2,7 @@
 # title: Stocks context ADVI (case study) vs NUTS (workflow); mean-field loses correlations
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: c76d1c7212e1ae786cdeb167b1f8244371bf90bb
+# audited_sha: cbebb99ea49fe131b4a918744aa394ebb371966e
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-018-reaudit-freshness
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
