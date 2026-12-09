@@ -471,64 +471,69 @@ def _hypothesis_frames(both_long: float):
     return pd.DataFrame(rows), pd.DataFrame(negative_rows)
 
 
-def test_disagreeing_history_readings_make_the_headline_inconclusive():
-    """The frozen H2-H4 rule names four cells but the regime spans both histories.
+def test_run_commit_short_history_reading_is_the_headline_and_disagreement_is_disclosed():
+    """The H2-H4 headline is the pre-result short-history reading.
 
-    Any disagreement between the two readings yields inconclusive: the rule must
-    never select the reading that supports the prediction, and it must not
-    "soften" a reading that refutes it either.
+    The frozen rule names four cells but the regime spans both histories.  The
+    post-run both-histories reading may be printed, but it is a sensitivity
+    only: a disagreement must stay visible and must not silently replace (or
+    soften) the headline.
     """
     aggregate, negative = _hypothesis_frames(both_long=1.0)
     verdicts = {v["id"]: v for v in report.hypothesis_verdicts(PROTOCOL, aggregate, negative)}
     h3 = verdicts["H3"]
     assert h3["evidence"]["readings"]["short"]["verdict"] == "supported"
     assert h3["evidence"]["readings"]["long"]["verdict"] == "inconclusive"
-    assert h3["verdict"] == "inconclusive"
-    assert "disagree" in h3["evidence"]["headline"]
+    # Headline = the run-commit reading; the both-histories reading is a
+    # disclosed sensitivity and does not revise it.
+    assert h3["verdict"] == "supported"
+    assert h3["evidence"]["sensitivity_verdict"] == "inconclusive"
+    assert "sensitivity" in h3["evidence"]["headline"]
 
-    # A supported/refuted pair is also inconclusive, not silently softened.
+    # A supported/refuted pair keeps the headline and prints the disagreement.
     aggregate, negative = _hypothesis_frames(both_long=1.30)
     h3 = {v["id"]: v for v in report.hypothesis_verdicts(PROTOCOL, aggregate, negative)}["H3"]
     assert h3["evidence"]["readings"]["short"]["verdict"] == "supported"
     assert h3["evidence"]["readings"]["long"]["verdict"] == "not_supported"
-    assert h3["verdict"] == "inconclusive"
+    assert h3["verdict"] == "supported"
+    assert h3["evidence"]["sensitivity_verdict"] == "inconclusive"
 
+    # When both history readings agree, the sensitivity equals the headline.
     aggregate, negative = _hypothesis_frames(both_long=0.80)
     h3 = {v["id"]: v for v in report.hypothesis_verdicts(PROTOCOL, aggregate, negative)}["H3"]
     assert h3["evidence"]["readings"]["short"]["verdict"] == "supported"
     assert h3["evidence"]["readings"]["long"]["verdict"] == "supported"
     assert h3["verdict"] == "supported"
+    assert h3["evidence"]["sensitivity_verdict"] == "supported"
 
 
 def test_committed_summary_sha256sums_verify_from_the_repo_root():
     """The committed bundle's SHA256SUMS lists repo-root-relative paths."""
     bundle = generate.SUMMARY_DIR
     sums = bundle / "SHA256SUMS"
-    if not sums.exists():
-        pytest.skip("the committed summary bundle is not generated")
-    entries = [
-        line.split(None, 1)[1].strip()
-        for line in sums.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+    assert sums.exists(), "the committed summary bundle is missing SHA256SUMS"
+    lines = [
+        line for line in sums.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
-    assert entries
-    assert all(e.startswith("fixed_case_studies/mechanism/summary/") for e in entries)
-    if not shutil_which("sha256sum"):
-        pytest.skip("sha256sum is not installed")
-    proc = subprocess.run(
-        ["sha256sum", "-c", "fixed_case_studies/mechanism/summary/SHA256SUMS"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-    )
-    assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "FAILED" not in proc.stdout
+    assert lines
+    recorded = {}
+    for line in lines:
+        digest, rel = line.split(None, 1)
+        recorded[rel.strip()] = digest
+    assert recorded
+    assert all(e.startswith("fixed_case_studies/mechanism/summary/") for e in recorded)
+    # Verify with Python's hashlib: the test must not depend on the sha256sum
+    # binary, and the committed bundle is always present at the PR head.
+    assert "fixed_case_studies/mechanism/summary/MANIFEST.json" in recorded
+    for rel, digest in recorded.items():
+        path = REPO_ROOT / rel
+        assert path.exists(), rel
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest, rel
 
 
 def test_committed_summary_bundle_recomputes_with_zero_differences():
     bundle = generate.SUMMARY_DIR
-    if not (bundle / "MANIFEST.json").exists():
-        pytest.skip("the committed summary bundle is not generated")
+    assert (bundle / "MANIFEST.json").exists(), "the committed summary bundle is missing"
     assert report.check_bundle(PROTOCOL, bundle, verbose=False) == []
 
 
@@ -544,8 +549,7 @@ def test_committed_manifest_names_an_unchanged_report_code_commit():
     """The recorded generator commit must still carry the report code."""
     bundle = generate.SUMMARY_DIR
     manifest_path = bundle / "MANIFEST.json"
-    if not manifest_path.exists():
-        pytest.skip("the committed summary bundle is not generated")
+    assert manifest_path.exists(), "the committed summary bundle is missing"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     commit = manifest["report_code_commit"]
     proc = subprocess.run(
@@ -567,12 +571,6 @@ def test_committed_manifest_names_an_unchanged_report_code_commit():
         text=True,
     )
     assert ancestor.returncode == 0, ancestor.stderr
-
-
-def shutil_which(name: str) -> str | None:
-    import shutil
-
-    return shutil.which(name)
 
 
 def test_smoke_paths_never_touch_mechanism_results():

@@ -794,27 +794,35 @@ def hypothesis_verdicts(
                 for hist in ("short", "long")
             }
             distinct = {r["verdict"] for r in readings.values()}
-            if len(distinct) == 1:
-                verdict = next(iter(distinct))
-                headline = "both history readings give the same verdict"
-            else:
-                verdict = "inconclusive"
-                headline = (
-                    "the two history readings disagree; any disagreement yields inconclusive, so "
-                    "the headline never selects the reading that supports the prediction"
-                )
+            # The headline is the pre-result run-commit reading (short-history
+            # primary).  The both-histories reading (any disagreement yields
+            # inconclusive) is a disclosed sensitivity: it is printed, but it
+            # cannot change the headline, so the post-run evaluator change does
+            # not revise a hypothesis verdict.  Both readings stay visible.
+            verdict = readings["short"]["verdict"]
+            sensitivity = (
+                next(iter(distinct)) if len(distinct) == 1 else "inconclusive"
+            )
+            headline = (
+                "the headline is the run-commit short-history reading (the pre-result "
+                "rule application); the both-histories reading (any disagreement yields "
+                "inconclusive) is printed as a disclosed sensitivity and cannot change "
+                "the headline"
+            )
             evidence = {
                 "readings": readings,
                 "headline": headline,
+                "sensitivity_verdict": sensitivity,
                 "margin": material,
                 "reading_note": (
                     "the frozen rule names four cells; the named regime contains both "
-                    "target histories (8 history x horizon x context cells), so the rule "
-                    "was evaluated for each history group and any disagreement between the "
-                    "two readings yields inconclusive. Both readings are reported with their "
-                    "numbers; the frozen rule text is unchanged and no reading is selected "
-                    "on the result. The run-commit evaluator (short-history primary) is also "
-                    "reported for each hypothesis."
+                    "target histories (8 history x horizon x context cells). The headline "
+                    "uses the short-history reading exactly as the pre-result run-commit "
+                    "code did; the both-histories reading (any disagreement yields "
+                    "inconclusive, added after the run at `fec4371`) is printed as a "
+                    "sensitivity. Both readings are reported with their numbers; the "
+                    "frozen rule text is unchanged and no reading is selected on the "
+                    "result. The sensitivity cannot change the headline."
                 ),
             }
             if hid == "H3":
@@ -1438,14 +1446,26 @@ def _report_section_lines(
             lines += [f"Reading note: {note}", ""]
         readings = v["evidence"].get("readings")
         if readings:
+            sensitivity = v["evidence"].get("sensitivity_verdict")
+            agreement = (
+                "agree"
+                if readings["short"]["verdict"] == sensitivity
+                else "disagree"
+            )
             lines += [
-                "Verdict history: applying the run-commit rule (short-history primary, the pre-result "
-                f"code at `9177788`) gives **{readings['short']['verdict']}**; the final evaluator "
-                "(commit `fec4371`: any disagreement between the two history readings is inconclusive) "
-                f"gives **{v['verdict']}**. Both readings are printed above; the headline is the final, "
-                "more conservative one. Any disagreement yields inconclusive, so the change can also "
-                "soften a reading that refutes the prediction (a disclosed price of the ambiguity, not "
-                "a claim that the change only ever downgrades support).",
+                "Verdict history: the headline is the run-commit reading (short-history "
+                "primary, the pre-result code at `9177788`), which gives "
+                f"**{readings['short']['verdict']}**. The both-histories reading (commit "
+                "`fec4371`: any disagreement between the two history readings is "
+                f"inconclusive) gives **{sensitivity}**; the two readings {agreement}. "
+                "Both readings and both verdicts are printed above. The both-histories "
+                "reading is a disclosed sensitivity, not the headline: it cannot revise a "
+                "hypothesis verdict, because the frozen rule is ambiguous (\"four cells\" "
+                "while the regime spans both target histories) and the headline keeps the "
+                "pre-result reading. The sensitivity can be more conservative (it makes a "
+                "disagreement inconclusive) or, where it softens a refutation, less so; "
+                "that price is disclosed rather than presented as a pure improvement. No "
+                "frozen rule, grid, seed, metric, epsilon, tolerance or endpoint changed.",
                 "",
             ]
         mean_note = v["evidence"].get("seasonal_mean_note")
@@ -1684,9 +1704,11 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
         "files": file_hashes,
         "local_evidence": _local_evidence_hashes(protocol),
         "fixed_point": (
-            "MANIFEST.json cannot contain its own sha256. `files` covers every bundle "
-            "file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file "
-            "including MANIFEST.json. The bundle is reproducible from the per-cell "
+            "MANIFEST.json cannot contain its own sha256, so `files` covers every bundle "
+            "file except MANIFEST.json and the SHA256SUMS wrapper (the checksum file is "
+            "not covered by `files`; this is the fixed point and follows the confirmation "
+            "bundle's precedent). SHA256SUMS covers every file including MANIFEST.json. "
+            "The bundle is reproducible from the per-cell "
             "artifacts; the run manifest it cites is gitignored (B-11 class). "
             "`report_code_commit` names the commit whose report.py reproduces this bundle "
             "byte for byte; the bundle is committed as its child. `local_evidence` records "
@@ -1708,7 +1730,7 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
             "The 8-cell NUTS subset fails the project gate (R-hat < 1.01, ESS > 400) in all 8 cells and is a diagnostic, not validation.",
             "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
             "The epsilon exclusion is applied on each model's own maxabs scale; pooled_context's scale includes the source group and is 0.19 % larger in the example cell (0.000-14.618 %, median 0.358 %, across the 156 scenario-draw groups), so the arm-symmetric exclusions are an outcome, not a design guarantee, and the frozen protocol's scaling_note is inaccurate.",
-            "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and any disagreement yields inconclusive (the run-commit short-history reading is also printed).",
+            "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the headline uses the pre-result run-commit short-history reading and the both-histories reading (any disagreement yields inconclusive, added after the run at fec4371) is printed as a disclosed sensitivity that cannot change the headline.",
             "The frozen protocol calls the design pilot pre-freeze, but its transcript is dated 23 minutes after the freeze commit; it could not have selected the frozen design.",
             "The timing probe ran on an unarchived pre-freeze draft protocol; only its measured seconds entered the frozen cost rule.",
         ],

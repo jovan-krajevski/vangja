@@ -56,10 +56,11 @@ The entities are additive synthetic series generated from frozen seeds.
 - **Hypotheses H1-H4** and their fixed verdict rules are in
   `protocol.json:hypotheses`; the report evaluates them once.  The H2-H4
   rules name "four cell medians" while their regimes span both target
-  histories (eight history x horizon x context cells); the report therefore
-  evaluates the rule for each history group and any disagreement between the
-  two readings yields `inconclusive` (the run-commit short-history reading is
-  printed alongside), so no grouping is selected on the result.
+  histories (eight history x horizon x context cells).  The headline keeps
+  the pre-result run-commit reading (short-history primary); the
+  both-histories reading (any disagreement yields `inconclusive`, added after
+  the run at `fec4371`) is printed as a disclosed sensitivity and cannot
+  change the headline, so no grouping was selected on the result.
 - **Diagnostics**: a pre-registered 8-cell NUTS subset (aligned and seasonal
   mismatch x 2 contexts x `both_transfer`/`target_only`, long history,
   4-cycle horizon, draw 1).  It is reported as measured and is never used to
@@ -142,12 +143,12 @@ reproduces the bundle byte for byte; the bundle is committed as its child.
   0.10 material margin is met in every named cell; it is not a significance
   test.  "Inconclusive" is a real outcome and is reported as such.  Where the
   frozen rule's "four cells" is ambiguous between the two target histories,
-  both readings are printed and any disagreement yields the conservative
-  `inconclusive` headline.  The evaluator at the run commit used the
-  short-history reading; for H3 that returned `supported`, while the final
-  both-readings evaluator returns `inconclusive`.  Both verdicts and both
-  readings are printed in `REPORT.md`; the frozen rule text, grid, seeds,
-  metric, epsilon and tolerance are unchanged.
+  the headline is the pre-result run-commit reading (short-history primary);
+  for H3 that is `supported`.  The both-histories reading (any disagreement
+  yields `inconclusive`) is printed as a disclosed sensitivity and gives
+  `inconclusive` for H3, but it is not the headline and it cannot revise a
+  verdict.  Both verdicts and both readings are printed in `REPORT.md`; the
+  frozen rule text, grid, seeds, metric, epsilon and tolerance are unchanged.
 - The epsilon exclusion is applied on each fitted model's own maxabs scale.
   Measured in `per_unit.csv`, `pooled_context` differs from the other four
   arms (it includes the source group in the fit): its scale is 0.19 % larger
@@ -192,11 +193,13 @@ reproduces the bundle byte for byte; the bundle is committed as its child.
 - No module under `fixed_case_studies/mechanism/` imports the stocks,
   smart-home, confirmation or `vangja.datasets` packages.
 - No scenario, arm, seed, metric, epsilon, exclusion, horizon, endpoint,
-  tolerance or hypothesis changed after the first formal cell.  The one
-  evaluator change after the run (H2-H4's ambiguous "four cells", commit
-  `fec4371`) is printed in `REPORT.md` with both verdicts.  It can downgrade
-  (H3 supported -> inconclusive here) and it also softens a refuted reading
-  to inconclusive, because any disagreement yields inconclusive; that price is
+  tolerance or hypothesis changed after the first formal cell.  The H2-H4
+  evaluator gained a both-histories sensitivity after the run (commit
+  `fec4371`, the ambiguous "four cells").  It is printed in `REPORT.md` with
+  both verdicts, and the headline deliberately stays the pre-result
+  short-history reading, so the sensitivity does not revise a hypothesis
+  verdict.  It can be more conservative (H3: `inconclusive` vs the headline's
+  `supported`) or, where it softens a refuted reading, less so; that price is
   disclosed rather than presented as a pure improvement.
 - Provenance notes: the design pilot's transcript is dated 23 minutes after
   the freeze commit and 4 minutes before the formal run, and it ran the
