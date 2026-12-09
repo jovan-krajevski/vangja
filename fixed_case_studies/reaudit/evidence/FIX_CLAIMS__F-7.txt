@@ -1,7 +1,7 @@
 # fix_claim: F-7
 # claim: transferred slope is the end-of-history slope (slope + sum(delta) under delta_side=left; raw slope under right)
 # verdict: supported
-# audited_sha: bd6cf5b24449782f47d223e13805fed938a1dbec
+# audited_sha: 263bb98d207b3bcc5604862505bb72fe4030b730
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "sum(axis=-1)\|delta_side == .left." -B 3 -A 3 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestSlopeTransferDefinition -q
 # exit_code: 0

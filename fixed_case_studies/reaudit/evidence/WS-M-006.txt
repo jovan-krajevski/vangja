@@ -2,7 +2,7 @@
 # title: Furnace MAPEs 85%-391% degenerate; drive the '78% reduction' headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: bd6cf5b24449782f47d223e13805fed938a1dbec
+# audited_sha: 263bb98d207b3bcc5604862505bb72fe4030b730
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-018-reaudit-freshness
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018

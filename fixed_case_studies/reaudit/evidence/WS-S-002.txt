@@ -2,7 +2,7 @@
 # title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: bd6cf5b24449782f47d223e13805fed938a1dbec
+# audited_sha: 263bb98d207b3bcc5604862505bb72fe4030b730
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-018-reaudit-freshness
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
@@ -19,7 +19,7 @@ collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.75s ==============================
+============================== 10 passed in 2.29s ==============================
 ---
 396:                    f"{slope_key} - loss",
 397-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
