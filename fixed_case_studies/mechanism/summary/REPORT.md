@@ -21,7 +21,7 @@ Measured in `per_unit.csv` cell group `m0_aligned__t14__H28__c1460` / draw 1: `m
 
 ## Primary endpoint
 
-The endpoint is the paired within-(scenario, draw) ratio `rel_mae(arm) / rel_mae(target_only)`; for the four non-pooling arms the persistence denominator is identical within a pair, so this is exactly `MAE(arm)/MAE(target_only)`. `pooled_context` folds the source into the fit and its maxabs scale differs slightly (measured: 0.011955 vs 0.011978, <=0.3 %), so its ratio is rel_mae-based rather than exactly MAE-based. Values below 1 favour the arm. Intervals are 10,000-resample draw-cluster bootstrap percentiles (seed 20261208); with five draws they are descriptive, not nominal-coverage CIs.
+The endpoint is the paired within-(scenario, draw) ratio `rel_mae(arm) / rel_mae(target_only)`; for the four non-pooling arms the persistence denominator is identical within a pair, so this is exactly `MAE(arm)/MAE(target_only)`. `pooled_context` folds the source into the fit and its maxabs scale is 0.19 % larger (scaled persistence MAE 0.011955 vs 0.011978), so its ratio is rel_mae-based rather than exactly MAE-based. Values below 1 favour the arm. Intervals are 10,000-resample draw-cluster bootstrap percentiles (seed 20261208); with five draws they are descriptive, not nominal-coverage CIs.
 
 | Match | History | both/target | pooled/target | trend/target | seasonal/target | both/pooled |
 |---|---|---|---|---|---|---|
