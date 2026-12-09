@@ -1088,13 +1088,65 @@ CITATIONS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _command_env() -> dict[str, str]:
+    """Return the fixed environment every row command runs under.
+
+    ``_run`` must not inherit whatever the invoking agent's shell exported:
+    pytest's layout follows ``COLUMNS``, ``PYTEST_ADDOPTS`` adds flags, a login
+    shell reads the user's profile, and git's ``core.abbrev`` settings change
+    ``--oneline`` output.  Each of those reds a replay without changing any
+    adjudicated fact (RV-032-F1 reviewer probe: ``COLUMNS=40`` -> 30 DIFF).
+    Both ``--write`` and ``--check`` use this function, so the recorded and the
+    live side run under the same environment; the values are part of the
+    bundle's reproduction record.
+    """
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key
+        not in {
+            "PYTEST_ADDOPTS",
+            "PYTEST_PLUGINS",
+            "BASH_ENV",
+            "ENV",
+            "COLUMNS",
+            "LINES",
+            "GIT_CONFIG_COUNT",
+        }
+    }
+    env.update(
+        {
+            "COLUMNS": "80",
+            "LINES": "24",
+            "TERM": "dumb",
+            "NO_COLOR": "1",
+            "PYTEST_ADDOPTS": "",
+            "PYTHONIOENCODING": "utf-8",
+            "GIT_PAGER": "cat",
+            "PAGER": "cat",
+            # Pin the abbreviation git prints in ``git log --oneline`` so the
+            # fix-derivation bodies do not depend on the reviewer's git config
+            # or on the repository's size (RV-032 critic probe: core.abbrev=12
+            # -> different fix body).
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "core.abbrev",
+            "GIT_CONFIG_VALUE_0": "7",
+        }
+    )
+    return env
+
+
 def _run(command: str) -> tuple[int, str]:
+    # ``bash -c``, never ``bash -lc``: a login shell sources the user's profile,
+    # which can override COLUMNS/PYTEST_ADDOPTS and make the evidence depend on
+    # who runs it.  PATH is inherited from the invoking process, so ``uv``,
+    # ``git`` and ``grep`` still resolve.
     completed = subprocess.run(
-        ["bash", "-lc", command],
+        ["bash", "-c", command],
         cwd=ROOT,
         capture_output=True,
         text=True,
-        env=None,
+        env=_command_env(),
     )
     return completed.returncode, completed.stdout + completed.stderr
 
@@ -1359,6 +1411,10 @@ def _write_shared_evidence() -> None:
 
 # Only these token shapes change between two checkouts of the same commit:
 #   * pytest's ``rootdir: <absolute path>`` header;
+#   * pytest's ``platform <os> -- Python <x.y.z>, pytest-<v>, pluggy-<v>``
+#     header: the interpreter patch level and OS name follow the reviewer's
+#     environment, while the tool versions stay literal (a pytest/pluggy
+#     upgrade is  still a difference);
 #   * the order of pytest's ``plugins:`` list, which follows entry-point
 #     registration (venv install/readdir) order, not the commit;
 #   * the whole pytest summary line, because its ``=`` padding depends on the
@@ -1371,7 +1427,13 @@ def _write_shared_evidence() -> None:
 # the recorded and live outputs are compared; the stored bytes are never
 # rewritten.
 _PYTEST_ROOTDIR = re.compile(r"(?m)^rootdir: .*$")
-_PYTEST_PLUGINS = re.compile(r"(?m)^plugins: (?P<tokens>[^\n]*)$")
+_PYTEST_PLATFORM = re.compile(
+    r"(?m)^platform (?P<os>[^\n,]*?) -- Python (?P<py>\d+\.\d+\.\d+), "
+    r"(?P<tools>pytest-[\d.]+, pluggy-[\d.]+)$"
+)
+_PYTEST_PLUGINS = re.compile(
+    r"(?m)^plugins: (?P<tokens>[A-Za-z0-9_.+-]+(?:, [A-Za-z0-9_.+-]+)+)$"
+)
 _PYTEST_DURATION = re.compile(
     r"(?m)^=+ (.*?) in \d+\.\d+s(?: \(\d+:\d+:\d+\))? =+$"
 )
@@ -1388,10 +1450,26 @@ _CWD_HEADER = re.compile(r"(?m)^# cwd: .*$")
 _AUDITED_SHA_HEADER = re.compile(r"(?m)^# audited_sha: .*$")
 
 
+def _plugins_of(line: str) -> list[str]:
+    """Return the plugin tokens of a pytest ``plugins:`` header line."""
+    return [
+        token.strip()
+        for token in line[len("plugins: ") :].split(",")
+        if token.strip()
+    ]
+
+
 def _sorted_plugin_tokens(match: re.Match[str]) -> str:
-    """Return the ``plugins:`` line with its comma-separated tokens sorted."""
-    tokens = [token.strip() for token in match.group("tokens").split(",")]
-    return "plugins: " + ", ".join(sorted(token for token in tokens if token))
+    """Return the ``plugins:`` line with its comma-separated tokens sorted.
+
+    The pattern only matches a column-0 ``plugins:`` line whose tokens are
+    comma-space separated and contain no spaces --- pytest's header shape.
+    A prose sentence that happens to start with ``plugins:`` is not matched.
+    Sorting is injective on the token multiset, so an added, removed, renamed
+    or upgraded plugin still differences; only registration order is dropped.
+    """
+    tokens = _plugins_of(f"plugins: {match.group('tokens')}")
+    return "plugins: " + ", ".join(sorted(tokens))
 
 
 def _normalize(text: str, roots: tuple[str, ...] = ()) -> str:
@@ -1404,6 +1482,9 @@ def _normalize(text: str, roots: tuple[str, ...] = ()) -> str:
     header line, which is an environment property rather than evidence.
     """
     text = _PYTEST_ROOTDIR.sub("rootdir: <ROOT>", text)
+    text = _PYTEST_PLATFORM.sub(
+        lambda m: f"platform <PLATFORM> -- Python <PY>, {m.group('tools')}", text
+    )
     # Sort the plugin tokens on both sides.  Each token keeps its name and
     # version, so an added, removed or upgraded plugin still differences; only
     # the registration order, which is a property of the environment and not of
@@ -1413,7 +1494,7 @@ def _normalize(text: str, roots: tuple[str, ...] = ()) -> str:
     # normalize the whole line instead of only the duration token.
     text = _PYTEST_DURATION.sub(lambda m: f"= {m.group(1)} in <DUR>s =", text)
     text = _VENV_SITE_PACKAGES.sub(
-        lambda m: f"<VENV>/lib/{m.group('py')}/{m.group('rest')}", text
+        lambda m: f"<VENV>/lib/<PY>/{m.group('rest')}", text
     )
     text = _WORKTREE_ROOT.sub("<REPO>", text)
     for root in sorted({root for root in roots if root}, key=len, reverse=True):

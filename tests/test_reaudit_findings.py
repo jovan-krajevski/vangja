@@ -422,6 +422,7 @@ def test_replay_normalization_is_symmetric_and_keeps_substance():
     )
     recorded = (
         "rootdir: /home/author/.pi/state/worktrees/T-017\n"
+        "platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0\n"
         "plugins: cov-7.1.0, zarr-3.3.0\n"
         "============================== 1 passed in 9.32s ==============================\n"
         "  /home/author/.pi/state/worktrees/T-017/.venv/lib/python3.14/"
@@ -432,9 +433,10 @@ def test_replay_normalization_is_symmetric_and_keeps_substance():
     )
     live = (
         "rootdir: /home/checkout/.pi/state/worktrees/T-018\n"
+        "platform linux -- Python 3.13.4, pytest-9.1.1, pluggy-1.6.0\n"
         "plugins: zarr-3.3.0, cov-7.1.0\n"
         "============================== 1 passed in 10.02s ==============================\n"
-        "  /home/checkout/.pi/state/worktrees/T-018/.venv/lib/python3.14/"
+        "  /home/checkout/.pi/state/worktrees/T-018/.venv/lib/python3.13/"
         "site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value\n"
         "70:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:\n"
         "generated_at: 2026-12-10T01:02:03+00:00\n"
@@ -451,6 +453,10 @@ def test_replay_normalization_is_symmetric_and_keeps_substance():
     changed_number = live.replace("313:", "314:")
     assert module._normalize(recorded, roots) != module._normalize(
         changed_number, roots
+    )
+    # A changed pytest/pluggy version is substance, not a volatile token.
+    assert module._normalize(recorded, roots) != module._normalize(
+        live.replace("pytest-9.1.1", "pytest-9.2.0"), roots
     )
     # A plugin whose version changed, or that is added/removed, is substance.
     assert module._normalize(recorded, roots) != module._normalize(
@@ -493,9 +499,18 @@ def test_replay_normalization_sorts_the_pytest_plugin_line_symmetrically():
     )
     # A single plugin is already sorted and keeps its bytes.
     assert module._normalize("plugins: cov-7.1.0") == "plugins: cov-7.1.0"
-    # The recorded bundle's own plugin line is the sorted normal form.
+    # The bundle's own plugin line normalizes to the sorted form.  This asserts
+    # the property, not the environment's plugin list: a regeneration from a
+    # differently ordered virtualenv must not red this test (the previous
+    # version pinned `cov, zarr` and did exactly that).
     real = (BUNDLE / "evidence" / "WS-M-001.txt").read_text()
-    assert "plugins: cov-7.1.0, zarr-3.3.0" in real
+    line = next(
+        item for item in real.splitlines() if item.startswith("plugins: ")
+    )
+    normalized = module._normalize(line)
+    tokens = normalized[len("plugins: ") :].split(", ")
+    assert tokens == sorted(tokens)
+    assert sorted(module._plugins_of(line)) == tokens
 
 
 def test_replay_normalization_on_a_real_row():
@@ -508,7 +523,21 @@ def test_replay_normalization_on_a_real_row():
     roots = (recorded_cwd, str(ROOT))
     live = body.replace(recorded_cwd, str(ROOT))
     live = re.sub(r"in \d+\.\d+s", "in 10.02s", live)
+    # Simulate an independently created virtualenv of the same commit, which
+    # prints the same plugins in a different registration order.
+    plugin_line = next(
+        item for item in live.splitlines() if item.startswith("plugins: ")
+    )
+    reordered = "plugins: " + ", ".join(reversed(module._plugins_of(plugin_line)))
+    live = live.replace(plugin_line, reordered)
     assert module._normalize(body, roots) == module._normalize(live, roots)
+    # Removing the plugin-token sort must red this real-row comparison.
+    original = module._sorted_plugin_tokens
+    module._sorted_plugin_tokens = lambda match: match.group(0)
+    try:
+        assert module._normalize(body, roots) != module._normalize(live, roots)
+    finally:
+        module._sorted_plugin_tokens = original
     mutated = live.replace("70:def _mcmc_diagnostics", "71:def _mcmc_diagnostics")
     assert module._normalize(body, roots) != module._normalize(mutated, roots)
 
@@ -540,8 +569,49 @@ def test_replay_normalization_does_not_swallow_ordinary_text():
         "generated_at: 2026-12-09", ()
     )
     assert module._normalize("plugins: b-2, a-1") == "plugins: a-1, b-2"
-    # A prose sentence that merely mentions plugin names is untouched: the
-    # pattern is anchored to pytest's own ``plugins: `` header line.
+    # A prose sentence is not pytest's header: the pattern requires column-0
+    # ``plugins:`` and space-free comma-separated tokens.
+    assert (
+        module._normalize("plugins: this line is prose, not a header")
+        == "plugins: this line is prose, not a header"
+    )
+    assert (
+        module._normalize("  plugins: b-2, a-1")
+        == "  plugins: b-2, a-1"
+    )
+    platform_header = "platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0"
+    assert module._normalize(platform_header) == (
+        "platform <PLATFORM> -- Python <PY>, pytest-9.1.1, pluggy-1.6.0"
+    )
+    # The platform pattern is line-anchored: a sentence containing the same
+    # tokens mid-line is untouched.
+    prose = "it printed platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0"
+    assert module._normalize(prose) == prose
+
+
+def test_command_env_is_pinned(monkeypatch):
+    """Row commands run under a fixed environment, never the caller's.
+
+    ``COLUMNS``, ``PYTEST_ADDOPTS`` and git's abbreviation length all change a
+    recorded window without changing any adjudicated fact (RV-032-F1 critical
+    probe: ``COLUMNS=40`` redded 30 rows).  ``_run`` must pin them and must not
+    start a login shell that could read the user's profile back in.
+    """
+    module = _run_audit_module()
+    monkeypatch.setenv("COLUMNS", "37")
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-vv")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "4")
+    env = module._command_env()
+    assert env["COLUMNS"] == "80"
+    assert env["PYTEST_ADDOPTS"] == ""
+    assert env["GIT_CONFIG_COUNT"] == "1"
+    assert env["GIT_CONFIG_KEY_0"] == "core.abbrev"
+    assert env["GIT_CONFIG_VALUE_0"] == "7"
+    assert env["TERM"] == "dumb"
+    # The child really sees the pinned values and is not a login shell.
+    _code, out = module._run("echo COLUMNS=$COLUMNS; shopt -q login_shell; echo login=$?")
+    assert "COLUMNS=80" in out
+    assert "login=1" in out
 
 
 def test_fix_derivations_resolve_at_head():
