@@ -14,6 +14,7 @@ import * as path from "node:path";
 import {
 	DEFAULT_TESTS_COMMAND,
 	checkHygiene,
+	checkProvenance,
 	hpcGate,
 	needsHeadEnvSync,
 	openGate,
@@ -34,6 +35,7 @@ import {
 	worktreeDirty,
 } from "../../extensions/orchestrator/git.ts";
 import { execFileSync } from "node:child_process";
+import { REPO_ROOT } from "../helpers.ts";
 import { TESTS_ROOT, createSandbox, fileHashes, git, readLedger, runCli, seedTask, writeGatesConfig } from "./orchestrator_helpers.ts";
 
 function makePr(
@@ -88,6 +90,44 @@ function check(run: ReturnType<typeof runPreMergeGates>, id: string) {
 	const found = run.checks.find((entry) => entry.id === id);
 	assert.ok(found, `check ${id} missing from ${run.checks.map((entry) => entry.id).join(", ")}`);
 	return found;
+}
+
+/** Write (or delete, with null) a set of repository-relative files under a tree. */
+function writeTree(root: string, files: Record<string, string | null>): void {
+	for (const [rel, content] of Object.entries(files)) {
+		const target = path.join(root, rel);
+		if (content === null) {
+			fs.rmSync(target, { recursive: true, force: true });
+			continue;
+		}
+		fs.mkdirSync(path.dirname(target), { recursive: true });
+		fs.writeFileSync(target, content);
+	}
+}
+
+/** A bundle manifest naming a reachable commit and recording seeds. */
+function bundleManifest(commit: string, overrides: Record<string, unknown> = {}): string {
+	return `${JSON.stringify({ code_head_sha: commit, seeds: [1], ...overrides })}\n`;
+}
+
+/** Provenance options for a replay against a real checkout (no sandbox). */
+function repoOptions(artifacts: string[]): PreMergeOptions {
+	const tip = git(REPO_ROOT, ["rev-parse", "HEAD"]);
+	return {
+		root: REPO_ROOT,
+		prId: "T-017-replay",
+		taskId: "T-017",
+		baseSha: tip,
+		headSha: tip,
+		branch: "vangja_loop_20261018",
+		kind: "work",
+		state: "WORK",
+		artifacts,
+		protectedPaths: [],
+		reviewActor: "supervisor",
+		runId: null,
+		headRoot: REPO_ROOT,
+	};
 }
 
 /**
@@ -253,29 +293,342 @@ test("a removal of a unittest-style assertion fails the test-diff check", () => 
 });
 
 test("provenance fails for a missing artifact without a manifest and passes with one", () => {
+	// Deliberate T-017 update: the old version wrote the evidence into the
+	// conductor's BASE sandbox root, which pinned the defect that the gate read
+	// the base tree instead of the PR head. The fail/fail/pass shape is kept;
+	// every artifact now lives in a PR-head commit.
 	const sandbox = createSandbox("gates-provenance");
 	try {
-		const fixture = makePr(sandbox, (worktree) => fs.writeFileSync(path.join(worktree, "notes.md"), "notes\n"));
+		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "here/run/out.txt": "x\n" }));
 		const missing = runPreMergeGates(
 			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["here/results.json"] }),
 		);
 		assert.equal(check(missing, "provenance").status, "fail");
-		assert.match(check(missing, "provenance").detail, /does not exist/);
-		fs.mkdirSync(path.join(sandbox.root, "here", "run"), { recursive: true });
-		fs.writeFileSync(path.join(sandbox.root, "here", "run", "out.csv"), "x\n");
+		assert.match(check(missing, "provenance").detail, new RegExp(`not present at head ${fixture.head}`));
 		const bad = runPreMergeGates(
 			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["here/run"] }),
 		);
 		assert.equal(check(bad, "provenance").status, "fail");
 		assert.match(check(bad, "provenance").detail, /no manifest/);
-		fs.writeFileSync(
-			path.join(sandbox.root, "here", "run", "manifest.json"),
-			JSON.stringify({ commit_sha: fixture.head, seeds: [1], data_hash: "abc" }),
+		assert.equal(fs.existsSync(path.join(sandbox.root, "here")), false, "the base checkout never holds the bundle");
+		writeTree(fixture.worktree.path, {
+			"here/run/manifest.json": JSON.stringify({ commit_sha: parent, seeds: [1], data_hash: "abc" }),
+		});
+		const head = commitAll(fixture.worktree.path, { message: "T-001: add the bundle manifest" });
+		const proven = runPreMergeGates(options(sandbox, fixture.prId, head, fixture.base, { artifacts: ["here/run"] }));
+		assert.equal(check(proven, "provenance").status, "pass", check(proven, "provenance").detail);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance resolves a directory added only by the PR at the PR head", () => {
+	const sandbox = createSandbox("gates-provenance-head");
+	try {
+		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "bundle/MANIFEST.json": bundleManifest(parent) }));
+		assert.equal(fs.existsSync(path.join(sandbox.root, "bundle")), false, "the directory is first added by this PR");
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["bundle"] }));
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "pass", provenance.detail);
+		assert.equal(provenance.head_sha, fixture.head);
+		assert.match(String(provenance.head_path), /gate-head/);
+		assert.match(provenance.detail, /manifest bundle\/MANIFEST\.json/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance fails a base-only directory the PR head deleted (the stale base is not the merge tree)", () => {
+	const sandbox = createSandbox("gates-provenance-stale-base");
+	try {
+		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		// The base branch carries a valid (old-style, lowercase) manifest for a
+		// directory the PR deletes: the old gate passes by reading this stale tree.
+		writeTree(sandbox.root, {
+			"stale/manifest.json": JSON.stringify({ commit_sha: parent, seeds: [1] }),
+			"stale/EVIDENCE.md": "base-only evidence\n",
+		});
+		git(sandbox.root, ["add", "-A"]);
+		git(sandbox.root, ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-m", "base: stale bundle"]);
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { stale: null }));
+		assert.equal(fs.existsSync(path.join(sandbox.root, "stale", "manifest.json")), true, "the base checkout still resolves it");
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["stale"] }));
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "fail", `a deleted directory must not pass from the stale base: ${provenance.detail}`);
+		assert.match(provenance.detail, new RegExp(`stale: not present at head ${fixture.head}`));
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance fails closed when no head checkout exists instead of reading the base tree", () => {
+	const sandbox = createSandbox("gates-provenance-no-head");
+	try {
+		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		writeTree(sandbox.root, { "bundle/MANIFEST.json": bundleManifest(parent) });
+		const result = checkProvenance({
+			...options(sandbox, "PR-999", "f".repeat(40), parent),
+			artifacts: ["bundle"],
+		});
+		assert.equal(result.status, "error");
+		assert.match(result.detail, /refusing to check the base checkout/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance accepts both manifest names and fails a missing, short, unreachable or seedless commit id", () => {
+	const sandbox = createSandbox("gates-provenance-manifests");
+	try {
+		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		const absent = "f".repeat(40);
+		assert.throws(() => execFileSync("git", ["-C", sandbox.root, "cat-file", "-e", `${absent}^{commit}`]), "the fixture commit must be unreachable");
+		const fixture = makePr(sandbox, (worktree) => {
+			writeTree(worktree, {
+				"upper/MANIFEST.json": JSON.stringify({ code_head_sha: parent, seeds: [7] }),
+				"lower/manifest.json": JSON.stringify({ commit_sha: parent, seeds: { base: 7 } }),
+				"no-commit/MANIFEST.json": JSON.stringify({ seeds: [1], data_hash: "abc" }),
+				"short-id/MANIFEST.json": JSON.stringify({ commit_sha: parent.slice(0, 12), seeds: [1] }),
+				"unreachable/MANIFEST.json": JSON.stringify({ commit_sha: absent, seeds: [1] }),
+				"no-seeds/MANIFEST.json": JSON.stringify({ code_head_sha: parent }),
+			});
+		});
+		const run = (artifacts: string[]) =>
+			check(runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts })), "provenance");
+		const upper = run(["upper"]);
+		assert.equal(upper.status, "pass", upper.detail);
+		assert.match(upper.detail, /manifest upper\/MANIFEST\.json/);
+		const lower = run(["lower"]);
+		assert.equal(lower.status, "pass", lower.detail);
+		assert.match(lower.detail, /manifest lower\/manifest\.json/);
+		const noCommit = run(["no-commit"]);
+		assert.equal(noCommit.status, "fail");
+		assert.match(noCommit.detail, /no-commit: .*no commit_sha or code_head_sha/);
+		assert.match(noCommit.detail, /add code_head_sha/);
+		const short = run(["short-id"]);
+		assert.equal(short.status, "fail");
+		assert.match(short.detail, /short-id: .*no 40-hex commit id/);
+		assert.match(short.detail, /full 40-hex commit id/);
+		const unreachable = run(["unreachable"]);
+		assert.equal(unreachable.status, "fail");
+		assert.match(unreachable.detail, /unreachable: .*this repository does not contain/);
+		const noSeeds = run(["no-seeds"]);
+		assert.equal(noSeeds.status, "fail");
+		assert.match(noSeeds.detail, /no-seeds: .*has no seeds/);
+		assert.match(noSeeds.detail, /add a seeds key/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance fails a declared directory with no manifest and names the fix", () => {
+	const sandbox = createSandbox("gates-provenance-no-manifest");
+	try {
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "bundle/evidence.txt": "x\n" }));
+		const run = runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["bundle"] }));
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "fail");
+		assert.match(provenance.detail, /bundle: no manifest/);
+		assert.match(provenance.detail, /add bundle\/MANIFEST\.json/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance covers a declared file by a declared ancestor directory, not a string prefix", () => {
+	const sandbox = createSandbox("gates-provenance-ancestry");
+	try {
+		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		const fixture = makePr(sandbox, (worktree) =>
+			writeTree(worktree, {
+				"bundle/MANIFEST.json": bundleManifest(parent),
+				"bundle/evidence.txt": "x\n",
+				"here/MANIFEST.json": bundleManifest(parent),
+				"here2/evidence.txt": "x\n",
+			}),
 		);
-		const proven = runPreMergeGates(
-			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["here/run"] }),
+		const run = (artifacts: string[]) =>
+			check(runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts })), "provenance");
+		const covered = run(["bundle", "bundle/evidence.txt"]);
+		assert.equal(covered.status, "pass", covered.detail);
+		assert.match(covered.detail, /bundle\/evidence\.txt \(covered by bundle\)/);
+		// `here2/` has the string prefix of `here/` but is not its child: a valid
+		// `here/` must not cover it.
+		const leaked = run(["here", "here2/evidence.txt"]);
+		assert.equal(leaked.status, "fail", leaked.detail);
+		assert.match(leaked.detail, /here2\/evidence\.txt: no manifest next to the artifact/);
+		assert.doesNotMatch(leaked.detail, /here: no manifest/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance fails a declared file with no manifest and no declared ancestor, naming the remedy", () => {
+	const sandbox = createSandbox("gates-provenance-file-no-cover");
+	try {
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "bundle/evidence.txt": "x\n" }));
+		const run = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["bundle/evidence.txt"] }),
 		);
-		assert.equal(check(proven, "provenance").status, "pass");
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "fail");
+		assert.match(provenance.detail, /bundle\/evidence\.txt: no manifest next to the artifact/);
+		assert.match(provenance.detail, /declare the committed bundle directory/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance fails a declared directory with no manifest plus its declared child, naming both remedies", () => {
+	const sandbox = createSandbox("gates-provenance-parent-remedy");
+	try {
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "bundle/evidence.txt": "x\n" }));
+		const run = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["bundle", "bundle/evidence.txt"] }),
+		);
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "fail");
+		assert.match(provenance.detail, /bundle: no manifest/);
+		assert.match(provenance.detail, /add bundle\/MANIFEST\.json/);
+		assert.match(provenance.detail, /bundle\/evidence\.txt: no manifest next to the artifact and the declared parent bundle has no valid manifest/);
+		assert.match(provenance.detail, /declare the committed bundle directory/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance exempts gitignored local-only evidence and fails an absent path that is not ignored", () => {
+	const sandbox = createSandbox("gates-provenance-local-only");
+	try {
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "notes.md": "notes\n" }));
+		const local = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: [".pi/artifacts/tasks/T-999/PR.md"] }),
+		);
+		const localProvenance = check(local, "provenance");
+		assert.equal(localProvenance.status, "pass", localProvenance.detail);
+		assert.match(localProvenance.detail, /\.pi\/artifacts\/tasks\/T-999\/PR\.md \(local-only, not merged\)/);
+		const absent = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["local/PR.md"] }),
+		);
+		const absentProvenance = check(absent, "provenance");
+		assert.equal(absentProvenance.status, "fail");
+		assert.match(absentProvenance.detail, /local\/PR\.md: not present at head/);
+		assert.match(absentProvenance.detail, /declare the committed bundle directory or omit local-only evidence from the footer/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance checks a force-added file that .gitignore matches instead of exempting it", () => {
+	const sandbox = createSandbox("gates-provenance-force-added");
+	try {
+		const fixture = makePr(sandbox, (worktree) => {
+			writeTree(worktree, { ".pi/artifacts/tasks/T-998/PR.md": "force-added evidence\n" });
+			git(worktree, ["add", "-f", ".pi/artifacts/tasks/T-998/PR.md"]);
+		});
+		const run = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: [".pi/artifacts/tasks/T-998/PR.md"] }),
+		);
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "fail", provenance.detail);
+		assert.match(provenance.detail, /no manifest/);
+		assert.doesNotMatch(provenance.detail, /local-only/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance rejects absolute paths and paths escaping with '..'", () => {
+	const sandbox = createSandbox("gates-provenance-paths");
+	try {
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "notes.md": "notes\n" }));
+		const run = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, {
+				artifacts: ["/tmp/t017-outside/evidence.txt", "../outside/evidence.txt"],
+			}),
+		);
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "fail");
+		assert.match(provenance.detail, /is an absolute path/);
+		assert.match(provenance.detail, /escapes the repository with '\.\.'/);
+		assert.match(provenance.detail, /declare the bare path/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance rejects an annotated artifact string and names the bare path (PR-029 case)", () => {
+	const sandbox = createSandbox("gates-provenance-annotation");
+	try {
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "notes.md": "notes\n" }));
+		const annotated = ".pi/artifacts/tasks/T-016/PR.md (gitignored body)";
+		const run = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: [annotated] }),
+		);
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "fail");
+		assert.ok(provenance.detail.includes(JSON.stringify(annotated)), provenance.detail);
+		assert.match(provenance.detail, /carries a trailing parenthetical annotation/);
+		assert.match(provenance.detail, /declare the bare path "\.pi\/artifacts\/tasks\/T-016\/PR\.md"/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance still rejects a declared results/data file even inside a valid bundle", () => {
+	const sandbox = createSandbox("gates-provenance-data-rule");
+	try {
+		const parent = git(sandbox.root, ["rev-parse", "HEAD"]);
+		const fixture = makePr(sandbox, (worktree) =>
+			writeTree(worktree, { "bundle/MANIFEST.json": bundleManifest(parent), "bundle/table.csv": "a,b\n" }),
+		);
+		const run = (artifacts: string[]) =>
+			check(runPreMergeGates(options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts })), "provenance");
+		const bundleOnly = run(["bundle"]);
+		assert.equal(bundleOnly.status, "pass", bundleOnly.detail);
+		const withCsv = run(["bundle", "bundle/table.csv"]);
+		assert.equal(withCsv.status, "fail");
+		assert.match(withCsv.detail, /bundle\/table\.csv: results\/data file/);
+		assert.match(withCsv.detail, /omit the data file from the footer/);
+	} finally {
+		sandbox.cleanup();
+	}
+});
+
+test("provenance passes the committed mechanism bundle at the repository tip and names MANIFEST.json", () => {
+	const provenance = checkProvenance(repoOptions(["fixed_case_studies/mechanism/summary"]));
+	assert.equal(provenance.status, "pass", provenance.detail);
+	assert.match(provenance.detail, /manifest fixed_case_studies\/mechanism\/summary\/MANIFEST\.json/);
+});
+
+test("provenance passes the re-audit bundle with both manifest names and names the chosen manifest", () => {
+	// fixed_case_studies/reaudit/ carries manifest.json and MANIFEST.json; the
+	// lowercase one names commit_sha + seeds, the uppercase one has neither key.
+	const provenance = checkProvenance(repoOptions(["fixed_case_studies/reaudit"]));
+	assert.equal(provenance.status, "pass", provenance.detail);
+	assert.match(provenance.detail, /manifest fixed_case_studies\/reaudit\/manifest\.json/);
+});
+
+test("the red merge message carries every check's remedy and only the two legal recovery moves", async () => {
+	const sandbox = createSandbox("gates-red-message");
+	try {
+		const fixture = makePr(sandbox, (worktree) => writeTree(worktree, { "bundle/evidence.txt": "x\n" }));
+		const run = runPreMergeGates(
+			options(sandbox, fixture.prId, fixture.head, fixture.base, { artifacts: ["bundle"] }),
+		);
+		const provenance = check(run, "provenance");
+		assert.equal(provenance.status, "fail");
+		const { preMergeRedMessage } = await import("../../extensions/orchestrator/execute.ts");
+		const message = preMergeRedMessage(fixture.prId, run);
+		assert.match(message, new RegExp(`pre-merge gate RED for ${fixture.prId}`));
+		assert.ok(message.includes(provenance.detail), "the red message keeps the per-check detail");
+		assert.match(message, /Evidence: /);
+		assert.match(message, /Each check above names the artifact and the one fix it needs/);
+		assert.match(message, /Fix the branch and resume/);
+		assert.match(message, /a supervisor may instead record a waiver naming pre-merge:<check>/);
+		assert.doesNotMatch(message, /you (must|should) (record|waive)/i);
 	} finally {
 		sandbox.cleanup();
 	}

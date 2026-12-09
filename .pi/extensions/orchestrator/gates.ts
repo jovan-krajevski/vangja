@@ -583,41 +583,240 @@ export function checkIntegrity(options: PreMergeOptions): GateCheck {
 	};
 }
 
-export function checkProvenance(options: PreMergeOptions): GateCheck {
-	const id = "provenance";
-	if (configSkip(options, id)) return { id, label: "provenance", status: "skip", detail: "skipped by .pi/config/gates.json" };
-	if (options.artifacts.length === 0) {
-		return { id, label: "provenance", status: "pass", detail: "the PR declares no new artifacts" };
+/** A declared directory may carry either the tooling's lowercase name or the committed bundles' uppercase one. */
+const MANIFEST_NAMES = ["manifest.json", "MANIFEST.json"] as const;
+
+/**
+ * A declared artifact must be a bare repository-relative path.
+ *
+ * A footer that carries prose (PR-029: ".pi/artifacts/tasks/T-016/PR.md
+ * (gitignored body)") cannot be resolved, and guessing which part was the path
+ * would turn evidence into string surgery. Return the reason and, when it is
+ * mechanical, the bare path the actor can declare instead.
+ */
+function artifactStringProblem(artifact: string): { reason: string; bare?: string } | null {
+	if (artifact.trim() === "") return { reason: "is empty" };
+	if (artifact.trim() !== artifact) return { reason: "has leading or trailing whitespace" };
+	const annotated = /^(.+?)\s+\([^()]*\)$/.exec(artifact);
+	if (annotated) return { reason: "carries a trailing parenthetical annotation", bare: annotated[1].trim() };
+	if (artifact.includes("\0")) return { reason: "contains a NUL byte" };
+	if (path.isAbsolute(artifact) || /^[A-Za-z]:[\\/]/.test(artifact)) {
+		return { reason: "is an absolute path, not a repo-relative one" };
+	}
+	if (artifact.includes("\\")) return { reason: "contains a backslash; use '/' separators" };
+	const segments = artifact.replace(/\/+$/, "").split("/");
+	if (segments.includes("..")) return { reason: "escapes the repository with '..'" };
+	if (segments.includes(".")) return { reason: "contains a '.' segment" };
+	if (segments.some((segment) => segment === "")) return { reason: "is not a normalised repo-relative path" };
+	return null;
+}
+
+/** Path ancestry on resolved paths; a string-prefix test would make `here2/` a child of `here/`. */
+function isProperAncestor(parent: string, child: string): boolean {
+	const rel = path.relative(parent, child);
+	return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
+interface ManifestInspection {
+	file: string;
+	rel: string;
+	problems: string[];
+}
+
+/** A manifest is valid when it names a reachable commit and records seeds. */
+function inspectManifest(headRoot: string, file: string): ManifestInspection {
+	const rel = path.relative(headRoot, file).split(path.sep).join("/");
+	let manifest: Record<string, unknown> | undefined;
+	try {
+		manifest = readJsonFile<Record<string, unknown>>(file);
+	} catch (error) {
+		return {
+			file,
+			rel,
+			problems: [
+				`manifest ${rel} is not valid JSON (${(error as Error).message}); rewrite it with code_head_sha|commit_sha and seeds`,
+			],
+		};
+	}
+	if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+		return { file, rel, problems: [`manifest ${rel} is not a JSON object; write code_head_sha|commit_sha and seeds into it`] };
 	}
 	const problems: string[] = [];
+	const named = (["commit_sha", "code_head_sha"] as const)
+		.map((key) => ({ key, value: manifest[key] }))
+		.filter((entry): entry is { key: "commit_sha" | "code_head_sha"; value: string } => typeof entry.value === "string" && entry.value.trim() !== "");
+	if (named.length === 0) {
+		problems.push(`manifest ${rel} has no commit_sha or code_head_sha; add code_head_sha (the 40-hex commit that produced the bundle) to ${rel}`);
+	} else {
+		const full = named.find((entry) => /^[0-9a-f]{40}$/i.test(entry.value.trim()));
+		if (!full) {
+			problems.push(
+				`manifest ${rel} has no 40-hex commit id (${named.map((entry) => `${entry.key}=${entry.value}`).join(", ")}); replace it with the full 40-hex commit id`,
+			);
+		} else if (git(headRoot, ["cat-file", "-e", `${full.value.trim()}^{commit}`], { allowFailure: true }).code !== 0) {
+			problems.push(`manifest ${rel} names commit ${full.value.trim()}, which this repository does not contain; add the bundle's producing commit id`);
+		}
+	}
+	if (manifest.seeds === undefined) problems.push(`manifest ${rel} has no seeds; add a seeds key to ${rel}`);
+	return { file, rel, problems };
+}
+
+interface ResolvedArtifact {
+	artifact: string;
+	rel: string;
+	abs: string;
+	kind: "directory" | "file" | "local-only";
+	/** A declared directory's own valid manifest, relative to the head tree. */
+	manifestRel?: string;
+	/** The declared directory that covers a declared file. */
+	coveredBy?: string;
+}
+
+/**
+ * Local-only evidence cannot carry merge provenance, so it is exempt only when
+ * it is provably absent from the head tree AND a .gitignore rule covers it. A
+ * force-added file is present in the merge and is checked by the normal rules.
+ */
+function localOnlyEvidence(headRoot: string, headSha: string, rel: string): boolean {
+	if (!/^[0-9a-f]{7,40}$/i.test(headSha)) return false;
+	const tracked = git(headRoot, ["ls-tree", "-r", headSha, "--", rel], { allowFailure: true });
+	if (tracked.code !== 0 || tracked.stdout.trim() !== "") return false;
+	return git(headRoot, ["check-ignore", "-q", "--", rel], { allowFailure: true }).code === 0;
+}
+
+/**
+ * Provenance is judged on the tree the merge would land (the PR head), never
+ * on the conductor's base checkout: a bundle first added by the PR cannot exist
+ * in the base (W-018/W-022/W-030/W-033), and a bundle deleted at the head must
+ * not pass by reading the stale base tree.
+ *
+ * A declared directory passes with one committed manifest (either name); a
+ * declared file is covered by a declared ancestor directory whose manifest is
+ * valid. Every failure names the artifact, the reason and the fix.
+ */
+export function checkProvenance(options: PreMergeOptions): GateCheck {
+	const id = "provenance";
+	const label = "provenance";
+	if (configSkip(options, id)) return { id, label, status: "skip", detail: "skipped by .pi/config/gates.json" };
+	if (options.artifacts.length === 0) {
+		return { id, label, status: "pass", detail: "the PR declares no new artifacts" };
+	}
+	const missing = headCheckoutError(options, id, label);
+	if (missing) return missing;
+	const headRoot = options.headRoot as string;
+	const problems: string[] = [];
+	const resolved: ResolvedArtifact[] = [];
+	// Declared directories that exist at the head, including ones whose manifest
+	// is invalid: a declared child names its parent in the failure.
+	const declaredDirectories: Array<{ artifact: string; abs: string }> = [];
+
 	for (const artifact of options.artifacts) {
-		const abs = path.isAbsolute(artifact) ? artifact : path.join(options.root, artifact);
+		const malformed = artifactStringProblem(artifact);
+		if (malformed) {
+			const hint = malformed.bare ? ` (declare the bare path ${JSON.stringify(malformed.bare)})` : "";
+			problems.push(`${JSON.stringify(artifact)}: ${malformed.reason}; declare the bare path exactly as committed${hint}`);
+			continue;
+		}
+		const rel = artifact.replace(/\/+$/, "");
+		const abs = path.resolve(headRoot, rel);
+		const inside = path.relative(headRoot, abs);
+		if (inside === "" || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
+			problems.push(`${JSON.stringify(artifact)}: escapes the repository root; declare the bare path relative to the repository root`);
+			continue;
+		}
 		if (!fs.existsSync(abs)) {
-			problems.push(`${artifact}: does not exist`);
+			if (localOnlyEvidence(headRoot, options.headSha, rel)) {
+				resolved.push({ artifact, rel, abs, kind: "local-only" });
+			} else {
+				problems.push(
+					`${artifact}: not present at head ${options.headSha}; declare the committed bundle directory or omit local-only evidence from the footer`,
+				);
+			}
 			continue;
 		}
-		if (/^data\/|^results\/|\.(csv|h5|nc|parquet)$/.test(artifact)) {
-			problems.push(`${artifact}: results/data files belong under .pi/artifacts/ or results/ with a manifest`);
+		// The results/data predicate is unchanged; it is applied to the declared
+		// string and to the normalised path so a trailing slash cannot slip past it.
+		if (
+			/^data\/|^results\/|\.(csv|h5|nc|parquet)$/.test(artifact) ||
+			/^data\/|^results\/|\.(csv|h5|nc|parquet)$/.test(rel)
+		) {
+			problems.push(
+				`${artifact}: results/data file (data/, results/, .csv, .h5, .nc or .parquet); omit the data file from the footer and declare the committed bundle directory holding its manifest instead`,
+			);
 			continue;
 		}
-		const manifestCandidates = [`${abs}/manifest.json`, `${abs}.manifest.json`];
-		const manifestFile = manifestCandidates.find((candidate) => fs.existsSync(candidate));
-		if (manifestFile) {
-			const manifest = readJsonFile<Record<string, unknown>>(manifestFile);
-			if (!manifest || typeof manifest.commit_sha !== "string" || manifest.commit_sha.trim() === "") {
-				problems.push(`${artifact}: manifest ${path.relative(options.root, manifestFile)} has no commit_sha`);
-			}
-			if (manifest && manifest.seeds === undefined) {
-				problems.push(`${artifact}: manifest ${path.relative(options.root, manifestFile)} has no seeds`);
-			}
-		} else if (!options.artifacts.some((other) => other !== artifact && abs.startsWith(path.join(options.root, other)))) {
-			problems.push(`${artifact}: no manifest.json next to the artifact`);
+		let stat: fs.Stats;
+		try {
+			stat = fs.statSync(abs);
+		} catch (error) {
+			problems.push(`${artifact}: cannot be read at the head checkout (${(error as Error).message}); declare the committed bundle directory`);
+			continue;
+		}
+		if (!stat.isDirectory()) {
+			// Coverage is decided after every declaration is resolved: a declared
+			// directory later in the list must be able to cover this file.
+			resolved.push({ artifact, rel, abs, kind: "file" });
+			continue;
+		}
+		declaredDirectories.push({ artifact, abs });
+		const candidates = MANIFEST_NAMES.map((name) => path.join(abs, name)).filter((file) => fs.existsSync(file));
+		if (candidates.length === 0) {
+			problems.push(
+				`${artifact}: no manifest; add ${rel}/MANIFEST.json (or manifest.json) holding a 40-hex code_head_sha or commit_sha and a seeds key`,
+			);
+			continue;
+		}
+		const inspections = candidates.map((file) => inspectManifest(headRoot, file));
+		const valid = inspections.find((inspection) => inspection.problems.length === 0);
+		if (valid) {
+			resolved.push({ artifact, rel, abs, kind: "directory", manifestRel: valid.rel });
+		} else {
+			problems.push(`${artifact}: ${inspections.map((inspection) => inspection.problems.join("; ")).join(" | ")}`);
 		}
 	}
+
+	const validDirectories = resolved.filter(
+		(item): item is ResolvedArtifact & { manifestRel: string } => item.kind === "directory" && typeof item.manifestRel === "string",
+	);
+	for (const item of resolved) {
+		if (item.kind !== "file") continue;
+		const cover = validDirectories.find((candidate) => isProperAncestor(candidate.abs, item.abs));
+		if (cover) {
+			item.coveredBy = cover.artifact;
+			continue;
+		}
+		const failedAncestor = declaredDirectories.find((candidate) => isProperAncestor(candidate.abs, item.abs));
+		const where = failedAncestor
+			? `the declared parent ${failedAncestor.artifact} has no valid manifest`
+			: "no declared parent directory with a valid manifest";
+		problems.push(
+			`${item.artifact}: no manifest next to the artifact and ${where}; declare the committed bundle directory (with MANIFEST.json holding code_head_sha|commit_sha and seeds)`,
+		);
+	}
+
 	if (problems.length === 0) {
-		return { id, label: "provenance", status: "pass", detail: `${options.artifacts.length} artifact(s) have manifests` };
+		const parts = resolved.map((item) => {
+			if (item.kind === "local-only") return `${item.artifact} (local-only, not merged)`;
+			if (item.kind === "directory") return `${item.artifact} (manifest ${item.manifestRel})`;
+			return `${item.artifact} (covered by ${item.coveredBy})`;
+		});
+		return {
+			id,
+			label,
+			status: "pass",
+			detail: `${resolved.length} artifact(s) checked at head ${options.headSha}: ${parts.join("; ")}`,
+			head_sha: options.headSha,
+			head_path: headRoot,
+		};
 	}
-	return { id, label: "provenance", status: "fail", detail: problems.join("; ") };
+	return {
+		id,
+		label,
+		status: "fail",
+		detail: problems.join("; "),
+		head_sha: options.headSha,
+		head_path: headRoot,
+	};
 }
 
 export function checkHygiene(options: PreMergeOptions): GateCheck {

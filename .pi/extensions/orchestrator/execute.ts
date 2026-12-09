@@ -945,6 +945,21 @@ function executeGate(context: RunContext, action: Action, actor: string): Execut
 	};
 }
 
+/**
+ * The red-gate reason the loop sees. It carries every failing check's detail
+ * (each now names the artifact and the one fix it needs) plus the two legal
+ * recovery moves. The waiver is supervisor-authored, so the message says so
+ * instead of telling an actor to call a tool that actor cannot call (D-002).
+ */
+export function preMergeRedMessage(prId: string, gateRun: GateRun): string {
+	const failed = gateRun.checks.filter((check) => check.status === "fail" || check.status === "error");
+	return (
+		`pre-merge gate RED for ${prId}: ${failed.map((check) => `${check.id} (${check.detail})`).join("; ")}. ` +
+		`Evidence: ${gateRun.path}. Each check above names the artifact and the one fix it needs. ` +
+		`Fix the branch and resume; a supervisor may instead record a waiver naming pre-merge:<check>.`
+	);
+}
+
 async function executeMerge(
 	context: RunContext,
 	action: Action,
@@ -990,10 +1005,7 @@ async function executeMerge(
 		actor: "conductor",
 	});
 	if (!gateRun.ok) {
-		const failed = gateRun.checks.filter((check) => check.status === "fail" || check.status === "error");
-		const reason =
-			`pre-merge gate RED for ${action.pr_id}: ${failed.map((check) => `${check.id} (${check.detail})`).join("; ")}. ` +
-			`Evidence: ${gateRun.path}. Fix the branch and resume, or record a supervisor waiver naming pre-merge:<check>.`;
+		const reason = preMergeRedMessage(action.pr_id, gateRun);
 		// Effect first, event second: a `failed` (not `complete`) event means the
 		// merge action is retried after the human fixes the branch and resumes.
 		saveLoopState(root, { state: "PAUSED", reason, next_gate: null }, { actor: "conductor" });
