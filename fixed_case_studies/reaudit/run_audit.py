@@ -426,7 +426,8 @@ ROWS = [
             "grep -n \"significantly faster than fitting sequentially with Facebook Prophet\" README.md; "
             "echo '---'; grep -rn \"perf_counter\\|timeit\\|elapsed\\|import prophet\" "
             f"--include='{I011_SEARCH_INCLUDE}' --exclude-dir={I011_SEARCH_EXCLUDE} "
-            f"{' '.join(f'{root}/' for root in I011_SEARCH_ROOTS)} | head; echo '---'; "
+            f"{' '.join(f'{root}/' for root in I011_SEARCH_ROOTS)} | LC_ALL=C sort; "
+            "echo '---'; "
             "grep -n \"Vangja vs Facebook Prophet\" -A 8 README.md | head -12"
         ),
         "test": "",
@@ -941,8 +942,10 @@ CITATIONS: dict[str, tuple[str, ...]] = {
     # (perf_counter/timeit/elapsed/import prophet) is the evidence, so its
     # citation set is the full search space, not only the files that currently
     # match.  The test test_i011_citations_cover_the_negative_search_space
-    # keeps the set in sync when a file is added; a truncated `| head` replay
-    # cannot prove lines beyond its window.
+    # keeps the set in sync when a file is added.  The command sorts its output
+    # (``LC_ALL=C``) and keeps every match, so the replayed window is the whole
+    # match set in a checkout-independent order; a truncated ``| head`` window
+    # would depend on the filesystem's readdir order (RV-032-F2).
     "WS-I-011": (
         "README.md",
         "case_studies/smart_home/run_baselines.py",
@@ -1356,6 +1359,8 @@ def _write_shared_evidence() -> None:
 
 # Only these token shapes change between two checkouts of the same commit:
 #   * pytest's ``rootdir: <absolute path>`` header;
+#   * the order of pytest's ``plugins:`` list, which follows entry-point
+#     registration (venv install/readdir) order, not the commit;
 #   * the whole pytest summary line, because its ``=`` padding depends on the
 #     wall-clock duration's digit width (``9.32s`` vs ``10.02s``);
 #   * absolute virtualenv paths in warnings and tracebacks;
@@ -1366,6 +1371,7 @@ def _write_shared_evidence() -> None:
 # the recorded and live outputs are compared; the stored bytes are never
 # rewritten.
 _PYTEST_ROOTDIR = re.compile(r"(?m)^rootdir: .*$")
+_PYTEST_PLUGINS = re.compile(r"(?m)^plugins: (?P<tokens>[^\n]*)$")
 _PYTEST_DURATION = re.compile(
     r"(?m)^=+ (.*?) in \d+\.\d+s(?: \(\d+:\d+:\d+\))? =+$"
 )
@@ -1382,14 +1388,27 @@ _CWD_HEADER = re.compile(r"(?m)^# cwd: .*$")
 _AUDITED_SHA_HEADER = re.compile(r"(?m)^# audited_sha: .*$")
 
 
+def _sorted_plugin_tokens(match: re.Match[str]) -> str:
+    """Return the ``plugins:`` line with its comma-separated tokens sorted."""
+    tokens = [token.strip() for token in match.group("tokens").split(",")]
+    return "plugins: " + ", ".join(sorted(token for token in tokens if token))
+
+
 def _normalize(text: str, roots: tuple[str, ...] = ()) -> str:
     """Normalize the documented volatile tokens for a replay comparison.
 
     ``roots`` are the absolute checkout paths of the recorded and the live
     side.  Both sets are passed on both sides, so the transformation is
-    symmetric.  The function never sorts, truncates or drops lines.
+    symmetric.  The function never reorders, truncates or drops lines; the
+    only order it changes is the token order inside pytest's own ``plugins:``
+    header line, which is an environment property rather than evidence.
     """
     text = _PYTEST_ROOTDIR.sub("rootdir: <ROOT>", text)
+    # Sort the plugin tokens on both sides.  Each token keeps its name and
+    # version, so an added, removed or upgraded plugin still differences; only
+    # the registration order, which is a property of the environment and not of
+    # the commit, is normalized away.
+    text = _PYTEST_PLUGINS.sub(_sorted_plugin_tokens, text)
     # The summary line's ``=`` padding follows the duration string's width, so
     # normalize the whole line instead of only the duration token.
     text = _PYTEST_DURATION.sub(lambda m: f"= {m.group(1)} in <DUR>s =", text)

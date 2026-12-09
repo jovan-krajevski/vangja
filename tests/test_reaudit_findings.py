@@ -281,8 +281,10 @@ def test_audited_code_is_unchanged_since_generation():
     * ``run_audit.py --check`` still replays every row command at the head and
       compares the recorded output window (opt-in: the ~95 s replay is
       deliberately not part of this suite).  A row whose command truncates its
-      output (WS-I-011's ``| head``) is covered by the citation pin over that
-      row's full search space, not by the truncated replay window.
+      own output (e.g. ``| head -20``) is covered by the citation pin over that
+      row's search space, not by the truncated replay window.  WS-I-011 no
+      longer truncates: its command keeps the full ``LC_ALL=C sort``ed match
+      set so the replay window does not depend on readdir order (RV-032-F2).
 
     Deliberately NOT covered:
 
@@ -372,6 +374,19 @@ def test_i011_citations_cover_the_negative_search_space():
     assert module.I011_SEARCH_ROOTS == ("fixed_case_studies", "case_studies")
     assert module.I011_SEARCH_INCLUDE == "*.py"
     assert module.I011_SEARCH_EXCLUDE == "reaudit"
+    # The replay window must not depend on readdir order (RV-032-F2): the row
+    # command sorts its complete match set instead of truncating it, so the
+    # recorded window is the same in every checkout of the same commit.
+    command = next(
+        row["command"] for row in module.ROWS if row["id"] == "WS-I-011"
+    )
+    search = next(
+        segment
+        for segment in command.split("echo '---'")
+        if "perf_counter" in segment
+    )
+    assert search.rstrip().endswith("| LC_ALL=C sort;")
+    assert "head" not in search
     payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
     cited = set(payload["citations"]["WS-I-011"])
     scanned = {
@@ -407,6 +422,7 @@ def test_replay_normalization_is_symmetric_and_keeps_substance():
     )
     recorded = (
         "rootdir: /home/author/.pi/state/worktrees/T-017\n"
+        "plugins: cov-7.1.0, zarr-3.3.0\n"
         "============================== 1 passed in 9.32s ==============================\n"
         "  /home/author/.pi/state/worktrees/T-017/.venv/lib/python3.14/"
         "site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value\n"
@@ -416,6 +432,7 @@ def test_replay_normalization_is_symmetric_and_keeps_substance():
     )
     live = (
         "rootdir: /home/checkout/.pi/state/worktrees/T-018\n"
+        "plugins: zarr-3.3.0, cov-7.1.0\n"
         "============================== 1 passed in 10.02s ==============================\n"
         "  /home/checkout/.pi/state/worktrees/T-018/.venv/lib/python3.14/"
         "site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value\n"
@@ -435,6 +452,50 @@ def test_replay_normalization_is_symmetric_and_keeps_substance():
     assert module._normalize(recorded, roots) != module._normalize(
         changed_number, roots
     )
+    # A plugin whose version changed, or that is added/removed, is substance.
+    assert module._normalize(recorded, roots) != module._normalize(
+        live.replace("zarr-3.3.0", "zarr-3.4.0"), roots
+    )
+    assert module._normalize(recorded, roots) != module._normalize(
+        live.replace("plugins: zarr-3.3.0, cov-7.1.0", "plugins: zarr-3.3.0"), roots
+    )
+    assert module._normalize(recorded, roots) != module._normalize(
+        live.replace(
+            "plugins: zarr-3.3.0, cov-7.1.0",
+            "plugins: cov-7.1.0, zarr-3.3.0, anyio-4.9.0",
+        ),
+        roots,
+    )
+
+
+def test_replay_normalization_sorts_the_pytest_plugin_line_symmetrically():
+    """Only plugin order is normalized; the token set and versions are substance.
+
+    pytest prints ``plugins:`` in entry-point registration order, which follows
+    the environment's install/readdir order and differs between two
+    independently created virtualenvs of the same commit (RV-032-F1).  The
+    normalization sorts the tokens on the recorded and the live side alike.
+    """
+    module = _run_audit_module()
+    a = "plugins: cov-7.1.0, zarr-3.3.0\n"
+    b = "plugins: zarr-3.3.0, cov-7.1.0\n"
+    assert module._normalize(a) == module._normalize(b)
+    assert module._normalize(a) == module._normalize(a)
+    # Symmetric: sorting is the same transformation from either direction.
+    assert module._normalize(b) == module._normalize(a)
+    # Added, removed or upgraded plugin => still a DIFF.
+    assert module._normalize(a) != module._normalize(
+        "plugins: cov-7.1.0, zarr-3.3.0, numpyro-0.19.0\n"
+    )
+    assert module._normalize(a) != module._normalize("plugins: cov-7.1.0\n")
+    assert module._normalize(a) != module._normalize(
+        "plugins: cov-7.2.0, zarr-3.3.0\n"
+    )
+    # A single plugin is already sorted and keeps its bytes.
+    assert module._normalize("plugins: cov-7.1.0") == "plugins: cov-7.1.0"
+    # The recorded bundle's own plugin line is the sorted normal form.
+    real = (BUNDLE / "evidence" / "WS-M-001.txt").read_text()
+    assert "plugins: cov-7.1.0, zarr-3.3.0" in real
 
 
 def test_replay_normalization_on_a_real_row():
@@ -463,6 +524,7 @@ def test_replay_normalization_does_not_swallow_ordinary_text():
         "the branch: main is mentioned mid-sentence\n"
         "a venv launcher /opt/v/.venv/bin/python is not a traceback path\n"
         "313: the line number alone is not a path\n"
+        "the plugins: line is only a header in prose\n"
     )
     assert module._normalize(text, (str(ROOT),)) == text
     # Each volatile pattern still fires on its own token shape; deleting one
@@ -477,6 +539,9 @@ def test_replay_normalization_does_not_swallow_ordinary_text():
     assert "<GENERATED_AT>" in module._normalize(
         "generated_at: 2026-12-09", ()
     )
+    assert module._normalize("plugins: b-2, a-1") == "plugins: a-1, b-2"
+    # A prose sentence that merely mentions plugin names is untouched: the
+    # pattern is anchored to pytest's own ``plugins: `` header line.
 
 
 def test_fix_derivations_resolve_at_head():
