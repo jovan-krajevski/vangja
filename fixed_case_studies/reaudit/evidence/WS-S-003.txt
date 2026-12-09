@@ -2,7 +2,7 @@
 # title: FourierSeasonality lam inconsistent across pooling modes (~22x) & undocumented
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 276da36b81b178d4a3c2d928704ffa7b89abf5ef
+# audited_sha: c6523216b6e58f408bd436a0f7ac57b4768c9f06
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-016-b08-mechanism-study
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
@@ -19,7 +19,7 @@ collected 9 items
 
 tests/test_regularization.py .........                                   [100%]
 
-============================== 9 passed in 2.78s ===============================
+============================== 9 passed in 2.73s ===============================
 ---
 285:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
 286-                pm.Potential(
