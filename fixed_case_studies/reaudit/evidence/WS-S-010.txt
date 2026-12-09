@@ -2,7 +2,7 @@
 # title: MAP 'uncertainty' is a Prophet-style heuristic; no calibration reported
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 878db73d294395aa8d04cbb2e0e47cb53446e1a2
+# audited_sha: 64f9bcf5575db2482da4afe9021f99016c1d05de
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-018-reaudit-freshness
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
