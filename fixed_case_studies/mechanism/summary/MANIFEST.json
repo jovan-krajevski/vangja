@@ -63,7 +63,7 @@
     "transfer": "trend_transfer and both_transfer add the LinearTrend parametric prior N(source posterior mean, source posterior sd) on the slope and the -loss*(slope - source mean)^2 potential (loss=1.0). seasonal_transfer and both_transfer add the FourierSeasonality parametric prior N(beta mean, beta sd) per coefficient. The seasonal amplitude cap is inactive: period 7 <= 2*min group size (14 or 56), so lam=0 in the cap; the seasonal arm therefore tests the parametric prior only. The ADVI posterior is mean-field: its moment-matched prior is diagonal, and the study measures accuracy under this frozen mechanism, not sampler adequacy or covariance preservation."
   },
   "files": {
-    "REPORT.md": "c85147fd50a9a7786242429aed6b37519d0932c3095c56967f9bce6f974750c7",
+    "REPORT.md": "235a4cbe5bb9efef86a49c63f72aaacde16387c056b7f097199c294df587667c",
     "aggregate.csv": "de05717826b7cb99348b626731a787ed4446b2e95d29ff7adca5c639cf8316ba",
     "diagnostics.csv": "afcfdea2a7bfb6311413800ef5fa6e318016333b2322eeb34108f588c36c080a",
     "exclusions.csv": "56185f623b209abd1da16bc2b061db3f5e3f356acdb8396a822b169745abf69d",
@@ -74,7 +74,7 @@
     "series_hashes.csv": "4e5c8c5c0fb6b597c2a0a67d306f804c15590e09ac6b572550dc24629f2d7f42",
     "table_mechanism.tex": "7b2309b3f8bd0926046e3ae58044a057964ef1d2b3d15f7739fe09d943d72976"
   },
-  "fixed_point": "MANIFEST.json cannot contain its own sha256. `files` covers every bundle file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file including MANIFEST.json. The bundle is reproducible from the per-cell artifacts; the run manifest it cites is gitignored (B-11 class).",
+  "fixed_point": "MANIFEST.json cannot contain its own sha256. `files` covers every bundle file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file including MANIFEST.json. The bundle is reproducible from the per-cell artifacts; the run manifest it cites is gitignored (B-11 class). `report_code_commit` names the commit whose report.py reproduces this bundle byte for byte; the bundle is committed as its child. `check_bundle` re-derives the aggregates, negative-transfer rows, series hashes, counts and hypothesis verdicts and verifies files/SHA256SUMS; it does not regenerate REPORT.md, the table or the figure (those need the gitignored run manifest).",
   "frozen_series_hashes_sha256": "4e5c8c5c0fb6b597c2a0a67d306f804c15590e09ac6b572550dc24629f2d7f42",
   "grid_sha256": "bfec8be4621b1f0eefd098ccb27f6388b7633614f263b5e40a260259f4dd7370",
   "hypotheses": [
@@ -98,7 +98,7 @@
       "evidence": {
         "headline": "both history readings give the same verdict",
         "margin": 0.10000000000000009,
-        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and the headline is the weaker verdict when they disagree. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result.",
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and any disagreement between the two readings yields inconclusive. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result. The run-commit evaluator (short-history primary) is also reported for each hypothesis.",
         "readings": {
           "long": {
             "cell_both_median_ratios": [
@@ -131,9 +131,9 @@
     },
     {
       "evidence": {
-        "headline": "the two history readings disagree; the headline takes the weaker verdict (inconclusive) rather than selecting the grouping on results",
+        "headline": "the two history readings disagree; any disagreement yields inconclusive, so the headline never selects the reading that supports the prediction",
         "margin": 0.10000000000000009,
-        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and the headline is the weaker verdict when they disagree. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result.",
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and any disagreement between the two readings yields inconclusive. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result. The run-commit evaluator (short-history primary) is also reported for each hypothesis.",
         "readings": {
           "long": {
             "cell_seasonal_median_ratios": [
@@ -168,7 +168,7 @@
       "evidence": {
         "headline": "both history readings give the same verdict",
         "margin": 0.10000000000000009,
-        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and the headline is the weaker verdict when they disagree. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result.",
+        "reading_note": "the frozen rule names four cells; the named regime contains both target histories (8 history x horizon x context cells), so the rule was evaluated for each history group and any disagreement between the two readings yields inconclusive. Both readings are reported with their numbers; the frozen rule text is unchanged and no reading is selected on the result. The run-commit evaluator (short-history primary) is also reported for each hypothesis.",
         "readings": {
           "long": {
             "cell_both_median_ratios": [
@@ -207,17 +207,23 @@
   ],
   "known_limitations": [
     "Synthetic DGP only; external validity to real data is not established.",
-    "ADVI mean-field source posterior; accuracy under the frozen mechanism, not sampler adequacy.",
+    "ADVI mean-field source posterior; accuracy under the frozen mechanism, not sampler adequacy. The 10 source fits carry no convergence diagnostic.",
     "One DGP family; no trend/seasonal/noise-family sensitivity.",
+    "The match levels are exact (same signal, exact negative, exact sign flip) and the model is correctly specified: the large ratios are bounds, not typical effect sizes.",
     "Seasonal amplitude cap inactive (period 7 <= 2*min group size); seasonal arm tests the parametric prior.",
     "Complete pooling and 0 changepoints: mechanism analogues, not the stocks arms.",
+    "Every arm, including target_only, uses the source's time normalization (t_scale_params); no y value is shared.",
+    "Target fits are single-start MAP; optimiser diagnostics are in the gitignored cell JSONs.",
+    "The 8-cell NUTS subset fails the project gate (R-hat < 1.01, ESS > 400) in all 8 cells and is a diagnostic, not validation.",
     "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
-    "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and the headline takes the weaker verdict when they disagree."
+    "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and any disagreement yields inconclusive (the run-commit short-history reading is also printed).",
+    "The frozen protocol calls the design pilot pre-freeze, but its transcript is dated 23 minutes after the freeze commit; it could not have selected the frozen design.",
+    "The timing probe ran on an unarchived pre-freeze draft protocol; only its measured seconds entered the frozen cost rule."
   ],
   "material_tolerance": 0.10000000000000009,
   "profile": "full",
   "protocol_sha256": "27f71baf7c0cd6f2e38cdcf2cab0d5c96b7d4059e60b2135804e6ae12e20e6f4",
-  "report_code_commit": "9177788865ac3afc6d0edac05222ce622747ec1f",
+  "report_code_commit": "435d515ee3a4e0989561b754203d4e706f40daab",
   "resume_command": "uv run python fixed_case_studies/run_pipeline.py --study mechanism --profile full --run-id mechanism-full-2b2b013",
   "resume_note": "The run is resumable: a completed cell JSON is skipped and its file is untouched; the same command with the same --run-id resumes.",
   "run_id": "mechanism-full-2b2b013",
