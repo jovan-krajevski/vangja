@@ -82,11 +82,14 @@ ran at) and `base_sha` (`f95310f6...`). The commit that adds this bundle is a
 child of `audited_sha`; everything committed between the base and
 `audited_sha` is listed by `evidence/SHARED__code_diff_vs_base.txt` (the
 WS-S-007 diagnostics mechanism and its tests, this test module, the F-5 README
-correction and this bundle). `tests/test_reaudit_findings.py::test_audited_code_is_unchanged_since_generation`
-asserts that `git diff audited_sha..HEAD` is confined to
-`fixed_case_studies/reaudit/`, so no audited code can change after the evidence
-was generated without failing the suite. `--check` then re-runs every command
-at the PR head itself.
+correction and this bundle). Freshness is pinned per row and per fix claim,
+not by a global file-touch diff: `fixed_case_studies/reaudit/CITATIONS.json`
+records the sha256 of every repository path the evidence depends on, and
+`tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation`
+reds when any cited byte changes without running a command. Paths that no row
+cites are deliberately not pinned (they cannot make an adjudication stale),
+and `--check` still replays every row command at the PR head itself, under the
+`command_environment` recorded in `MANIFEST.json`/`manifest.json`.
 
 The historical snapshots are local git objects, never a network fetch:
 

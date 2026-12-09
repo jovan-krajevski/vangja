@@ -1088,51 +1088,66 @@ CITATIONS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Environment every row command runs under.  ``--write`` and ``--check`` use
+# the same values, and the manifests record them, so the recorded and the live
+# side cannot differ because of the caller's shell.
+COMMAND_ENVIRONMENT = {
+    "COLUMNS": "80",
+    "LINES": "24",
+    "TERM": "dumb",
+    "NO_COLOR": "1",
+    # pytest's terminalwriter checks PY_COLORS before NO_COLOR, so both are
+    # pinned; otherwise PY_COLORS=1 wraps the header in ANSI escapes.
+    "PY_COLORS": "0",
+    "PYTEST_ADDOPTS": "",
+    "PYTHONIOENCODING": "utf-8",
+    "GIT_PAGER": "cat",
+    "PAGER": "cat",
+    # git config from the environment has the highest precedence: pin the
+    # abbreviation ``git log --oneline`` prints and disable colour/decoration
+    # so a reviewer's colour.ui/log.decorate cannot change the fix bodies.
+    "GIT_CONFIG_COUNT": "3",
+    "GIT_CONFIG_KEY_0": "core.abbrev",
+    "GIT_CONFIG_VALUE_0": "7",
+    "GIT_CONFIG_KEY_1": "color.ui",
+    "GIT_CONFIG_VALUE_1": "never",
+    "GIT_CONFIG_KEY_2": "log.decorate",
+    "GIT_CONFIG_VALUE_2": "no",
+}
+
+# Inherited variables that would otherwise leak into a row command.
+_SCRUBBED_ENV = {
+    "PYTEST_ADDOPTS",
+    "PYTEST_PLUGINS",
+    "PY_COLORS",
+    "BASH_ENV",
+    "ENV",
+    "COLUMNS",
+    "LINES",
+    "VIRTUAL_ENV",
+    "GIT_CONFIG_COUNT",
+}
+
+
 def _command_env() -> dict[str, str]:
     """Return the fixed environment every row command runs under.
 
     ``_run`` must not inherit whatever the invoking agent's shell exported:
-    pytest's layout follows ``COLUMNS``, ``PYTEST_ADDOPTS`` adds flags, a login
-    shell reads the user's profile, and git's ``core.abbrev`` settings change
-    ``--oneline`` output.  Each of those reds a replay without changing any
-    adjudicated fact (RV-032-F1 reviewer probe: ``COLUMNS=40`` -> 30 DIFF).
-    Both ``--write`` and ``--check`` use this function, so the recorded and the
-    live side run under the same environment; the values are part of the
-    bundle's reproduction record.
+    pytest's layout follows ``COLUMNS``/``PY_COLORS``/``PYTEST_ADDOPTS``, a
+    login shell reads the user's profile, and git's ``core.abbrev`` /
+    ``color.ui`` / ``log.decorate`` settings change ``--oneline`` output.  Each
+    reds a replay without changing any adjudicated fact (RV-032-F1 reviewer
+    probe: ``COLUMNS=40`` -> 30 DIFF; PY_COLORS=1 -> 30 DIFF).  Both ``--write``
+    and ``--check`` use this function, and ``COMMAND_ENVIRONMENT`` is recorded
+    in ``MANIFEST.json`` and ``manifest.json``, so the record names the exact
+    environment the evidence was produced in.
     """
     env = {
         key: value
         for key, value in os.environ.items()
-        if key
-        not in {
-            "PYTEST_ADDOPTS",
-            "PYTEST_PLUGINS",
-            "BASH_ENV",
-            "ENV",
-            "COLUMNS",
-            "LINES",
-            "GIT_CONFIG_COUNT",
-        }
+        if key not in _SCRUBBED_ENV
     }
-    env.update(
-        {
-            "COLUMNS": "80",
-            "LINES": "24",
-            "TERM": "dumb",
-            "NO_COLOR": "1",
-            "PYTEST_ADDOPTS": "",
-            "PYTHONIOENCODING": "utf-8",
-            "GIT_PAGER": "cat",
-            "PAGER": "cat",
-            # Pin the abbreviation git prints in ``git log --oneline`` so the
-            # fix-derivation bodies do not depend on the reviewer's git config
-            # or on the repository's size (RV-032 critic probe: core.abbrev=12
-            # -> different fix body).
-            "GIT_CONFIG_COUNT": "1",
-            "GIT_CONFIG_KEY_0": "core.abbrev",
-            "GIT_CONFIG_VALUE_0": "7",
-        }
-    )
+    env.update(COMMAND_ENVIRONMENT)
     return env
 
 
@@ -1757,6 +1772,7 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             ),
         },
         "environment": environment,
+        "command_environment": dict(COMMAND_ENVIRONMENT),
         "hashes_verify_at": (
             "the PR head commit that contains fixed_case_studies/reaudit/; "
             "the file hashes describe that tree, not commit_sha"
@@ -1799,6 +1815,7 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
         "branch": branch,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "environment": environment,
+        "command_environment": dict(COMMAND_ENVIRONMENT),
         "n_findings": status["n_findings"],
         "status_counts": status["status_counts"],
         "routed_rows": status["routed_rows"],

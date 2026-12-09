@@ -592,26 +592,61 @@ def test_replay_normalization_does_not_swallow_ordinary_text():
 def test_command_env_is_pinned(monkeypatch):
     """Row commands run under a fixed environment, never the caller's.
 
-    ``COLUMNS``, ``PYTEST_ADDOPTS`` and git's abbreviation length all change a
-    recorded window without changing any adjudicated fact (RV-032-F1 critical
-    probe: ``COLUMNS=40`` redded 30 rows).  ``_run`` must pin them and must not
-    start a login shell that could read the user's profile back in.
+    ``COLUMNS``, ``PY_COLORS``, ``PYTEST_ADDOPTS`` and git's abbreviation/colour
+    settings all change a recorded window without changing any adjudicated fact
+    (RV-032 critic probes: ``COLUMNS=40`` and ``PY_COLORS=1`` each redded 30
+    rows).  ``_run`` must pin them and must not start a login shell that could
+    read the user's profile back in.
     """
     module = _run_audit_module()
     monkeypatch.setenv("COLUMNS", "37")
+    monkeypatch.setenv("PY_COLORS", "1")
     monkeypatch.setenv("PYTEST_ADDOPTS", "-vv")
+    monkeypatch.setenv("VIRTUAL_ENV", "/tmp/not-the-project-env")
     monkeypatch.setenv("GIT_CONFIG_COUNT", "4")
     env = module._command_env()
     assert env["COLUMNS"] == "80"
+    assert env["PY_COLORS"] == "0"
     assert env["PYTEST_ADDOPTS"] == ""
-    assert env["GIT_CONFIG_COUNT"] == "1"
+    assert "VIRTUAL_ENV" not in env
+    assert env["GIT_CONFIG_COUNT"] == "3"
     assert env["GIT_CONFIG_KEY_0"] == "core.abbrev"
     assert env["GIT_CONFIG_VALUE_0"] == "7"
+    assert env["GIT_CONFIG_KEY_1"] == "color.ui"
+    assert env["GIT_CONFIG_VALUE_1"] == "never"
+    assert env["GIT_CONFIG_KEY_2"] == "log.decorate"
+    assert env["GIT_CONFIG_VALUE_2"] == "no"
     assert env["TERM"] == "dumb"
     # The child really sees the pinned values and is not a login shell.
-    _code, out = module._run("echo COLUMNS=$COLUMNS; shopt -q login_shell; echo login=$?")
-    assert "COLUMNS=80" in out
+    _code, out = module._run(
+        "echo COLUMNS=$COLUMNS PY_COLORS=$PY_COLORS; shopt -q login_shell; echo login=$?"
+    )
+    assert "COLUMNS=80 PY_COLORS=0" in out
     assert "login=1" in out
+    # git honours the pinned config even when a global file says otherwise.
+    _code, out = module._run("git config --get core.abbrev; git config --get color.ui")
+    assert out.split()[:2] == ["7", "never"]
+
+
+def test_manifests_record_the_pinned_command_environment():
+    """The bundle names the environment its evidence was produced in (D-025)."""
+    module = _run_audit_module()
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    provenance = json.loads((BUNDLE / "manifest.json").read_text())
+    assert manifest["command_environment"] == module.COMMAND_ENVIRONMENT
+    assert provenance["command_environment"] == module.COMMAND_ENVIRONMENT
+    for payload in (manifest, provenance):
+        assert payload["command_environment"]["COLUMNS"] == "80"
+        assert payload["command_environment"]["PY_COLORS"] == "0"
+        assert payload["command_environment"]["PYTEST_ADDOPTS"] == ""
+
+
+def test_bundle_readme_describes_the_current_pin():
+    """The sealed README must not re-state the retired global file-touch pin."""
+    text = (BUNDLE / "README.md").read_text()
+    assert "git diff audited_sha..HEAD` is confined" not in text
+    assert "CITATIONS.json" in text
+    assert "test_cited_paths_are_unchanged_since_generation" in text
 
 
 def test_fix_derivations_resolve_at_head():
