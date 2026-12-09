@@ -1160,8 +1160,8 @@ def _report_section_lines(
         "The endpoint is the paired within-(scenario, draw) ratio `rel_mae(arm) / rel_mae(target_only)`; "
         "for the four non-pooling arms the persistence denominator is identical within a pair, so this "
         "is exactly `MAE(arm)/MAE(target_only)`. `pooled_context` folds the source into the fit and "
-        "its maxabs scale differs slightly (measured: 0.011955 vs 0.011978, <=0.3 %), so its ratio is "
-        "rel_mae-based rather than exactly MAE-based. "
+        "its maxabs scale is 0.19 % larger (scaled persistence MAE 0.011955 vs 0.011978), so its "
+        "ratio is rel_mae-based rather than exactly MAE-based. "
         "Values below 1 favour the arm. Intervals are 10,000-resample draw-cluster bootstrap percentiles "
         "(seed 20261208); with five draws they are descriptive, not nominal-coverage CIs.",
         "",
@@ -1664,7 +1664,7 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
             "`report_code_commit` names the commit whose report.py reproduces this bundle "
             "byte for byte; the bundle is committed as its child. `local_evidence` records "
             "the sha256 of the gitignored local transcripts/scripts; a clone cannot recompute "
-            "them, and a regeneration without them drops the field. `check_bundle` re-derives "
+            "them, and a regeneration without them leaves the field empty. `check_bundle` re-derives "
             "the aggregates, negative-transfer rows, series hashes, counts and hypothesis "
             "verdicts and verifies files/SHA256SUMS; it does not regenerate REPORT.md, the "
             "table or the figure (those need the gitignored run manifest)."
@@ -1680,7 +1680,7 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
             "Target fits are single-start MAP; optimiser diagnostics are in the gitignored cell JSONs.",
             "The 8-cell NUTS subset fails the project gate (R-hat < 1.01, ESS > 400) in all 8 cells and is a diagnostic, not validation.",
             "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
-            "The epsilon exclusion is applied on each model's own maxabs scale; pooled_context's scale includes the source group (measured 0.011955 vs 0.011978), so the arm-symmetric exclusions are an outcome, not a design guarantee, and the frozen protocol's scaling_note is inaccurate.",
+            "The epsilon exclusion is applied on each model's own maxabs scale; pooled_context's scale includes the source group and is 0.19 % larger than target_only's (scaled persistence MAE 0.011955 vs 0.011978), so the arm-symmetric exclusions are an outcome, not a design guarantee, and the frozen protocol's scaling_note is inaccurate.",
             "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and any disagreement yields inconclusive (the run-commit short-history reading is also printed).",
             "The frozen protocol calls the design pilot pre-freeze, but its transcript is dated 23 minutes after the freeze commit; it could not have selected the frozen design.",
             "The timing probe ran on an unarchived pre-freeze draft protocol; only its measured seconds entered the frozen cost rule.",
