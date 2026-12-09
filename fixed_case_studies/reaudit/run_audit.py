@@ -823,8 +823,8 @@ for _claim in FIX_CLAIMS:
 # inferred by a regex at test time); ``_write_citations`` hashes exactly these
 # paths into ``CITATIONS.json``.  A search glob is represented by the files
 # that exist at generation time; a new match in an uncited path is caught by
-# the ``--check`` replay, not by the content pin.  See ADR D-019 for the
-# honest trade-off.
+# the ``--check`` replay, not by the content pin.  See ADR D-019/D-020 for
+# the honest trade-off.
 CITATIONS: dict[str, tuple[str, ...]] = {
     "WS-M-001": (
         "fixed_case_studies/stocks/config.py",
@@ -928,7 +928,66 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "src/vangja/time_series.py",
         "tests/test_time_series.py",
     ),
-    "WS-I-011": ("README.md",),
+    # WS-I-011 is a negative search: the absence of a match in every study
+    # .py file is the evidence, so its citation set is the full search space,
+    # not only the files that currently match.  The test
+    # test_i011_citations_cover_the_negative_search_space keeps the set in
+    # sync when a file is added; a truncated `| head` replay cannot prove
+    # lines beyond its window.
+    "WS-I-011": (
+        "README.md",
+        "case_studies/smart_home/run_baselines.py",
+        "case_studies/smart_home/run_prophet.py",
+        "case_studies/smart_home/run_timeseers.py",
+        "case_studies/smart_home/run_vangja.py",
+        "case_studies/stocks/run_baselines.py",
+        "case_studies/stocks/run_bayesian_workflow.py",
+        "case_studies/stocks/run_prophet.py",
+        "case_studies/stocks/run_timeseers.py",
+        "case_studies/stocks/run_vangja.py",
+        "fixed_case_studies/__init__.py",
+        "fixed_case_studies/baselines.py",
+        "fixed_case_studies/common.py",
+        "fixed_case_studies/confirmation_readiness/check.py",
+        "fixed_case_studies/device_benchmark.py",
+        "fixed_case_studies/hyperparams/__init__.py",
+        "fixed_case_studies/hyperparams/bayesian.py",
+        "fixed_case_studies/hyperparams/candidates.py",
+        "fixed_case_studies/hyperparams/full_bayes.py",
+        "fixed_case_studies/hyperparams/robustness.py",
+        "fixed_case_studies/hyperparams/scoring.py",
+        "fixed_case_studies/hyperparams/stacking.py",
+        "fixed_case_studies/hyperparams/ts_cv.py",
+        "fixed_case_studies/leaderboard.py",
+        "fixed_case_studies/mechanism/__init__.py",
+        "fixed_case_studies/mechanism/generate.py",
+        "fixed_case_studies/mechanism/probe_timing.py",
+        "fixed_case_studies/mechanism/report.py",
+        "fixed_case_studies/mechanism/runner.py",
+        "fixed_case_studies/prior_selection/__init__.py",
+        "fixed_case_studies/prior_selection/finalize.py",
+        "fixed_case_studies/prior_selection/grids.py",
+        "fixed_case_studies/prior_selection/run.py",
+        "fixed_case_studies/prior_selection/selection.py",
+        "fixed_case_studies/protocol/__init__.py",
+        "fixed_case_studies/run_pipeline.py",
+        "fixed_case_studies/smart_home/01_fetch_data.py",
+        "fixed_case_studies/smart_home/02_select_hyperparams.py",
+        "fixed_case_studies/smart_home/03_run_main.py",
+        "fixed_case_studies/smart_home/04_run_baselines.py",
+        "fixed_case_studies/smart_home/05_report.py",
+        "fixed_case_studies/smart_home/__init__.py",
+        "fixed_case_studies/smart_home/config.py",
+        "fixed_case_studies/smart_home/runner.py",
+        "fixed_case_studies/stocks/01_fetch_data.py",
+        "fixed_case_studies/stocks/02_run_development.py",
+        "fixed_case_studies/stocks/03_run_confirmation.py",
+        "fixed_case_studies/stocks/04_run_baselines.py",
+        "fixed_case_studies/stocks/05_report.py",
+        "fixed_case_studies/stocks/__init__.py",
+        "fixed_case_studies/stocks/config.py",
+        "fixed_case_studies/stocks/runner.py",
+    ),
     "WS-R-001": (
         "pyproject.toml",
         "tests/test_reaudit_findings.py",
@@ -1087,7 +1146,9 @@ def _write_citations() -> None:
             "test_cited_paths_are_unchanged_since_generation compares these "
             "digests with the current tree without running an audit command. "
             "Uncited paths are deliberately not pinned; run_audit.py --check "
-            "replays every row command at the head."
+            "replays every row command at the head and compares its recorded "
+            "output window (some commands truncate with `| head`; those rows "
+            "pin their full search space)."
         ),
         "citations": mapping,
     }
@@ -1682,7 +1743,9 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "the documented volatile tokens.",
             "Every cited path is pinned by content in CITATIONS.json (all 36 "
             "ids). Paths no row cites are deliberately not pinned; every row "
-            "command is still replayed by run_audit.py --check. See ADR D-019.",
+            "command is still replayed by run_audit.py --check, which compares "
+            "the recorded output window (truncated commands pin their full "
+            "search space). See ADR D-019/D-020.",
             "manifest.json (lowercase) is the provenance manifest the pre-merge "
             "gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
         ],

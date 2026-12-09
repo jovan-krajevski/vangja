@@ -278,18 +278,24 @@ def test_audited_code_is_unchanged_since_generation():
       ``MANIFEST.files`` and ``SHA256SUMS`` (the bundle's fixed point);
     * ``test_cited_paths_are_unchanged_since_generation`` compares every
       recorded digest with the current bytes without running a command;
-    * ``run_audit.py --check`` still replays every row command at the head
-      (opt-in: the ~95 s replay is deliberately not part of this suite).
+    * ``run_audit.py --check`` still replays every row command at the head and
+      compares the recorded output window (opt-in: the ~95 s replay is
+      deliberately not part of this suite).  A row whose command truncates its
+      output (WS-I-011's ``| head``) is covered by the citation pin over that
+      row's full search space, not by the truncated replay window.
 
     Deliberately NOT covered:
 
     * a path that no row cites and that changes without changing any replayed
-      command's output.  That path cannot make an adjudication stale, and the
-      replay still runs every row's command.  The previous global
-      ``git diff --name-only <audited_sha>..HEAD`` pin was retired because it
-      forced a mechanical 43-file regeneration on every PR that edited any
-      non-reaudit path (F-013; ADR D-019 supersedes D-015's regeneration
-      convention only for future PRs that touch no cited path).
+      command's output window.  That path cannot make an adjudication stale;
+      the replay still runs every row's command.  Some commands truncate their
+      output (documented per row), so the compared window is not proof about
+      lines beyond the truncation; the per-row citation set is the coverage
+      claim.  The previous global ``git diff --name-only <audited_sha>..HEAD``
+      pin was retired because it forced a mechanical 43-file regeneration on
+      every PR that edited any non-reaudit path (F-013; ADR D-019/D-020
+      supersedes D-015's regeneration convention only for future PRs that
+      touch no cited path).
     """
     citations = json.loads((BUNDLE / "CITATIONS.json").read_text())
     manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
@@ -332,10 +338,14 @@ def test_cited_paths_are_unchanged_since_generation():
 
 
 def test_citations_cover_every_row_and_fix_claim():
-    """All 36 ids are present; print id -> path count for auditability."""
+    """All 36 ids are present and run_audit.CITATIONS matches the JSON."""
     payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
     expected = set(MASTER_S1_IDS) | set(FIX_CLAIM_IDS)
     assert set(payload["citations"]) == expected
+    module = _run_audit_module()
+    assert set(module.CITATIONS) == expected
+    for finding_id, paths in payload["citations"].items():
+        assert set(module.CITATIONS[finding_id]) == set(paths), finding_id
     counts = {
         finding_id: len(paths)
         for finding_id, paths in payload["citations"].items()
@@ -343,6 +353,26 @@ def test_citations_cover_every_row_and_fix_claim():
     assert len(counts) == 36
     assert all(count > 0 for count in counts.values())
     print(json.dumps(counts, indent=2, sort_keys=True))
+
+
+def test_i011_citations_cover_the_negative_search_space():
+    """WS-I-011's evidence is the absence of a match in every study .py file.
+
+    The row grep scans ``fixed_case_studies/`` and ``case_studies/`` with
+    ``--exclude-dir=reaudit``; its citation set must cover that whole search
+    space, and a new ``.py`` file must red this test until the bundle is
+    regenerated.  No audit command is run.
+    """
+    payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
+    cited = set(payload["citations"]["WS-I-011"])
+    scanned = {
+        path.relative_to(ROOT).as_posix()
+        for root_name in ("fixed_case_studies", "case_studies")
+        for path in (ROOT / root_name).rglob("*.py")
+        if "reaudit" not in path.parts
+    }
+    assert cited == scanned
+    assert len(cited) > 0
 
 
 def _run_audit_module():
@@ -421,9 +451,22 @@ def test_replay_normalization_does_not_swallow_ordinary_text():
         "see /home/jovan/data/raw.csv for the input\n"
         "generated_at is a key, not a line: the audit ran on 2026-12-09\n"
         "the branch: main is mentioned mid-sentence\n"
+        "a venv launcher /opt/v/.venv/bin/python is not a traceback path\n"
         "313: the line number alone is not a path\n"
     )
     assert module._normalize(text, (str(ROOT),)) == text
+    # Each volatile pattern still fires on its own token shape; deleting one
+    # from _normalize must red this test.
+    assert "<REPO>" in module._normalize(
+        "/home/a/.pi/state/worktrees/T-017/file.py", ()
+    )
+    assert "<VENV>" in module._normalize(
+        "/opt/v/.venv/lib/python3.14/site-packages/x.py", ()
+    )
+    assert "<BRANCH>" in module._normalize("branch: main", ())
+    assert "<GENERATED_AT>" in module._normalize(
+        "generated_at: 2026-12-09", ()
+    )
 
 
 def test_fix_derivations_resolve_at_head():
