@@ -3,8 +3,8 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "9f823dd2827c2368f6a806250282faa48506a874",
-  "branch": "work/T-017-b11-provenance-gate",
+  "audited_sha": "bd6cf5b24449782f47d223e13805fed938a1dbec",
+  "branch": "work/T-018-reaudit-freshness",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
     ".pi/audit/calibration/historical-8028c51/ is a harness-calibration register with a different ID space and is not the findings list"
@@ -439,7 +439,7 @@
       "title": "Stocks reproduction structurally non-bit-for-bit: live Wikipedia + revisable yfinance",
       "status": "still-open",
       "disposition": "routed:B-07",
-      "command": "uv run pytest tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen -q; echo '---'; grep -n \"oldid=\\|Frozen revision\" src/vangja/datasets/stocks.py | head; echo '---'; ls fixed_case_studies/stocks/data/data_sha256.json 2>&1; echo '---'; git ls-tree HEAD fixed_case_studies/stocks/data/ 2>&1; echo '---'; grep -n \"^data/\" .gitignore; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/datasets/stocks.py | grep -n \"_SP500_WIKI_URL\" | head -3 || true",
+      "command": "uv run pytest tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen -q; echo '---'; grep -n \"oldid=\\|Frozen revision\" src/vangja/datasets/stocks.py | head; echo '---'; git ls-tree HEAD fixed_case_studies/stocks/data/ 2>&1; echo '---'; git cat-file -e HEAD:fixed_case_studies/stocks/data/data_sha256.json 2>/dev/null && echo 'data_sha256.json IS committed at HEAD' || echo 'data_sha256.json is not committed at HEAD'; echo '---'; git check-ignore -v fixed_case_studies/stocks/data/ 2>&1; echo '---'; grep -n \"^data/\" .gitignore; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/datasets/stocks.py | grep -n \"_SP500_WIKI_URL\" | head -3 || true",
       "test": "",
       "notes": "Half fixed: the constituent universe is reconstructed from a frozen Wikipedia revision (oldid=1306326561) and the guard test passes. The price half is NOT fixed: no price snapshot is committed (git ls-tree HEAD fixed_case_studies/stocks/data/ is empty; .gitignore:182 `fixed_case_studies/**/data/` ignores the directory, and the generic `data/` rule is line 176), so a fresh clone refetches live yfinance data and the revisable-snapshot defect recurs at HEAD. The exact archival copy is B-07 (routed, waiver required).",
       "discrimination": "",
