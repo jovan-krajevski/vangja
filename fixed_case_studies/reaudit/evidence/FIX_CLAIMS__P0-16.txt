@@ -1,7 +1,7 @@
 # fix_claim: P0-16
 # claim: public get_sp500_tickers_at_date() reconstructs membership at a historical date
 # verdict: supported
-# audited_sha: f2691df3d89d6ea84d90f7af8742934a1f086bdb
+# audited_sha: 9f823dd2827c2368f6a806250282faa48506a874
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "def get_sp500_tickers_at_date\|def get_sp500_tickers_for_range" -A 4 src/vangja/datasets/stocks.py; echo '---'; uv run pytest tests/test_stocks.py::TestGetSP500ConstituentsAtDate -q
 # exit_code: 0
@@ -20,14 +20,14 @@
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-016
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 3 items
 
 tests/test_stocks.py ...                                                 [100%]
 
-============================== 3 passed in 1.83s ===============================
+============================== 3 passed in 1.82s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'get_sp500_tickers_at_date' --oneline -- src/vangja/datasets/stocks.py
