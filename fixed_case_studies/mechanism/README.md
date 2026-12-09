@@ -125,8 +125,9 @@ reproduces the bundle byte for byte; the bundle is committed as its child.
   same target and draw; **above 1** means it is worse.  For the four
   non-pooling arms the persistence denominator is identical within a pair, so
   the ratio is exactly MAE(arm)/MAE(comparator); `pooled_context`'s maxabs
-  scale differs slightly (measured 0.011955 vs 0.011978), so its ratio is
-  rel_mae-based.
+  scale is 0.19 % larger in the example cell (0.000-14.618 %, median
+  0.358 %, across the 156 scenario-draw groups; scaled persistence MAE
+  0.011955 vs 0.011978), so its ratio is rel_mae-based.
 - `both_transfer / target_only` is the primary endpoint.  `pooled_context /
   target_only` separates pooling from the transfer potential; `both_transfer /
   pooled_context` asks whether the posterior prior adds beyond co-learning.
@@ -148,10 +149,12 @@ reproduces the bundle byte for byte; the bundle is committed as its child.
   readings are printed in `REPORT.md`; the frozen rule text, grid, seeds,
   metric, epsilon and tolerance are unchanged.
 - The epsilon exclusion is applied on each fitted model's own maxabs scale.
-  Measured in `per_unit.csv`, `pooled_context` differs slightly from the
-  other four arms (it includes the source group in the fit); the protocol's
-  `scaling_note` sentence that the transfer arms include the source range does
-  not match the measured values.  Exclusions were arm-symmetric in this run
+  Measured in `per_unit.csv`, `pooled_context` differs from the other four
+  arms (it includes the source group in the fit): its scale is 0.19 % larger
+  in the example cell and 0.000-14.618 % larger across the 156 (scenario,
+  draw) groups (median 0.358 %).  The protocol's `scaling_note` sentence that
+  the transfer arms include the source range does not match the measured
+  values.  Exclusions were arm-symmetric in this run
   and the excluded no-signal cells have material both/target MAE ratios
   (4.62-30.56), so the exclusion does not create the no-signal harm.
 

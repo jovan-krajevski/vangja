@@ -1084,12 +1084,38 @@ def _report_section_lines(
             if (grp["arm"] == a).any()
         }
         parts = [f"{a} {pers[a]:.6f}" for a in ARMS if a in pers]
+        scale_ratios = []
+        for _, grp_all in per_unit.groupby(["scenario_id", "draw"]):
+            rows = grp_all.set_index("arm")
+            if "pooled_context" in rows.index and "target_only" in rows.index:
+                pooled = rows.loc["pooled_context"]
+                target = rows.loc["target_only"]
+                scale_ratios.append(
+                    float(
+                        (pooled["mae_original"] / pooled["mae"])
+                        / (target["mae_original"] / target["mae"])
+                        - 1.0
+                    )
+                    * 100.0
+                )
+        range_txt = ""
+        if scale_ratios:
+            lo = min(scale_ratios)
+            hi = max(scale_ratios)
+            med = float(np.median(scale_ratios))
+            lo = 0.0 if abs(lo) < 0.0005 else lo
+            med = 0.0 if abs(med) < 0.0005 else med
+            range_txt = (
+                f" Across the {len(scale_ratios)} (scenario, draw) groups the pooled/target "
+                f"scale ratio is {lo:.3f} % to {hi:.3f} % (median {med:.3f} %)."
+            )
         scale_example = (
             f"Measured in `per_unit.csv` cell group `{example['scenario_id']}` / draw "
             f"{int(example['draw'])}: `mae_persistence` is " + ", ".join(parts)
             + f"; `mae_persistence_original` is {min(orig.values()):.6f}-"
-            f"{max(orig.values()):.6f} across the arms. "
-            "The four non-pooling arms therefore share the target's own maxabs scale while "
+            f"{max(orig.values()):.6f} across the arms."
+            + range_txt
+            + " The four non-pooling arms therefore share the target's own maxabs scale while "
             "`pooled_context` includes the source group; the frozen protocol's "
             "`metrics.scaling_note` sentence that the transfer arms 'include the source range in "
             "the scale' does not match the measured values. The epsilon rule is applied on each "
@@ -1159,9 +1185,10 @@ def _report_section_lines(
         "",
         "The endpoint is the paired within-(scenario, draw) ratio `rel_mae(arm) / rel_mae(target_only)`; "
         "for the four non-pooling arms the persistence denominator is identical within a pair, so this "
-        "is exactly `MAE(arm)/MAE(target_only)`. `pooled_context` folds the source into the fit and "
-        "its maxabs scale is 0.19 % larger (scaled persistence MAE 0.011955 vs 0.011978), so its "
-        "ratio is rel_mae-based rather than exactly MAE-based. "
+        "is exactly `MAE(arm)/MAE(target_only)`. `pooled_context` folds the source into the fit; "
+        "its maxabs scale is 0.19 % larger in the example cell (scaled persistence MAE 0.011955 "
+        "vs 0.011978) and 0.000-14.618 % larger across the 156 (scenario, draw) groups (median "
+        "0.358 %), so its ratio is rel_mae-based rather than exactly MAE-based. "
         "Values below 1 favour the arm. Intervals are 10,000-resample draw-cluster bootstrap percentiles "
         "(seed 20261208); with five draws they are descriptive, not nominal-coverage CIs.",
         "",
@@ -1680,7 +1707,7 @@ def write_bundle(protocol: dict, profile: str, results: Path, bundle: Path) -> d
             "Target fits are single-start MAP; optimiser diagnostics are in the gitignored cell JSONs.",
             "The 8-cell NUTS subset fails the project gate (R-hat < 1.01, ESS > 400) in all 8 cells and is a diagnostic, not validation.",
             "Five-draw bootstrap intervals are descriptive, not nominal-coverage CIs.",
-            "The epsilon exclusion is applied on each model's own maxabs scale; pooled_context's scale includes the source group and is 0.19 % larger than target_only's (scaled persistence MAE 0.011955 vs 0.011978), so the arm-symmetric exclusions are an outcome, not a design guarantee, and the frozen protocol's scaling_note is inaccurate.",
+            "The epsilon exclusion is applied on each model's own maxabs scale; pooled_context's scale includes the source group and is 0.19 % larger in the example cell (0.000-14.618 %, median 0.358 %, across the 156 scenario-draw groups), so the arm-symmetric exclusions are an outcome, not a design guarantee, and the frozen protocol's scaling_note is inaccurate.",
             "The frozen H2-H4 rule text names four cell medians while the named regime spans both target histories; the report evaluates each history reading and any disagreement yields inconclusive (the run-commit short-history reading is also printed).",
             "The frozen protocol calls the design pilot pre-freeze, but its transcript is dated 23 minutes after the freeze commit; it could not have selected the frozen design.",
             "The timing probe ran on an unarchived pre-freeze draft protocol; only its measured seconds entered the frozen cost rule.",
