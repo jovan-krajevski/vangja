@@ -371,8 +371,9 @@ def test_i011_citations_cover_the_negative_search_space():
         for path in (ROOT / root_name).rglob("*.py")
         if "reaudit" not in path.parts
     }
-    assert cited == scanned
-    assert len(cited) > 0
+    assert "README.md" in cited
+    assert cited - {"README.md"} == scanned
+    assert len(scanned) > 0
 
 
 def _run_audit_module():
