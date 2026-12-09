@@ -386,6 +386,14 @@ def test_report_check_recomputes_with_zero_differences_and_detects_tamper(tmp_pa
     report_text = (summary / "REPORT.md").read_text(encoding="utf-8")
     assert "ratio > 1.10" in report_text
     assert "Reading note:" in report_text
+    # Every hypothesis names the short-history headline and prints its reading
+    # (H1 now carries the same short/long symmetry as H2-H4).
+    assert "(short-history headline)" in report_text
+    assert "History note:" in report_text
+    manifest = json.loads((summary / "MANIFEST.json").read_text(encoding="utf-8"))
+    assert all(
+        "sensitivity_verdict" in h["evidence"] for h in manifest["hypotheses"]
+    ), manifest["hypotheses"]
 
     aggregate_path = summary / "aggregate.csv"
     agg = pd.read_csv(aggregate_path)

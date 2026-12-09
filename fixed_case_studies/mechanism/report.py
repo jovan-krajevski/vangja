@@ -697,6 +697,23 @@ def _group_reading(
     cells).  This helper evaluates one history group so the caller can report
     every admissible reading instead of choosing a grouping on the results.
     """
+    if hid == "H1":
+        match = "aligned"
+        overall = _overall(aggregate, "both_transfer", "target_only", match, hist)
+        cells = _cells(negative, "both_transfer", match, hist)
+        if overall is None or len(cells) != 4:
+            verdict = "inconclusive"
+        elif overall < low and all(c < low for c in cells):
+            verdict = "supported"
+        elif overall > high:
+            verdict = "not_supported"
+        else:
+            verdict = "inconclusive"
+        return {
+            "verdict": verdict,
+            "overall_median_ratio": overall,
+            "cell_median_ratios": cells,
+        }
     if hid == "H2":
         match = "opposite_trend"
         overall = _overall(aggregate, "both_transfer", "target_only", match, hist)
@@ -772,21 +789,26 @@ def hypothesis_verdicts(
     for h in protocol["hypotheses"]:
         hid = h["id"]
         if hid == "H1":
-            match, hist = "aligned", "short"
-            overall = _overall(aggregate, "both_transfer", "target_only", match, hist)
-            cells = _cells(negative, "both_transfer", match, hist)
-            if overall is None or len(cells) != 4:
-                verdict = "inconclusive"
-            elif overall < low and all(c < low for c in cells):
-                verdict = "supported"
-            elif overall > high:
-                verdict = "not_supported"
-            else:
-                verdict = "inconclusive"
+            readings = {
+                hist: _group_reading(hid, hist, aggregate, negative, low, high)
+                for hist in ("short", "long")
+            }
+            distinct = {r["verdict"] for r in readings.values()}
+            verdict = readings["short"]["verdict"]
+            sensitivity = (
+                next(iter(distinct)) if len(distinct) == 1 else "inconclusive"
+            )
             evidence = {
-                "overall_median_ratio": overall,
-                "cell_median_ratios": cells,
+                "overall_median_ratio": readings["short"]["overall_median_ratio"],
+                "cell_median_ratios": readings["short"]["cell_median_ratios"],
                 "margin": material,
+                "readings": readings,
+                "sensitivity_verdict": sensitivity,
+                "history_note": (
+                    "the headline evaluates the short-history group exactly as the "
+                    "pre-result run-commit code did; the long-history reading is "
+                    "printed as a sensitivity and cannot change the headline."
+                ),
             }
         elif hid in {"H2", "H3", "H4"}:
             readings = {
@@ -1140,7 +1162,10 @@ def _report_section_lines(
                 "`both_transfer/target_only` MAE ratios "
                 + ", ".join(f"{r:.2f}" for r in excluded_ratios)
                 + f": all exceed the {1.0 + material:.2f} material threshold, so the exclusion "
-                "does not create the no-signal harm (it is if anything conservative for it)."
+                "does not create the no-signal harm. Whether the exclusion shifts a reported "
+                "regime median up or down is not derivable, because the excluded ratios "
+                "straddle the reported medians (see `negative_transfer.csv`); it is an outcome "
+                "of the DGP, not a design guarantee."
             )
         exclusion_note = (
             f"Epsilon exclusions: {len(exclusions)} of {census['grid_cells']} cells "
@@ -1432,19 +1457,25 @@ def _report_section_lines(
         "",
     ]
     for v in verdicts:
+        readings = v["evidence"].get("readings")
+        verdict_label = v["verdict"]
+        if readings:
+            verdict_label = f"{verdict_label} (short-history headline)"
         lines += [
             f"### {v['id']}: {v['prediction']}",
             "",
-            f"**Verdict: {v['verdict']}.** Rule: {v['rule']}",
+            f"**Verdict: {verdict_label}.** Rule: {v['rule']}",
             "",
             "Evidence: `" + json.dumps(v["evidence"], sort_keys=True) + "` "
             "(from `aggregate.csv` and `negative_transfer.csv`; margins in ratio units).",
             "",
         ]
+        history_note = v["evidence"].get("history_note")
+        if history_note:
+            lines += [f"History note: {history_note}", ""]
         note = v["evidence"].get("reading_note")
         if note:
             lines += [f"Reading note: {note}", ""]
-        readings = v["evidence"].get("readings")
         if readings:
             sensitivity = v["evidence"].get("sensitivity_verdict")
             agreement = (
