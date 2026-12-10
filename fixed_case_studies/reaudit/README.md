@@ -20,7 +20,7 @@ is the 27 confirmed S1 rows of the authoritative register.
 | `evidence/FIX_CLAIMS__<id>.txt` | the same for the nine fix claims |
 | `run_audit.py` | the generator; re-runs every command and rewrites the bundle |
 | `manifest.json` | lowercase provenance manifest read by the pre-merge gate (`commit_sha`, `seeds`) |
-| `MANIFEST.json` | audited SHA, environment, and SHA-256 of every bundle file |
+| `MANIFEST.json` | audited SHA, environment, and SHA-256 of every bundle file except itself and `SHA256SUMS` (the fixed point; see Provenance notes) |
 | `SHA256SUMS` | flat checksum list for `sha256sum -c` |
 | `evidence/SHARED__code_diff_vs_base.txt` | the shared probes (protected paths, archive hashes, frozen files, gitignored price data) |
 
@@ -125,7 +125,11 @@ active, so `paper/**` has no edits.
 - One directory is declared as the evidence artifact: `fixed_case_studies/reaudit/`.
   `manifest.json` (lowercase) is the gate-shaped provenance manifest
   (`commit_sha`, `seeds`, environment, reproduction command); `MANIFEST.json`
-  hashes every file in the directory and `SHA256SUMS` is the flat list. The
+  hashes every bundle file except itself and `SHA256SUMS`, and `SHA256SUMS`
+  is the flat list including `MANIFEST.json`. That exclusion is the bundle's
+  **fixed point** (also machine-read from `MANIFEST.json:fixed_point`): no file
+  can contain its own hash, and the commit that adds those two files is the
+  tip at which regenerating moves only them. The
   pre-merge provenance check resolves an artifact path against a *base*
   checkout (`gates.ts` `checkProvenance`), where a directory first added by
   this PR cannot exist; that is the known B-11 gap, not a reason to fabricate

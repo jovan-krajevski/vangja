@@ -1845,6 +1845,15 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
         "verify_hashes_at": (
             "the PR head commit that adds fixed_case_studies/reaudit/"
         ),
+        "fixed_point": (
+            "MANIFEST.json cannot contain its own sha256, so `files` covers "
+            "every bundle file except MANIFEST.json and SHA256SUMS; "
+            "SHA256SUMS covers every file including MANIFEST.json. The commit "
+            "that adds MANIFEST.json and SHA256SUMS is the fixed point: "
+            "regenerating at that tip moves only this manifest and its "
+            "SHA256SUMS line. This follows the mechanism summary bundle's "
+            "`fixed_point` and the confirmation bundle's `git.note`."
+        ),
         "branch": branch,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "environment": environment,
@@ -1904,7 +1913,7 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "ids). Paths no row cites are deliberately not pinned; every row "
             "command is still replayed by run_audit.py --check, which compares "
             "the recorded output window (truncated commands pin their full "
-            "search space). See ADR D-019/D-020.",
+            "search space). See ADR D-019/D-020/D-026.",
             "manifest.json (lowercase) is the provenance manifest the pre-merge "
             "gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
         ],

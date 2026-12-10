@@ -7,8 +7,9 @@
   "head_sha": "f51dee61905df898739daafea719bad34d9bafe3",
   "head_sha_semantics": "the code commit the row commands ran at; the bundle is committed as its child, so the file hashes describe the PR-head tree, not this commit",
   "verify_hashes_at": "the PR head commit that adds fixed_case_studies/reaudit/",
+  "fixed_point": "MANIFEST.json cannot contain its own sha256, so `files` covers every bundle file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file including MANIFEST.json. The commit that adds MANIFEST.json and SHA256SUMS is the fixed point: regenerating at that tip moves only this manifest and its SHA256SUMS line. This follows the mechanism summary bundle's `fixed_point` and the confirmation bundle's `git.note`.",
   "branch": "work/T-018-reaudit-freshness",
-  "generated_at": "2026-12-09T23:10:35.851867+00:00",
+  "generated_at": "2026-12-10T06:04:13.702103+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -92,8 +93,8 @@
     },
     {
       "path": "fixed_case_studies/reaudit/README.md",
-      "sha256": "daf57c2e4ff135432fe1b86947204744b827281187e634ee61419259df75f939",
-      "bytes": 8414
+      "sha256": "495413a15f47da56b7b76b1cf61b34eaf056aa9b47cd2268fcd5219fee107373",
+      "bytes": 8767
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-11.txt",
@@ -287,8 +288,8 @@
     },
     {
       "path": "fixed_case_studies/reaudit/run_audit.py",
-      "sha256": "ca9ee78df09f632b8608657d147c4e14e2db44f02723895d7e2fa2daf7bb2d47",
-      "bytes": 98506
+      "sha256": "be185160d6430dc5d50bcb4c8d3150d29d49d235f7d83ae3d197718522447ec8",
+      "bytes": 99069
     }
   ],
   "n_files": 45,
@@ -515,13 +516,13 @@
     }
   ],
   "n_logs": 44,
-  "bundle_sha256": "46937f4c593f93fd17df8119f4772f75d3bbf22258b441fa8d54f39cd4a7d30e",
+  "bundle_sha256": "bfbf922f21a331febc58b2f04446d19641a3c284a7870c8e1e1f28f1db7f480d",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
     "Raw long logs (pytest tails, mutation/revert transcripts) stay under .pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",
     "The historical snapshots 8028c51 and 74962f7 are local git objects; no network fetch was used.",
     "head_sha is the code commit the commands ran at; the bundle is committed as its child. CITATIONS.json records the sha256 of every repository path each row and fix claim cites; tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation compares those digests with the current tree without running a command, and test_audited_code_is_unchanged_since_generation is the named F-013 pin retirement (per-row content, not a global file touch). run_audit.py --check re-runs every command at the PR head and compares it with the committed evidence after normalizing only the documented volatile tokens.",
-    "Every cited path is pinned by content in CITATIONS.json (all 36 ids). Paths no row cites are deliberately not pinned; every row command is still replayed by run_audit.py --check, which compares the recorded output window (truncated commands pin their full search space). See ADR D-019/D-020.",
+    "Every cited path is pinned by content in CITATIONS.json (all 36 ids). Paths no row cites are deliberately not pinned; every row command is still replayed by run_audit.py --check, which compares the recorded output window (truncated commands pin their full search space). See ADR D-019/D-020/D-026.",
     "manifest.json (lowercase) is the provenance manifest the pre-merge gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest."
   ]
 }
