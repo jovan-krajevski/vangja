@@ -51,11 +51,11 @@ def test_manifest_states_the_fixed_point():
 def test_manifest_files_cover_every_non_fixed_point_file():
     """``MANIFEST.files`` covers exactly the bundle files it can hash."""
     manifest = _manifest()
-    excluded = {
+    fixed_point_files = {
         "fixed_case_studies/reaudit/MANIFEST.json",
         "fixed_case_studies/reaudit/SHA256SUMS",
     }
-    assert _bundle_files() - excluded == {
+    assert _bundle_files() - fixed_point_files == {
         item["path"] for item in manifest["files"]
     }, "MANIFEST.files must cover exactly the non-fixed-point bundle files"
     assert manifest["n_files"] == len(manifest["files"])
