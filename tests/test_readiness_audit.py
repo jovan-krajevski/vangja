@@ -23,6 +23,40 @@ AUDIT = ROOT / "fixed_case_studies" / "READINESS_AUDIT.md"
 
 BASE_SHA = "78439e4efd5315a2236203ec8020dbb64940d182"
 
+# Verbatim "Done when" lines from the local-only plan at BASE_SHA.
+# Pinned here because a clone cannot read Vangja-project/.
+DONE_WHEN = {
+    'P0-1': 'Per-dataset commit/branch recorded; a documented best-effort reproduction attempt exists with discrepancies listed.',
+    'P0-2': 'Tests pass for all three pooling modes: zero penalty at equality; increasingly negative with distance; symmetric; correct scaling; correct gradient direction. Evidence `linear_trend.py:358-360, 533-536, 616-619`.',
+    'P0-3': 'The regularisation objective is formally specified, implemented consistently across pooling modes, and covered by numerical tests. (Manuscript documentation is a separate P2-3 task.)',
+    'P0-4': 'Tests cover `delta_tune_method ∈ {None, parametric, prior_from_idata}`, cases where `tune_method ≠ delta_tune_method`, and all three pooling modes — confirming whether changepoint transfer is active or inactive in each.',
+    'P0-5': 'One documented definition is implemented on both branches; the numerical test passes. Evidence `git diff main stocks_use_case -- linear_trend.py`.',
+    'P0-6': 'One canonical experiment commit is identified, both case studies run from it, and result artifacts record its SHA. (The PyPI release and version bump may occur after validation or under P3.)',
+    'P0-7': 'A synthetic-gap-straddling-split test shows train values are independent of test truth, and no synthetic non-trading-day observations are created. Evidence `loaders.py` `load_stock_data`.',
+    'P0-8': 'Same seed produces identical idata to tolerance; advertised backends either work or are removed from the API.',
+    'P0-9': 'Protocol-correct train/confirmation boundaries are implemented; `CONFIRMATION_ORIGINS.csv` is hashed and committed before confirmation results are viewed; retrospective labelling is enforced in outputs.',
+    'P0-10': 'The metric is computed identically for selection and reporting; the threshold `ε` is set and stored; unit tests cover near-zero exclusion and failed-fit handling.',
+    'P0-11': 'No per-target or test-set selection path exists; a test confirms global selection and refit-before-confirmation.',
+    'P0-12': 'No context series appears in any target-performance output.',
+    'P0-13': 'The four arms are the configuration matrix for the transfer ablation; the design is not crossed with the historical grid.',
+    'P0-14': 'All baselines run on identical processed data, selected identically; persistence is present as the denominator.',
+    'P0-15': 'A single run emits all §11 artifacts; finalists also emit repeated-seed outputs.',
+    'P0-16': 'A reproducible fetch script, sha256 sidecars, and a universe provenance record exist.',
+    'P0-17': 'The pipeline and frozen comparison design support joint transfer versus marginal moment matching. (Mean-field ADVI may remain for development screening but must not be used as evidence of covariance preservation.)',
+    'P0-18': 'The method is documented and fixed before confirmation results are inspected; if too few independent origins exist, the protocol falls back to descriptive paired effect distributions with no formal significance claim (`PROTOCOL.md` §9). (The exact method may be finalised after the number and spacing of confirmation origins are known.)',
+    'P1-1': 'Development selection and confirmation scoring are complete and fully artifacted.',
+    'P1-2': 'Diagnostics exist for all finalists and the representative failures; distinct-local-solution rates are reported.',
+    'P1-3': 'The paper contribution is classified as a main contribution, a secondary uncertainty contribution, or a package-only feature.',
+    'P1-4': 'Posterior-predictive draws are saved for all required categories.',
+    'P1-5': 'The four arms are compared and the attribution is reported.',
+    'P1-6': 'The negative-transfer rate and its regimes are reported.',
+    'P1-7': 'Paired comparison results with appropriate uncertainty are reported (or descriptive effect distributions if too few independent origins).',
+    'P1-8': 'Diagnostics are recorded; smoothing is applied or explicitly not required, with rationale.',
+    'P1-9': 'Sensitivity and negative-control results are reported.',
+    'P1-10': 'Seed-variability summaries exist for all finalists.',
+    'P1-11': 'Either the sensitivity is run, or inspection shows it is not needed (with rationale).',
+}
+
 P0_IDS = [f"P0-{i}" for i in range(1, 19)]
 P1_IDS = [f"P1-{i}" for i in range(1, 12)]
 
@@ -89,7 +123,12 @@ def _status_rows(rows: dict[str, list[str]], status_col: int = 2) -> dict[str, s
         assert status in {"closed", "partial", "open"}, (
             f"{row_id} has illegal status {cells[status_col]!r}"
         )
-        assert cells[3].strip(), f"{row_id} has an empty evidence cell"
+        evidence = cells[3].strip()
+        assert evidence, f"{row_id} has an empty evidence cell"
+        assert len(evidence) >= 20, f"{row_id} evidence is a stub: {evidence!r}"
+        assert re.search(r"`[^`]+`|:\d+|sha|PR-\d+|D-\d+", evidence), (
+            f"{row_id} evidence has no resolvable citation: {evidence!r}"
+        )
         next_action = cells[-1].strip()
         assert next_action, f"{row_id} has an empty next-action cell"
         if status != "closed":
@@ -113,6 +152,10 @@ def test_p0_rows_cover_all_eighteen_items() -> None:
     statuses = _status_rows(rows)
     assert len(rows) == 18
     assert _count(statuses) == "14/4/0"
+    for row_id, cells in rows.items():
+        assert cells[1] == DONE_WHEN[row_id], (
+            f"{row_id} Done-when is paraphrased or stale: {cells[1]!r}"
+        )
 
 
 def test_p1_rows_cover_all_eleven_items() -> None:
@@ -121,6 +164,10 @@ def test_p1_rows_cover_all_eleven_items() -> None:
     statuses = _status_rows(rows)
     assert len(rows) == 11
     assert _count(statuses) == "1/8/2"
+    for row_id, cells in rows.items():
+        assert cells[1] == DONE_WHEN[row_id], (
+            f"{row_id} Done-when is paraphrased or stale: {cells[1]!r}"
+        )
 
 
 def test_rubric_rows_cover_the_eight_branches() -> None:
@@ -147,6 +194,9 @@ def test_s0_s1_rows_are_pinned_and_have_closure_evidence() -> None:
             f"{finding_id} has illegal closure status {cells[3]!r}"
         )
         assert cells[4].strip(), f"{finding_id} has no closing evidence"
+        assert re.search(r"`[^`]+`|:\d+|PR-\d+|D-\d+|F-\d+", cells[4]), (
+            f"{finding_id} closing evidence has no citation: {cells[4]!r}"
+        )
         waiver = cells[5].strip().lower()
         assert waiver.startswith(("yes", "no", "unknown")), (
             f"{finding_id} has an ambiguous waiver cell {cells[5]!r}"
@@ -161,6 +211,9 @@ def test_lane_d_maps_the_five_committed_bundles() -> None:
     assert len(rows) == 5
     for bundle, cells in rows.items():
         assert cells[1].strip(), f"{bundle} has no manifest/sha cell"
+        assert re.search(r"[0-9a-f]{64}", cells[1]) or "no manifest" in cells[1].lower(), (
+            f"{bundle} manifest cell does not state a recorded sha256: {cells[1]!r}"
+        )
         assert cells[2].strip(), f"{bundle} has no supported-claims cell"
         assert cells[3].strip(), f"{bundle} has no cannot-support cell"
     assert "paper/" in text
