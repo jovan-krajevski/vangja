@@ -46,6 +46,7 @@ def test_manifest_states_the_fixed_point():
     assert "MANIFEST.json" in fixed_point
     assert "SHA256SUMS" in fixed_point
     assert "files" in fixed_point
+    assert "same branch" in fixed_point
 
 
 def test_manifest_files_cover_every_non_fixed_point_file():

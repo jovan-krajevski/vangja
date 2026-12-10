@@ -1849,10 +1849,13 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "MANIFEST.json cannot contain its own sha256, so `files` covers "
             "every bundle file except MANIFEST.json and SHA256SUMS; "
             "SHA256SUMS covers every file including MANIFEST.json. The commit "
-            "that adds MANIFEST.json and SHA256SUMS is the fixed point: "
-            "regenerating at that tip moves only this manifest and its "
-            "SHA256SUMS line. This follows the mechanism summary bundle's "
-            "`fixed_point` and the confirmation bundle's `git.note`."
+            "that adds MANIFEST.json and SHA256SUMS is the fixed point: at "
+            "that tip and on the same branch a regeneration moves only this "
+            "manifest and its SHA256SUMS line. A detached HEAD or a "
+            "differently named branch also changes `branch` and "
+            "`generated_at`, so re-derive the seal there instead of editing "
+            "it. This follows the mechanism summary bundle's `fixed_point` "
+            "and the confirmation bundle's `git.note`."
         ),
         "branch": branch,
         "generated_at": datetime.now(timezone.utc).isoformat(),

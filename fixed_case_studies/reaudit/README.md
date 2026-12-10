@@ -52,6 +52,7 @@ would change a frozen protocol artefact, config/prior or reported number).
 
 ```bash
 cd $(git rev-parse --show-toplevel)
+uv sync --frozen --extra test --extra datasets --extra reproducibility
 uv run python fixed_case_studies/reaudit/run_audit.py --write
 ```
 
@@ -73,7 +74,10 @@ uv run python fixed_case_studies/reaudit/run_audit.py --check
 
 `--check` re-runs every row, every fix claim and every fix derivation, compares
 the raw output with the committed evidence, prints `OK`/`DIFF` per ID and exits
-non-zero on a difference. It writes nothing.
+non-zero on a difference. It writes nothing. The replay imports the dataset
+loaders, so install the same extras as the `--write` block above; a test-only
+environment reds WS-S-006 on a missing `yfinance` import (an environment
+difference, not a repository difference).
 
 ### Which SHA did the commands run at?
 
@@ -129,7 +133,9 @@ active, so `paper/**` has no edits.
   is the flat list including `MANIFEST.json`. That exclusion is the bundle's
   **fixed point** (also machine-read from `MANIFEST.json:fixed_point`): no file
   can contain its own hash, and the commit that adds those two files is the
-  tip at which regenerating moves only them. The
+  tip at which, on the same branch, a regeneration moves only them (a detached
+  HEAD or a differently named branch also rewrites `branch` and must
+  re-derive the seal). The
   pre-merge provenance check resolves an artifact path against a *base*
   checkout (`gates.ts` `checkProvenance`), where a directory first added by
   this PR cannot exist; that is the known B-11 gap, not a reason to fabricate
