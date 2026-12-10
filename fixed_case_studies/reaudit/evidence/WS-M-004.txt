@@ -2,11 +2,11 @@
 # title: Smart-home headlines from per-series test-set selection; best configs differ
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 9f823dd2827c2368f6a806250282faa48506a874
+# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-017-b11-provenance-gate
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
-# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# branch: work/T-018-reaudit-freshness
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run python -c "from fixed_case_studies.stocks import config as s; from fixed_case_studies.smart_home import config as h; print('stocks MAIN_MATRIX', len(s.MAIN_MATRIX), s.MAIN_MATRIX); print('smart_home MAIN_MATRIX', len(h.MAIN_MATRIX), h.MAIN_MATRIX)"; echo '---'; grep -rn "best per-series\|per-series best\|argmin\|argmax" fixed_case_studies/stocks/*.py fixed_case_studies/smart_home/*.py | head; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; echo '--- pre-fix historical snapshot ---'; git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true
 # exit_code: 0
 # --- output ---
@@ -16,14 +16,14 @@ smart_home MAIN_MATRIX 7 ['main', 'no_transfer', 'target_only', 'context_group',
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_reaudit_findings.py .                                         [100%]
 
-============================== 1 passed in 0.02s ===============================
+============================== 1 passed in 0.03s ===============================
 --- pre-fix historical snapshot ---
 timeseries,start_date,use_temp_df,hierarchical,uniform_constant,tune_method,tune_loss_factor,shrinkage_strength,intercept_sd,beta_sd,scaler,mse,rmse,mae,mape
 

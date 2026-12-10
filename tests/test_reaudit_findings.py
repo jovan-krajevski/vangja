@@ -269,33 +269,407 @@ def test_r015_is_still_open_because_prices_are_not_archived():
 
 
 def test_audited_code_is_unchanged_since_generation():
-    """No audited code changed after the evidence was generated.
+    """Freshness is per cited path now, not a global file-touch pin (F-013).
 
-    The bundle is committed as a child of the audited SHA.  If a later commit
-    touches anything outside ``fixed_case_studies/reaudit/`` the evidence is
-    stale and must be regenerated; this test is the freshness gate for the
-    rows' ``audited_sha`` header.
+    Still covered here:
+
+    * ``CITATIONS.json`` declares every one of the 27 rows and 9 fix claims,
+      names the same audited head as ``MANIFEST.json``, and is sealed into
+      ``MANIFEST.files`` and ``SHA256SUMS`` (the bundle's fixed point);
+    * ``test_cited_paths_are_unchanged_since_generation`` compares every
+      recorded digest with the current bytes without running a command;
+    * ``run_audit.py --check`` still replays every row command at the head and
+      compares the recorded output window (opt-in: the ~95 s replay is
+      deliberately not part of this suite).  A row whose command truncates its
+      own output (e.g. ``| head -20``) is covered by the citation pin over that
+      row's search space, not by the truncated replay window.  WS-I-011 no
+      longer truncates: its command keeps the full ``LC_ALL=C sort``ed match
+      set so the replay window does not depend on readdir order (RV-032-F2).
+
+    Deliberately NOT covered:
+
+    * a path that no row cites and that changes without changing any replayed
+      command's output window.  Such a path is caught only by the opt-in
+      replay, and only when it does change a window.  ``tests/conftest.py``
+      was exactly that case and is now cited by every id whose command runs
+      pytest (ADR D-026).  The previous global ``git diff --name-only <audited_sha>..HEAD``
+      pin was retired because it forced a mechanical 43-file regeneration on
+      every PR that edited any non-reaudit path (F-013; ADR D-019/D-020
+      supersedes D-015's regeneration convention only for future PRs that
+      touch no cited path).
     """
-    import subprocess
-
+    citations = json.loads((BUNDLE / "CITATIONS.json").read_text())
     manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
-    audited = manifest["head_sha"]
-    proc = subprocess.run(
-        ["git", "diff", "--name-only", f"{audited}..HEAD"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
+    expected = set(MASTER_S1_IDS) | set(FIX_CLAIM_IDS)
+    assert citations["schema"] == "vangja-reaudit-citations/1"
+    assert citations["audited_sha"] == manifest["head_sha"]
+    assert set(citations["citations"]) == expected
+    assert all(paths for paths in citations["citations"].values())
+    manifest_files = {item["path"] for item in manifest["files"]}
+    assert "fixed_case_studies/reaudit/CITATIONS.json" in manifest_files
+    sums = (BUNDLE / "SHA256SUMS").read_text()
+    assert "  fixed_case_studies/reaudit/CITATIONS.json" in sums
+
+
+def test_cited_paths_are_unchanged_since_generation():
+    """Every cited row/claim path still has the bytes recorded at generation.
+
+    This is the F-013 replacement for the global file-touch pin.  It hashes the
+    exact paths declared in ``run_audit.py`` and recorded in ``CITATIONS.json``,
+    with no audit command executed.  A one-byte change in any cited path reds
+    it; uncited paths are deliberately excluded (see the ADR).
+    """
+    import hashlib
+
+    payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
+    expected = set(MASTER_S1_IDS) | set(FIX_CLAIM_IDS)
+    assert set(payload["citations"]) == expected
+    checked = 0
+    for finding_id, paths in payload["citations"].items():
+        assert paths, f"{finding_id}: no cited paths"
+        for rel, recorded in paths.items():
+            path = ROOT / rel
+            assert path.is_file(), f"{finding_id}: cited path is missing: {rel}"
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            assert digest == recorded, (
+                f"{finding_id}: cited path changed since generation: {rel}"
+            )
+            checked += 1
+    assert checked > 0
+
+
+def test_pytest_rows_cite_the_conftest_wrapper():
+    """Every id whose command runs pytest also cites ``tests/conftest.py``.
+
+    An autouse fixture or a warning filter in conftest changes the captured
+    pytest window without touching the named test file, so it is an input of
+    those commands and belongs in the pin (RV-032 critic round 3).
+    """
+    module = _run_audit_module()
+    payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
+    ids = {
+        row["id"] for row in module.ROWS if "pytest" in row["command"]
+    } | {
+        claim["id"]
+        for claim in module.FIX_CLAIMS
+        if "pytest" in claim["command"]
+    }
+    assert len(ids) >= 30
+    for finding_id in ids:
+        assert "tests/conftest.py" in module.CITATIONS[finding_id], finding_id
+        assert "tests/conftest.py" in payload["citations"][finding_id], finding_id
+    # The file really exists and is pinned by digest, not only by name.
+    assert (ROOT / "tests" / "conftest.py").is_file()
+
+
+def test_citations_cover_every_row_and_fix_claim():
+    """All 36 ids are present and run_audit.CITATIONS matches the JSON."""
+    payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
+    expected = set(MASTER_S1_IDS) | set(FIX_CLAIM_IDS)
+    assert set(payload["citations"]) == expected
+    module = _run_audit_module()
+    assert set(module.CITATIONS) == expected
+    for finding_id, paths in payload["citations"].items():
+        assert set(module.CITATIONS[finding_id]) == set(paths), finding_id
+    counts = {
+        finding_id: len(paths)
+        for finding_id, paths in payload["citations"].items()
+    }
+    assert len(counts) == 36
+    assert all(count > 0 for count in counts.values())
+    print(json.dumps(counts, indent=2, sort_keys=True))
+
+
+def test_i011_citations_cover_the_negative_search_space():
+    """WS-I-011's citation set covers the search space its row command scans.
+
+    The row's grep scans the roots/include/exclude constants in run_audit.py;
+    the citation set must cover that whole space, and adding or removing a
+    study ``.py`` file must red this test until the bundle is regenerated.  A
+    green result proves the pinned bytes are unchanged since adjudication; it
+    does not re-prove the semantic absence of a Prophet benchmark.  No audit
+    command is run.
+    """
+    module = _run_audit_module()
+    # Freeze the search-space width independently of the shared constants: a
+    # future narrowing of the constants must red this test, not silently
+    # shrink the pin and the command together.
+    assert module.I011_SEARCH_ROOTS == ("fixed_case_studies", "case_studies")
+    assert module.I011_SEARCH_INCLUDE == "*.py"
+    assert module.I011_SEARCH_EXCLUDE == "reaudit"
+    # The replay window must not depend on readdir order (RV-032-F2): the row
+    # command sorts its complete match set instead of truncating it, so the
+    # recorded window is the same in every checkout of the same commit.
+    command = next(
+        row["command"] for row in module.ROWS if row["id"] == "WS-I-011"
     )
-    assert proc.returncode == 0, proc.stderr
-    stale = [
-        line
-        for line in proc.stdout.splitlines()
-        if line and not line.startswith("fixed_case_studies/reaudit/")
-    ]
-    assert stale == [], (
-        "audited code changed after evidence generation; regenerate the bundle "
-        f"and commit it last: {stale}"
+    search = next(
+        segment
+        for segment in command.split("echo '---'")
+        if "perf_counter" in segment
     )
+    assert search.rstrip().endswith("| LC_ALL=C sort;")
+    assert "head" not in search
+    payload = json.loads((BUNDLE / "CITATIONS.json").read_text())
+    cited = set(payload["citations"]["WS-I-011"])
+    scanned = {
+        path.relative_to(ROOT).as_posix()
+        for root_name in module.I011_SEARCH_ROOTS
+        for path in (ROOT / root_name).rglob(module.I011_SEARCH_INCLUDE)
+        if module.I011_SEARCH_EXCLUDE not in path.parts
+    }
+    assert "README.md" in cited
+    assert cited - {"README.md"} == scanned
+    assert len(scanned) > 0
+
+
+def _run_audit_module():
+    """Load ``fixed_case_studies/reaudit/run_audit.py`` without running it."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "reaudit_run_audit_for_tests", BUNDLE / "run_audit.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_replay_normalization_is_symmetric_and_keeps_substance():
+    """Volatile-only differences normalize away; substantive ones do not."""
+    module = _run_audit_module()
+    roots = (
+        "/home/author/.pi/state/worktrees/T-017",
+        "/home/checkout/.pi/state/worktrees/T-018",
+    )
+    recorded = (
+        "rootdir: /home/author/.pi/state/worktrees/T-017\n"
+        "platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0\n"
+        "plugins: cov-7.1.0, zarr-3.3.0\n"
+        "============================== 1 passed in 9.32s ==============================\n"
+        "  /home/author/.pi/state/worktrees/T-017/.venv/lib/python3.14/"
+        "site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value\n"
+        "70:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:\n"
+        "generated_at: 2026-12-09T13:00:00+00:00\n"
+        "branch: work/T-017-b11-provenance-gate\n"
+    )
+    live = (
+        "rootdir: /home/checkout/.pi/state/worktrees/T-018\n"
+        "platform linux -- Python 3.13.4, pytest-9.1.1, pluggy-1.6.0\n"
+        "plugins: zarr-3.3.0, cov-7.1.0\n"
+        "============================== 1 passed in 10.02s ==============================\n"
+        "  /home/checkout/.pi/state/worktrees/T-018/.venv/lib/python3.13/"
+        "site-packages/arviz_stats/base/diagnostics.py:313: RuntimeWarning: invalid value\n"
+        "70:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:\n"
+        "generated_at: 2026-12-10T01:02:03+00:00\n"
+        "branch: work/T-018-reaudit-freshness\n"
+    )
+    # (i) a volatile-only change does not differentiate, in either direction.
+    assert module._normalize(recorded, roots) == module._normalize(live, roots)
+    assert module._normalize(live, roots) == module._normalize(recorded, roots)
+    # (ii) a changed substantive token (text or number) still differences.
+    changed_text = live.replace("70:def", "71:def")
+    assert module._normalize(recorded, roots) != module._normalize(
+        changed_text, roots
+    )
+    changed_number = live.replace("313:", "314:")
+    assert module._normalize(recorded, roots) != module._normalize(
+        changed_number, roots
+    )
+    # A changed pytest/pluggy version is substance, not a volatile token.
+    assert module._normalize(recorded, roots) != module._normalize(
+        live.replace("pytest-9.1.1", "pytest-9.2.0"), roots
+    )
+    # A plugin whose version changed, or that is added/removed, is substance.
+    assert module._normalize(recorded, roots) != module._normalize(
+        live.replace("zarr-3.3.0", "zarr-3.4.0"), roots
+    )
+    assert module._normalize(recorded, roots) != module._normalize(
+        live.replace("plugins: zarr-3.3.0, cov-7.1.0", "plugins: zarr-3.3.0"), roots
+    )
+    assert module._normalize(recorded, roots) != module._normalize(
+        live.replace(
+            "plugins: zarr-3.3.0, cov-7.1.0",
+            "plugins: cov-7.1.0, zarr-3.3.0, anyio-4.9.0",
+        ),
+        roots,
+    )
+
+
+def test_replay_normalization_sorts_the_pytest_plugin_line_symmetrically():
+    """Only plugin order is normalized; the token set and versions are substance.
+
+    pytest prints ``plugins:`` in entry-point registration order, which follows
+    the environment's install/readdir order and differs between two
+    independently created virtualenvs of the same commit (RV-032-F1).  The
+    normalization sorts the tokens on the recorded and the live side alike.
+    """
+    module = _run_audit_module()
+    a = "plugins: cov-7.1.0, zarr-3.3.0\n"
+    b = "plugins: zarr-3.3.0, cov-7.1.0\n"
+    assert module._normalize(a) == module._normalize(b)
+    assert module._normalize(a) == module._normalize(a)
+    # Symmetric: sorting is the same transformation from either direction.
+    assert module._normalize(b) == module._normalize(a)
+    # Added, removed or upgraded plugin => still a DIFF.
+    assert module._normalize(a) != module._normalize(
+        "plugins: cov-7.1.0, zarr-3.3.0, numpyro-0.19.0\n"
+    )
+    assert module._normalize(a) != module._normalize("plugins: cov-7.1.0\n")
+    assert module._normalize(a) != module._normalize(
+        "plugins: cov-7.2.0, zarr-3.3.0\n"
+    )
+    # A single plugin is already sorted and keeps its bytes.
+    assert module._normalize("plugins: cov-7.1.0") == "plugins: cov-7.1.0"
+    # The bundle's own plugin line normalizes to the sorted form.  This asserts
+    # the property, not the environment's plugin list: a regeneration from a
+    # differently ordered virtualenv must not red this test (the previous
+    # version pinned `cov, zarr` and did exactly that).
+    real = (BUNDLE / "evidence" / "WS-M-001.txt").read_text()
+    line = next(
+        item for item in real.splitlines() if item.startswith("plugins: ")
+    )
+    normalized = module._normalize(line)
+    tokens = normalized[len("plugins: ") :].split(", ")
+    assert tokens == sorted(tokens)
+    assert sorted(module._plugins_of(line)) == tokens
+
+
+def test_replay_normalization_on_a_real_row():
+    """The recorded WS-S-007 row replays across checkouts; a line change differs."""
+    module = _run_audit_module()
+    text = (BUNDLE / "evidence" / "WS-S-007.txt").read_text()
+    recorded_cwd = module._recorded_cwd(text)
+    assert recorded_cwd
+    body = module._evidence_body(text)
+    roots = (recorded_cwd, str(ROOT))
+    live = body.replace(recorded_cwd, str(ROOT))
+    live = re.sub(r"in \d+\.\d+s", "in 10.02s", live)
+    # Simulate an independently created virtualenv of the same commit, which
+    # prints the same plugins in a different registration order.
+    plugin_line = next(
+        item for item in live.splitlines() if item.startswith("plugins: ")
+    )
+    reordered = "plugins: " + ", ".join(reversed(module._plugins_of(plugin_line)))
+    live = live.replace(plugin_line, reordered)
+    assert module._normalize(body, roots) == module._normalize(live, roots)
+    # Removing the plugin-token sort must red this real-row comparison.
+    original = module._sorted_plugin_tokens
+    module._sorted_plugin_tokens = lambda match: match.group(0)
+    try:
+        assert module._normalize(body, roots) != module._normalize(live, roots)
+    finally:
+        module._sorted_plugin_tokens = original
+    mutated = live.replace("70:def _mcmc_diagnostics", "71:def _mcmc_diagnostics")
+    assert module._normalize(body, roots) != module._normalize(mutated, roots)
+
+
+def test_replay_normalization_does_not_swallow_ordinary_text():
+    """Each pattern matches its own token shape, not prose with numbers/paths."""
+    module = _run_audit_module()
+    text = (
+        "the study ran in 2.5s without a pytest summary line\n"
+        "a prose sentence with the number 3 in 4 places\n"
+        "see /home/jovan/data/raw.csv for the input\n"
+        "generated_at is a key, not a line: the audit ran on 2026-12-09\n"
+        "the branch: main is mentioned mid-sentence\n"
+        "a venv launcher /opt/v/.venv/bin/python is not a traceback path\n"
+        "313: the line number alone is not a path\n"
+        "the plugins: line is only a header in prose\n"
+    )
+    assert module._normalize(text, (str(ROOT),)) == text
+    # Each volatile pattern still fires on its own token shape; deleting one
+    # from _normalize must red this test.
+    assert "<REPO>" in module._normalize(
+        "/home/a/.pi/state/worktrees/T-017/file.py", ()
+    )
+    assert "<VENV>" in module._normalize(
+        "/opt/v/.venv/lib/python3.14/site-packages/x.py", ()
+    )
+    assert "<BRANCH>" in module._normalize("branch: main", ())
+    assert "<GENERATED_AT>" in module._normalize(
+        "generated_at: 2026-12-09", ()
+    )
+    assert module._normalize("plugins: b-2, a-1") == "plugins: a-1, b-2"
+    # A prose sentence is not pytest's header: the pattern requires column-0
+    # ``plugins:`` and space-free comma-separated tokens.
+    assert (
+        module._normalize("plugins: this line is prose, not a header")
+        == "plugins: this line is prose, not a header"
+    )
+    assert (
+        module._normalize("  plugins: b-2, a-1")
+        == "  plugins: b-2, a-1"
+    )
+    platform_header = "platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0"
+    assert module._normalize(platform_header) == (
+        "platform <PLATFORM> -- Python <PY>, pytest-9.1.1, pluggy-1.6.0"
+    )
+    # The platform pattern is line-anchored: a sentence containing the same
+    # tokens mid-line is untouched.
+    prose = "it printed platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0"
+    assert module._normalize(prose) == prose
+
+
+def test_command_env_is_pinned(monkeypatch):
+    """Row commands run under a fixed environment, never the caller's.
+
+    ``COLUMNS``, ``PY_COLORS``, ``PYTEST_ADDOPTS`` and git's abbreviation/colour
+    settings all change a recorded window without changing any adjudicated fact
+    (RV-032 critic probes: ``COLUMNS=40`` and ``PY_COLORS=1`` each redded 30
+    rows).  ``_run`` must pin them and must not start a login shell that could
+    read the user's profile back in.
+    """
+    module = _run_audit_module()
+    monkeypatch.setenv("COLUMNS", "37")
+    monkeypatch.setenv("PY_COLORS", "1")
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-vv")
+    monkeypatch.setenv("VIRTUAL_ENV", "/tmp/not-the-project-env")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "4")
+    env = module._command_env()
+    assert env["COLUMNS"] == "80"
+    assert env["PY_COLORS"] == "0"
+    assert env["PYTEST_ADDOPTS"] == ""
+    assert "VIRTUAL_ENV" not in env
+    assert env["GIT_CONFIG_COUNT"] == "3"
+    assert env["GIT_CONFIG_KEY_0"] == "core.abbrev"
+    assert env["GIT_CONFIG_VALUE_0"] == "7"
+    assert env["GIT_CONFIG_KEY_1"] == "color.ui"
+    assert env["GIT_CONFIG_VALUE_1"] == "never"
+    assert env["GIT_CONFIG_KEY_2"] == "log.decorate"
+    assert env["GIT_CONFIG_VALUE_2"] == "no"
+    assert env["TERM"] == "dumb"
+    # The child really sees the pinned values and is not a login shell.
+    _code, out = module._run(
+        "echo COLUMNS=$COLUMNS PY_COLORS=$PY_COLORS; shopt -q login_shell; echo login=$?"
+    )
+    assert "COLUMNS=80 PY_COLORS=0" in out
+    assert "login=1" in out
+    # git honours the pinned config even when a global file says otherwise.
+    _code, out = module._run("git config --get core.abbrev; git config --get color.ui")
+    assert out.split()[:2] == ["7", "never"]
+
+
+def test_manifests_record_the_pinned_command_environment():
+    """The bundle names the environment its evidence was produced in (D-025)."""
+    module = _run_audit_module()
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text())
+    provenance = json.loads((BUNDLE / "manifest.json").read_text())
+    assert manifest["command_environment"] == module.COMMAND_ENVIRONMENT
+    assert provenance["command_environment"] == module.COMMAND_ENVIRONMENT
+    for payload in (manifest, provenance):
+        assert payload["command_environment"]["COLUMNS"] == "80"
+        assert payload["command_environment"]["PY_COLORS"] == "0"
+        assert payload["command_environment"]["PYTEST_ADDOPTS"] == ""
+
+
+def test_bundle_readme_describes_the_current_pin():
+    """The sealed README must not re-state the retired global file-touch pin."""
+    text = (BUNDLE / "README.md").read_text()
+    assert "git diff audited_sha..HEAD` is confined" not in text
+    assert "CITATIONS.json" in text
+    assert "test_cited_paths_are_unchanged_since_generation" in text
 
 
 def test_fix_derivations_resolve_at_head():

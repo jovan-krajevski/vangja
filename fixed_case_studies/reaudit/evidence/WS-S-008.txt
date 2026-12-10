@@ -2,17 +2,17 @@
 # title: Stocks context ADVI (case study) vs NUTS (workflow); mean-field loses correlations
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 9f823dd2827c2368f6a806250282faa48506a874
+# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-017-b11-provenance-gate
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
-# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# branch: work/T-018-reaudit-freshness
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_s008_confirmation_uses_nuts_source -q; echo '---'; grep -n "source-method\|default=.nuts.\|default=.advi." fixed_case_studies/stocks/02_run_development.py fixed_case_studies/stocks/03_run_confirmation.py; echo '---'; grep -n "method=.nuts.\|method=.advi.\|development screening only" fixed_case_studies/stocks/runner.py | head; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/stocks/run_vangja.py | grep -n "method=\"advi\"\|method=\"nuts\"" | head -3 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item

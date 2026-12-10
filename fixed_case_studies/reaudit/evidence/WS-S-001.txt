@@ -2,11 +2,11 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 9f823dd2827c2368f6a806250282faa48506a874
+# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-017-b11-provenance-gate
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
-# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# branch: work/T-018-reaudit-freshness
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_mean = slope_samples.mean()\|beta_mean =\|mu = float" src/vangja/components/linear_trend.py src/vangja/components/fourier_seasonality.py src/vangja/components/flat_trend.py | head -12; echo '---'; grep -n "posterior mean\|posterior-moment matching\|MAP" src/vangja/components/linear_trend.py fixed_case_studies/README.md | head -10
 # exit_code: 0
 # --- output ---

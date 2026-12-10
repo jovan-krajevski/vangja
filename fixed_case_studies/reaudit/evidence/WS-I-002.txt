@@ -2,24 +2,24 @@
 # title: NUTS dispatch passes both step=pm.NUTS() and nuts_sampler; 3/4 backends unusable
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 9f823dd2827c2368f6a806250282faa48506a874
+# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-017-b11-provenance-gate
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
-# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the test test_audited_code_is_unchanged_since_generation proves no audited code changed after this generation commit
+# branch: work/T-018-reaudit-freshness
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "nuts_sampler=nuts_sampler\|step=step\|nuts_sampler_kwargs\|blackjax" src/vangja/time_series.py | head -12
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-017
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.98s ===============================
+============================== 8 passed in 4.00s ===============================
 ---
 467:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
 505:                f"{supported_samplers}. The 'blackjax' backend is not supported: "

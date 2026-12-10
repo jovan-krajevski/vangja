@@ -20,7 +20,7 @@ is the 27 confirmed S1 rows of the authoritative register.
 | `evidence/FIX_CLAIMS__<id>.txt` | the same for the nine fix claims |
 | `run_audit.py` | the generator; re-runs every command and rewrites the bundle |
 | `manifest.json` | lowercase provenance manifest read by the pre-merge gate (`commit_sha`, `seeds`) |
-| `MANIFEST.json` | audited SHA, environment, and SHA-256 of every bundle file |
+| `MANIFEST.json` | audited SHA, environment, and SHA-256 of every bundle file except itself and `SHA256SUMS` (the fixed point; see Provenance notes) |
 | `SHA256SUMS` | flat checksum list for `sha256sum -c` |
 | `evidence/SHARED__code_diff_vs_base.txt` | the shared probes (protected paths, archive hashes, frozen files, gitignored price data) |
 
@@ -52,6 +52,7 @@ would change a frozen protocol artefact, config/prior or reported number).
 
 ```bash
 cd $(git rev-parse --show-toplevel)
+uv sync --frozen --extra test --extra datasets --extra reproducibility
 uv run python fixed_case_studies/reaudit/run_audit.py --write
 ```
 
@@ -73,7 +74,10 @@ uv run python fixed_case_studies/reaudit/run_audit.py --check
 
 `--check` re-runs every row, every fix claim and every fix derivation, compares
 the raw output with the committed evidence, prints `OK`/`DIFF` per ID and exits
-non-zero on a difference. It writes nothing.
+non-zero on a difference. It writes nothing. The replay imports the dataset
+loaders, so install the same extras as the `--write` block above; a test-only
+environment reds WS-S-006 on a missing `yfinance` import (an environment
+difference, not a repository difference).
 
 ### Which SHA did the commands run at?
 
@@ -82,11 +86,15 @@ ran at) and `base_sha` (`f95310f6...`). The commit that adds this bundle is a
 child of `audited_sha`; everything committed between the base and
 `audited_sha` is listed by `evidence/SHARED__code_diff_vs_base.txt` (the
 WS-S-007 diagnostics mechanism and its tests, this test module, the F-5 README
-correction and this bundle). `tests/test_reaudit_findings.py::test_audited_code_is_unchanged_since_generation`
-asserts that `git diff audited_sha..HEAD` is confined to
-`fixed_case_studies/reaudit/`, so no audited code can change after the evidence
-was generated without failing the suite. `--check` then re-runs every command
-at the PR head itself.
+correction and this bundle). Freshness is pinned per row and per fix claim,
+not by a global file-touch diff: `fixed_case_studies/reaudit/CITATIONS.json`
+records the sha256 of every repository path the evidence depends on, and
+`tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation`
+reds when any cited byte changes without running a command. Paths that no row
+cites are deliberately not pinned: an edit to such a path is caught only when
+it changes a replayed command's output and someone runs the opt-in `--check`.
+`--check` still replays every row command at the PR head itself, under the
+`command_environment` recorded in `MANIFEST.json`/`manifest.json`.
 
 The historical snapshots are local git objects, never a network fetch:
 
@@ -121,7 +129,13 @@ active, so `paper/**` has no edits.
 - One directory is declared as the evidence artifact: `fixed_case_studies/reaudit/`.
   `manifest.json` (lowercase) is the gate-shaped provenance manifest
   (`commit_sha`, `seeds`, environment, reproduction command); `MANIFEST.json`
-  hashes every file in the directory and `SHA256SUMS` is the flat list. The
+  hashes every bundle file except itself and `SHA256SUMS`, and `SHA256SUMS`
+  is the flat list including `MANIFEST.json`. That exclusion is the bundle's
+  **fixed point** (also machine-read from `MANIFEST.json:fixed_point`): no file
+  can contain its own hash, and the commit that adds those two files is the
+  tip at which, on the same branch, a regeneration moves only them (a detached
+  HEAD or a differently named branch also rewrites `branch` and must
+  re-derive the seal). The
   pre-merge provenance check resolves an artifact path against a *base*
   checkout (`gates.ts` `checkProvenance`), where a directory first added by
   this PR cannot exist; that is the known B-11 gap, not a reason to fabricate

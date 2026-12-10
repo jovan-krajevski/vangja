@@ -3,9 +3,9 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "9f823dd2827c2368f6a806250282faa48506a874",
+  "commit_sha": "f51dee61905df898739daafea719bad34d9bafe3",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "branch": "work/T-017-b11-provenance-gate",
+  "branch": "work/T-018-reaudit-freshness",
   "seeds": {
     "base_seed": null,
     "used": false,
@@ -19,6 +19,24 @@
     "pandas": "3.0.5",
     "pytensor": "3.3.8",
     "scikit-learn": "1.9.1"
+  },
+  "command_environment": {
+    "COLUMNS": "80",
+    "LINES": "24",
+    "TERM": "dumb",
+    "NO_COLOR": "1",
+    "PY_COLORS": "0",
+    "PYTEST_ADDOPTS": "",
+    "PYTHONIOENCODING": "utf-8",
+    "GIT_PAGER": "cat",
+    "PAGER": "cat",
+    "GIT_CONFIG_COUNT": "3",
+    "GIT_CONFIG_KEY_0": "core.abbrev",
+    "GIT_CONFIG_VALUE_0": "7",
+    "GIT_CONFIG_KEY_1": "color.ui",
+    "GIT_CONFIG_VALUE_1": "never",
+    "GIT_CONFIG_KEY_2": "log.decorate",
+    "GIT_CONFIG_VALUE_2": "no"
   },
   "hashes_verify_at": "the PR head commit that contains fixed_case_studies/reaudit/; the file hashes describe that tree, not commit_sha",
   "reproduction": "cd $(git rev-parse --show-toplevel) && uv run python fixed_case_studies/reaudit/run_audit.py --write; sha256sum -c fixed_case_studies/reaudit/SHA256SUMS"
