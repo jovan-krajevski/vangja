@@ -2,7 +2,7 @@
 # title: MAPE has no zero/near-zero safeguard; Furnace MAPEs drive headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 651aa2f42c42e29214081e860c0b93f49afe990e
+# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-023-p017-covariance-design
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_utils.py .                                                    [100%]
 
-============================== 1 passed in 1.83s ===============================
+============================== 1 passed in 1.84s ===============================
 ---
 39:    mean_absolute_percentage_error,
 320:        metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)

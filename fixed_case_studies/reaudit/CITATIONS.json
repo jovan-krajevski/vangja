@@ -1,5 +1,5 @@
 {
-  "audited_sha": "651aa2f42c42e29214081e860c0b93f49afe990e",
+  "audited_sha": "97faf63bb8ed304565beff071669e4b765cbc5ca",
   "citations": {
     "F-11": {
       "src/vangja/time_series.py": "791b30f4b8617c3d1a70f04251e57580c3934b2d689616e86ced3c9b8ea9e19c",
@@ -79,9 +79,9 @@
       "fixed_case_studies/common.py": "282379cce2ec6e5fa0285ee8af08675c869acb0f369935d41a8243ade3d8c72f",
       "fixed_case_studies/confirmation_readiness/check.py": "a601be9e2a6cd6c53fd4428d1731549f25954405ae70f343d9ac943b08e80ab6",
       "fixed_case_studies/covariance_comparison/__init__.py": "570ca61bf5b9dcd24f04d01ed939320dc9dc85d6620f8ad306b2eb6e187b04e6",
-      "fixed_case_studies/covariance_comparison/compare.py": "66a724c38c1d1a68bba89a5565814d8001491b53c28e20c3f02402806a5b2c54",
+      "fixed_case_studies/covariance_comparison/compare.py": "25a964cdbdde0b87cc642c5f00008bf371f09296c13369143652a3be4c0f3cda",
       "fixed_case_studies/covariance_comparison/config.py": "62a748eff0af84e5900fd52a09f506cb2dbde44192883fe58401fa6a64915627",
-      "fixed_case_studies/covariance_comparison/run.py": "02724a1d422c6cc5b00e1ecf4683296d6ef6b5464ef6725bf7e3d0b41316a209",
+      "fixed_case_studies/covariance_comparison/run.py": "4e7f3e3670264c5fd9249d2629e1511d40b6ec4773e23d617f05e9ceb7f9b1a2",
       "fixed_case_studies/device_benchmark.py": "c658ad7ded9c62f85c1e1718eba656b88cd34cc3178402472c625f2d83870999",
       "fixed_case_studies/hyperparams/__init__.py": "c01fb769948ed8f1a07da900fe3f93bbde268656789cb46466c1e80e5b07e6e8",
       "fixed_case_studies/hyperparams/bayesian.py": "6ddd945c9355140560c512919320eea470ea299b17afc821bd1db8309e1fa966",
