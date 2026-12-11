@@ -86,9 +86,13 @@ NON_CLAIMS = [
     "scale is estimated from residuals); it is not a probabilistic "
     "calibration claim.",
     "The six PROTOCOL §11 categories are met only for what the MAP + cached "
-    "NUTS-source design can support; the posterior-predictive categories "
-    "(P1-4), category 6 / joint-vs-marginal (P0-17), repeated-seed finalists "
-    "(P1-10) and the smart-home retention set (B-15c) are absent.",
+    "NUTS-source design can support; categories 1 and 2 are partial, and "
+    "categories 3 (no probabilistic baseline exists in the frozen design), "
+    "4 and 5 (no representative-case selection: the outcomes were already "
+    "observed, so no outcome-blind rule can now be pre-registered) and 6 "
+    "(joint-vs-marginal, P0-17) are ABSENT; the posterior-predictive parts "
+    "(P1-4), repeated-seed finalists (P1-10) and the smart-home retention set "
+    "(B-15c) are absent too. See requirements.csv for the row-by-row verdicts.",
     "P0-15 is PARTIAL after this task, never closed.",
     "The 24 NUTS source fits are reused byte-identically from the frozen "
     "confirmation run; they are not re-estimated here, so this is a "
@@ -158,7 +162,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "source draws",
         "verdict": "met",
         "artifacts": "source_posterior_<tag>.nc (index.csv role source_posterior; 1000 draws per cell)",
-        "reason": "each of the 96 cells carries the cached NUTS source posterior (posterior + sample_stats groups, self-describing attrs) the target was (or would have been) transferred from. The 96 files are the 24 distinct source posteriors, replicated once per config of the origin (4x); inference_class=mcmc is a class label, not a validity statement (see diagnostics.csv)",
+        "reason": "each of the 96 cells carries the cached NUTS source posterior (posterior + sample_stats groups, self-describing attrs) the target was (or would have been) transferred from. The 96 files are the 24 distinct source posteriors written once per config of the origin (4 cells with the same cached draws but distinct tags/attrs and therefore distinct file sha256); inference_class=mcmc is a class label, not a validity statement (see diagnostics.csv)",
     },
     {
         "ref": "PROTOCOL.md:283",
@@ -869,12 +873,16 @@ BUNDLE_FILES = [
     "diagnostics.csv",
     "requirements.csv",
     "manifest.json",
+    "build_index.py",
+    "prepare_run.py",
 ]
 FIXED_POINT = (
-    "MANIFEST.json + SHA256SUMS are the two self-excluded files (a file cannot "
-    "hash itself). Every other bundle file is listed in both; re-running "
+    "MANIFEST.json + SHA256SUMS are the only self-excluded files (a file cannot "
+    "hash itself). Every other file in this directory, including the builder "
+    "code build_index.py and prepare_run.py, is listed in both; re-running "
     "build_index.py --check (or --write) is the only way to detect a "
-    "coordinated rewrite of these two."
+    "coordinated rewrite of the two self-excluded files, and any edit to the "
+    "builder reds --check until the bundle is resealed."
 )
 
 
@@ -1011,6 +1019,22 @@ def build_bundle(
     if preflight is not None and preflight.get("status") != "ok":
         raise Section11Error("preflight", "preflight.json is not a passing preflight")
     failures = run_failure_census(Path(results_root), repo_root, run_id, cells)
+    if write:
+        # The failure census must be a *pass*, not a missing record: --write is
+        # the freeze step and may not seal a tree whose stage failed or never
+        # reported completion.
+        if failures["exit_code"] != 0:
+            raise Section11Error(
+                "failures",
+                f"pipeline stage exit code {failures['exit_code']!r} != 0 "
+                "(a failed cell aborts the stage; do not freeze)",
+            )
+        if failures["completed"] != len(cells) or failures["total_units"] != len(cells):
+            raise Section11Error(
+                "failures",
+                f"pipeline progress {failures['completed']}/{failures['total_units']} "
+                f"!= {len(cells)} frozen cells (do not freeze an incomplete run)",
+            )
     run = verify_run(
         results_root,
         confirmation_dir,
@@ -1140,6 +1164,9 @@ def build_bundle(
             "frozen_confirmation": {
                 "manifest_sha256": frozen_manifest_digest,
                 "cells_sha256": cells_digest,
+                "failures_by_cell_sha256": sha256_file(
+                    confirmation_dir / "failures_by_cell.csv"
+                ),
                 "sha256sums_verified": 11,
             },
             "source_cache": run["source_cache"],

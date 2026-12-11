@@ -1055,13 +1055,20 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
             ]
             assert complete, "no complete T-009 development archive is visible"
             assert incomplete, "the incomplete-candidate reading did not reproduce"
-            # The incomplete candidate may be this worktree's preflight copy or a
-            # future one; the class, not the worktree name, is what is pinned.
-            assert all(
-                (cand / "summary_by_config.csv").is_file()
-                and not list(cand.glob("units_*.csv"))
-                for cand in incomplete
+            # ``find_dev_dir`` returns the FIRST candidate whose summary sha
+            # matches, then check_b5 re-derives medians from units in that
+            # directory.  Pin the discriminating fact: that first match is an
+            # incomplete candidate (the one the preflight copy creates).  A
+            # future worktree name is irrelevant; a complete candidate earlier
+            # in the order would make B5 pass and red this pin.
+            first_match = next(
+                cand
+                for cand in candidates
+                if (cand / "summary_by_config.csv").is_file()
+                and _sha256(cand / "summary_by_config.csv") == t009
             )
+            assert not list(first_match.glob("units_*.csv")), first_match
+            assert first_match in incomplete
             continue
         # Exactly one direction is allowed, and only for the rows whose input
         # is the gitignored archive (B-11): where the archive is absent the row

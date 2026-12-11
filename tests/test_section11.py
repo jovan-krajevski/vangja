@@ -465,6 +465,7 @@ def mini(tmp_path: Path, monkeypatch):
         _make_cell(results, cells[1], transfer=False),
     ]
     pd.DataFrame(frozen_rows).to_csv(confirmation / "cells.csv", index=False)
+    (confirmation / "failures_by_cell.csv").write_text("config,origin,failures\n")
     # Source cache (one NUTS source shared by both cells of the origin).
     cache = results / "source_cache"
     cache.mkdir(parents=True)
@@ -519,6 +520,30 @@ def mini(tmp_path: Path, monkeypatch):
     (dev / "summary_by_config.csv").write_text("config,median\nseasonal_reg_on,1.3\n")
     monkeypatch.setattr(bi, "expected_cell_table", lambda *_a, **_k: cells)
     monkeypatch.setattr(bi, "EXPECTED_SOURCE_FITS", 1)
+    pipeline = repo / "fixed_case_studies/results/pipeline/t021-test"
+    (pipeline / "stocks/confirmation").mkdir(parents=True)
+    (pipeline / "manifest.json").write_text(
+        json.dumps(
+            {
+                "commit": "a" * 40,
+                "stages": [
+                    {
+                        "study": "stocks",
+                        "stage": "confirmation",
+                        "exit_code": 0,
+                        "status": "finished",
+                        "total_units": len(cells),
+                        "started_at": "t0",
+                        "finished_at": "t1",
+                        "command": "03_run_confirmation.py",
+                    }
+                ],
+            }
+        )
+    )
+    (pipeline / "stocks/confirmation/progress.json").write_text(
+        json.dumps({"completed": len(cells), "total": len(cells), "status": "finished"})
+    )
     return {"repo": repo, "results": results, "confirmation": confirmation, "cells": cells}
 
 
@@ -544,6 +569,12 @@ def _build(mini, bundle: Path, *, write: bool = True, preflight=None):
     if preflight is None:
         preflight = mini["repo"] / "preflight.json"
         preflight.write_text(json.dumps(_mini_preflight(mini)))
+    if write:
+        # build_index.py and prepare_run.py are part of the sealed bundle.
+        for name in ("build_index.py", "prepare_run.py"):
+            target = bundle / name
+            if not target.exists():
+                target.write_bytes((REPO / "fixed_case_studies/section11" / name).read_bytes())
     return bi.build_bundle(
         mini["results"],
         mini["confirmation"],
@@ -753,7 +784,19 @@ class TestBundle:
         )
         assert census["cells_with_manifest"] == 2
         assert census["failed_cells"] == 0
-        assert census["exit_code"] is None  # the mini fixture has no pipeline manifest
+        assert census["exit_code"] == 0
+        assert census["completed"] == 2
+
+    def test_write_refuses_a_failed_stage(self, mini, tmp_path: Path) -> None:
+        pipeline = mini["repo"] / "fixed_case_studies/results/pipeline/t021-test"
+        payload = json.loads((pipeline / "manifest.json").read_text())
+        payload["stages"][0]["exit_code"] = 1
+        (pipeline / "manifest.json").write_text(json.dumps(payload))
+        bundle = tmp_path / "section11"
+        bundle.mkdir()
+        (bundle / "README.md").write_text("retention index\n")
+        with pytest.raises(bi.Section11Error, match="failures: pipeline stage exit code"):
+            _build(mini, bundle)
 
     def test_write_then_check_is_green(self, mini, tmp_path: Path) -> None:
         bundle = tmp_path / "section11"
@@ -763,7 +806,7 @@ class TestBundle:
         assert payload["counts"]["cells"] == 2
         assert payload["reproduction"]["matched"] == 2
         checked = bi.check_bundle(bundle, mini["results"])
-        assert checked["verified"] == 6
+        assert checked["verified"] == 8
         assert checked["index_rows"] == 7
         assert checked["rehashed_artifacts"] == 7
         assert checked["cells_matched"] == "2/2"
