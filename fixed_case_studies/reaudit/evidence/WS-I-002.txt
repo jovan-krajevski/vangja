@@ -2,24 +2,24 @@
 # title: NUTS dispatch passes both step=pm.NUTS() and nuts_sampler; 3/4 backends unusable
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: e8405b9884e78cfa45a13e6526df02f36ccc204a
+# audited_sha: 7ed0afaac714fef6067a3d8e63904f83c16ceac6
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-020-p015-uncertainty-artifacts
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
+# branch: work/T-021-p015b-section11-retention
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "nuts_sampler=nuts_sampler\|step=step\|nuts_sampler_kwargs\|blackjax" src/vangja/time_series.py | head -12
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.97s ===============================
+============================== 8 passed in 3.95s ===============================
 ---
 490:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
 528:                f"{supported_samplers}. The 'blackjax' backend is not supported: "

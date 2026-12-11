@@ -2,10 +2,10 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: e8405b9884e78cfa45a13e6526df02f36ccc204a
+# audited_sha: 7ed0afaac714fef6067a3d8e63904f83c16ceac6
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-020-p015-uncertainty-artifacts
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
+# branch: work/T-021-p015b-section11-retention
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_mean = slope_samples.mean()\|beta_mean =\|mu = float" src/vangja/components/linear_trend.py src/vangja/components/fourier_seasonality.py src/vangja/components/flat_trend.py | head -12; echo '---'; grep -n "posterior mean\|posterior-moment matching\|MAP" src/vangja/components/linear_trend.py fixed_case_studies/README.md | head -10
 # exit_code: 0
@@ -22,10 +22,10 @@ src/vangja/components/linear_trend.py:654:                # (manuscript: -phi * 
 fixed_case_studies/README.md:16:   entry was selected *on the test horizon*, MAPE as the selection metric,
 fixed_case_studies/README.md:60:| F-11 / P0-8 seeds & NUTS dispatch | `fit()` accepts `random_seed` and `target_accept`; seeds are threaded to MAP/VI/MCMC/predictive sampling; `nuts_sampler` no longer collides with an explicit `step`; `fit_info` records optimizer diagnostics and versions | `src/vangja/time_series.py`, `tests/test_time_series.py` |
 fixed_case_studies/README.md:114:- **Secondary metrics** (continuity only): MAE, RMSE, safeguarded MAPE
-fixed_case_studies/README.md:266:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
-fixed_case_studies/README.md:269:- Empirical coverage/width of the MAP residual-based intervals on the test
-fixed_case_studies/README.md:274:  `map_residual_heuristic` for the current all-MAP target path (the file's own
-fixed_case_studies/README.md:278:  draws include the observation noise (`mu + sigma * epsilon`); the MAP draws
+fixed_case_studies/README.md:276:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
+fixed_case_studies/README.md:279:- Empirical coverage/width of the MAP residual-based intervals on the test
+fixed_case_studies/README.md:284:  `map_residual_heuristic` for the current all-MAP target path (the file's own
+fixed_case_studies/README.md:288:  draws include the observation noise (`mu + sigma * epsilon`); the MAP draws
 
 # --- discrimination transcript ---
 # WS-S-001 paper-vs-code comparison (no src fix; paper is B-05)
