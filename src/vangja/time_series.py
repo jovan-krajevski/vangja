@@ -17,6 +17,7 @@ CombinedTimeSeries
     Base class for combined time series models.
 """
 
+import hashlib
 import os
 from pathlib import Path
 
@@ -42,6 +43,28 @@ from vangja.types import (
 from vangja.utils import get_group_definition
 
 matplotlib.use("Agg")
+
+
+def _covariance_summary(
+    matrix: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Covariance, correlation and sd of a ``(n_draws, n_params)`` block.
+
+    Uses the same estimator as ``pymc_extras.prior._mean_chol`` (``np.cov``
+    with ``rowvar=False`` and the default N-1 normalisation), so the saved
+    moments describe the multivariate-normal prior ``prior_from_idata``
+    actually builds.  A one-column block yields 1x1 matrices.
+    """
+    matrix = np.atleast_2d(matrix)
+    if matrix.shape[0] < 2:
+        covariance = np.zeros((matrix.shape[1], matrix.shape[1]))
+    else:
+        covariance = np.atleast_2d(np.cov(matrix, rowvar=False))
+    sd = np.sqrt(np.clip(np.diag(covariance), 0.0, None))
+    denominator = np.outer(sd, sd)
+    correlation = np.eye(covariance.shape[0])
+    np.divide(covariance, denominator, out=correlation, where=denominator > 0)
+    return covariance, correlation, sd
 
 
 def _drop_dense_hess_inv(result):
@@ -540,28 +563,16 @@ class TimeSeriesModel:
         self.model_idxs = {}
         self.samples = samples
         self.method = method
+        # The mapping/moment summary of the transferred prior actually built
+        # from ``idata`` (PROTOCOL §8/§11); ``None`` when no transfer ran.
+        self.transfer_prior_info = None
 
         with self.model:
             priors = None
             if idata is not None and self.needs_priors():
-                # Pre-assign model indices so components can declare
-                # which posterior variables they need for transfer learning.
-                pre_idxs: dict[str, int] = {}
-                self._assign_model_idx(pre_idxs)
-
-                needed_vars = self._get_prior_var_names()
-                # Only include variables that actually exist in the posterior
-                available = set(idata["posterior"].data_vars)
-                prior_vars = {
-                    var: f"prior_{var}" for var in needed_vars if var in available
-                }
-
-                if prior_vars:
-                    priors = pmx.utils.prior.prior_from_idata(
-                        idata,
-                        name="priors",
-                        **prior_vars,
-                    )
+                priors, self.transfer_prior_info = self.transfer_prior(
+                    idata, model=self.model
+                )
 
             mu = self.definition(self.model, self.data, self.model_idxs, priors, idata)
             if sigma_pool_type == "partial":
@@ -1482,6 +1493,138 @@ class TimeSeriesModel:
             Variable names to request from ``prior_from_idata``.
         """
         return []
+
+    def _transfer_prior_vars(self, idata, report: dict | None = None) -> dict[str, str]:
+        """Map source posterior variables to transferred-prior variable names.
+
+        Only components whose ``needs_priors()`` is true declare variables,
+        and only variables present in the source posterior are transferred.
+        The mapping is deterministic for a given model structure and source
+        trace; it is the same pre-pass :meth:`fit` performs.  When ``report``
+        is given it is filled with the declared/available/dropped names, so a
+        declared variable silently absent from the source cannot disappear
+        from the artifact record (AGENTS.md: no silent drops).
+        """
+        report = report if report is not None else {}
+        report["declared"] = []
+        report["dropped"] = []
+        if idata is None or not self.needs_priors():
+            return {}
+        # Pre-assign model indices so components can declare which posterior
+        # variables they need for transfer learning.
+        pre_idxs: dict[str, int] = {}
+        self._assign_model_idx(pre_idxs)
+        needed_vars = self._get_prior_var_names()
+        available = set(idata["posterior"].data_vars)
+        report["declared"] = list(needed_vars)
+        report["dropped"] = [var for var in needed_vars if var not in available]
+        return {var: f"prior_{var}" for var in needed_vars if var in available}
+
+    def transfer_prior(
+        self, idata, model: pm.Model | None = None
+    ) -> tuple[dict | None, dict]:
+        """Derive the transferred prior and its moment summary.
+
+        This is the **single** derivation of the ``prior_from_idata`` prior:
+        :meth:`fit` calls it to build the priors the model actually uses, and
+        the ``fixed_case_studies`` §11 artifact writer calls the same method
+        on the fitted model, so the saved prior cannot diverge from the one
+        the fit used.  The moment summary is computed from exactly the
+        flattened ``chain x draw`` matrix that ``prior_from_idata`` builds its
+        multivariate-normal approximation from (variables concatenated in the
+        mapping's insertion order, ``np.cov`` with the default N-1
+        normalisation).
+
+        Parameters
+        ----------
+        idata : az.InferenceData or None
+            Source posterior.  ``None`` or a model with no transfer returns
+            ``(None, empty_summary)``.
+        model : pm.Model or None, default None
+            Model context in which to create the symbolic prior variables.
+            :meth:`fit` passes the target model; a caller that only needs the
+            moment summary (the §11 artifact writer) can omit it and the prior
+            is built in a throwaway model, leaving the fitted graph untouched.
+
+        Returns
+        -------
+        tuple[dict | None, dict]
+            ``(priors, summary)``.  ``priors`` is the dict of deterministic
+            prior variables passed into ``definition()``; ``summary`` is
+            JSON-serialisable with ``mapping``, per-variable ``mean``, ``sd``,
+            ``covariance``, ``correlation`` and the joint matrices.
+        """
+        report: dict = {}
+        prior_vars = self._transfer_prior_vars(idata, report)
+        if not prior_vars:
+            return None, {
+                "mapping": {},
+                "variables": {},
+                "joint": None,
+                "n_draws": 0,
+                "declared": report.get("declared", []),
+                "dropped": report.get("dropped", []),
+                "finite": True,
+                "source_draws_sha256": None,
+                "estimator": "np.cov(rowvar=False, ddof=1) over chain x draw",
+            }
+
+        context = pm.Model() if model is None else model
+        with context:
+            priors = pmx.utils.prior.prior_from_idata(
+                idata,
+                name="priors",
+                **prior_vars,
+            )
+
+        posterior = idata["posterior"]
+        variables: dict[str, dict] = {}
+        blocks: list[np.ndarray] = []
+        for var, prior_name in prior_vars.items():
+            stacked = posterior[var].stack(__sample__=["chain", "draw"])
+            stacked = stacked.transpose("__sample__", ...)
+            n_draws = int(stacked.sizes["__sample__"])
+            shape = [int(stacked.sizes[d]) for d in stacked.dims if d != "__sample__"]
+            block = np.asarray(stacked.values, dtype=float).reshape(n_draws, -1)
+            covariance, correlation, sd = _covariance_summary(block)
+            variables[var] = {
+                "prior_name": prior_name,
+                "shape": shape,
+                "size": int(block.shape[1]),
+                "mean": block.mean(axis=0).tolist(),
+                "sd": sd.tolist(),
+                "covariance": covariance.tolist(),
+                "correlation": correlation.tolist(),
+            }
+            blocks.append(block)
+
+        joint = np.concatenate(blocks, axis=1)
+        covariance, correlation, sd = _covariance_summary(joint)
+        summary = {
+            "mapping": dict(prior_vars),
+            "variables": variables,
+            "joint": {
+                "size": int(joint.shape[1]),
+                "n_draws": int(joint.shape[0]),
+                "mean": joint.mean(axis=0).tolist(),
+                "sd": sd.tolist(),
+                "covariance": covariance.tolist(),
+                "correlation": correlation.tolist(),
+            },
+            "n_draws": int(joint.shape[0]),
+            "declared": report.get("declared", []),
+            "dropped": report.get("dropped", []),
+            "finite": bool(np.all(np.isfinite(joint))),
+            # A digest of the exact flattened chain x draw block: the artifact
+            # writer recomputes it from the source it is handed and requires
+            # equality, so "same variable names, different draws" cannot be
+            # written as the prior the fit used.
+            "source_draws_sha256": hashlib.sha256(
+                np.ascontiguousarray(joint, dtype=np.float64).tobytes()
+            ).hexdigest(),
+            "estimator": "np.cov(rowvar=False, ddof=1) over chain x draw",
+        }
+        return priors, summary
 
     def _assign_model_idx(self, model_idxs: dict[str, int]) -> None:
         """Pre-assign the component's model index without building the PyMC model.

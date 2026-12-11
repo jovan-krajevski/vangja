@@ -2,50 +2,51 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: e8405b9884e78cfa45a13e6526df02f36ccc204a
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-018-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# branch: work/T-020-p015-uncertainty-artifacts
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "random_seed" src/vangja/time_series.py | head -18; echo '---'; grep -rn "BASE_SEED\|seed_for" fixed_case_studies/common.py fixed_case_studies/stocks/runner.py | head; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "random_seed" || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.98s ===============================
+============================== 8 passed in 3.99s ===============================
 ---
-404:        random_seed: int | np.random.Generator | None = None,
-458:        random_seed: int | np.random.Generator | None
-514:        self.random_seed = random_seed
-518:            "random_seed": (
-519:                random_seed.integers(0, 2**32 - 1)
-520:                if isinstance(random_seed, np.random.Generator)
-521:                else random_seed
-622:                        random_seed=random_seed,
-664:                    random_seed=random_seed,
-668:                    draws=self.samples, random_seed=random_seed
-685:                        random_seed=random_seed,
-702:                        random_seed=random_seed,
-1170:        self, samples: int = 500, random_seed: int | None = None
-1182:        random_seed : int or None, default None
-1209:            return pm.sample_prior_predictive(draws=samples, random_seed=random_seed)
-1212:        self, random_seed: int | None = None
-1222:        random_seed : int or None, default None
-1252:        seed = random_seed if random_seed is not None else self.random_seed
+427:        random_seed: int | np.random.Generator | None = None,
+481:        random_seed: int | np.random.Generator | None
+537:        self.random_seed = random_seed
+541:            "random_seed": (
+542:                random_seed.integers(0, 2**32 - 1)
+543:                if isinstance(random_seed, np.random.Generator)
+544:                else random_seed
+633:                        random_seed=random_seed,
+675:                    random_seed=random_seed,
+679:                    draws=self.samples, random_seed=random_seed
+696:                        random_seed=random_seed,
+713:                        random_seed=random_seed,
+1181:        self, samples: int = 500, random_seed: int | None = None
+1193:        random_seed : int or None, default None
+1220:            return pm.sample_prior_predictive(draws=samples, random_seed=random_seed)
+1223:        self, random_seed: int | None = None
+1233:        random_seed : int or None, default None
+1263:        seed = random_seed if random_seed is not None else self.random_seed
 ---
-fixed_case_studies/common.py:49:BASE_SEED = 42
-fixed_case_studies/common.py:461:    seed: int = BASE_SEED,
+fixed_case_studies/common.py:50:BASE_SEED = 42
+fixed_case_studies/common.py:462:    seed: int = BASE_SEED,
+fixed_case_studies/common.py:1189:    seed: int = BASE_SEED,
 fixed_case_studies/stocks/runner.py:50:    seed: int = common.BASE_SEED,
-fixed_case_studies/stocks/runner.py:349:            seed=source_seed_for(origin),
-fixed_case_studies/stocks/runner.py:428:def source_seed_for(origin: str, base: int = common.BASE_SEED) -> int:
-fixed_case_studies/stocks/runner.py:436:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
+fixed_case_studies/stocks/runner.py:369:            seed=source_seed_for(origin),
+fixed_case_studies/stocks/runner.py:479:def source_seed_for(origin: str, base: int = common.BASE_SEED) -> int:
+fixed_case_studies/stocks/runner.py:487:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
 --- pre-fix historical snapshot ---
 0
 

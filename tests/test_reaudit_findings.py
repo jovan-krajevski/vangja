@@ -561,7 +561,14 @@ def test_replay_normalization_on_a_real_row():
         assert module._normalize(body, roots) != module._normalize(live, roots)
     finally:
         module._sorted_plugin_tokens = original
-    mutated = live.replace("70:def _mcmc_diagnostics", "71:def _mcmc_diagnostics")
+    # Take the cited line number from the current bundle instead of pinning
+    # one: an authorized regeneration (T-020/AC 12) moves the excerpt when the
+    # cited file changes above it, and the assertion is that *any* cited line
+    # change survives normalization, not that the line is 70.
+    match = re.search(r"^(\d+):def _mcmc_diagnostics", body, re.MULTILINE)
+    assert match, "the WS-S-007 evidence must cite def _mcmc_diagnostics"
+    cited = match.group(0)
+    mutated = live.replace(cited, f"{int(match.group(1)) + 1}:def _mcmc_diagnostics")
     assert module._normalize(body, roots) != module._normalize(mutated, roots)
 
 

@@ -2,24 +2,24 @@
 # title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: e8405b9884e78cfa45a13e6526df02f36ccc204a
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-018-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# branch: work/T-020-p015-uncertainty-artifacts
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestTrendRegularization -q; echo '---'; grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.32s ==============================
+============================== 10 passed in 2.27s ==============================
 ---
 396:                    f"{slope_key} - loss",
 397-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),

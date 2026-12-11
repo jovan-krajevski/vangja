@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import subprocess
+import warnings
 from datetime import datetime
 from pathlib import Path
 
@@ -697,6 +698,883 @@ def paired_transfer_comparison(
 
 
 # ---------------------------------------------------------------------------
+# PROTOCOL §11 uncertainty artifacts
+# ---------------------------------------------------------------------------
+
+UNCERTAINTY_SCHEMA = "vangja-uncertainty-1.0"
+POSTERIOR_PREDICTIVE_LABELS = (
+    "posterior_predictive",
+    "map_residual_heuristic",
+    "not_available",
+)
+MAP_METHODS = {"map", "mapx"}
+
+
+def uncertainty_tag(*, config: str, origin: str, seed, tag_suffix: str = "") -> str:
+    """The cell artifact tag shared by the manifest and every §11 file."""
+    return f"{config}__{origin}__seed{seed}{tag_suffix}".replace("/", "_")
+
+
+def posterior_predictive_label(model) -> str:
+    """Classify the predictive distribution a §11 artifact may claim.
+
+    ``posterior_predictive`` is written only when the fitted model carries a
+    real posterior (``model.trace is not None`` and the inference method is
+    not one of the MAP point-estimate methods) and the inference method is
+    known.  The MAP/MAPX path is a residual-calibrated heuristic and is
+    labelled as such; a duck-typed object with neither is ``not_available``.
+    """
+    method = getattr(model, "method", None)
+    trace = getattr(model, "trace", None)
+    if trace is not None and method is not None and method not in MAP_METHODS:
+        return "posterior_predictive"
+    if method in MAP_METHODS:
+        return "map_residual_heuristic"
+    return "not_available"
+
+
+def inference_class(method: str | None) -> str:
+    """Name the inferential class of a fitted model or source posterior.
+
+    Recorded next to every label so a mean-field ADVI posterior can never be
+    pooled with NUTS draws without the difference being visible (AGENTS.md:
+    mean-field ADVI is not evidence of covariance preservation).
+    """
+    if method in MAP_METHODS:
+        return "map_point"
+    if method in {"advi", "svgd"}:
+        return "vi_meanfield"
+    if method in {"fullrank_advi"}:
+        return "vi_fullrank"
+    if method in {"nuts", "metropolis", "pymc"}:
+        return "mcmc"
+    return "unknown"
+
+
+def require_netcdf_engine() -> str:
+    """Return the NetCDF4 write engine, or raise with the install hint.
+
+    ``DataTree.to_netcdf`` needs ``netCDF4`` or ``h5netcdf`` + ``h5py``; the
+    study environment gets the latter from the ``reproducibility`` extra.
+    Callers can preflight this before a long run instead of failing after the
+    first expensive fit.
+    """
+    try:
+        import h5py  # noqa: F401
+        import h5netcdf  # noqa: F401
+
+        return "h5netcdf"
+    except ImportError:
+        pass
+    try:
+        import netCDF4  # noqa: F401
+
+        return "netCDF4"
+    except ImportError as err:
+        raise RuntimeError(
+            "Writing the PROTOCOL §11 source-posterior artifact needs a "
+            "NetCDF4 engine. Install the reproducibility extra "
+            "(uv sync --extra reproducibility: h5netcdf + h5py) or netCDF4."
+        ) from err
+
+
+def _label_description(label: str, method: str | None = None) -> str:
+    kind = inference_class(method)
+    if label == "posterior_predictive":
+        return (
+            "Posterior predictive draws: each draw is propagated through the "
+            f"fitted {kind} posterior and includes observation noise, not a "
+            "residual heuristic."
+        )
+    if label == "map_residual_heuristic":
+        return (
+            "Residual-calibrated heuristic: in-sample residual standard "
+            "deviation with sqrt(1 + h/n) widening, NOT a posterior predictive "
+            "distribution. MAP is a point estimate, so these draws are a "
+            "calibrated approximation, not posterior draws, and are not usable "
+            "for interval scores such as CRPS/PIT."
+        )
+    return (
+        "Not available: the fitted model exposes no posterior and is not a "
+        "MAP/MAPX fit."
+    )
+
+
+class UncertaintyArtifactError(RuntimeError):
+    """A §11 artifact is missing, mislabelled or does not match its manifest."""
+
+
+def record_uncertainty_gap(out_dir: Path, *, tag: str, reason: str) -> dict:
+    """Record a missing §11 artifact instead of hiding it (one row per cell).
+
+    A cached cell whose manifest predates the ``uncertainty`` block is reused
+    without a refit; this file makes the resulting gap visible.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "uncertainty_gaps.json"
+    payload = load_json(path) if path.exists() else {"gaps": []}
+    gaps = [g for g in payload.get("gaps", []) if g.get("tag") != tag]
+    gaps.append(
+        {
+            "tag": tag,
+            "reason": reason,
+            "recorded_at": datetime.now().isoformat(),
+        }
+    )
+    payload = {"artifact_schema": UNCERTAINTY_SCHEMA, "gaps": gaps}
+    save_json(path, payload)
+    return payload
+
+
+def verify_uncertainty_block(block: dict | None, out_dir: Path) -> bool:
+    """Re-hash and re-read every file named by a manifest ``uncertainty`` block.
+
+    Raises :class:`UncertaintyArtifactError` with a named message when the
+    block is absent, the label is unknown, a file is missing, a file's
+    sha256/byte size no longer matches the manifest, or a file's own content
+    contradicts the manifest (the predictive npz label/shape, the errors CSV
+    shape, the transferred-prior joint size).  The content checks are what
+    stop a relabelled manifest from passing as a different claim.
+    """
+    if not isinstance(block, dict):
+        raise UncertaintyArtifactError(
+            "uncertainty block missing from the manifest; the cell does not "
+            "carry the PROTOCOL §11 set"
+        )
+    errors: list[str] = []
+    label = block.get("posterior_predictive_label")
+    if label not in POSTERIOR_PREDICTIVE_LABELS:
+        errors.append(f"unknown posterior_predictive_label {label!r}")
+    files = block.get("files")
+    if not isinstance(files, dict) or not files:
+        errors.append("uncertainty block has no files")
+        files = {}
+    for role, entry in files.items():
+        if not isinstance(entry, dict) or not entry.get("path"):
+            errors.append(f"uncertainty entry {role!r} has no path")
+            continue
+        path = out_dir / entry["path"]
+        if not path.exists():
+            errors.append(f"uncertainty file missing: {entry['path']} ({role})")
+            continue
+        digest = sha256_file(path)
+        if digest != entry.get("sha256"):
+            errors.append(
+                f"uncertainty file sha256 mismatch: {entry['path']} ({role})"
+            )
+        if int(path.stat().st_size) != int(entry.get("bytes", -1)):
+            errors.append(
+                f"uncertainty file byte-size mismatch: {entry['path']} ({role})"
+            )
+            continue
+        try:
+            if role == "predictive_draws":
+                with np.load(path) as payload:
+                    file_label = str(payload["label"])
+                    if file_label != label:
+                        errors.append(
+                            "predictive_draws label mismatch: file says "
+                            f"{file_label!r}, manifest says {label!r}"
+                        )
+                    file_shape = list(payload["draws"].shape)
+                    if file_shape != list(entry.get("shape") or []):
+                        errors.append(
+                            "predictive_draws shape mismatch: file says "
+                            f"{file_shape}, manifest says {entry.get('shape')}"
+                        )
+            elif role == "per_horizon_errors":
+                frame = pd.read_csv(path)
+                if list(frame.shape) != list(entry.get("shape") or []):
+                    errors.append(
+                        "per_horizon_errors shape mismatch: file says "
+                        f"{list(frame.shape)}, manifest says {entry.get('shape')}"
+                    )
+            elif role == "transferred_prior":
+                payload = load_json(path)
+                joint_size = int(payload["joint"]["size"])
+                if joint_size != int(entry.get("joint_size", -1)):
+                    errors.append(
+                        "transferred_prior joint size mismatch: file says "
+                        f"{joint_size}, manifest says {entry.get('joint_size')}"
+                    )
+        except (OSError, ValueError, KeyError) as err:
+            errors.append(
+                f"uncertainty file unreadable: {entry['path']} ({role}): {err}"
+            )
+    if errors:
+        raise UncertaintyArtifactError("; ".join(errors))
+    return True
+
+
+def _file_entry(
+    path: Path, *, role: str, label: str, shape, draws: int | None
+) -> dict:
+    """Manifest entry for one written §11 file (path, sha256, bytes, shape)."""
+    return {
+        "role": role,
+        "path": path.name,
+        "sha256": sha256_file(path),
+        "bytes": int(path.stat().st_size),
+        "shape": list(shape) if shape is not None else None,
+        "draws": None if draws is None else int(draws),
+        "label": label,
+    }
+
+
+def _write_source_posterior(path: Path, source_idata, attrs: dict) -> dict:
+    """Write the source posterior as a self-describing DataTree NetCDF file.
+
+    Uses xarray's ``DataTree.to_netcdf`` (the ArviZ 1.x inference-data
+    container is a DataTree), which needs a NetCDF4 write engine.  The study
+    environment provides one through the ``reproducibility`` extra
+    (``h5netcdf`` + ``h5py``); the error says exactly what is missing rather
+    than silently skipping the §11 artifact.
+    """
+    # A NetCDF4-capable engine is required; scipy's NETCDF3 cannot hold groups.
+    require_netcdf_engine()
+    tree = (
+        source_idata.copy(deep=False)
+        if hasattr(source_idata, "copy")
+        else source_idata
+    )
+    if not hasattr(tree, "to_netcdf"):
+        raise TypeError(
+            "source_idata must be an ArviZ InferenceData/DataTree with "
+            "to_netcdf(); got " + type(source_idata).__name__
+        )
+    tree.attrs.update(attrs)
+    tree.to_netcdf(path)
+    children = getattr(tree, "children", {})
+    posterior = tree["posterior"] if "posterior" in children else None
+    n_draws = None
+    if posterior is not None and {"chain", "draw"} <= set(posterior.sizes):
+        n_draws = int(posterior.sizes["chain"] * posterior.sizes["draw"])
+    return {
+        "n_draws": n_draws,
+        "groups": sorted(getattr(tree, "children", {})),
+        "data_vars": {
+            group: sorted(tree[group].data_vars)
+            for group in sorted(getattr(tree, "children", {}))
+        },
+    }
+
+
+def _posterior_ensemble(model, future: pd.DataFrame, n_draws: int, seed: int) -> tuple:
+    """Propagate posterior draws through the model (posterior-predictive path).
+
+    Mirrors the draw propagation inside ``TimeSeriesModel.predict_uncertainty``
+    (and the study's ``hyperparams.ts_cv.predictive_draws``): subsample
+    ``chain x draw`` posterior draws without replacement and evaluate the
+    model on each.  Unlike ``predict_uncertainty``'s mean-only MCMC path, the
+    observation noise is added here (``mu + sigma * epsilon``), because a
+    posterior **predictive** draw is a draw of the observation, not of its
+    conditional mean; the per-draw sigma is rescaled with the target.  The
+    returned draws are in original target units.
+    """
+    posterior = model.trace.posterior
+    n_chains = int(posterior.sizes["chain"])
+    n_available = int(posterior.sizes["draw"])
+    total = n_chains * n_available
+    n_samples = min(int(n_draws), total)
+    rng = np.random.default_rng(seed)
+    noise_rng = np.random.default_rng(seed + 1)
+    flat = rng.choice(total, size=n_samples, replace=False)
+    predictions = []
+    for index in flat:
+        chain, draw = int(index % n_chains), int(index // n_chains)
+        draw_vars = {
+            var: posterior[var].values[chain, draw] for var in posterior.data_vars
+        }
+        predictions.append(
+            model._predict(future[["ds", "t"]], "mapx", draw_vars, None)
+        )
+    stacked = np.stack(predictions, axis=0).astype(float)
+    is_individual = "scaler" not in model.y_scale_params
+    has_noise = False
+    for sample, index in enumerate(flat):
+        chain, draw = int(index % n_chains), int(index // n_chains)
+        sigma_draw = (
+            posterior["sigma"].values[chain, draw] if "sigma" in posterior else None
+        )
+        for group_code in range(stacked.shape[1]):
+            y_min, y_max = model._get_y_bounds(group_code, is_individual)
+            scale = y_max - y_min
+            mu = stacked[sample, group_code, :] * scale + y_min
+            if sigma_draw is not None:
+                sigma = np.atleast_1d(np.asarray(sigma_draw, dtype=float))
+                sigma_g = float(sigma[group_code] if sigma.size > 1 else sigma[0])
+                mu = mu + sigma_g * scale * noise_rng.standard_normal(len(mu))
+                has_noise = True
+            stacked[sample, group_code, :] = mu
+    meta = {
+        "distribution": (
+            "posterior_draws_with_observation_noise"
+            if has_noise
+            else "posterior_draws_without_observation_noise"
+        ),
+        "includes_observation_noise": bool(has_noise),
+        "usable_for_interval_scores": bool(has_noise),
+        "n_available_draws": int(total),
+        "draws_subsampled": bool(n_samples < total),
+    }
+    return stacked, meta
+
+
+def _future_mask(model, future: pd.DataFrame) -> np.ndarray:
+    """Rows of the model's full frame that lie after the training range.
+
+    ``TimeSeriesModel.predict``/``predict_uncertainty`` evaluate the whole
+    ``ds_min .. ds_max + horizon`` frame; §11 artifacts only need the
+    out-of-sample portion (storing posterior draws over the training range
+    would bloat every cell without adding evidence).
+    """
+    ds_max = pd.Timestamp(model.t_scale_params["ds_max"])
+    return (pd.to_datetime(future["ds"]) > ds_max).to_numpy()
+
+
+def _map_ensemble(
+    model, *, horizon: int, n_draws: int, seed: int, interval_width: float
+):
+    """Sample the residual-calibrated MAP predictive distribution.
+
+    ``predict_uncertainty`` computes a Student-t interval with
+    ``half_width = z * noise * sqrt(1 + h/n) * scale``.  Sampling a Student-t
+    with the same degrees of freedom and ``scale = half_width / z`` yields the
+    distribution those intervals describe; it is explicitly **not** a
+    posterior predictive distribution (see the label).
+    """
+    from scipy import stats as sp_stats
+
+    interval = model.predict_uncertainty(
+        horizon=horizon,
+        uncertainty_samples=n_draws,
+        interval_width=interval_width,
+    )
+    future = interval[["ds"]].reset_index(drop=True)
+    mask = _future_mask(model, future)
+    future = future[mask].reset_index(drop=True)
+    n_train = len(model.data)
+    dof = max(n_train - 2, 1)
+    alpha = 1.0 - interval_width
+    z = float(sp_stats.t.ppf(1.0 - alpha / 2.0, dof))
+    codes = sorted(model.groups_)
+    n_steps = int(mask.sum())
+    draws = np.empty((int(n_draws), len(codes), n_steps), dtype=float)
+    rng = np.random.default_rng(seed)
+    for position, code in enumerate(codes):
+        yhat = interval[f"yhat_{code}"].to_numpy(dtype=float)[mask]
+        lower = interval[f"yhat_lower_{code}"].to_numpy(dtype=float)[mask]
+        upper = interval[f"yhat_upper_{code}"].to_numpy(dtype=float)[mask]
+        scale = (upper - lower) / (2.0 * z)
+        draws[:, position, :] = yhat[None, :] + scale[None, :] * rng.standard_t(
+            dof, size=(int(n_draws), n_steps)
+        )
+    meta = {
+        "distribution": "student_t_residual_calibrated",
+        "dof": int(dof),
+        "dof_basis": (
+            "max(len(model.data) - 2, 1): the pooled training-row count "
+            "predict_uncertainty uses for its interval quantile"
+        ),
+        "noise_source": (
+            "max(fitted sigma, in-sample residual std) with sqrt(1 + h/n) "
+            "widening, the predict_uncertainty MAP heuristic"
+        ),
+        "includes_observation_noise": False,
+        "usable_for_interval_scores": False,
+        "n_available_draws": None,
+        "draws_subsampled": False,
+    }
+    return future, draws, meta
+
+
+def per_horizon_errors(
+    model,
+    test_df: pd.DataFrame,
+    future_df: pd.DataFrame,
+    *,
+    exclude_series: set[str] | None = None,
+) -> pd.DataFrame:
+    """Per-horizon point-forecast errors against the aligned test rows.
+
+    One row per (series, test date) where the forecast and observation align.
+
+    - ``h`` is the 1-based calendar-day step after ``t_scale_params["ds_max"]``
+      (the anchor ``_make_future_df`` uses for the future frame), so
+      ``draw_index = h - 1`` indexes the third axis of
+      ``predictive_draws_<tag>.npz`` directly, including across trading-day
+      gaps and weekends;
+    - ``days_ahead`` is the calendar distance from that series' last training
+      observation (it can differ from ``h`` when the training window ends
+      before ``ds_max``);
+    - ``error`` is ``y - yhat`` (observed minus forecast).
+    """
+    exclude = set(CONTEXT_SERIES)
+    if exclude_series:
+        exclude |= set(exclude_series)
+    train_last = model.data.groupby("series")["ds"].max()
+    anchor = pd.Timestamp(model.t_scale_params["ds_max"])
+    frames = []
+    for code, name in sorted(model.groups_.items()):
+        column = f"yhat_{code}"
+        if name in exclude or column not in future_df.columns:
+            continue
+        if name not in set(test_df["series"]):
+            continue
+        merged = (
+            test_df[test_df["series"] == name][["ds", "y"]]
+            .merge(future_df[["ds", column]], on="ds", how="inner")
+            .dropna()
+            .sort_values("ds")
+            .reset_index(drop=True)
+        )
+        if merged.empty:
+            continue
+        y = merged["y"].to_numpy(dtype=float)
+        yhat = merged[column].to_numpy(dtype=float)
+        last_train = pd.Timestamp(train_last[name])
+        ds_values = pd.to_datetime(merged["ds"])
+        h = (ds_values - anchor).dt.days.to_numpy()
+        frames.append(
+            pd.DataFrame(
+                {
+                    "series": name,
+                    "group_code": int(code),
+                    "ds": ds_values,
+                    "h": h,
+                    "draw_index": h - 1,
+                    "days_ahead": (ds_values - last_train).dt.days,
+                    "y": y,
+                    "yhat": yhat,
+                    "error": y - yhat,
+                    "abs_error": np.abs(y - yhat),
+                    "squared_error": (y - yhat) ** 2,
+                }
+            )
+        )
+    if not frames:
+        return pd.DataFrame(
+            columns=[
+                "series",
+                "group_code",
+                "ds",
+                "h",
+                "draw_index",
+                "days_ahead",
+                "y",
+                "yhat",
+                "error",
+                "abs_error",
+                "squared_error",
+            ]
+        )
+    return pd.concat(frames, ignore_index=True)
+
+
+def save_uncertainty_artifacts(
+    out_dir: Path,
+    *,
+    study: str,
+    stage: str,
+    origin: str,
+    config: str,
+    model,
+    future_df: pd.DataFrame,
+    test_df: pd.DataFrame | None = None,
+    horizon: int | None = None,
+    source_idata=None,
+    source_fit_info: dict | None = None,
+    source_method: str | None = None,
+    n_predictive_draws: int = 200,
+    seed: int = BASE_SEED,
+    tag_suffix: str = "",
+    interval_width: float = 0.95,
+) -> dict:
+    """Write the PROTOCOL §11 uncertainty set for one fitted cell.
+
+    Writes, into ``out_dir`` and under the cell tag:
+
+    - ``source_posterior_<tag>.nc``: the source posterior and its diagnostics
+      (an ArviZ DataTree NetCDF file, self-describing attrs included);
+    - ``transferred_prior_<tag>.json``: the transferred-prior
+      source-var -> prior-name mapping plus per-variable and joint mean, sd,
+      covariance and correlation matrices, derived through the same
+      ``TimeSeriesModel.transfer_prior`` code path the fit used;
+    - ``predictive_draws_<tag>.npz``: target predictive draws with the
+      explicit :func:`posterior_predictive_label` label (the MAP path is a
+      residual-calibrated heuristic, never presented as a posterior
+      predictive);
+    - ``per_horizon_errors_<tag>.csv``: point-forecast errors against the
+      aligned test rows.
+
+    Every file is recorded in the returned ``uncertainty`` block with path,
+    sha256, byte size, shape, draw count and label.  Missing components (e.g.
+    a target with no transfer) are listed under ``gaps`` rather than omitted
+    silently.  This function performs no fit.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tag = uncertainty_tag(
+        config=config,
+        origin=origin,
+        seed=model.random_seed,
+        tag_suffix=tag_suffix,
+    )
+    method = getattr(model, "method", None)
+    target_class = inference_class(method)
+    source_class = inference_class(source_method)
+    label = posterior_predictive_label(model)
+    if label == "posterior_predictive" and (
+        getattr(model, "trace", None) is None or method in MAP_METHODS
+    ):
+        # Defence in depth: a caller that forces the label must not be able to
+        # write it for a point-estimate fit.
+        raise UncertaintyArtifactError(
+            "posterior_predictive label requested for a model without a "
+            "posterior (method=" + repr(method) + ")"
+        )
+
+    files: dict[str, dict] = {}
+    gaps: list[dict] = []
+    if target_class.startswith("vi"):
+        # fit_info does not carry the VI loss/convergence trace; say so next
+        # to the draws instead of letting a reader assume MCMC diagnostics.
+        gaps.append(
+            {
+                "component": "inference_diagnostics",
+                "reason": (
+                    "the target is a variational fit; fit_info has no "
+                    "ELBO/convergence trace, and §11 diagnostics for VI are "
+                    "recorded only as inference_class/method"
+                ),
+            }
+        )
+    created_at = datetime.now().isoformat()
+    base_attrs = {
+        "study": study,
+        "stage": stage,
+        "origin": origin,
+        "config": config,
+        "tag": tag,
+        "commit": commit_sha(),
+        "created_at": created_at,
+        "source_method": str(source_method),
+        "environment_json": json.dumps(environment_info(), default=str),
+    }
+
+    source_file = None
+    source_hash = None
+    if source_idata is None:
+        gaps.append(
+            {"component": "source_posterior", "reason": "no source posterior provided"}
+        )
+    else:
+        source_path = out_dir / f"source_posterior_{tag}.nc"
+        info = _write_source_posterior(
+            source_path,
+            source_idata,
+            {
+                **base_attrs,
+                "artifact": "source_posterior",
+                "transfer_label": "source_posterior_draws",
+                "source_fit_info_json": json.dumps(source_fit_info or {}, default=str),
+            },
+        )
+        source_file = source_path.name
+        source_hash = sha256_file(source_path)
+        files["source_posterior"] = {
+            **_file_entry(
+                source_path,
+                role="source_posterior",
+                label="source_posterior_draws",
+                shape=[info["n_draws"]],
+                draws=info["n_draws"],
+            ),
+            "groups": info["groups"],
+            "data_vars": info["data_vars"],
+            "format": "netcdf4-datatree",
+            "source_inference_class": source_class,
+        }
+
+    if source_idata is not None and callable(getattr(model, "transfer_prior", None)):
+        priors, summary = model.transfer_prior(source_idata)
+        recorded = getattr(model, "transfer_prior_info", None) or {}
+        recorded_mapping = recorded.get("mapping") or {}
+        if recorded_mapping and summary.get("mapping") != recorded_mapping:
+            raise UncertaintyArtifactError(
+                "transferred-prior mapping re-derived for the artifact differs "
+                "from the mapping the fit recorded: "
+                f"{summary.get('mapping')} != {recorded_mapping}"
+            )
+        recorded_digest = recorded.get("source_draws_sha256")
+        if (
+            recorded_digest is not None
+            and summary.get("source_draws_sha256") != recorded_digest
+        ):
+            raise UncertaintyArtifactError(
+                "transferred-prior source draws differ from the draws the fit "
+                "used (sha256 mismatch); the saved covariance would not be the "
+                "prior the fit was built with"
+            )
+        if summary.get("dropped"):
+            gaps.append(
+                {
+                    "component": "transferred_prior",
+                    "reason": (
+                        "declared transfer variables absent from the source "
+                        f"posterior: {summary['dropped']}"
+                    ),
+                }
+            )
+        if not summary.get("finite", True):
+            raise UncertaintyArtifactError(
+                "transferred prior has non-finite mean/sd/covariance; refusing "
+                "to write a NaN covariance as §8 evidence"
+            )
+        if summary.get("mapping"):
+            prior_path = out_dir / f"transferred_prior_{tag}.json"
+            payload = {
+                "artifact_schema": "vangja-transferred-prior-1.0",
+                "label": "prior_from_idata_mvn",
+                **base_attrs,
+                "target_inference_class": target_class,
+                "source_inference_class": source_class,
+                "source_covariance_capable": source_class == "mcmc",
+                "mean_field": source_class == "vi_meanfield",
+                "n_source_draws": summary["n_draws"],
+                "ddof": 1,
+                "source_posterior_file": source_file,
+                "source_posterior_sha256": source_hash,
+                "fit_mapping_matches": (
+                    True if recorded_mapping else None
+                ),
+                **summary,
+            }
+            save_json(prior_path, payload)
+            files["transferred_prior"] = {
+                **_file_entry(
+                    prior_path,
+                    role="transferred_prior",
+                    label="prior_from_idata_mvn",
+                    shape=[summary["joint"]["size"]],
+                    draws=summary["n_draws"],
+                ),
+                "variables": list(summary["mapping"]),
+                "joint_size": int(summary["joint"]["size"]),
+                "source_inference_class": source_class,
+                "source_covariance_capable": source_class == "mcmc",
+            }
+            if not recorded_mapping:
+                gaps.append(
+                    {
+                        "component": "transferred_prior",
+                        "reason": (
+                            "the fit recorded no transfer mapping; moments were "
+                            "re-derived from the supplied source posterior and "
+                            "are not evidence of the prior the fit used"
+                        ),
+                    }
+                )
+        else:
+            gaps.append(
+                {
+                    "component": "transferred_prior",
+                    "reason": "model declares no prior_from_idata transfer variables",
+                }
+            )
+    else:
+        gaps.append(
+            {
+                "component": "transferred_prior",
+                "reason": (
+                    "no source posterior or no transfer_prior helper on the "
+                    "fitted model"
+                ),
+            }
+        )
+
+    prediction_meta: dict = {}
+    caught_warnings: list = []
+    if horizon is None or label == "not_available":
+        gaps.append(
+            {
+                "component": "predictive_draws",
+                "reason": (
+                    "horizon is required"
+                    if horizon is None
+                    else _label_description(label, method)
+                ),
+            }
+        )
+    else:
+        with warnings.catch_warnings(record=True) as caught_warnings:
+            warnings.simplefilter("always")
+            if label == "posterior_predictive":
+                future = model._make_future_df(horizon, "D")
+                future = future[_future_mask(model, future)].reset_index(drop=True)
+                draws, prediction_meta = _posterior_ensemble(
+                    model, future, n_predictive_draws, seed
+                )
+            else:
+                future, draws, prediction_meta = _map_ensemble(
+                    model,
+                    horizon=horizon,
+                    n_draws=n_predictive_draws,
+                    seed=seed,
+                    interval_width=interval_width,
+                )
+            ds_values = pd.to_datetime(future["ds"]).to_numpy()
+            forecast_ds = pd.to_datetime(
+                future_df.loc[_future_mask(model, future_df), "ds"]
+            ).to_numpy()
+            if not np.array_equal(forecast_ds, ds_values):
+                raise UncertaintyArtifactError(
+                    "predictive draws are not aligned with the cell's forecast "
+                    "frame; refusing to write an unjoinable §11 set"
+                )
+        if draws.shape[0] == 0 or draws.shape[2] == 0:
+            gaps.append(
+                {
+                    "component": "predictive_draws",
+                    "reason": "no out-of-sample predictive draws (empty frame)",
+                }
+            )
+        else:
+            draw_path = out_dir / f"predictive_draws_{tag}.npz"
+            codes = sorted(model.groups_)
+            series = np.asarray([model.groups_[code] for code in codes], dtype=str)
+            fit_seed = getattr(model, "random_seed", None)
+            np.savez_compressed(
+                draw_path,
+                draws=draws.astype(np.float32),
+                ds=ds_values,
+                group_codes=np.asarray(codes, dtype=int),
+                series=series,
+                label=np.asarray(label),
+                label_description=np.asarray(_label_description(label, method)),
+                inference_method=np.asarray(str(method)),
+                inference_class=np.asarray(target_class),
+                distribution=np.asarray(prediction_meta["distribution"]),
+                draw_subsample_seed=np.asarray(int(seed)),
+                fit_seed=np.asarray(-1 if fit_seed is None else int(fit_seed)),
+                interval_width=np.asarray(float(interval_width)),
+                dof=np.asarray(int(prediction_meta.get("dof") or -1)),
+                dof_basis=np.asarray(str(prediction_meta.get("dof_basis") or "")),
+                noise_source=np.asarray(str(prediction_meta.get("noise_source") or "")),
+                includes_observation_noise=np.asarray(
+                    bool(prediction_meta.get("includes_observation_noise"))
+                ),
+                usable_for_interval_scores=np.asarray(
+                    bool(prediction_meta.get("usable_for_interval_scores"))
+                ),
+                n_available_draws=np.asarray(
+                    -1
+                    if prediction_meta.get("n_available_draws") is None
+                    else int(prediction_meta["n_available_draws"])
+                ),
+                draws_subsampled=np.asarray(
+                    bool(prediction_meta.get("draws_subsampled"))
+                ),
+                aligned_with_forecasts=np.asarray(True),
+            )
+            draw_shape = [
+                int(draws.shape[0]),
+                int(draws.shape[1]),
+                int(draws.shape[2]),
+            ]
+            files["predictive_draws"] = {
+                **_file_entry(
+                    draw_path,
+                    role="predictive_draws",
+                    label=label,
+                    shape=draw_shape,
+                    draws=draw_shape[0],
+                ),
+                "distribution": prediction_meta["distribution"],
+                "groups": [str(model.groups_[code]) for code in codes],
+                "inference_class": target_class,
+                "includes_observation_noise": bool(
+                    prediction_meta.get("includes_observation_noise")
+                ),
+                "usable_for_interval_scores": bool(
+                    prediction_meta.get("usable_for_interval_scores")
+                ),
+                "n_available_draws": prediction_meta.get("n_available_draws"),
+                "draws_subsampled": bool(prediction_meta.get("draws_subsampled")),
+                "aligned_with_forecasts": True,
+            }
+
+    if test_df is None:
+        gaps.append(
+            {
+                "component": "per_horizon_errors",
+                "reason": "no test frame provided",
+            }
+        )
+    else:
+        errors = per_horizon_errors(model, test_df, future_df)
+        if errors.empty:
+            gaps.append(
+                {
+                    "component": "per_horizon_errors",
+                    "reason": "no test rows aligned with the forecast frame",
+                }
+            )
+        errors_path = out_dir / f"per_horizon_errors_{tag}.csv"
+        errors.to_csv(errors_path, index=False)
+        files["per_horizon_errors"] = {
+            **_file_entry(
+                errors_path,
+                role="per_horizon_errors",
+                label="point_forecast",
+                shape=list(errors.shape),
+                draws=None,
+            ),
+            "columns": list(errors.columns),
+        }
+
+    block = {
+        "artifact_schema": UNCERTAINTY_SCHEMA,
+        "protocol": "PROTOCOL.md §11",
+        "study": study,
+        "stage": stage,
+        "origin": origin,
+        "config": config,
+        "tag": tag,
+        "created_at": created_at,
+        "commit": base_attrs["commit"],
+        "inference_method": method,
+        "inference_class": target_class,
+        "source_method": source_method,
+        "source_inference_class": source_class,
+        "source_covariance_capable": source_class == "mcmc",
+        "source_mean_field": source_class == "vi_meanfield",
+        "source_fit_info": source_fit_info or {},
+        "target_fit_info_location": "manifest.fit_info",
+        "posterior_predictive_label": label,
+        "posterior_predictive_label_description": _label_description(label, method),
+        "includes_observation_noise": bool(
+            prediction_meta.get("includes_observation_noise")
+        ),
+        "usable_for_interval_scores": bool(
+            prediction_meta.get("usable_for_interval_scores")
+        ),
+        "aligned_with_forecasts": "predictive_draws" in files,
+        "n_predictive_draws": (
+            int(files["predictive_draws"]["draws"])
+            if "predictive_draws" in files
+            else 0
+        ),
+        "warnings": [
+            f"{item.category.__name__}: {item.message}" for item in caught_warnings
+        ],
+        "files": files,
+        "gaps": gaps,
+    }
+    verify_uncertainty_block(block, out_dir)
+    return block
+
+
+# ---------------------------------------------------------------------------
 # Artifact recording
 # ---------------------------------------------------------------------------
 
@@ -713,18 +1591,25 @@ def record_artifact(
     future_df: pd.DataFrame,
     extra: dict | None = None,
     tag_suffix: str = "",
+    uncertainty: dict | None = None,
 ) -> dict:
     """Write the per-run artifact bundle (PROTOCOL.md §11).
 
-    Saves the aligned forecasts, the per-unit metrics, and a JSON manifest
-    with provenance (commit, versions, seeds, fit diagnostics, aggregate).
+    Saves the aligned forecasts (``forecasts_<tag>.csv``), the per-unit
+    metrics (``units_<tag>.csv``), and a JSON manifest with provenance
+    (commit, versions, seeds, fit diagnostics, aggregate).  When the caller
+    passes the block returned by :func:`save_uncertainty_artifacts`, the
+    manifest also carries that ``uncertainty`` block (schema 1.1); the block's
+    file hashes are re-verified before the manifest is written.
 
     ``tag_suffix`` is appended to the artifact tag (the runner passes its
     ``__h<horizon>`` fast-iteration marker).  The cell cache looks for the
     same tag, so a horizon-overridden cell is reused instead of refit.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = f"{config}__{origin}__seed{model.random_seed}{tag_suffix}".replace("/", "_")
+    tag = uncertainty_tag(
+        config=config, origin=origin, seed=model.random_seed, tag_suffix=tag_suffix
+    )
 
     future_path = out_dir / f"forecasts_{tag}.csv"
     future_df.to_csv(future_path, index=False)
@@ -733,7 +1618,7 @@ def record_artifact(
     unit_df.to_csv(unit_path, index=False)
 
     manifest = {
-        "artifact_schema": "vangja-fixed-case-studies-1.0",
+        "artifact_schema": "vangja-fixed-case-studies-1.1",
         "study": study,
         "stage": stage,
         "origin": origin,
@@ -752,6 +1637,9 @@ def record_artifact(
     }
     if extra:
         manifest["extra"] = extra
+    if uncertainty is not None:
+        verify_uncertainty_block(uncertainty, out_dir)
+        manifest["uncertainty"] = uncertainty
     manifest_path = out_dir / f"manifest_{tag}.json"
     save_json(manifest_path, manifest)
     return manifest

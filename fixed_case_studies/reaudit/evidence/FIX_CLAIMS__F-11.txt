@@ -1,47 +1,47 @@
 # fix_claim: F-11
 # claim: fit() accepts random_seed and target_accept; seeds threaded to MAP/VI/MCMC/predictive; nuts_sampler no longer collides with an explicit step; fit_info records optimizer diagnostics and versions
 # verdict: supported
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: e8405b9884e78cfa45a13e6526df02f36ccc204a
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "random_seed\|target_accept\|nuts_sampler\|fit_info" src/vangja/time_series.py | head -25; echo '---'; uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q
 # exit_code: 0
 # --- output ---
-74:    tree depth or BFMI.  ``fit_info`` carries a small, JSON-serialisable
-401:        nuts_sampler: NutsSampler = "pymc",
-404:        random_seed: int | np.random.Generator | None = None,
-405:        target_accept: float | None = None,
-449:        nuts_sampler: NutsSampler
-458:        random_seed: int | np.random.Generator | None
-464:        target_accept: float | None
-467:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
-502:        if nuts_sampler not in supported_samplers:
-504:                f"Unsupported nuts_sampler {nuts_sampler!r}; choose one of "
-511:        if target_accept is not None and not (0 < target_accept < 1):
-512:            raise ValueError("target_accept must be in (0, 1)")
-514:        self.random_seed = random_seed
-515:        self.target_accept = target_accept
-516:        self.fit_info: dict = {
-518:            "random_seed": (
-519:                random_seed.integers(0, 2**32 - 1)
-520:                if isinstance(random_seed, np.random.Generator)
-521:                else random_seed
-523:            "target_accept": target_accept,
-532:                    self.fit_info[f"{_pkg}_version"] = _im.version(_pkg)
-534:                    self.fit_info[f"{_pkg}_version"] = None
-535:            self.fit_info["fit_started_at"] = _dt.now().isoformat()
-622:                        random_seed=random_seed,
-649:                    self.fit_info["map_diagnostics"] = diag
+97:    tree depth or BFMI.  ``fit_info`` carries a small, JSON-serialisable
+424:        nuts_sampler: NutsSampler = "pymc",
+427:        random_seed: int | np.random.Generator | None = None,
+428:        target_accept: float | None = None,
+472:        nuts_sampler: NutsSampler
+481:        random_seed: int | np.random.Generator | None
+487:        target_accept: float | None
+490:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
+525:        if nuts_sampler not in supported_samplers:
+527:                f"Unsupported nuts_sampler {nuts_sampler!r}; choose one of "
+534:        if target_accept is not None and not (0 < target_accept < 1):
+535:            raise ValueError("target_accept must be in (0, 1)")
+537:        self.random_seed = random_seed
+538:        self.target_accept = target_accept
+539:        self.fit_info: dict = {
+541:            "random_seed": (
+542:                random_seed.integers(0, 2**32 - 1)
+543:                if isinstance(random_seed, np.random.Generator)
+544:                else random_seed
+546:            "target_accept": target_accept,
+555:                    self.fit_info[f"{_pkg}_version"] = _im.version(_pkg)
+557:                    self.fit_info[f"{_pkg}_version"] = None
+558:            self.fit_info["fit_started_at"] = _dt.now().isoformat()
+633:                        random_seed=random_seed,
+660:                    self.fit_info["map_diagnostics"] = diag
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.98s ===============================
+============================== 8 passed in 3.99s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'self.target_accept = target_accept' --oneline -- src/vangja/time_series.py

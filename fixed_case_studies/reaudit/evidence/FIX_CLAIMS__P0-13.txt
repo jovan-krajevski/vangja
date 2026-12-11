@@ -1,33 +1,33 @@
 # fix_claim: P0-13
 # claim: fit(include_source_in_target=True, source_data=...) appends the context as a hierarchical group
 # verdict: supported
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: e8405b9884e78cfa45a13e6526df02f36ccc204a
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "include_source_in_target\|source_data" src/vangja/time_series.py | head -15; echo '---'; uv run pytest tests/test_time_series.py::TestIncludeSourceInTarget -q
 # exit_code: 0
 # --- output ---
-406:        include_source_in_target: bool = False,
-407:        source_data: pd.DataFrame | None = None,
-468:        include_source_in_target: bool
-469:            If True and ``source_data`` is provided, the source series is
-476:        source_data: pd.DataFrame | None
-478:            ``y``). Required when ``include_source_in_target=True``.
-480:        if include_source_in_target:
-481:            if source_data is None:
-483:                    "include_source_in_target=True requires source_data "
-486:            source_df = source_data[["ds", "y"]].dropna().copy()
-524:            "include_source_in_target": include_source_in_target,
+429:        include_source_in_target: bool = False,
+430:        source_data: pd.DataFrame | None = None,
+491:        include_source_in_target: bool
+492:            If True and ``source_data`` is provided, the source series is
+499:        source_data: pd.DataFrame | None
+501:            ``y``). Required when ``include_source_in_target=True``.
+503:        if include_source_in_target:
+504:            if source_data is None:
+506:                    "include_source_in_target=True requires source_data "
+509:            source_df = source_data[["ds", "y"]].dropna().copy()
+547:            "include_source_in_target": include_source_in_target,
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 2 items
 
 tests/test_time_series.py ..                                             [100%]
 
-============================== 2 passed in 2.53s ===============================
+============================== 2 passed in 2.50s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'include_source_in_target' --oneline -- src/vangja/time_series.py

@@ -2,33 +2,33 @@
 # title: fit() exposes no target_accept; NUTS stuck at the default 0.8
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: e8405b9884e78cfa45a13e6526df02f36ccc204a
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-018-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# branch: work/T-020-p015-uncertainty-artifacts
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg -q; echo '---'; grep -n "target_accept" src/vangja/time_series.py | head -12
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_time_series.py .                                              [100%]
 
-============================== 1 passed in 1.83s ===============================
+============================== 1 passed in 1.82s ===============================
 ---
-405:        target_accept: float | None = None,
-464:        target_accept: float | None
-511:        if target_accept is not None and not (0 < target_accept < 1):
-512:            raise ValueError("target_accept must be in (0, 1)")
-515:        self.target_accept = target_accept
-523:            "target_accept": target_accept,
-676:                    if target_accept is not None:
-677:                        sample_kwargs["nuts"] = {"target_accept": target_accept}
+428:        target_accept: float | None = None,
+487:        target_accept: float | None
+534:        if target_accept is not None and not (0 < target_accept < 1):
+535:            raise ValueError("target_accept must be in (0, 1)")
+538:        self.target_accept = target_accept
+546:            "target_accept": target_accept,
+687:                    if target_accept is not None:
+688:                        sample_kwargs["nuts"] = {"target_accept": target_accept}
 
 # --- discrimination transcript ---
 # discrimination demo: WS-S-005

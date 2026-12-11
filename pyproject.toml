@@ -68,6 +68,11 @@ reproducibility = [
     "statsmodels>=0.14.6",
     "matplotlib>=3.11.1",
     "seaborn>=0.13.2",
+    # PROTOCOL.md §11 source-posterior artifact: xarray's DataTree.to_netcdf
+    # needs a NetCDF4 write engine (netCDF4 or h5netcdf+h5py). These are study
+    # artifact-writing dependencies, not part of the forecasting library.
+    "h5netcdf>=1.8.3",
+    "h5py>=3.16.0",
 ]
 
 [tool.pytest.ini_options]
