@@ -1252,3 +1252,40 @@ def test_verify_rejects_a_relabelled_marginal_artifact(marginal_cell, tmp_path):
     with pytest.raises(common.UncertaintyArtifactError) as excinfo:
         common.verify_uncertainty_block(block, out)
     assert "claims a joint covariance" in str(excinfo.value)
+
+
+def test_marginal_broadcast_flags_follow_the_pooling_axes():
+    """Slope/beta geometry follows ``pool_type``; delta geometry follows
+    ``delta_pool_type``.  The shipped summary must not use the wrong axis
+    (critic R5): with partial pooling and a complete delta the delta prior is
+    per-changepoint, not per-group."""
+    from vangja import LinearTrend
+
+    source = _marginal_source_idata()
+
+    partial_complete = LinearTrend(
+        n_changepoints=3,
+        pool_type="partial",
+        delta_pool_type="complete",
+        tune_method="parametric",
+        delta_tune_method="parametric",
+    )
+    idxs: dict[str, int] = {}
+    partial_complete._assign_model_idx(idxs)
+    params = partial_complete._get_marginal_prior_params(source)
+    assert params["lt_0 - slope"]["broadcast_over_groups"] is True
+    assert params["lt_0 - delta"]["broadcast_over_groups"] is False
+    assert "target_prior_variable" not in params["lt_0 - slope"]
+
+    partial_partial = LinearTrend(
+        n_changepoints=3,
+        pool_type="partial",
+        delta_pool_type="partial",
+        tune_method="parametric",
+        delta_tune_method="parametric",
+    )
+    idxs = {}
+    partial_partial._assign_model_idx(idxs)
+    params = partial_partial._get_marginal_prior_params(source)
+    assert params["lt_0 - delta"]["broadcast_over_groups"] is True
+    assert len(np.asarray(params["lt_0 - delta"]["mean"])) == 3

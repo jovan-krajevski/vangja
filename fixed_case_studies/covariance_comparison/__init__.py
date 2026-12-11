@@ -20,8 +20,8 @@ from fixed_case_studies.covariance_comparison.config import (
 )
 
 __all__ = [
-    "JOINT_CONFIG_INDEX",
     "JOINT_CONFIGS",
+    "JOINT_CONFIG_INDEX",
     "MARGINAL_CONFIGS",
     "MARGINAL_SUFFIX",
     "expected_cells",

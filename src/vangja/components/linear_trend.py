@@ -314,7 +314,6 @@ class LinearTrend(TimeSeriesModel):
             ]
             out[slope_key] = {
                 "source_variable": slope_key,
-                "target_prior_variable": slope_key,
                 "prior_family": "normal",
                 "mean": slope_mean,
                 "sd": slope_sd,
@@ -345,7 +344,6 @@ class LinearTrend(TimeSeriesModel):
             ]
             out[delta_key] = {
                 "source_variable": delta_key,
-                "target_prior_variable": delta_key,
                 "prior_family": "laplace",
                 "mean": delta_loc,
                 "sd": delta_scale,
@@ -354,7 +352,10 @@ class LinearTrend(TimeSeriesModel):
                     "Laplace scale = posterior standard deviation / sqrt(2) "
                     "(numpy std, ddof=0)"
                 ),
-                "broadcast_over_groups": self.pool_type != "complete",
+                # The delta prior's geometry follows delta_pool_type: partial
+                # (shared + offset) and individual build per-group deltas, while
+                # "complete" stays per-changepoint even when the slope pools.
+                "broadcast_over_groups": self.delta_pool_type != "complete",
                 "override_applied": bool(overrides),
                 "override_fields": overrides,
             }

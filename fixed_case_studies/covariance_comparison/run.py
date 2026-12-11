@@ -20,8 +20,15 @@ import argparse
 import json
 import platform
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+
+if __package__ in (None, ""):
+    # ``uv run python fixed_case_studies/covariance_comparison/run.py`` puts
+    # only the script's directory on sys.path; add the repo root so the
+    # documented command works exactly as written (sibling entry points do
+    # the same).  Importing as a module takes the other branch.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from fixed_case_studies import common
 from fixed_case_studies.covariance_comparison import compare, config
@@ -114,6 +121,7 @@ def build_plan() -> dict:
         cell["joint_units_sha256"] = joint["units"]["sha256"]
         cell["joint_units_n_units"] = joint["units"]["n_units"]
         cell["joint_units_n_excluded"] = joint["units"]["n_excluded"]
+        cell["joint_units_n_failures"] = joint["units"]["n_failures"]
         cell["joint_prior_sha256"] = joint["transferred_prior"]["sha256"]
 
     twins = {}
@@ -160,8 +168,16 @@ def build_plan() -> dict:
                 "n_iter": compare.BOOTSTRAP_ITERATIONS,
                 "seed": compare.BOOTSTRAP_SEED,
                 "block_by": compare.BOOTSTRAP_BLOCK_BY,
-                "resampling": "series and origin blocks, with replacement",
-                "inference": "descriptive interval only, no nominal significance claim",
+                "resampling": (
+                    "series and origin blocks resampled as SETS (isin), not "
+                    "with multiplicity; with four half-year blocks only 15 "
+                    "distinct non-empty block subsets exist, and 365-day "
+                    "horizons still overlap across adjacent blocks"
+                ),
+                "inference": (
+                    "descriptive interval only; prop_diff_lt_0 is a share, "
+                    "never a p-value; no nominal significance claim"
+                ),
             },
             "exclusions": (
                 "units excluded in either arm (persistence denominator below "
@@ -170,33 +186,61 @@ def build_plan() -> dict:
         },
         "covariance_summary": {
             "source": (
-                "the 48 joint transferred_prior_<joint_tag>.json payloads "
-                "(label prior_from_idata_mvn)"
+                "one joint transferred_prior_<joint_tag>.json payload per "
+                "origin (label prior_from_idata_mvn); the two finalists' joint "
+                "matrices are identical at an origin, so using one per origin "
+                "avoids double-counting the same posterior"
             ),
             "statistics": (
                 "per-variable and joint off-diagonal |correlation| quantiles "
-                "(q0/q25/q50/q75/q100, max, fraction >= 0.30)"
+                "(q0/q25/q50/q75/q100, max, fraction >= 0.30) and a per-origin "
+                "table, from compare.prior_correlation_quantiles and "
+                "compare.per_origin_covariance"
             ),
+            "source_usability_gate": {
+                "thresholds": dict(compare.SOURCE_USABILITY_THRESHOLDS),
+                "source": "section11/diagnostics.csv (one row per origin)",
+                "rule": (
+                    "an origin contributes to the covariance leg only if its "
+                    "source passes R-hat <= 1.01, ESS-bulk and ESS-tail >= 400, "
+                    "BFMI >= 0.3, zero divergences and zero max-tree-depth hits"
+                ),
+            },
             "meaningful_covariance_rule": {
                 "max_abs_offdiag_at_least": compare.MEANINGFUL_MAX_ABS_OFFDIAG,
                 "median_abs_offdiag_at_least": compare.MEANINGFUL_MEDIAN_ABS_OFFDIAG,
-                "applies_to": "both twins' pooled joint prior correlations",
-                "nature": "pre-declared descriptive rule, not a hypothesis test",
+                "aggregation": (
+                    "per origin (source usable AND rule holds); established "
+                    f"when >= {compare.MIN_MEANINGFUL_ORIGIN_FRACTION:.0%} of "
+                    "the 24 origins qualify"
+                ),
+                "nature": (
+                    "pre-declared descriptive rule, not a hypothesis test; "
+                    "thresholds were fixed before any marginal fit and before "
+                    "the correlation quantiles were computed for this design, "
+                    "but the joint priors already existed and were computable "
+                    "(post-hoc exposure recorded in DESIGN.md §6)"
+                ),
             },
         },
         "classification": {
             "keys": list(compare.CLASSIFICATION_LABELS),
             "labels": compare.CLASSIFICATION_LABELS,
             "rule": (
-                "covariance_meaningful and practical_gain -> main; "
-                "covariance_meaningful and not practical_gain -> secondary; "
-                "not covariance_meaningful -> package capability only; "
-                "comparison not performed -> no empirical covariance claim"
+                "comparison not performed or sources not usable -> no empirical "
+                "covariance claim; usable and no meaningful covariance -> "
+                "package capability only; usable and meaningful -> secondary "
+                "(main is unreachable in this MAP-only design because "
+                "calibration/robustness are untested and the individual-pooling "
+                "twin has a prior-width confound)"
             ),
             "practical_gain_rule": (
-                "pooled median diff > 0 and both per-twin medians > 0 "
-                "(descriptive; the size and interval are always reported)"
+                "pooled median diff > 0 and both per-twin medians > 0; reported "
+                "descriptively beside each arm's median Relative MAE and the "
+                "sign-disagreement flag; it does not lift the outcome above "
+                "secondary and is never attributed to covariance"
             ),
+            "main_reachable": False,
         },
         "non_selection": (
             "This plan never selects or scores a configuration. The selected "
@@ -239,7 +283,7 @@ def build_manifest(plan: dict) -> dict:
             "uv run python fixed_case_studies/covariance_comparison/run.py "
             "--plan --out <dir>"
         ),
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "environment": {
             "python": platform.python_version(),
             "platform": platform.platform(),

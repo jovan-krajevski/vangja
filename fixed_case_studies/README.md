@@ -247,17 +247,26 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `fixed_case_studies/covariance_comparison/` module. Each twin copies every
   `StockConfig` field of its joint comparator except name/description/
   `tune_method` (`'parametric'`), and reuses the comparator's target seed
-  (`seed_for(oi, ci)`) and the same cached NUTS source per origin, so the
-  transfer mode is the only difference. The twins live outside
+  (`seed_for(oi, ci)`) and the same cached NUTS source per origin. The design
+  discloses that the component-level construction differs by pooling mode (the
+  individual-pooling joint arm places a Normal layer on the MVN location, so
+  its prior is wider than the marginal twin's), so the contrast is the full
+  transfer construction, not correlation alone; covariance-attributable
+  wording is scoped to `seasonal_reg_on` and `transfer_only` is descriptive. The twins live outside
   `stocks/config.py`, every selection matrix and `CONFIRMATION_CONFIGS`;
   `stocks/config.py`'s sha256 is unchanged and `SELECTED_CONFIG` stays
   `seasonal_reg_on` whatever the comparison shows. `run.py --plan` enumerates
   the 24 origins × 2 twins = 48 marginal cells with deterministic tags and
   writes `plan.json` plus a gate-shaped manifest (DESIGN sha256, code head,
-  frozen input and source-cache digests). It fits nothing, reads no data
-  and cannot select or score. **P0-17 is pipeline plus design only**: the 48
+  frozen input and source-cache digests). It fits nothing, reads no
+  dataset/market data (only the committed frozen metadata it hashes) and
+  cannot select or score. **P0-17 is pipeline plus design only**: the 48
   marginal fits are the P1-3 experiment, and no marginal cell has been
-  fitted or inspected.
+  fitted or inspected. Because every target is MAP and the individual-pooling
+  twin carries a prior-width confound, the design caps the eventual
+  classification at "secondary contribution" (or "no empirical covariance
+  claim" if the under-mixed sources fail the pre-declared usability gate);
+  "main" is not reachable from this run.
 - What a stocks finalist cell **now writes** (code: `common.save_uncertainty_artifacts`,
   wired into `stocks/runner.py::run_cell(save_uncertainty=True)` and on by
   default for `03_run_confirmation.py`): `source_posterior_<tag>.nc` (the

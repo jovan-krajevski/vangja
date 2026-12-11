@@ -206,6 +206,7 @@ def joint_artifact_digests() -> dict[str, dict[str, dict]]:
             "bytes": None,
             "n_units": int(row["n_units"]),
             "n_excluded": int(row["n_excluded"]),
+            "n_failures": int(row["n_failures"]),
         }
     out: dict[str, dict[str, dict]] = {}
     for row in section11_index():

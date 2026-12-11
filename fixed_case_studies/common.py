@@ -1353,6 +1353,24 @@ def save_uncertainty_artifacts(
             "artifact that would label either claim for the whole cell"
         )
 
+    # Re-derive and validate the marginal transfer *before* writing the source
+    # posterior: a mismatch must not leave an orphan .nc that no manifest
+    # block references.
+    marginal_summary = None
+    if source_idata is not None and recorded_marginal_vars:
+        marginal_summary = model.marginal_transfer_prior(source_idata)
+        mismatch = _marginal_summaries_match(recorded_marginal, marginal_summary)
+        if mismatch:
+            raise UncertaintyArtifactError(
+                "marginal-transfer prior re-derived for the artifact differs "
+                "from what the fit recorded: " + "; ".join(mismatch)
+            )
+        if not marginal_summary.get("finite", True):
+            raise UncertaintyArtifactError(
+                "marginal transfer has non-finite mean/sd; refusing to write "
+                "a NaN marginal artifact"
+            )
+
     source_file = None
     source_hash = None
     if source_idata is None:
@@ -1388,13 +1406,7 @@ def save_uncertainty_artifacts(
         }
 
     if source_idata is not None and recorded_marginal_vars:
-        summary = model.marginal_transfer_prior(source_idata)
-        mismatch = _marginal_summaries_match(recorded_marginal, summary)
-        if mismatch:
-            raise UncertaintyArtifactError(
-                "marginal-transfer prior re-derived for the artifact differs "
-                "from what the fit recorded: " + "; ".join(mismatch)
-            )
+        summary = marginal_summary
         if summary.get("dropped"):
             gaps.append(
                 {
@@ -1726,6 +1738,7 @@ def save_uncertainty_artifacts(
         "source_mean_field": source_class == "vi_meanfield",
         "transfer_mode": transfer_mode,
         "joint_covariance_used": transfer_mode == "joint",
+        "source_covariance_used": transfer_mode == "joint",
         "source_fit_info": source_fit_info or {},
         "target_fit_info_location": "manifest.fit_info",
         "posterior_predictive_label": label,

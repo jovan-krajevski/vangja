@@ -183,9 +183,13 @@ def test_planner_writes_only_under_out_dir_and_never_fits(tmp_path):
     assert plan["covariance_summary"]["meaningful_covariance_rule"][
         "max_abs_offdiag_at_least"
     ] == compare.MEANINGFUL_MAX_ABS_OFFDIAG
+    assert plan["covariance_summary"]["source_usability_gate"]["thresholds"] == (
+        compare.SOURCE_USABILITY_THRESHOLDS
+    )
     assert set(plan["classification"]["keys"]) == set(
         compare.CLASSIFICATION_LABELS
     )
+    assert plan["classification"]["main_reachable"] is False
     assert "seasonal_reg_on" in plan["non_selection"]
 
     # Gate-shaped manifest: design digest, code head, frozen input digests.
@@ -211,6 +215,41 @@ def test_planner_has_no_fitting_mode():
         run.main([])
     with pytest.raises(SystemExit):
         run.main(["--run"])
+
+
+def test_documented_planner_cli_runs_from_the_repo_root(tmp_path):
+    """The exact command in DESIGN.md/README/plan_manifest must work.
+
+    ``uv run python fixed_case_studies/covariance_comparison/run.py`` is a
+    script invocation: without the repo-root bootstrap it cannot import
+    ``fixed_case_studies`` (the critic's R1).  Run it exactly as documented.
+    """
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "fixed_case_studies/covariance_comparison/run.py",
+            "--plan",
+            "--out",
+            str(tmp_path),
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "planned 48 marginal cells" in completed.stdout
+    plan = json.loads((tmp_path / "plan.json").read_text())
+    assert plan["counts"]["marginal_cells"] == 48
+    assert sorted(
+        str(path.relative_to(tmp_path))
+        for path in tmp_path.rglob("*")
+        if path.is_file()
+    ) == ["plan.json", "plan_manifest.json"]
 
 
 # ---------------------------------------------------------------------------
@@ -358,6 +397,76 @@ def test_covariance_quantiles_and_meaningful_rule():
     assert compare.meaningful_covariance(empty) is False
 
 
+def _diagnostics(usable: bool) -> dict:
+    if usable:
+        return {
+            "max_r_hat": 1.001,
+            "min_ess_bulk": 1200.0,
+            "min_ess_tail": 900.0,
+            "min_bfmi": 0.8,
+            "n_divergences": 0,
+            "n_max_tree_depth_hits": 0,
+        }
+    return {
+        "max_r_hat": 1.28,
+        "min_ess_bulk": 5.87,
+        "min_ess_tail": 10.7,
+        "min_bfmi": 1.04,
+        "n_divergences": 0,
+        "n_max_tree_depth_hits": 985,
+    }
+
+
+def test_source_usability_gate_uses_the_project_thresholds():
+    assert compare.source_is_usable(_diagnostics(True)) is True
+    assert compare.source_is_usable(_diagnostics(False)) is False
+    assert compare.source_is_usable(None) is False
+    assert compare.source_is_usable({}) is False
+    broken = _diagnostics(True)
+    del broken["min_ess_bulk"]
+    assert compare.source_is_usable(broken) is False
+    assert compare.SOURCE_USABILITY_THRESHOLDS == {
+        "max_r_hat": 1.01,
+        "min_ess_bulk": 400.0,
+        "min_ess_tail": 400.0,
+        "min_bfmi": 0.3,
+        "max_divergences": 0,
+        "max_tree_depth_hits": 0,
+    }
+
+
+def test_per_origin_covariance_gates_on_source_usability():
+    strong = _prior_payload([[1.0, 0.4, 0.2], [0.4, 1.0, 0.1], [0.2, 0.1, 1.0]])
+    weak = _prior_payload([[1.0, 0.05], [0.05, 1.0]])
+    summary = compare.per_origin_covariance(
+        {"2023-01-01": strong, "2023-02-01": weak, "2023-03-01": strong},
+        {
+            "2023-01-01": _diagnostics(True),
+            "2023-02-01": _diagnostics(True),
+            "2023-03-01": _diagnostics(False),
+        },
+    )
+    assert summary["n_origins"] == 3
+    assert summary["n_sources_usable"] == 2
+    assert summary["n_origins_meaningful"] == 1
+    assert summary["covariance_usable"] is True  # 2/3 >= 50%
+    assert summary["covariance_meaningful"] is False  # 1/3 < 50%
+    assert summary["per_origin"]["2023-01-01"]["counts_toward_covariance"] is True
+    assert summary["per_origin"]["2023-03-01"]["source_usable"] is False
+    assert summary["per_origin"]["2023-02-01"]["per_origin_rule_holds"] is False
+    assert summary["pooled_joint_quantiles"]["n_pairs"] > 0
+
+    all_unusable = compare.per_origin_covariance(
+        {"2023-01-01": strong, "2023-02-01": strong},
+        {
+            "2023-01-01": _diagnostics(False),
+            "2023-02-01": _diagnostics(False),
+        },
+    )
+    assert all_unusable["covariance_usable"] is False
+    assert all_unusable["covariance_meaningful"] is False
+
+
 def test_covariance_summary_refuses_marginal_artifacts():
     with pytest.raises(ValueError, match="prior_from_idata_mvn"):
         compare.prior_correlation_quantiles(
@@ -366,12 +475,32 @@ def test_covariance_summary_refuses_marginal_artifacts():
 
 
 def test_classification_mapping_covers_the_four_options():
-    assert compare.classify(True, True) == "main"
-    assert compare.classify(True, False) == "secondary"
-    assert compare.classify(False, True) == "package_capability_only"
-    assert compare.classify(False, False) == "package_capability_only"
-    assert compare.classify(None, None) == "no_empirical_claim"
-    assert compare.classify(True, None) == "no_empirical_claim"
+    # The covariance leg is mandatory; a MAP-only design cannot reach "main".
+    assert (
+        compare.classify(
+            covariance_usable=True,
+            covariance_meaningful=True,
+            main_supported=True,
+        )
+        == "main"
+    )
+    assert (
+        compare.classify(covariance_usable=True, covariance_meaningful=True)
+        == "secondary"
+    )
+    assert (
+        compare.classify(covariance_usable=True, covariance_meaningful=False)
+        == "package_capability_only"
+    )
+    # Performed but no usable covariance estimate -> no covariance claim,
+    # never "package capability only".
+    assert (
+        compare.classify(covariance_usable=False, covariance_meaningful=False)
+        == "no_empirical_claim"
+    )
+    assert compare.classify(comparison_performed=False) == "no_empirical_claim"
+    assert compare.classify() == "no_empirical_claim"
+    assert compare.classify(covariance_usable=True) == "no_empirical_claim"
     assert compare.CLASSIFICATION_LABELS == {
         "main": "main contribution",
         "secondary": "secondary contribution",

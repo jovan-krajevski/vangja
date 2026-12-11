@@ -248,7 +248,6 @@ class FourierSeasonality(TimeSeriesModel):
         return {
             beta_key: {
                 "source_variable": beta_key,
-                "target_prior_variable": beta_key,
                 "prior_family": "normal",
                 "mean": beta_mean,
                 "sd": beta_sd,

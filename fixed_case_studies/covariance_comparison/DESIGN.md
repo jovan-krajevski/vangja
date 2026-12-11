@@ -88,9 +88,26 @@ field-by-field equality with `dataclasses.asdict` minus those three fields.
 `tune_method` into both transferred components (trend slope and yearly
 Fourier coefficients); `delta_tune_method` is `None` in every frozen config,
 so the twin transfers the **same two source variables** as its comparator —
-only the prior construction differs (`prior_from_idata` joint MVN vs
-independent per-variable mean/sd). The weekly Fourier component has
-`tune_method=None` in both arms and is never transferred.
+the prior construction differs (`prior_from_idata` joint MVN vs independent
+per-variable mean/sd). The weekly Fourier component has `tune_method=None` in
+both arms and is never transferred.
+
+**The contrast is the full transfer construction, not "correlation alone".**
+The component definition differs by pooling mode. With `individual` pooling,
+the joint arm draws a location from the MVN and then places a Normal of the
+source scale on it (`linear_trend.py:723-731`,
+`fourier_seasonality.py:472-486`), while the marginal arm uses the mean/sd
+directly (`linear_trend.py:720-722`, `fourier_seasonality.py:464-470`); the
+joint prior is therefore wider by roughly `sqrt(2)` in the toy probe, not just
+correlated. With `partial` pooling the extra layer is a shared parameter plus
+a hierarchical offset, so the inflation is smaller but still present
+(`linear_trend.py:538-556`, `fourier_seasonality.py:366-379`). An MVN prior
+also shrinks toward the conditional mean whenever off-diagonal mass is
+present, so correlation and conditional-shrinkage strength are inseparable in
+this construction. `transfer_only` (individual) is consequently a two-factor
+twin. Interpretation limit, frozen here: **covariance-attributable wording is
+scoped to `seasonal_reg_on`; `transfer_only` is descriptive only** and any
+difference it shows cannot be attributed to covariance alone.
 
 ## 4. Cells, origins, seeds and sources
 
@@ -141,45 +158,74 @@ form of this section.
   `diff_rel_mae = rel_mae(marginal) − rel_mae(joint)`.
   Positive = the joint transfer was more accurate on that unit.
 - **Aggregation:** median of the paired differences, per twin, per origin and
-  pooled; the mean, IQR and share of positive differences are reported
-  alongside (the median stays primary, PROTOCOL §4).
+  pooled; **each arm's median Relative MAE** (the paper's primary aggregate,
+  PROTOCOL §4), the mean, IQR, share of positive differences and share of
+  `|difference| > 1e-3` are reported beside it. The paired median is the
+  frozen decision quantity. Median-of-differences is not
+  difference-of-medians: when the paired median and the difference of the two
+  arm medians disagree in sign, the report says so and makes no practical-gain
+  wording.
 - **Uncertainty:** the existing two-way block bootstrap
   `common.two_way_block_bootstrap` (`common.py:598`), **2000 iterations**,
-  seed 0, resampling **series** and **origin blocks** with replacement
-  (`block_by="half_year"`, the frozen §9 convention). The percentile interval
-  is **descriptive**: no nominal significance claim, no p-value, no
-  "significant" wording. The design also reports the per-origin medians so a
-  single origin cannot drive the pooled number unnoticed.
+  seed 0, resampling **series** and **half-year origin blocks**
+  (`block_by="half_year"`, the frozen §9 convention). The function keeps rows
+  whose series and block are in the resampled **sets** (`isin`); it does not
+  resample with multiplicity. With four half-year blocks only 15 distinct
+  non-empty block subsets exist, and 365-day horizons still overlap across
+  adjacent blocks. The percentile interval is therefore **descriptive**: no
+  nominal significance claim, no p-value, no "significant" wording, and
+  `prop_diff_lt_0` is a share, never a p-value. The design also reports the
+  per-origin medians so a single origin cannot drive the pooled number
+  unnoticed.
 - **No seed averaging:** each arm has exactly one seed per cell (the frozen
   confirmation seed); no seed-average is formed. A variance claim would need
   P1-10's repeated-seed design and is out of scope.
 
 ## 6. Covariance summary (pre-declared)
 
-Source: the 48 joint `transferred_prior_<joint_tag>.json` payloads
+Source: **one** joint `transferred_prior_<joint_tag>.json` payload per origin
 (`label="prior_from_idata_mvn"`) from the sealed `section11/` bundle, digest
-verified against `section11/index.csv`. For each twin separately:
+verified against `section11/index.csv`. The two finalists transfer the same
+two source variables from the same cached source, so their joint matrices are
+identical at an origin (checked for all 24: identical mapping, mean and
+correlation; only tag/config attrs and the source `.nc` digest differ). Using
+one payload per origin avoids double-counting the same posterior: **24 unique
+priors, not 48.**
 
-- per **variable** (trend slope; Fourier coefficient vector) and for the
-  **joint** vector: the off-diagonal absolute correlations `|ρ|`;
-- report count of pairs, `max |ρ|`, median `|ρ|`, and the
-  q0/q25/q50/q75/q100 quantiles, plus the fraction of off-diagonal pairs with
-  `|ρ| ≥ 0.30`.
+For each origin, for the **joint** vector and separately per **variable**
+(trend slope; Fourier coefficients): the off-diagonal absolute correlations
+`|ρ|`; report count of pairs, max, median, q0/q25/q50/q75/q100 and the share
+with `|ρ| ≥ 0.30`.
 
-The two finalists transfer the same two source variables from the same
-source posterior, so for one origin their joint matrices are numerically
-identical (verified: same mapping, mean and correlation matrices; only the
-tag/config attrs and the source `.nc` digest differ). The summary is computed
-**per twin** anyway, so no origin is double-counted within a twin.
+**Source usability gate.** A source posterior is a usable covariance estimate
+only if it passes the project's NUTS gate: max R-hat ≤ 1.01, min ESS-bulk ≥
+400, min ESS-tail ≥ 400, min BFMI ≥ 0.3, 0 divergences and 0 max-tree-depth
+hits (`section11/diagnostics.csv`, one row per origin). An origin contributes
+to the covariance leg only if its source passes this gate.
 
-**"Meaningful covariance" is pre-declared as:** at least one off-diagonal
-`|ρ| ≥ 0.30` **and** median off-diagonal `|ρ| ≥ 0.10` in the joint prior, for
-**both** twins. This is a descriptive presentation rule, not a hypothesis
-test. It is also conditional on the source NUTS fit being a usable covariance
-estimate; T-021/RV-037 recorded that all 24 sources are badly under-mixed
-(min ESS-bulk 4.35; 974–992 of 1000 draws at max tree depth), so the
-covariance is the prior each target fit received, not a stable posterior
-estimate. The design does not upgrade that disclosure.
+**Per-origin rule.** An origin counts as meaningful when its source is usable
+**and** its joint prior has max off-diagonal `|ρ| ≥ 0.30` **and** median
+off-diagonal `|ρ| ≥ 0.10`. The covariance leg is **established** when at least
+**12 of the 24** origins qualify (50%). The full 24-row table (usable? max,
+median, rule holds, counts toward the leg) and the pooled quantiles are
+always reported, so no reader depends on the threshold.
+
+**Exposure, stated honestly.** The thresholds were fixed before any marginal
+fit and before any correlation statistic was computed for this design, but
+the 24 joint priors already existed and were computable. This is a post-hoc
+design; the rule is descriptive, not a hypothesis test, and it must not be
+described as blind pre-registration.
+
+**What it can and cannot say.** The summary describes the correlation
+structure of the *prior the target fit received*, not covariance preservation
+in the target posterior. The 24 reused sources are under-mixed (T-021/RV-037:
+min ESS-bulk 4.35, 974–992 of 1000 draws at max tree depth), so with the
+frozen draws the gate is expected to fail; in that case the covariance leg is
+**not established** and the outcome is `no_empirical_claim`, never "package
+capability only" (which would assert that covariance adds no value). The
+forecasting leg's prior means also come from those fits, so a null or
+negative forecast result is not evidence about covariance-preserving transfer
+in general.
 
 ## 7. Classification (pre-declared)
 
@@ -197,23 +243,39 @@ The four options are quoted verbatim from
 
 Pre-declared mapping (canonical key → wording):
 
-| `covariance_meaningful` (both twins) | `practical_gain` | outcome |
-|---|---|---|
-| true | true | `main` — "Main contribution" |
-| true | false | `secondary` — "Secondary contribution" |
-| false | either | `package_capability_only` — "Package capability only" |
-| comparison not performed | — | `no_empirical_claim` — "No empirical covariance claim" |
+| evidence (frozen) | outcome |
+|---|---|
+| comparison not performed, or no covariance leg because fewer than 12/24 sources pass the usability gate | `no_empirical_claim` — "No empirical covariance claim" |
+| covariance leg usable, but meaningful covariance not established (< 12/24 origins) | `package_capability_only` — "Package capability only" |
+| meaningful covariance established (≥ 12/24) | `secondary` — "Secondary contribution" |
+| meaningful covariance **and** calibration/robustness evidence **and** a covariance-isolating design | `main` — "Main contribution" |
 
-`practical_gain` is the descriptive rule "pooled median `diff_rel_mae` > 0
-**and** both per-twin medians > 0"; the size and the bootstrap interval are
-always reported, so a reader can judge materiality. **This comparison can
-speak to point-forecast accuracy and to the joint prior's correlation
-structure only.** Every target fit is MAP, so the run cannot support a
-calibration, posterior-predictive or robustness conclusion. If only point
-forecasts separate the arms, the strongest supportable row is
-"Secondary contribution" at most (covariance present, practical gain limited)
-or "Package capability only" (no meaningful covariance) — never a
-calibration/robustness claim.
+**`main` is not reachable in P1-3.** Every target fit is MAP, so calibration
+and robustness are untested; the individual-pooling twin additionally carries
+the prior-width confound (§3), so a point-forecast gain cannot be attributed
+to covariance. The design therefore pre-commits to at most "Secondary
+contribution" even when the point-forecast difference favours the joint arm.
+Reaching "Main contribution" requires P1-4's calibration/posterior-predictive
+evidence and/or a design that isolates covariance from conditional shrinkage.
+`compare.classify(..., main_supported=True)` exists only for such a future
+design; the P1-3 runner must not pass it.
+
+**Reporting rule.** `practical_gain` (pooled paired median > 0 and both
+per-twin medians > 0) is reported as a descriptive Boolean beside each arm's
+median Relative MAE, the paired IQR, the bootstrap interval, the
+sign-disagreement flags and the effect size. It does not change the outcome
+above. Wording is sign-aware:
+
+- positive in both twins: "the point-forecast median difference favours the
+  joint arm on these frozen origins; not attributed to covariance because of
+  the prior-width confound and the under-mixed source";
+- negative: "no practical gain over marginal transfer (median difference
+  negative)" — never "limited gains";
+- twins disagree in sign: "the two twins disagree in sign; no coherent
+  point-forecast direction".
+
+If the paired median and the difference of per-arm medians disagree in sign,
+the text says so and makes no gain claim.
 
 ## 8. Post-hoc label and non-claims
 
@@ -240,6 +302,16 @@ Non-claims, frozen before the run:
    configuration or the frozen study's headline.
 6. **No claim from the parametric arm alone.** The marginal arm exists only to
    contrast the joint prior; it is not a new candidate model.
+7. **No "preserved" wording.** Even a meaningful joint-prior correlation
+   summary is a property of the transferred prior, not evidence that the
+   target posterior preserved the source covariance.
+8. **No uncertainty/calibration evidence.** PROTOCOL §8's "calibration and
+   uncertainty results" save item is **unmet** by P1-3: targets are MAP and
+   the `map_residual_heuristic` draws are not posterior predictives. The P1-3
+   report must list this as a protocol-requirement gap and never cite those
+   draws as uncertainty evidence.
+9. **No transfer-strength claim from under-mixed sources.** The object of
+   study is the prior each target fit received, not a stable source posterior.
 
 ## 9. What the P1-3 run must produce (exact evidence)
 
@@ -260,16 +332,60 @@ seeds. It must produce, and the report must cite:
    A mismatch or missing file blocks the comparison; the joint arm is never
    re-fitted or silently re-derived.
 3. The paired-unit table and the `summarize_pairs` JSON: per-twin, per-origin
-   and pooled medians, IQR, share positive, the bootstrap settings/interval,
-   and the exclusion/pairing counts.
-4. The per-twin covariance summary (`prior_correlation_quantiles`), the two
-   Booleans (`covariance_meaningful`, `practical_gain`), and the one
-   classification key + verbatim PROTOCOL wording.
+   and pooled paired medians, **each arm's median Relative MAE**, IQR, share
+   positive, share `|diff| > 1e-3`, the bootstrap settings/interval, the
+   sign-agreement and sign-disagreement flags, and the exclusion/pairing
+   counts (`n_paired`, `n_joint_only`, `n_marginal_only`, non-finite counts,
+   zero `n_unexplained_unpaired`).
+4. The per-origin covariance table (`compare.per_origin_covariance`): 24 rows
+   with source usability, max/median `|ρ|`, per-origin rule, counts toward
+   the leg; the pooled quantiles; the two Booleans (`covariance_usable`,
+   `covariance_meaningful`); `practical_gain`; and the one classification key
+   + verbatim PROTOCOL wording.
 5. The experiment record with commit SHA, exact command, seeds, source-cache
    digests, expected outputs, checkpoint dir, `--resume` command, idempotency
    key and a local resume smoke test (per the loop's compute rules).
-6. A limitations paragraph repeating §8's non-claims and the under-mixed
-   source disclosure.
+6. A limitations paragraph repeating §8's non-claims, the under-mixed source
+   disclosure, the MAP-only gap in §8's calibration/uncertainty save item,
+   and the prior-width confound.
+7. **Preconditions, checked rather than assumed:**
+   - seeds come from `plan.json`/`expected_cells()` and are passed explicitly
+     to `runner.run_cell`. Do **not** invoke `03_run_confirmation.py
+     --configs` with the twins: that script derives the seed from the
+     position in `--configs`, so a twin would get `seed_for(oi, 1)` instead
+     of its comparator's `seed_for(oi, ci)`.
+   - the 24 source-cache files (`.pkl`, `.json`, `.fit_info.json`) are
+     digest-verified against `section11/MANIFEST.json` **before the first
+     fit**. `load_or_fit_source` silently refits when a `.pkl` is missing
+     (`stocks/runner.py:545-566`); that is forbidden here, so a missing or
+     mismatched entry stops the run.
+   - `out_dir` is a dedicated comparison results directory, never
+     `stocks/results/confirmation`.
+   - each origin's `universe_sha256` equals `confirmation/cells.csv`, and the
+     joint per-unit panel is verified against `confirmation/cells.csv`
+     `units_sha256`; the joint prior payloads are verified against
+     `section11/index.csv`.
+   - if the joint per-unit files or the 24 joint prior payloads are missing
+     from the machine (they live in a gitignored results tree), do **not**
+     refit the joint arm: skip the paired table (or the covariance leg) and
+     report `no_empirical_claim` for the missing question.
+   - every marginal cell's
+     `manifest.uncertainty.files.transferred_prior.label` is
+     `parametric_mean_sd` with `joint_covariance_used=false`, verified by
+     `common.verify_uncertainty_block`.
+8. **MAP optimizer diagnostics** for all 48 cells and the 48 comparators
+   (`manifest.fit_info.map_diagnostics`: termination status, objective,
+   gradient norm). The arms start from different initvals (the joint arm's
+   slope is a `Deterministic`), so a systematic arm difference in
+   termination is a limitation; report it and cap the wording.
+9. **One entry point.** The 48 fits must run as a
+   `fixed_case_studies/run_pipeline.py` stage (preferred) or under a recorded,
+   human-approved exception to the one-entry-point rule.
+   `covariance_comparison/run.py` stays plan-only in P0-17.
+10. **Frozen computation.** The P1-3 report must call
+    `compare.per_origin_covariance` and `compare.classify`; no post-hoc
+    threshold, sign rule or wording change is allowed (that would be a
+    protocol amendment).
 
 `compare.py` is the frozen implementation of the pairing/aggregation/
 covariance/classification rules above; the P1-3 runner must call it rather
@@ -282,11 +398,13 @@ uv run python fixed_case_studies/covariance_comparison/run.py --plan --out <dir>
 ```
 
 writes `plan.json` (48 cells, tags, origins, twins, seeds, source ids and
-digests, endpoint, covariance rule, classification table, non-claims) and
-`plan_manifest.json` (schema, task, `DESIGN.md` sha256, code head, base,
-frozen input digests, counts, "does not" list, expected output counts). It
-performs no fit, no data read/fetch, no network call and cannot select or
-score a configuration. Only `--plan` exists; `--out` defaults to the
+digests, endpoint, covariance rule and gate, classification table,
+non-claims) and `plan_manifest.json` (schema, task, `DESIGN.md` sha256, code
+head, base, frozen input digests, counts, "does not" list, expected output
+counts). It performs no fit and no dataset/market-data read or fetch, touches
+no network, and cannot select or score a configuration; it does read and hash
+the committed frozen metadata (protocol origins, stocks config, confirmation
+cells, section11 manifest/index, `uv.lock`). Only `--plan` exists; `--out` defaults to the
 gitignored `fixed_case_studies/results/covariance_comparison/plan-0`.
 
 ## 11. Frozen inputs and the 24 reused source-cache digests
@@ -334,9 +452,10 @@ digests from the sealed `section11/MANIFEST.json`
 
 The design is frozen when `DESIGN.sha256` is committed. Before the P1-3
 fits, any change to this document (or to the twins, endpoint, bootstrap
-settings, covariance rule or classification rule) requires a recorded
-decision and a new digest; after a marginal fit has been inspected it is a
-protocol amendment and needs the human gate. The planner refuses to run if
+settings, source-usability gate, per-origin covariance rule, the `main` cap or
+the classification rule) requires a recorded decision and a new digest; after
+a marginal fit has been inspected it is a protocol amendment and needs the
+human gate. The planner refuses to run if
 `DESIGN.md` does not match `DESIGN.sha256`, if the frozen registry sha256
 changed, if the 24 source digests are not the sealed set, or if a marginal tag
 collides with the sealed §11 index.
