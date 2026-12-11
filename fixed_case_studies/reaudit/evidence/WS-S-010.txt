@@ -2,7 +2,7 @@
 # title: MAP 'uncertainty' is a Prophet-style heuristic; no calibration reported
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 6558641e0683adcbee4d97631c17a28cdb737d2d
+# audited_sha: 651aa2f42c42e29214081e860c0b93f49afe990e
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-023-p017-covariance-design
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
@@ -17,8 +17,8 @@ ls: cannot access 'fixed_case_studies/stocks/06_covariance_transfer.py': No such
 ls: cannot access 'fixed_case_studies/stocks/07_calibration.py': No such file or directory
 ---
 242:- The planned `stocks/06_covariance_transfer.py` was never implemented.
-326:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
-577:the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
-578:`07_calibration.py` (§3.10, line 240), and the §5.5 table repeats those names
-668:| calibrated uncertainty (F-15) | §3.10 + planned `07_calibration.py` (not yet implemented) |
+328:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
+579:the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
+580:`07_calibration.py` (§3.10, line 240), and the §5.5 table repeats those names
+670:| calibrated uncertainty (F-15) | §3.10 + planned `07_calibration.py` (not yet implemented) |
 

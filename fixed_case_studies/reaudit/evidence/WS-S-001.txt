@@ -2,7 +2,7 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 6558641e0683adcbee4d97631c17a28cdb737d2d
+# audited_sha: 651aa2f42c42e29214081e860c0b93f49afe990e
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-023-p017-covariance-design
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
@@ -22,10 +22,10 @@ src/vangja/components/linear_trend.py:746:                # (manuscript: -phi * 
 fixed_case_studies/README.md:16:   entry was selected *on the test horizon*, MAPE as the selection metric,
 fixed_case_studies/README.md:60:| F-11 / P0-8 seeds & NUTS dispatch | `fit()` accepts `random_seed` and `target_accept`; seeds are threaded to MAP/VI/MCMC/predictive sampling; `nuts_sampler` no longer collides with an explicit `step`; `fit_info` records optimizer diagnostics and versions | `src/vangja/time_series.py`, `tests/test_time_series.py` |
 fixed_case_studies/README.md:114:- **Secondary metrics** (continuity only): MAE, RMSE, safeguarded MAPE
-fixed_case_studies/README.md:265:  fitted or inspected. Because every target is MAP and the individual-pooling
-fixed_case_studies/README.md:320:  MAP, so the moments document the prior each target fit was given, and
-fixed_case_studies/README.md:326:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
-fixed_case_studies/README.md:329:- Empirical coverage/width of the MAP residual-based intervals on the test
+fixed_case_studies/README.md:269:  fits buy only a descriptive forecast contrast. Because every target is MAP
+fixed_case_studies/README.md:322:  MAP, so the moments document the prior each target fit was given, and
+fixed_case_studies/README.md:328:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
+fixed_case_studies/README.md:331:- Empirical coverage/width of the MAP residual-based intervals on the test
 
 # --- discrimination transcript ---
 # WS-S-001 paper-vs-code comparison (no src fix; paper is B-05)
