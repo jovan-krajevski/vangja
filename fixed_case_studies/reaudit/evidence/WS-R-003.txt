@@ -2,7 +2,7 @@
 # title: Singularity container pins Docker+Python but NOT PyMC or JAX
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: 62cf42a31a98831fad9674123ad390693a5e78c2
+# audited_sha: d772cd968fc57115faf3c9c8aacaa602ec8cfd9b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-022-p015c-smart-home-retention
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
