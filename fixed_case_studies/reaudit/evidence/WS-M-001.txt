@@ -2,10 +2,10 @@
 # title: Test-set config selection, no validation split; Vangja pool ~1,296x the baseline's
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 986b1f4cb9ca4e5a0cbc25e78d3b7a3e5b3db6f9
+# audited_sha: 62cf42a31a98831fad9674123ad390693a5e78c2
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-021-p015b-section11-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
+# branch: work/T-022-p015c-smart-home-retention
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && grep -n "no hyperparameter grid\|no test-horizon\|SELECTED_CONFIG\|MAIN_MATRIX" fixed_case_studies/stocks/config.py | head -20; echo '---'; grep -n "No selection happens\|SELECTED_CONFIG\|confirmation-approved" fixed_case_studies/stocks/02_run_development.py fixed_case_studies/stocks/03_run_confirmation.py; echo '---'; uv run pytest tests/test_reaudit_findings.py::test_m001_no_test_horizon_selection -q; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/stocks/config.py; echo '(empty above: fixed_case_studies did not exist at 8028c51)'; git show 74962f7:case_studies/stocks/run_vangja.py | grep -n "from itertools import product\|^params = product" | head -5 || true
 # exit_code: 0
@@ -26,14 +26,14 @@ fixed_case_studies/stocks/03_run_confirmation.py:84:            "Refusing to sco
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_reaudit_findings.py .                                         [100%]
 
-============================== 1 passed in 3.15s ===============================
+============================== 1 passed in 1.81s ===============================
 --- pre-fix historical snapshot ---
 (empty above: fixed_case_studies did not exist at 8028c51)
 1:from itertools import product

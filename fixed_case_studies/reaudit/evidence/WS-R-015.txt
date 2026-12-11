@@ -2,24 +2,24 @@
 # title: Stocks reproduction structurally non-bit-for-bit: live Wikipedia + revisable yfinance
 # status: still-open
 # disposition: routed:B-07
-# audited_sha: 986b1f4cb9ca4e5a0cbc25e78d3b7a3e5b3db6f9
+# audited_sha: 62cf42a31a98831fad9674123ad390693a5e78c2
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-021-p015b-section11-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
+# branch: work/T-022-p015c-smart-home-retention
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_r015_wikipedia_revision_is_frozen -q; echo '---'; grep -n "oldid=\|Frozen revision" src/vangja/datasets/stocks.py | head; echo '---'; git ls-tree HEAD fixed_case_studies/stocks/data/ 2>&1; echo '---'; git cat-file -e HEAD:fixed_case_studies/stocks/data/data_sha256.json 2>/dev/null && echo 'data_sha256.json IS committed at HEAD' || echo 'data_sha256.json is not committed at HEAD'; echo '---'; git check-ignore -v fixed_case_studies/stocks/data/ 2>&1; echo '---'; grep -n "^data/" .gitignore; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/datasets/stocks.py | grep -n "_SP500_WIKI_URL" | head -3 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_reaudit_findings.py .                                         [100%]
 
-============================== 1 passed in 1.80s ===============================
+============================== 1 passed in 1.78s ===============================
 ---
 25:    "&oldid=1306326561"
 27:"""Frozen revision of the S&P 500 companies page.

@@ -2,17 +2,17 @@
 # title: Smart-home 'best per-series' MAPE != ablation 'reference' MAPE; paper silent
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 986b1f4cb9ca4e5a0cbc25e78d3b7a3e5b3db6f9
+# audited_sha: 62cf42a31a98831fad9674123ad390693a5e78c2
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-021-p015b-section11-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
+# branch: work/T-022-p015c-smart-home-retention
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_m004_one_frozen_config_per_study -q; echo '---'; grep -rn "best per-series\|per-series best\|ablation reference" --exclude-dir=reaudit fixed_case_studies/ | head; echo '---'; M=$(git rev-parse --path-format=absolute --git-common-dir)/..; P="$M/paper/case_studies/tables"; if [ -d "$P" ]; then ls "$P" | head; else echo 'manuscript tables not present in this checkout'; fi; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/; echo '(empty above: fixed_case_studies did not exist at 8028c51)'; git show 8028c51:case_studies/smart_home/metrics.csv | head -1 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item

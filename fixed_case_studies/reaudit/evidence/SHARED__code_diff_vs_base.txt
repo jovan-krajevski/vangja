@@ -58,7 +58,7 @@ fixed_case_studies/common.py
 # exit_code: 0
 # --- output ---
  fixed_case_studies/READINESS_AUDIT.md              |   254 +
- fixed_case_studies/README.md                       |   242 +-
+ fixed_case_studies/README.md                       |   297 +-
  fixed_case_studies/common.py                       |   901 +-
  fixed_case_studies/confirmation/MANIFEST.json      |   957 ++
  fixed_case_studies/confirmation/README.md          |   189 +
@@ -139,6 +139,16 @@ fixed_case_studies/common.py
  fixed_case_studies/section11/prepare_run.py        |   784 ++
  fixed_case_studies/section11/reproduction.csv      |    98 +
  fixed_case_studies/section11/requirements.csv      |    18 +
+ .../section11_smart_home/MANIFEST.json             |   863 ++
+ fixed_case_studies/section11_smart_home/README.md  |   285 +
+ fixed_case_studies/section11_smart_home/SHA256SUMS |     8 +
+ .../section11_smart_home/build_index.py            |  1833 +++
+ .../section11_smart_home/diagnostics.csv           |     4 +
+ fixed_case_studies/section11_smart_home/index.csv  |    64 +
+ .../section11_smart_home/manifest.json             |   345 +
+ .../section11_smart_home/prepare_run.py            |   977 ++
+ .../section11_smart_home/reproduction.csv          |    35 +
+ .../section11_smart_home/requirements.csv          |    18 +
  fixed_case_studies/smart_home/03_run_main.py       |     6 +
  fixed_case_studies/smart_home/runner.py            |    61 +-
  fixed_case_studies/stocks/01_fetch_data.py         |   461 +-
@@ -164,9 +174,10 @@ fixed_case_studies/common.py
  tests/test_reaudit_findings.py                     |   948 ++
  tests/test_run_pipeline.py                         |   251 +-
  tests/test_section11.py                            |   917 ++
+ tests/test_section11_smart_home.py                 |   911 ++
  tests/test_time_series.py                          |   162 +
  tests/test_uncertainty_artifacts.py                |   866 ++
- 109 files changed, 50931 insertions(+), 144 deletions(-)
+ 120 files changed, 56329 insertions(+), 144 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -179,6 +190,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-986b1f4cb9ca4e5a0cbc25e78d3b7a3e5b3db6f9
-work/T-021-p015b-section11-retention
+62cf42a31a98831fad9674123ad390693a5e78c2
+work/T-022-p015c-smart-home-retention
 
