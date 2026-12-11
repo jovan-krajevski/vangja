@@ -2,51 +2,51 @@
 # title: No CIs, SDs, paired tests, or multiplicity correction anywhere
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: d2ab757e6e1ad6fb14bb4a6091ccf6f348ea6c0b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-018-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# branch: work/T-020-p015-uncertainty-artifacts
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestPairedComparison::test_paired_differences_and_bootstrap -q; echo '---'; grep -n "def paired_transfer_comparison" -A 25 fixed_case_studies/common.py | head -30; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/smart_home/run_vangja.py | grep -c "bootstrap\|ci_\|std(" || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 2.38s ===============================
+============================== 1 passed in 2.35s ===============================
 ---
-632:def paired_transfer_comparison(
-633-    unit_df: pd.DataFrame,
-634-    transfer_config: str,
-635-    no_transfer_config: str,
-636-    stage_filter: str | None = None,
-637-    n_iter: int = 2000,
-638-    seed: int = 0,
-639-) -> tuple[pd.DataFrame, dict]:
-640-    """Paired (per target x origin) Relative-MAE differences.
-641-
-642-    Returns the paired differences and the two-way block-bootstrap summary
-643-    for the transfer vs no-transfer comparison (frozen finalists only).
-644-    """
-645-    df = unit_df.copy()
-646-    if stage_filter is not None:
-647-        df = df[df["stage"] == stage_filter]
-648-    if transfer_config not in set(df["config"]) or no_transfer_config not in set(
-649-        df["config"]
-650-    ):
-651-        empty = pd.DataFrame(
-652-            columns=[
-653-                "series",
-654-                "origin",
-655-                "transfer_rel_mae",
-656-                "no_transfer_rel_mae",
-657-                "diff_rel_mae",
+633:def paired_transfer_comparison(
+634-    unit_df: pd.DataFrame,
+635-    transfer_config: str,
+636-    no_transfer_config: str,
+637-    stage_filter: str | None = None,
+638-    n_iter: int = 2000,
+639-    seed: int = 0,
+640-) -> tuple[pd.DataFrame, dict]:
+641-    """Paired (per target x origin) Relative-MAE differences.
+642-
+643-    Returns the paired differences and the two-way block-bootstrap summary
+644-    for the transfer vs no-transfer comparison (frozen finalists only).
+645-    """
+646-    df = unit_df.copy()
+647-    if stage_filter is not None:
+648-        df = df[df["stage"] == stage_filter]
+649-    if transfer_config not in set(df["config"]) or no_transfer_config not in set(
+650-        df["config"]
+651-    ):
+652-        empty = pd.DataFrame(
+653-            columns=[
+654-                "series",
+655-                "origin",
+656-                "transfer_rel_mae",
+657-                "no_transfer_rel_mae",
+658-                "diff_rel_mae",
 --- pre-fix historical snapshot ---
 0
 

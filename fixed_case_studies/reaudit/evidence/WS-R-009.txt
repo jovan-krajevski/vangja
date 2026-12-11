@@ -2,17 +2,17 @@
 # title: Paper case-study code only on un-named stocks_use_case; main/src differ
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: d2ab757e6e1ad6fb14bb4a6091ccf6f348ea6c0b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-018-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# branch: work/T-020-p015-uncertainty-artifacts
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && git ls-tree 8028c51 fixed_case_studies/run_pipeline.py; echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py src/vangja/time_series.py; echo '---'; git ls-tree main fixed_case_studies/run_pipeline.py; echo '---'; git branch -a --list '*stocks_use_case*' '*main' | head
 # exit_code: 0
 # --- output ---
 ---
 100644 blob b58cd9f2468753fa556cf39253e77622d8c80774	fixed_case_studies/run_pipeline.py
-100644 blob a9b005b1f978bab817dc78253d9c393491bdd083	src/vangja/time_series.py
+100644 blob 9faf7c93bc202ac61a8f16c5d26adf54ea7bac37	src/vangja/time_series.py
 ---
 ---
   main

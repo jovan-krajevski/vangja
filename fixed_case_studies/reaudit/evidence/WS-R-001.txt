@@ -2,17 +2,17 @@
 # title: PyMC not a declared dependency; the sampler stack floats on every install
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: d2ab757e6e1ad6fb14bb4a6091ccf6f348ea6c0b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-018-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# branch: work/T-020-p015-uncertainty-artifacts
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_r001_pymc_is_a_declared_dependency -q; echo '---'; grep -n "pymc\|numpy\|numba\|jax" pyproject.toml | head -12; echo '---'; git ls-tree HEAD uv.lock; echo '--- pre-fix historical snapshot ---'; git show 8028c51:pyproject.toml | grep -n "pymc" | head -3 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
@@ -34,7 +34,7 @@ tests/test_reaudit_findings.py .                                         [100%]
 51:    "jax[cuda12]>=0.5",
 52:    "numpyro>=0.19",
 ---
-100644 blob b073c22d9f62c80ed23df86e201a2bafe169b53b	uv.lock
+100644 blob 8a815c8868b0e30a7ae577869f62afa2069a0023	uv.lock
 --- pre-fix historical snapshot ---
 18: "pymc-extras==0.7.0",
 

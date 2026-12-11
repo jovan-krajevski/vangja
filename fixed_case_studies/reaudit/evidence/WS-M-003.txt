@@ -2,24 +2,24 @@
 # title: Abstract omits classical baseline beats Vangja on stocks; 'persistence' framing inaccurate
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: d2ab757e6e1ad6fb14bb4a6091ccf6f348ea6c0b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-018-reaudit-freshness
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+# branch: work/T-020-p015-uncertainty-artifacts
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestBaselineUnitMetrics::test_schema_matches_unit_metrics -q; echo '---'; grep -n "baseline\|baselines" fixed_case_studies/stocks/05_report.py | head -12; echo '---'; grep -n "baselines" fixed_case_studies/README.md | head -6; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/; git show 8028c51:case_studies/smart_home/metrics.csv | head -2 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.74s ===============================
 ---
 6:``03_run_confirmation.py`` and ``04_run_baselines.py``:
 16:* the selected configuration against the best classical baseline on the
@@ -34,9 +34,9 @@ tests/test_fixed_case_studies.py .                                       [100%]
 171:  by the classical-baseline scripts (`smart_home/04_run_baselines.py`,
 172:  `stocks/05_run_baselines.py`, shared model code in
 173:  `fixed_case_studies/baselines.py`) on the identical processed data — the
-330:# the classical baselines additionally need statsmodels:
-350:# 4. Classical baselines (persistence, drift, seasonal naive, ARIMA,
-353:python fixed_case_studies/stocks/04_run_baselines.py --stage development
+374:# the classical baselines additionally need statsmodels:
+394:# 4. Classical baselines (persistence, drift, seasonal naive, ARIMA,
+397:python fixed_case_studies/stocks/04_run_baselines.py --stage development
 --- pre-fix historical snapshot ---
 timeseries,start_date,use_temp_df,hierarchical,uniform_constant,tune_method,tune_loss_factor,shrinkage_strength,intercept_sd,beta_sd,scaler,mse,rmse,mae,mape
 Boston,2013-01-01,with_temp_df,partial,False,parametric,0,1,0.1,0.5,maxabs,10.909671905103618,3.3029792468472485,2.5775342570406052,0.4179247552627533

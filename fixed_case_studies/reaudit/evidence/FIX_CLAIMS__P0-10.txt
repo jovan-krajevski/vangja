@@ -1,7 +1,7 @@
 # fix_claim: P0-10
 # claim: relative_mae() (with denominator threshold) and persistence_forecast() added
 # verdict: supported
-# audited_sha: f51dee61905df898739daafea719bad34d9bafe3
+# audited_sha: d2ab757e6e1ad6fb14bb4a6091ccf6f348ea6c0b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "def relative_mae\|def persistence_forecast" -A 6 src/vangja/utils.py; echo '---'; uv run pytest tests/test_utils.py::TestRelativeMAE tests/test_utils.py::TestPersistenceForecast -q
 # exit_code: 0
@@ -24,7 +24,7 @@
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-018
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-020
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 9 items
