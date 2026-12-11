@@ -2,7 +2,7 @@
 # title: Smart-home headlines from per-series test-set selection; best configs differ
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 783a658eef026f215c4c3311f2b4bfab5b585bbc
+# audited_sha: 986b1f4cb9ca4e5a0cbc25e78d3b7a3e5b3db6f9
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-021-p015b-section11-retention
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
@@ -23,7 +23,7 @@ collected 1 item
 
 tests/test_reaudit_findings.py .                                         [100%]
 
-============================== 1 passed in 0.02s ===============================
+============================== 1 passed in 0.03s ===============================
 --- pre-fix historical snapshot ---
 timeseries,start_date,use_temp_df,hierarchical,uniform_constant,tune_method,tune_loss_factor,shrinkage_strength,intercept_sd,beta_sd,scaler,mse,rmse,mae,mape
 

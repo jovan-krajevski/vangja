@@ -1,7 +1,7 @@
 # fix_claim: F-9
 # claim: load_stock_data splits first and interpolates within each split only; default is trading-day data, no synthetic weekend rows at window edges
 # verdict: supported
-# audited_sha: 783a658eef026f215c4c3311f2b4bfab5b585bbc
+# audited_sha: 986b1f4cb9ca4e5a0cbc25e78d3b7a3e5b3db6f9
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "def load_stock_data" -A 45 src/vangja/datasets/stocks.py | head -55; echo '---'; uv run pytest tests/test_stocks.py::TestLoadStockData -q
 # exit_code: 0
