@@ -941,8 +941,11 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
     (B-04b) pins four transitions with their raw evidence: D1 ``pass``, D2
     ``fail`` (the pre-fetch guard cannot hold after the fetch, D-3=3a), E1 and
     E2 ``fail`` (results/confirmation and stage="confirmation" manifests now
-    exist because the authorized run produced them). No other row may reach
-    ``pass`` or move in any other direction.
+    exist because the authorized run produced them), and T-021 (P0-15b) pins a
+    fifth: B5 ``fail`` (the retention run worktree must carry the frozen
+    development summary as a preflight input but not the 192 T-009 units, so
+    ``find_dev_dir`` picks an incomplete candidate and its median re-derivation
+    raises). No other row may reach ``pass`` or move in any other direction.
     """
     committed = json.loads((BUNDLE / "READINESS.json").read_text())
     live = readiness.payload(readiness.build_rows())
@@ -1018,6 +1021,43 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
             for config in ("seasonal_reg_on", "no_transfer", "transfer_only", "target_only"):
                 assert f"manifest_{config}__" in raw_e2
             assert "t012-confirmation/manifest.json:finished" in raw_e2
+            continue
+        if row_id == "B5" and (
+            committed_status[row_id], live_status[row_id]
+        ) == ("pass", "fail"):
+            # T-021/P0-15b: the retention run worktree must carry the frozen
+            # development summary (its sha256 is a preflight input) but not the
+            # 192 per-cell units of the archived T-009 matrix.  check_b5's
+            # find_dev_dir returns the first candidate carrying the T-009
+            # summary and then re-derives medians from units_*.csv in *that*
+            # directory; the T-021 copy has a summary and no units, so the
+            # probe raises.  The archive itself is untouched (the T-009
+            # worktree still carries summary + units), so the supersession is
+            # still verifiable.  Accept only that exact reading.
+            assert live_rows["B5"]["observed"] == (
+                "probe raised ValueError: No objects to concatenate"
+            ), live_rows["B5"]["observed"]
+            candidates = readiness._dev_candidate_dirs()
+            t009 = readiness.T009_SUMMARY_SHA256
+            complete = [
+                cand
+                for cand in candidates
+                if (cand / "summary_by_config.csv").is_file()
+                and _sha256(cand / "summary_by_config.csv") == t009
+                and list(cand.glob("units_*.csv"))
+            ]
+            incomplete = [
+                cand
+                for cand in candidates
+                if (cand / "summary_by_config.csv").is_file()
+                and _sha256(cand / "summary_by_config.csv") == t009
+                and not list(cand.glob("units_*.csv"))
+            ]
+            assert complete, "no complete T-009 development archive is visible"
+            assert incomplete, "the incomplete-candidate reading did not reproduce"
+            assert any(
+                cand.parents[3].name == "T-021" for cand in incomplete
+            ), incomplete
             continue
         # Exactly one direction is allowed, and only for the rows whose input
         # is the gitignored archive (B-11): where the archive is absent the row
