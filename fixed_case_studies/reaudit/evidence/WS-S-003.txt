@@ -2,7 +2,7 @@
 # title: FourierSeasonality lam inconsistent across pooling modes (~22x) & undocumented
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 20e122594bbe95b76b7da9f9e95529116caa1e6d
+# audited_sha: 6558641e0683adcbee4d97631c17a28cdb737d2d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-023-p017-covariance-design
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
@@ -21,23 +21,23 @@ tests/test_regularization.py .........                                   [100%]
 
 ============================== 9 passed in 2.74s ===============================
 ---
-326:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
-327-                pm.Potential(
-328-                    f"{beta_key} - loss",
-329-                    self.loss_factor_for_tune
-330-                    * lam
+325:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
+326-                pm.Potential(
+327-                    f"{beta_key} - loss",
+328-                    self.loss_factor_for_tune
+329-                    * lam
 --
-419:                lam = np.array(
-420-                    [
-421-                        (
-422-                            1.0 / n_t
-423-                            if self.period > 2 * data[self.group == group_code].shape[0]
+418:                lam = np.array(
+419-                    [
+420-                        (
+421-                            1.0 / n_t
+422-                            if self.period > 2 * data[self.group == group_code].shape[0]
 --
-511:                lam = np.array(
-512-                    [
-513-                        (
-514-                            1.0 / n_t
-515-                            if self.period > 2 * data[self.group == group_code].shape[0]
+510:                lam = np.array(
+511-                    [
+512-                        (
+513-                            1.0 / n_t
+514-                            if self.period > 2 * data[self.group == group_code].shape[0]
 
 # --- discrimination transcript ---
 # discrimination demo: WS-S-003

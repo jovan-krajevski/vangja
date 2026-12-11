@@ -1,7 +1,7 @@
 # fix_claim: F-6
 # claim: reads delta_tune_method (not tune_method) in all pooling modes
 # verdict: supported
-# audited_sha: 20e122594bbe95b76b7da9f9e95529116caa1e6d
+# audited_sha: 6558641e0683adcbee4d97631c17a28cdb737d2d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "delta_tune_method" src/vangja/components/linear_trend.py | head; echo '---'; uv run pytest tests/test_regularization.py::TestChangepointTransferDispatch -q
 # exit_code: 0
@@ -10,12 +10,12 @@
 159:        delta_tune_method: TuneMethod | None = None,
 194:        self.delta_tune_method = delta_tune_method
 284:        if self.n_changepoints > 0 and self.delta_tune_method == "parametric":
-334:            and self.delta_tune_method == "parametric"
-442:                if idata is not None and self.delta_tune_method == "parametric":
-448:                    priors is not None and self.delta_tune_method == "prior_from_idata"
-581:                if idata is not None and self.delta_tune_method == "parametric":
-591:                    priors is not None and self.delta_tune_method == "prior_from_idata"
-617:                if idata is not None and self.delta_tune_method == "parametric":
+333:            and self.delta_tune_method == "parametric"
+443:                if idata is not None and self.delta_tune_method == "parametric":
+449:                    priors is not None and self.delta_tune_method == "prior_from_idata"
+582:                if idata is not None and self.delta_tune_method == "parametric":
+592:                    priors is not None and self.delta_tune_method == "prior_from_idata"
+618:                if idata is not None and self.delta_tune_method == "parametric":
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
@@ -26,7 +26,7 @@ collected 12 items
 
 tests/test_regularization.py ............                                [100%]
 
-============================== 12 passed in 1.91s ==============================
+============================== 12 passed in 1.94s ==============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'delta_tune_method' --oneline -- src/vangja/components/linear_trend.py

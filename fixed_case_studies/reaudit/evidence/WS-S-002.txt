@@ -2,7 +2,7 @@
 # title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 20e122594bbe95b76b7da9f9e95529116caa1e6d
+# audited_sha: 6558641e0683adcbee4d97631c17a28cdb737d2d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-023-p017-covariance-design
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
@@ -19,25 +19,25 @@ collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.27s ==============================
+============================== 10 passed in 2.30s ==============================
 ---
-487:                    f"{slope_key} - loss",
-488-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
-489-                )
-490-
-491-            return trend
+488:                    f"{slope_key} - loss",
+489-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
+490-                )
+491-
+492-            return trend
 --
-662:                    f"{slope_key} - loss",
-663-                    -self.loss_factor_for_tune
-664-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
-665-                )
-666-
+663:                    f"{slope_key} - loss",
+664-                    -self.loss_factor_for_tune
+665-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
+666-                )
+667-
 --
-747:                    f"{slope_key} - loss",
-748-                    -self.loss_factor_for_tune
-749-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
-750-                )
-751-
+748:                    f"{slope_key} - loss",
+749-                    -self.loss_factor_for_tune
+750-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
+751-                )
+752-
 
 # --- discrimination transcript ---
 # discrimination demo: WS-S-002

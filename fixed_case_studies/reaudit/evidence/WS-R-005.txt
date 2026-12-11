@@ -2,7 +2,7 @@
 # title: main's submit_ablation.slurm references 3 non-existent scripts; every mode aborts
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 20e122594bbe95b76b7da9f9e95529116caa1e6d
+# audited_sha: 6558641e0683adcbee4d97631c17a28cdb737d2d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-023-p017-covariance-design
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023

@@ -2,7 +2,7 @@
 # title: Headline numbers are MAP point estimates, not Bayesian posteriors
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 20e122594bbe95b76b7da9f9e95529116caa1e6d
+# audited_sha: 6558641e0683adcbee4d97631c17a28cdb737d2d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-023-p017-covariance-design
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
@@ -29,17 +29,17 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 8.83s ===============================
+============================== 1 passed in 9.42s ===============================
 ---
-317:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
+326:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
 278:    method: str = "mapx",
 1261:    source_fit_info: dict | None = None,
 1314:        # fit_info does not carry the VI loss/convergence trace; say so next
 1320:                    "the target is a variational fit; fit_info has no "
-1371:                "source_fit_info_json": json.dumps(source_fit_info or {}, default=str),
-1729:        "source_fit_info": source_fit_info or {},
-1730:        "target_fit_info_location": "manifest.fit_info",
-1808:        "fit_info": getattr(model, "fit_info", {}),
+1389:                "source_fit_info_json": json.dumps(source_fit_info or {}, default=str),
+1742:        "source_fit_info": source_fit_info or {},
+1743:        "target_fit_info_location": "manifest.fit_info",
+1821:        "fit_info": getattr(model, "fit_info", {}),
 --- pre-fix historical snapshot ---
 383:            method="mapx",
 
