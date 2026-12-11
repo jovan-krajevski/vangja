@@ -1004,6 +1004,8 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/run_pipeline.py",
         "fixed_case_studies/section11/build_index.py",
         "fixed_case_studies/section11/prepare_run.py",
+        "fixed_case_studies/section11_smart_home/build_index.py",
+        "fixed_case_studies/section11_smart_home/prepare_run.py",
         "fixed_case_studies/smart_home/01_fetch_data.py",
         "fixed_case_studies/smart_home/02_select_hyperparams.py",
         "fixed_case_studies/smart_home/03_run_main.py",

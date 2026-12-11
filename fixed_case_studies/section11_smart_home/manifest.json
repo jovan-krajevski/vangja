@@ -1,0 +1,346 @@
+{
+ "base_sha": "045f47c78c15c6c153c54c4225c1b2aad5f92940",
+ "branch": "work/T-022-p015c-smart-home-retention",
+ "code_head_sha": "0e516c4ae041a5bc66eb7217816e866b732cc8d5",
+ "commit_sha": "0e516c4ae041a5bc66eb7217816e866b732cc8d5",
+ "counts": {
+  "artifacts": 63,
+  "baseline_units_files": 33,
+  "cells": 33,
+  "cells_with_warnings": 0,
+  "diagnostics_rows": 3,
+  "failed_cells": 0,
+  "finalist_cells": 18,
+  "index_rows": 63,
+  "map_diagnostics_rows": 33,
+  "non_finalist_cells": 15,
+  "reproduction_rows": 33,
+  "requirements_rows": 17
+ },
+ "environment": {
+  "MKL_NUM_THREADS": "1",
+  "NUMEXPR_NUM_THREADS": "1",
+  "OMP_NUM_THREADS": "1",
+  "OPENBLAS_NUM_THREADS": "1",
+  "PYTHONUNBUFFERED": "1",
+  "XLA_FLAGS": "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1",
+  "arviz": "1.3.0",
+  "netcdf_engine": "h5netcdf",
+  "numpy": "2.5.5",
+  "packages": {
+   "arviz": "1.3.0",
+   "h5netcdf": "1.8.3",
+   "h5py": "3.16.0",
+   "numpy": "2.5.5",
+   "pandas": "3.0.5",
+   "pymc": "6.4.0",
+   "pytensor": "3.3.8",
+   "vangja": "0.3.0",
+   "xarray": "2026.7.0"
+  },
+  "pandas": "3.0.5",
+  "pymc": "6.4.0",
+  "pytensor": "3.3.8",
+  "python": "3.14.7",
+  "scikit-learn": "1.9.1",
+  "vangja": "0.3.0"
+ },
+ "non_claims": [
+  "Every target predictive draw in this run is the MAP residual-calibrated heuristic labelled map_residual_heuristic: it is not a posterior predictive and is not usable for interval scores (CRPS, PIT, coverage, sharpness).",
+  "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or seed-variability claim is made or supported by this bundle. The label distribution=student_t_residual_calibrated means residual-scaled (the scale is estimated from residuals); it is not a probabilistic calibration claim, and the three repeated seeds are a reproducibility device, not a seed-variability estimate.",
+  "The smart-home study is retrospective development (PROTOCOL \u00a73): it has no confirmation stage, so nothing here is a confirmatory result. PROGRESS.md and the frozen baseline are development evidence.",
+  "P0-15 is PARTIAL after this task, never closed: P1-4 (six-category finalist posterior predictives), P0-17 / \u00a711 category 6 (joint-vs-marginal covariance comparison), P1-10 (repeated-seed stocks finalists) and \u00a711 categories 3/4/5 remain absent.",
+  "The three Boston-temperature source traces are reused byte-identically from the T-009 run (commit 258a391) under the frozen split seeds; there is no temperature refit in this task. They have no .fit_info.json sidecar (the T-009 runner predates it), so diagnostics.csv recomputes the source diagnostics from the retained posterior/sample_stats draws and records fit_info_sha256=null with that reason.",
+  "The frozen study runner loads its datasets through the package loaders, which resolve the Kaggle dataset version over api.kaggle.com even when the payload is cached (kagglehub 1.0.2). No data was fetched, the fetch stage was not selected, and the frozen data tree digest is identical before and after the run; the metadata request is disclosed rather than hidden.",
+  "primary and origin_apr share train_start 2016-01-01 and train_end 2016-04-01 (smart_home/config.py:36-45; 03_run_main.py:46-61 gives both the same 260-day horizon), so the frozen matrix has three split labels but two distinct training windows: the 18 finalist cells hold 12 distinct predictive_draws files because the two labels produce the same targets. That is recorded, not changed.",
+  "The reproduction veto (all 33 units_<tag>.csv digests equal the frozen T-009 baseline) certifies the scored panel only. No frozen digest exists for the \u00a711 payloads, so their integrity rests on the writer's recorded digests plus the index re-hash. The seven per-config medians are a seed-collapse rounding consistency check, not independent evidence.",
+  "The \u00a711 data files are not committed: they live under the gitignored, machine-local results tree, so re-hashing index.csv requires that tree. Only the path + sha256 + shape + draw count are committed."
+ ],
+ "reproduction": {
+  "cells": 33,
+  "failed": 0,
+  "matched": 33,
+  "max_abs_median_delta": 0.0
+ },
+ "reproduction_command": "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-022 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/run_pipeline.py --study smart_home --profile full --stages main --run-id t022-section11-smart-home",
+ "run_id": "t022-section11-smart-home",
+ "schema": "vangja-section11-gate-manifest-1.0",
+ "seeds": {
+  "base_seed": 42,
+  "cell_seed_rule": "42 + 100*split_index + config_index for the five non-finalist configurations (split_index in smart_home_splits() order, config_index in cfg.MAIN_MATRIX order); FINALIST_SEEDS = (42, 20240816, 7) for the two frozen finalists",
+  "cells": [
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "main__primary__seed42"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "main__primary__seed20240816"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "main__primary__seed7"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "no_transfer__primary__seed42"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "no_transfer__primary__seed20240816"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "no_transfer__primary__seed7"
+   },
+   {
+    "config": "target_only",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 44,
+    "source_seed": 42,
+    "tag": "target_only__primary__seed44"
+   },
+   {
+    "config": "context_group",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 45,
+    "source_seed": 42,
+    "tag": "context_group__primary__seed45"
+   },
+   {
+    "config": "regularised",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 46,
+    "source_seed": 42,
+    "tag": "regularised__primary__seed46"
+   },
+   {
+    "config": "uniform_constant_off",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 47,
+    "source_seed": 42,
+    "tag": "uniform_constant_off__primary__seed47"
+   },
+   {
+    "config": "shrinkage_10",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 48,
+    "source_seed": 42,
+    "tag": "shrinkage_10__primary__seed48"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "main__origin_apr__seed42"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "main__origin_apr__seed20240816"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "main__origin_apr__seed7"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_apr__seed42"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_apr__seed20240816"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_apr__seed7"
+   },
+   {
+    "config": "target_only",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 144,
+    "source_seed": 42,
+    "tag": "target_only__origin_apr__seed144"
+   },
+   {
+    "config": "context_group",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 145,
+    "source_seed": 42,
+    "tag": "context_group__origin_apr__seed145"
+   },
+   {
+    "config": "regularised",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 146,
+    "source_seed": 42,
+    "tag": "regularised__origin_apr__seed146"
+   },
+   {
+    "config": "uniform_constant_off",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 147,
+    "source_seed": 42,
+    "tag": "uniform_constant_off__origin_apr__seed147"
+   },
+   {
+    "config": "shrinkage_10",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 148,
+    "source_seed": 42,
+    "tag": "shrinkage_10__origin_apr__seed148"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "main__origin_jul__seed42"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "main__origin_jul__seed20240816"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "main__origin_jul__seed7"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_jul__seed42"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_jul__seed20240816"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_jul__seed7"
+   },
+   {
+    "config": "target_only",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 244,
+    "source_seed": 42,
+    "tag": "target_only__origin_jul__seed244"
+   },
+   {
+    "config": "context_group",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 245,
+    "source_seed": 42,
+    "tag": "context_group__origin_jul__seed245"
+   },
+   {
+    "config": "regularised",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 246,
+    "source_seed": 42,
+    "tag": "regularised__origin_jul__seed246"
+   },
+   {
+    "config": "uniform_constant_off",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 247,
+    "source_seed": 42,
+    "tag": "uniform_constant_off__origin_jul__seed247"
+   },
+   {
+    "config": "shrinkage_10",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 248,
+    "source_seed": 42,
+    "tag": "shrinkage_10__origin_jul__seed248"
+   }
+  ],
+  "finalist_seeds": [
+   42,
+   20240816,
+   7
+  ],
+  "n_cells": 33,
+  "source_seed_rule": "the cached temperature trace is keyed temp__<split>__seed42 (common.BASE_SEED); one trace per split, shared by every config"
+ },
+ "task_id": "T-022"
+}

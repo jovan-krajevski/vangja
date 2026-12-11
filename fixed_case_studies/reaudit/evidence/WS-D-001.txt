@@ -2,24 +2,24 @@
 # title: MAPE has no zero/near-zero safeguard; Furnace MAPEs drive headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 986b1f4cb9ca4e5a0cbc25e78d3b7a3e5b3db6f9
+# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-021-p015b-section11-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
+# branch: work/T-022-p015c-smart-home-retention
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator -q; echo '---'; grep -n "mean_absolute_percentage_error" src/vangja/utils.py; grep -n "def relative_mae" -A 10 src/vangja/utils.py | head -14
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_utils.py .                                                    [100%]
 
-============================== 1 passed in 1.87s ===============================
+============================== 1 passed in 1.79s ===============================
 ---
 39:    mean_absolute_percentage_error,
 320:        metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)
