@@ -2,10 +2,10 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 20e122594bbe95b76b7da9f9e95529116caa1e6d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-022-p015c-smart-home-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+# branch: work/T-023-p017-covariance-design
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_mean = slope_samples.mean()\|beta_mean =\|mu = float" src/vangja/components/linear_trend.py src/vangja/components/fourier_seasonality.py src/vangja/components/flat_trend.py | head -12; echo '---'; grep -n "posterior mean\|posterior-moment matching\|MAP" src/vangja/components/linear_trend.py fixed_case_studies/README.md | head -10
 # exit_code: 0
@@ -17,15 +17,15 @@ src/vangja/components/fourier_seasonality.py:213:            beta_mean = idata["
 src/vangja/components/flat_trend.py:141:        mu = float(idata["posterior"][key].to_numpy().mean())
 ---
 src/vangja/components/linear_trend.py:70:        - "parametric": Use posterior mean/std as new priors
-src/vangja/components/linear_trend.py:394:                # (manuscript: -phi * (w - w_MAP)^2).
-src/vangja/components/linear_trend.py:654:                # (manuscript: -phi * (w - w_MAP)^2).
+src/vangja/components/linear_trend.py:485:                # (manuscript: -phi * (w - w_MAP)^2).
+src/vangja/components/linear_trend.py:745:                # (manuscript: -phi * (w - w_MAP)^2).
 fixed_case_studies/README.md:16:   entry was selected *on the test horizon*, MAPE as the selection metric,
 fixed_case_studies/README.md:60:| F-11 / P0-8 seeds & NUTS dispatch | `fit()` accepts `random_seed` and `target_accept`; seeds are threaded to MAP/VI/MCMC/predictive sampling; `nuts_sampler` no longer collides with an explicit `step`; `fit_info` records optimizer diagnostics and versions | `src/vangja/time_series.py`, `tests/test_time_series.py` |
 fixed_case_studies/README.md:114:- **Secondary metrics** (continuity only): MAE, RMSE, safeguarded MAPE
-fixed_case_studies/README.md:284:  MAP, so the moments document the prior each target fit was given, and
-fixed_case_studies/README.md:290:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
-fixed_case_studies/README.md:293:- Empirical coverage/width of the MAP residual-based intervals on the test
-fixed_case_studies/README.md:298:  `map_residual_heuristic` for the current all-MAP target path (the file's own
+fixed_case_studies/README.md:311:  MAP, so the moments document the prior each target fit was given, and
+fixed_case_studies/README.md:317:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
+fixed_case_studies/README.md:320:- Empirical coverage/width of the MAP residual-based intervals on the test
+fixed_case_studies/README.md:325:  `map_residual_heuristic` for the current all-MAP target path (the file's own
 
 # --- discrimination transcript ---
 # WS-S-001 paper-vs-code comparison (no src fix; paper is B-05)

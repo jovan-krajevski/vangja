@@ -1,7 +1,7 @@
 # fix_claim: F-7
 # claim: transferred slope is the end-of-history slope (slope + sum(delta) under delta_side=left; raw slope under right)
 # verdict: supported
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 20e122594bbe95b76b7da9f9e95529116caa1e6d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "sum(axis=-1)\|delta_side == .left." -B 3 -A 3 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestSlopeTransferDefinition -q
 # exit_code: 0
@@ -18,49 +18,57 @@
 234-        if self.override_slope_mean_for_tune is not None:
 235-            slope_mean = self.override_slope_mean_for_tune
 --
-377-                    .astype(int)
-378-                )
-379-                self.s = np.array(data.iloc[cp_indexes]["t"].tail(-1))
-380:                if self.delta_side == "left":
-381-                    A = (t[:, None] > self.s) * 1
-382-                else:
-383-                    A = (t[:, None] <= self.s) * 1
+301-            slope_mean, slope_sd = self._get_slope_params_from_idata(idata)
+302-            left_sum = (
+303-                self.n_changepoints > 0
+304:                and self.delta_side == "left"
+305-                and delta_key in idata["posterior"]
+306-            )
+307-            overrides = [
 --
-439-                .astype(int)
-440-            )
-441-            self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
-442:            if self.delta_side == "left":
-443-                A = (t[:, None] > self.s) * 1
-444-            else:
-445-                A = (t[:, None] <= self.s) * 1
+468-                    .astype(int)
+469-                )
+470-                self.s = np.array(data.iloc[cp_indexes]["t"].tail(-1))
+471:                if self.delta_side == "left":
+472-                    A = (t[:, None] > self.s) * 1
+473-                else:
+474-                    A = (t[:, None] <= self.s) * 1
 --
-621-                .astype(int)
-622-            )
-623-            self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
-624:            if self.delta_side == "left":
-625-                A = (t[:, None] > self.s) * 1
-626-            else:
-627-                A = (t[:, None] <= self.s) * 1
+530-                .astype(int)
+531-            )
+532-            self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
+533:            if self.delta_side == "left":
+534-                A = (t[:, None] > self.s) * 1
+535-            else:
+536-                A = (t[:, None] <= self.s) * 1
 --
-807-            slope_correction = 0
-808-            intercept_correction = 0
-809-            if self.n_changepoints > 0:
-810:                if self.delta_side == "left":
-811-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
-812-                else:
-813-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
+712-                .astype(int)
+713-            )
+714-            self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
+715:            if self.delta_side == "left":
+716-                A = (t[:, None] > self.s) * 1
+717-            else:
+718-                A = (t[:, None] <= self.s) * 1
 --
-887-                delta_key = f"prior_{delta_key}"
-888-
-889-            if delta_key in trace["posterior"]:
-890:                if self.delta_side == "left":
-891-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
-892-                else:
-893-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
+898-            slope_correction = 0
+899-            intercept_correction = 0
+900-            if self.n_changepoints > 0:
+901:                if self.delta_side == "left":
+902-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
+903-                else:
+904-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
+--
+978-                delta_key = f"prior_{delta_key}"
+979-
+980-            if delta_key in trace["posterior"]:
+981:                if self.delta_side == "left":
+982-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
+983-                else:
+984-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 4 items

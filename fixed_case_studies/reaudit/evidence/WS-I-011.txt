@@ -2,10 +2,10 @@
 # title: 'Faster than Prophet' README claim not benchmarked against Prophet
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 20e122594bbe95b76b7da9f9e95529116caa1e6d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-022-p015c-smart-home-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+# branch: work/T-023-p017-covariance-design
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && grep -n "significantly faster than fitting sequentially with Facebook Prophet" README.md; echo '---'; grep -rn "perf_counter\|timeit\|elapsed\|import prophet" --include='*.py' --exclude-dir=reaudit fixed_case_studies/ case_studies/ | LC_ALL=C sort; echo '---'; grep -n "Vangja vs Facebook Prophet" -A 8 README.md | head -12
 # exit_code: 0
