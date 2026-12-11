@@ -1,7 +1,7 @@
 # fix_claim: F-6
 # claim: reads delta_tune_method (not tune_method) in all pooling modes
 # verdict: supported
-# audited_sha: d2ab757e6e1ad6fb14bb4a6091ccf6f348ea6c0b
+# audited_sha: e8405b9884e78cfa45a13e6526df02f36ccc204a
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "delta_tune_method" src/vangja/components/linear_trend.py | head; echo '---'; uv run pytest tests/test_regularization.py::TestChangepointTransferDispatch -q
 # exit_code: 0
@@ -26,7 +26,7 @@ collected 12 items
 
 tests/test_regularization.py ............                                [100%]
 
-============================== 12 passed in 1.92s ==============================
+============================== 12 passed in 1.91s ==============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'delta_tune_method' --oneline -- src/vangja/components/linear_trend.py
