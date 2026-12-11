@@ -213,6 +213,22 @@ def _make_cell(results_dir: Path, cell: dict, *, rel_mae: list[float]) -> dict:
         "seed": cell["seed"],
         "commit": "c0ffee",
         "n_units": len(rel_mae),
+        "fit_info": {
+            "method": "mapx",
+            "map_diagnostics": {
+                "method": "L-BFGS-B",
+                "fun": -1.0,
+                "jac_l2": 0.5,
+                "jac_shape": [3],
+                "x_l2": 1.0,
+                "nit": 5,
+                "nfev": 6,
+                "njev": 6,
+                "status": 0,
+                "success": 1,
+                "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+            },
+        },
     }
     if cell["finalist"]:
         manifest["uncertainty"] = {
@@ -391,7 +407,15 @@ def mini(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(
         bi,
         "BUNDLE_FILES",
-        ["README.md", "index.csv", "reproduction.csv", "diagnostics.csv", "requirements.csv", "manifest.json"],
+        [
+            "README.md",
+            "index.csv",
+            "reproduction.csv",
+            "diagnostics.csv",
+            "map_diagnostics.csv",
+            "requirements.csv",
+            "manifest.json",
+        ],
     )
     return {
         "repo": repo,
@@ -751,9 +775,39 @@ class TestBundle:
         clean = bi.check_bundle(mini["bundle"])
         assert clean["index_rows"] == 63
         assert clean["rehashed_artifacts"] == 0
+        assert clean["rehashed_units"] == 0
+        assert clean["units_verified"] is False
         with_tree = bi.check_bundle(mini["bundle"], mini["results"])
         assert with_tree["rehashed_artifacts"] == 63
+        assert with_tree["rehashed_units"] == 33
+        assert with_tree["units_verified"] is True
         assert with_tree["cells_matched"] == "33/33"
+
+    def test_check_rehashes_all_33_units_against_the_veto(self, mini) -> None:
+        _write(mini)
+        path = mini["results"] / "units_main__primary__seed42.csv"
+        _units(path, [9.0, 9.0, 9.0, 9.0])
+        with pytest.raises(
+            bi.Section11Error, match=r"^artifact_integrity_mismatch: units_main__primary__seed42"
+        ):
+            bi.check_bundle(mini["bundle"], mini["results"])
+
+    def test_map_diagnostics_covers_all_33_cells(self, mini) -> None:
+        _write(mini)
+        rows = bi.read_csv(mini["bundle"] / "map_diagnostics.csv")
+        assert len(rows) == 33
+        assert {row["config"] for row in rows} == {
+            cell["config"] for cell in mini["cells"]
+        }
+        assert all(row["method"] == "L-BFGS-B" for row in rows)
+        assert all(float(row["jac_l2"]) == 0.5 for row in rows)
+        assert all(row["message"].startswith("CONVERGENCE") for row in rows)
+        manifest = json.loads((mini["bundle"] / "MANIFEST.json").read_text())
+        assert manifest["counts"]["map_diagnostics_rows"] == 33
+        summary = manifest["map_diagnostics"]
+        assert summary["single_start"] is True
+        assert summary["multi_start"] is False
+        assert summary["n_cells_above_1e_2"] == 33
 
     def test_fixed_point_matches_sha256sums(self, mini) -> None:
         _write(mini)

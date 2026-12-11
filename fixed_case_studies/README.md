@@ -379,34 +379,45 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   Boston-temperature NUTS traces were reused byte-identically (no temperature
   refit, no new `.pkl`). The committed index
   `fixed_case_studies/section11_smart_home/` records 63 §11 artifacts: 18
-  `source_posterior_*.nc` (2000 draws; the 3 distinct traces written once per
-  finalist cell), 9 `transferred_prior_*.json` (the 9 `no_transfer` cells are
-  the structural gap), 18 `predictive_draws_*.npz` and 18
-  `per_horizon_errors_*.csv`; the 18 finalist cells carry the uncertainty
-  block and the 15 non-finalist cells carry none by frozen design. It also
-  records `reproduction.csv` (33/33), `diagnostics.csv` (3 reused source fits:
-  max R-hat 1.0054, min ESS-bulk 3801, 0/12 parameters below ESS 400, 0
-  divergences, `fit_info_sha256=null` because the T-009 traces predate the
-  sidecar) and `requirements.csv` (17 PROTOCOL §11 rows: 9 met, 3 partial, 5
-  absent). `primary` and `origin_apr` share train_end 2016-04-01, so the
-  matrix has three split labels but two distinct training windows
-  (`smart_home/config.py:38-44`). No §11 data file is committed; only path +
-  sha256 + shape enter the index. The loader metadata egress is disclosed
-  (`section11_smart_home/README.md`): the frozen loaders resolve the Kaggle
-  dataset version over `api.kaggle.com` even when cached; no bytes are
-  fetched and the data tree digest is identical before and after.
+  `source_posterior_*.nc` (2000 draws; 3 cached `.pkl` traces but **2 distinct
+  source fits**, because `primary` and `origin_apr` are the same training
+  window), 9 `transferred_prior_*.json` (the 9 `no_transfer` cells are the
+  structural gap; 2 distinct source draw sets), 18 `predictive_draws_*.npz`
+  (only **12 distinct files** across the 18 cells, for the same reason) and 18
+  `per_horizon_errors_*.csv` (4 distinct files); the 18 finalist cells carry
+  the uncertainty block and the 15 non-finalist cells carry none by frozen
+  design. It also records `reproduction.csv` (33/33), `diagnostics.csv` (3
+  rows over 2 distinct source fits: max R-hat 1.0054, min ESS-bulk 3801, 0/12
+  parameters below ESS 400, 0 divergences, `fit_info_sha256`/`target_accept`
+  null because the T-009 traces predate the sidecar), `map_diagnostics.csv`
+  (all 33 target MAP fits: single L-BFGS-B start, no multi-start;
+  `jac_l2` 0.020–41.80, above the `1e-2` skill-script reference in every cell,
+  disclosed as an optimizer limit) and `requirements.csv` (17 PROTOCOL §11
+  rows: 9 met, 3 partial, 5 absent). `primary` and `origin_apr` share
+  train_start/train_end 2016-01-01 → 2016-04-01 **and the same 260-day
+  horizon** (`smart_home/config.py:36-45`, `03_run_main.py:46-61`), so the
+  matrix has three split labels but two distinct training windows. No §11
+  data file is committed; only path + sha256 + shape enter the index. The
+  loader metadata egress is disclosed (`section11_smart_home/README.md`): the
+  frozen loaders resolve the Kaggle dataset version over `api.kaggle.com`
+  even when cached; no bytes are fetched and the data tree digest is
+  identical before and after.
 - The smart-home §11 payloads are **all MAP heuristics too**: all 18
   `predictive_draws_*.npz` are `map_residual_heuristic`
   (`student_t_residual_calibrated`, `includes_observation_noise=false`,
   `usable_for_interval_scores=false`), because the frozen targets are MAP
   (`smart_home/runner.py:170-183`). The repeated seeds are a frozen
   reproducibility device (they are part of the baseline), not a
-  seed-variability estimate.
+  seed-variability estimate: the MAP point is seed-invariant (byte-identical
+  forecasts, identical objective/gradient and medians; only the residual
+  draws differ), so the 18 finalist cells are a plumbing check, not
+  replication.
 - **P0-15 stays PARTIAL.** Still absent: real posterior-predictive draws for
   the six §11 categories (P1-4, NUTS target refits), category 6 /
   joint-vs-marginal (P0-17), repeated-seed stocks finalists (P1-10) and §11
-  categories 3/4/5 (no probabilistic baseline in the frozen design; no
-  outcome-blind representative-case selection is possible retrospectively).
+  categories 3/4/5 (the frozen baseline artifacts are point forecasts only;
+  any representative-case rule written now would post-date the observed 2016
+  outcomes and could not be established as outcome-blind).
   B-15c (the smart-home §11 set) is now present; the stocks bundle
   `section11/README.md` still lists it as absent because that frozen file
   predates this run. No calibration, coverage, CRPS, PIT, sharpness,
@@ -420,7 +431,8 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   after. The smart-home bundle is the same contract:
   `uv run python fixed_case_studies/section11_smart_home/build_index.py --check`
   (with `--results-root fixed_case_studies/smart_home/results/main` to re-hash
-  the 63 artifacts); `--write` refuses unless the stage exited 0 with 33/33
+  the 63 artifacts and the 33 units against `reproduction.csv` + the committed
+  baseline digests); `--write` refuses unless the stage exited 0 with 33/33
   progress and all 33 cells reproduce. `section11/**` was deliberately not
   resealed by T-022 and stays byte-identical.
 - Everything is checkpointed: completed cells are skipped on restart, so

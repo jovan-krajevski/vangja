@@ -12,6 +12,7 @@
   "failed_cells": 0,
   "finalist_cells": 18,
   "index_rows": 63,
+  "map_diagnostics_rows": 33,
   "non_finalist_cells": 15,
   "reproduction_rows": 33,
   "requirements_rows": 17
@@ -51,7 +52,7 @@
   "P0-15 is PARTIAL after this task, never closed: P1-4 (six-category finalist posterior predictives), P0-17 / \u00a711 category 6 (joint-vs-marginal covariance comparison), P1-10 (repeated-seed stocks finalists) and \u00a711 categories 3/4/5 remain absent.",
   "The three Boston-temperature source traces are reused byte-identically from the T-009 run (commit 258a391) under the frozen split seeds; there is no temperature refit in this task. They have no .fit_info.json sidecar (the T-009 runner predates it), so diagnostics.csv recomputes the source diagnostics from the retained posterior/sample_stats draws and records fit_info_sha256=null with that reason.",
   "The frozen study runner loads its datasets through the package loaders, which resolve the Kaggle dataset version over api.kaggle.com even when the payload is cached (kagglehub 1.0.2). No data was fetched, the fetch stage was not selected, and the frozen data tree digest is identical before and after the run; the metadata request is disclosed rather than hidden.",
-  "primary and origin_apr share train_end 2016-04-01 (smart_home/config.py:38-44): the frozen matrix has three split labels but two distinct training windows. That is recorded, not changed; the horizon differs (260 vs 259 days).",
+  "primary and origin_apr share train_start 2016-01-01 and train_end 2016-04-01 (smart_home/config.py:36-45; 03_run_main.py:46-61 gives both the same 260-day horizon), so the frozen matrix has three split labels but two distinct training windows: the 18 finalist cells hold 12 distinct predictive_draws files because the two labels produce the same targets. That is recorded, not changed.",
   "The reproduction veto (all 33 units_<tag>.csv digests equal the frozen T-009 baseline) certifies the scored panel only. No frozen digest exists for the \u00a711 payloads, so their integrity rests on the writer's recorded digests plus the index re-hash. The seven per-config medians are a seed-collapse rounding consistency check, not independent evidence.",
   "The \u00a711 data files are not committed: they live under the gitignored, machine-local results tree, so re-hashing index.csv requires that tree. Only the path + sha256 + shape + draw count are committed."
  ],

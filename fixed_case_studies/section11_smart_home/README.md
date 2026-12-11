@@ -27,8 +27,9 @@ sha256, byte size, shape and draw count.
 | file | what it is |
 |---|---|
 | `index.csv` | one row per emitted §11 artifact: 63 rows (18 source posterior, 9 transferred prior, 18 labelled predictive draws, 18 per-horizon errors); `source_draws_sha256` links each transferred prior to the flattened source draws the fit recorded |
-| `reproduction.csv` | 33 frozen-vs-run `units_<tag>.csv` digests with `n_units`/`n_excluded`/`n_failures`/median per cell, plus one `__summary__` line (33/33 matched) |
-| `diagnostics.csv` | one row per reused NUTS temperature source fit (3 rows): R-hat, ESS bulk/tail, BFMI, divergences, tree depth/hits, `target_accept` and `fit_info_sha256` marked `null` with the reason, mixing verdict |
+| `reproduction.csv` | 33 frozen-vs-run `units_<tag>.csv` digests with `n_units`/`n_excluded`/`n_failures`/median per cell, plus one `__summary__` line (33/33 matched); `--check --results-root` re-hashes the 33 units against `run_units_sha256` and the committed baseline digests in `MANIFEST.json` |
+| `diagnostics.csv` | one row per split label for the reused NUTS temperature source (3 rows, **2 distinct fits** because `primary` ≡ `origin_apr`): R-hat, ESS bulk/tail, BFMI, divergences, tree depth/hits, `target_accept` and `fit_info_sha256` marked `null` with the reason, mixing verdict |
+| `map_diagnostics.csv` | one row per target MAP fit (33 rows) read from the cell manifest `fit_info.map_diagnostics`: `fun`, `jac_l2`, `n_params`, `x_l2`, `nit`, `nfev`, `njev`, `status`, `success`, `message`. `MANIFEST.json` `map_diagnostics` records the summary and the single-start/gradient caveat |
 | `requirements.csv` | every retention item at `PROTOCOL.md:280-284` and each of the six categories at `:286-292`, quoted, with `met`/`partial`/`absent` and the reason |
 | `manifest.json` | lowercase, gate-shaped provenance: `commit_sha`, `seeds`, `environment`, `reproduction_command` |
 | `MANIFEST.json` | full provenance: schema, task, base/code-head SHA, run id, command, environment, seeds (rule + all 33 cells), input digests (data, `uv.lock`, writer code, temperature traces, baseline units, PROGRESS.md), counts, labels, gaps, reproduction summary, failures census, timestamps, fixed point, non-claims |
@@ -137,11 +138,23 @@ artifact against its `index.csv` entry. A coordinated rewrite of
   | `uniform_constant_off` | 1.340797 | 1.340797 | 1.341 |
   | `target_only` | 1.976016 | 1.976016 | 1.976 |
 
+  The 12 units per config are only **8 distinct `(series, window)`
+  evaluations**, because `primary` and `origin_apr` are the same window; the
+  frozen median therefore weights the April window twice. That is inherited
+  from the frozen matrix, not changed here.
+
   The veto certifies the **scored panel** only. No frozen digest exists for
   the §11 payloads, whose integrity is the writer's recorded digest plus the
   re-hash in `--check`; the median comparison is a seed-collapse rounding
   consistency check (delta exactly 0 here because the units digests are
-  equal), not independent evidence.
+  equal), not independent evidence. **What a clone can and cannot verify:**
+  the committed bundle hash chain, the PROGRESS.md 3-dp anchor and the
+  recorded digests are verifiable from a clone; the 33/33 veto itself was
+  evaluated at write time against the machine-local T-009 baseline, so a
+  clone without that baseline (and without the run results tree) cannot
+  re-derive it — only re-run the stage. `--check --results-root` at least
+  re-hashes the 33 units against `reproduction.csv` and the baseline digests
+  committed in `MANIFEST.json` when the run tree is present.
 - **63 §11 files** (exactly the expected set, no strays): 18
   `source_posterior_<tag>.nc`, 9 `transferred_prior_<tag>.json` (the 9 `main`
   cells; the 9 `no_transfer` cells record exactly one structural
@@ -153,15 +166,21 @@ artifact against its `index.csv` entry. A coordinated rewrite of
 - `source_posterior_<tag>.nc` is a DataTree NetCDF with `posterior` +
   `sample_stats` groups and self-describing attrs; it is the cached NUTS
   temperature posterior the target was transferred from (2000 draws, 2
-  chains × 1000). The 18 files are the 3 distinct traces written once per
-  finalist cell (distinct tags/attrs, therefore distinct file sha256).
+  chains × 1000). The 18 files are the 3 cached `.pkl` traces — **2 distinct
+  source fits**, because `primary` and `origin_apr` are the same training
+  window — written once per finalist cell (distinct tags/attrs, therefore
+  distinct file sha256). The 18 finalist cells hold **12 distinct
+  `predictive_draws` files and 4 distinct `per_horizon_errors` files**, for
+  the same reason: the two labels produce identical targets.
 - `transferred_prior_<tag>.json` carries the source-var → prior-name mapping,
   per-variable and joint mean/sd/covariance/correlation, the source package
   versions, `source_draws_sha256`, `source_posterior_sha256`,
   `source_covariance_capable=true`, `mean_field=false`,
   `fit_mapping_matches=true` and `source_method=nuts`. In the 9 `main` cells
   the transferred prior is one Fourier group (`fs_0 - beta`, 10 coefficients;
-  `joint.size = 10`).
+  `joint.size = 10`); the 9 files hold 2 distinct source draw sets. The
+  index's `draws=2000` for this role is the **source** draw count the moments
+  were computed from, not a per-prior draw count — the JSON holds moments.
 - `predictive_draws_<tag>.npz` metadata for **all 18** finalist cells:
   `label=map_residual_heuristic`, `inference_method=mapx`,
   `inference_class=map_point`,
@@ -177,26 +196,46 @@ artifact against its `index.csv` entry. A coordinated rewrite of
   `error = y - yhat`, `abs_error`, `draw_index = h - 1` and joins every
   `(series, ds)` row back to the cell's forecast frame, requiring
   `yhat == yhat_<group_code>`.
-- **Source diagnostics (3 rows, `diagnostics.csv`).** The three reused traces
-  are well mixed on the project thresholds — max R-hat 1.0044/1.0054, min
-  ESS-bulk 3855.2/3801.2, min ESS-tail 1410.7/1464.2, min BFMI
-  1.1047/1.0299, 0 divergences, observed max tree depth 3, 0 depth-limit hits,
-  0/12 parameters below ESS 400 — unlike the under-mixed stocks sources. That
-  still only says the *source* draws are usable; the transferred prior is the
-  prior each **MAP** target fit was given, not an independent posterior
-  estimate, and no covariance-preservation claim rests on it.
-  `primary` and `origin_apr` share train_end `2016-04-01` and therefore the
-  same source fit; their identical diagnostics values are expected, and the
+- **Source diagnostics (3 rows, 2 distinct fits, `diagnostics.csv`).** The
+  reused traces are well mixed on the project thresholds — max R-hat
+  1.0044/1.0054, min ESS-bulk 3855.2/3801.2, min ESS-tail 1410.7/1464.2, min
+  BFMI 1.1047/1.0299, 0 divergences, observed max tree depth 3, 0 depth-limit
+  hits, 0/12 parameters below ESS 400 — unlike the under-mixed stocks
+  sources. Two honest caveats: 2 chains is the minimum for R-hat, and the
+  T-009 fits have no `.fit_info.json`, so `target_accept` and the sampler
+  settings are unknowable (recorded as `null`); an ESS-bulk above the 2000
+  draws is arviz's `tau ≥ 1/log10(N)` clamp, not 2000 independent draws.
+  Even so, this only says the *source* draws are usable; the transferred
+  prior is the prior each **MAP** target fit was given, not an independent
+  posterior estimate, and no covariance-preservation claim rests on it.
+  `primary` and `origin_apr` share train_start/train_end `2016-01-01` →
+  `2016-04-01` and therefore the same source fit; their identical diagnostics
+  values are expected, the shared `source_draws_sha256` proves it, and the
   two `.nc` digests differ only because the tag/attrs differ.
+- **Target MAP diagnostics (33 rows, `map_diagnostics.csv`).** Every cell's
+  `fit_info.map_diagnostics` is indexed: L-BFGS-B `fun`, `jac_l2`, `x_l2`,
+  `nit`/`nfev`/`njev`, `status`/`success`, `message`. All 33 cells are a
+  **single start** (no multi-start), `status=0` means the relative function
+  reduction, and `jac_l2` runs 0.020–41.80 (median 0.131) — above the
+  `1e-2` `map_gradient_norm_max` reference in
+  `.pi/skills/bayesian-workflow/scripts/diagnose_idata.py:27` in every cell.
+  That reference is keyed to a different field (`gradient_norm`) and is a
+  skill-script default, not a protocol gate; the non-smooth one-sided
+  transfer potentials can leave a non-zero subgradient at the optimum. It is
+  disclosed as an optimizer limit, not evidence of a better or worse
+  forecast.
 - Failure census: 33/33 cell manifests present, pipeline exit code 0,
   progress 33/33, 0 cells with emission warnings, no `failures.csv`
   (`MANIFEST.json` `failures`; read from the pipeline manifest and progress
   file, never asserted).
-- **Two split labels share a training window.**
-  `smart_home/config.py:38-44` gives `primary` and `origin_apr` the same
-  train_end `2016-04-01` (horizons 260 vs 259 days) and `origin_jul`
-  train_end `2016-07-01` (169 days). The frozen matrix has three split labels
-  but **two distinct training windows**; that is recorded, not changed.
+- **Two split labels are the same window.**
+  `smart_home/config.py:36-45` and `03_run_main.py:46-61` give `primary`
+  and `origin_apr` the same train_start `2016-01-01`, train_end `2016-04-01`
+  and the **same 260-day horizon**; `origin_jul` has train_end `2016-07-01`
+  and a 169-day horizon. The frozen matrix has three split labels but **two
+  distinct training windows** and two distinct horizons (260 and 169 days);
+  that is recorded, not changed, and it is why the 18 finalist cells hold only
+  12 distinct predictive-draw files.
 
 ### What it is not
 
@@ -206,9 +245,17 @@ artifact against its `index.csv` entry. A coordinated rewrite of
   scored (CRPS, PIT, coverage, sharpness) from these files.
 - The repeated finalist seeds are a **reproducibility device** (they are
   themselves part of the frozen baseline), not a seed-variability estimate.
+  They are numerically inert for the point fit: the three seeds produce
+  byte-identical `forecasts_<tag>.csv`, identical objective/gradient and
+  identical cell medians to 16 dp; only the residual-heuristic `.npz` draws
+  differ. So the 18 finalist cells are a plumbing/reproducibility check, not
+  replication or variance.
 - The three temperature traces were **reused**, not refit; there is no
-  `.fit_info.json` sidecar for them, so `fit_info_sha256=null` and the source
-  diagnostics are recomputed from the retained draws.
+  `.fit_info.json` sidecar for them, so `fit_info_sha256`/`target_accept` are
+  `null` and the source diagnostics are recomputed from the retained draws.
+- The `.npz` metadata carries `n_available_draws = -1`, a pre-existing writer
+  sentinel meaning "not recorded" (not a draw count); a future interval-score
+  script must not read it as a count.
 - No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or
   seed-variability claim is made or supported by this bundle.
 - The §11 data files are not committed: they live under the gitignored,
@@ -280,6 +327,9 @@ uv run python fixed_case_studies/section11_smart_home/build_index.py --write \
 ```
 
 `--check` is green in both modes (with and without the results tree) at the PR
-head; with the tree it reports 63 artifacts re-hashed. The frozen stocks
-bundle check `sha256sum -c fixed_case_studies/confirmation/SHA256SUMS` stays
-11/11 and `fixed_case_studies/section11/SHA256SUMS` is untouched.
+head. With the tree it reports 63 §11 artifacts **and 33 units** re-hashed
+(the units against `reproduction.csv` and the committed baseline digests);
+without the tree it prints `units not re-hashed (results tree absent)` so the
+`cells matched` string is not mistaken for a re-verified veto. The frozen
+stocks bundle check `sha256sum -c fixed_case_studies/confirmation/SHA256SUMS`
+stays 11/11 and `fixed_case_studies/section11/SHA256SUMS` is untouched.

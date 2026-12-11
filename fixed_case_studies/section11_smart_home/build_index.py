@@ -130,10 +130,12 @@ NON_CLAIMS = [
     "stage was not selected, and the frozen data tree digest is identical "
     "before and after the run; the metadata request is disclosed rather than "
     "hidden.",
-    "primary and origin_apr share train_end 2016-04-01 (smart_home/config.py:"
-    "38-44): the frozen matrix has three split labels but two distinct "
-    "training windows. That is recorded, not changed; the horizon differs "
-    "(260 vs 259 days).",
+    "primary and origin_apr share train_start 2016-01-01 and train_end "
+    "2016-04-01 (smart_home/config.py:36-45; 03_run_main.py:46-61 gives both "
+    "the same 260-day horizon), so the frozen matrix has three split labels "
+    "but two distinct training windows: the 18 finalist cells hold 12 "
+    "distinct predictive_draws files because the two labels produce the same "
+    "targets. That is recorded, not changed.",
     "The reproduction veto (all 33 units_<tag>.csv digests equal the frozen "
     "T-009 baseline) certifies the scored panel only. No frozen digest exists "
     "for the §11 payloads, so their integrity rests on the writer's recorded "
@@ -164,7 +166,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "splits and origins",
         "verdict": "met",
         "artifacts": "MANIFEST.json seeds.cells; manifest_<tag>.json origin/extra.split; smart_home/config.py:36-45 (frozen)",
-        "reason": "the three frozen split labels (primary, origin_apr, origin_jul) with their train_end and horizon are recorded per cell; primary and origin_apr share train_end 2016-04-01, which is recorded as two distinct training windows rather than three",
+        "reason": "the three frozen split labels (primary, origin_apr, origin_jul) with their train_start/train_end and horizon are recorded per cell; primary and origin_apr share train_start 2016-01-01 and train_end 2016-04-01 and therefore the same 260-day horizon (03_run_main.py:46-61), which is recorded as two distinct training windows rather than three",
     },
     {
         "ref": "PROTOCOL.md:281",
@@ -196,7 +198,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "source draws",
         "verdict": "met",
         "artifacts": "source_posterior_<tag>.nc (index.csv role source_posterior; 2000 draws per cell)",
-        "reason": "each of the 18 finalist cells carries the cached NUTS temperature posterior (posterior + sample_stats groups, self-describing attrs) the target was transferred from; the 18 files are the 3 distinct cached traces written once per finalist cell (distinct tags/attrs, therefore distinct file sha256). inference_class=mcmc is a class label, not a validity statement (see diagnostics.csv)",
+        "reason": "each of the 18 finalist cells carries the cached NUTS temperature posterior (posterior + sample_stats groups, self-describing attrs) the target was transferred from; the 18 files are the 3 cached .pkl traces and 2 distinct source draw sets (primary and origin_apr are the same fit) written once per finalist cell, hence distinct tags/attrs and 18 distinct file sha256. inference_class=mcmc is a class label, not a validity statement (see diagnostics.csv)",
     },
     {
         "ref": "PROTOCOL.md:283",
@@ -204,15 +206,15 @@ REQUIREMENTS: list[dict] = [
         "quote": "transferred prior parameters and covariance",
         "verdict": "partial",
         "artifacts": "transferred_prior_<tag>.json (index.csv role transferred_prior) for the 9 main cells",
-        "reason": "the 9 main cells carry the source-var -> prior-name mapping plus per-variable and joint mean/sd/covariance/correlation from the same transfer_prior() path the fit used; the 9 no_transfer cells have no transferred prior by design (tune_method=None) and record exactly one structural gap. The moments document the prior the target fit was given, not an independent posterior estimate",
+        "reason": "the 9 main cells carry the source-var -> prior-name mapping plus per-variable and joint mean/sd/covariance/correlation from the same transfer_prior() path the fit used; the 9 no_transfer cells have no transferred prior by design (tune_method=None) and record exactly one structural gap. The 9 files hold 2 distinct source draw sets (primary and origin_apr share a fit). The moments document the prior the target fit was given, not an independent posterior estimate",
     },
     {
         "ref": "PROTOCOL.md:283",
         "requirement": "MAP/ADVI/NUTS diagnostics",
         "quote": "MAP/ADVI/NUTS diagnostics",
         "verdict": "met",
-        "artifacts": "diagnostics.csv (3 source NUTS fits); manifest_<tag>.json fit_info (target MAP)",
-        "reason": "source R-hat/ESS/divergences/tree-depth/BFMI are recomputed from the retained posterior/sample_stats draws and reported with fit_info_sha256=null (no sidecar on the reused traces) and a mixing verdict; target MAP diagnostics are the recorded fit_info (MAP has no sampler diagnostics)",
+        "artifacts": "diagnostics.csv (3 source-label rows, 2 distinct reused source fits); map_diagnostics.csv (all 33 target MAP fits); manifest_<tag>.json fit_info",
+        "reason": "source R-hat/ESS/divergences/tree-depth/BFMI are recomputed from the retained posterior/sample_stats draws and reported with fit_info_sha256=null (no sidecar on the reused traces) and a mixing verdict; the 33 target MAP fits record fun/jac_l2/x_l2/nit/nfev/status/message in map_diagnostics.csv. This is a retention verdict: the diagnostics are recorded. Honest limits: one L-BFGS-B start (no multi-start); status=0 is the relative function reduction, not a gradient test; jac_l2 is 0.020-41.80 (median 0.131), above the 1e-2 map_gradient_norm_max reference in .pi/skills/bayesian-workflow/scripts/diagnose_idata.py:27, but that reference is keyed to a different field (gradient_norm) and is a skill-script default, not a protocol gate; the non-smooth one-sided transfer potentials can leave a non-zero subgradient at the optimum",
     },
     {
         "ref": "PROTOCOL.md:283",
@@ -220,7 +222,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "posterior-predictive draws for finalists",
         "verdict": "absent",
         "artifacts": "predictive_draws_<tag>.npz are labelled map_residual_heuristic, usable_for_interval_scores=false",
-        "reason": "the frozen targets are MAP point fits (smart_home/runner.py:170-183 method='mapx'), so no target posterior exists; real posterior-predictive draws need NUTS target refits (P1-4). The labelled heuristic draws are retained for the 18 finalist cells but are not counted as meeting this item. The repeated-seed part of P0-15's Done-when IS met by those 18 cells",
+        "reason": "the frozen targets are MAP point fits (smart_home/runner.py:170-183 method='mapx'), so no target posterior exists; real posterior-predictive draws need NUTS target refits (P1-4). The labelled heuristic draws are retained for the 18 finalist cells but are not counted as meeting this item. The 18 cells are emitted on FINALIST_SEEDS, but the MAP point is seed-invariant (identical forecasts, objective/gradient and medians across the three seeds; only the residual-heuristic draws differ), so this is a plumbing/reproducibility check, not replication or a variance estimate",
     },
     {
         "ref": "PROTOCOL.md:284",
@@ -244,7 +246,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "1. the selected transfer model;",
         "verdict": "partial",
         "artifacts": "9 main cells: source_posterior + transferred_prior + labelled predictive_draws + per_horizon_errors",
-        "reason": "source draws, prior moments, labelled draws and errors exist for the transfer arm (main) across all three split labels and three repeated seeds; the posterior-predictive part of the category does not (MAP targets, P1-4)",
+        "reason": "source draws, prior moments, labelled draws and errors exist for the transfer arm (main) across two distinct training windows (three split labels) and three repeated seeds; the posterior-predictive part of the category does not (MAP targets, P1-4)",
     },
     {
         "ref": "PROTOCOL.md:288",
@@ -260,7 +262,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "3. the main probabilistic baseline (where available);",
         "verdict": "absent",
         "artifacts": "none",
-        "reason": "the frozen smart-home baselines are classical point forecasts (persistence, drift, seasonal naive, rolling/global mean, ARIMA, Holt-Winters); no probabilistic baseline exists in the frozen design and none was added (that would be a protocol amendment)",
+        "reason": "the frozen smart-home baseline artifacts are point forecasts only (persistence, drift, seasonal naive, rolling/global mean, ARIMA/Holt-Winters point forecasts); producing predictive distributions now would be a new analysis outside the frozen design, not a retention item",
     },
     {
         "ref": "PROTOCOL.md:290",
@@ -268,7 +270,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "4. representative successful-transfer cases;",
         "verdict": "absent",
         "artifacts": "none (all 33 cells are retained; no case selection)",
-        "reason": "no representative-case selection is made: the 2016 outcomes were already observed in the original study (PROTOCOL §3, retrospective), so no outcome-blind selection rule can now be pre-registered, and choosing cases by their outcome would be selection on the evaluation horizon. The full panel is retained instead (a superset substitute, not the category)",
+        "reason": "no representative-case selection is made: the 2016 outcomes were already observed in the original study (PROTOCOL §3, retrospective), so any rule written now would be written after the panel's outcomes were observed and could not be established as outcome-blind; choosing cases by their outcome would be selection on the evaluation horizon. The full panel is retained instead (a superset substitute, not the category)",
     },
     {
         "ref": "PROTOCOL.md:291",
@@ -276,7 +278,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "5. representative negative-transfer cases;",
         "verdict": "absent",
         "artifacts": "none (all 33 cells are retained; no case selection)",
-        "reason": "same: the outcomes were already observed, so no outcome-blind negative-transfer rule can now be pre-registered; selecting negative-transfer units from the scored panel would condition on the outcome. The full panel is the superset substitute",
+        "reason": "same: the outcomes were already observed, so a rule written now could not be established as outcome-blind; selecting negative-transfer units from the scored panel would condition on the outcome. The full panel is the superset substitute",
     },
     {
         "ref": "PROTOCOL.md:292",
@@ -1193,6 +1195,7 @@ BUNDLE_FILES = [
     "index.csv",
     "reproduction.csv",
     "diagnostics.csv",
+    "map_diagnostics.csv",
     "requirements.csv",
     "manifest.json",
     "build_index.py",
@@ -1206,6 +1209,75 @@ FIXED_POINT = (
     "coordinated rewrite of the two self-excluded files, and any edit to the "
     "builder reds --check until the bundle is resealed."
 )
+
+
+def map_diagnostics_rows(results_root: Path, cells: list[dict]) -> list[dict]:
+    """One row per target MAP fit, read from the cell manifest's ``fit_info``.
+
+    The frozen targets are L-BFGS-B MAP fits (``method='mapx'``); the retained
+    ``fit_info.map_diagnostics`` is the target-side diagnostic this run can
+    record.  It is a single start, so the row states the optimizer evidence and
+    the bundle README records the multi-start/gradient caveat.
+    """
+    results_root = Path(results_root)
+    rows = []
+    for cell in cells:
+        manifest = load_json(results_root / f"manifest_{cell['tag']}.json")
+        fit_info = manifest.get("fit_info") or {}
+        diag = fit_info.get("map_diagnostics") or {}
+        jac_shape = diag.get("jac_shape") or []
+        rows.append(
+            {
+                "tag": cell["tag"],
+                "origin": cell["origin"],
+                "config": cell["config"],
+                "seed": int(cell["seed"]),
+                "method": diag.get("method", ""),
+                "fun": diag.get("fun", ""),
+                "jac_l2": diag.get("jac_l2", ""),
+                "n_params": int(jac_shape[0]) if jac_shape else "",
+                "x_l2": diag.get("x_l2", ""),
+                "nit": diag.get("nit", ""),
+                "nfev": diag.get("nfev", ""),
+                "njev": diag.get("njev", ""),
+                "status": diag.get("status", ""),
+                "success": diag.get("success", ""),
+                "message": diag.get("message", ""),
+            }
+        )
+    if len(rows) != EXPECTED_N_CELLS:
+        raise Section11Error(
+            "counts_mismatch",
+            f"{len(rows)} target MAP diagnostic rows, expected {EXPECTED_N_CELLS}",
+        )
+    return rows
+
+
+def _map_diagnostics_summary(rows: list[dict]) -> dict:
+    jac = [float(row["jac_l2"]) for row in rows if row["jac_l2"] != ""]
+    jac.sort()
+    return {
+        "rows": len(rows),
+        "cells_with_map_diagnostics": sum(1 for row in rows if row["jac_l2"] != ""),
+        "single_start": True,
+        "multi_start": False,
+        "jac_l2_min": jac[0] if jac else None,
+        "jac_l2_median": jac[len(jac) // 2] if jac else None,
+        "jac_l2_max": jac[-1] if jac else None,
+        "n_cells_above_1e_2": sum(1 for value in jac if value > 1e-2),
+        "caveat": (
+            "single L-BFGS-B start, no multi-start; status=0 is the relative "
+            "function reduction, not a gradient test. jac_l2 is the L2 norm "
+            "of the objective gradient at the reported optimum; it exceeds "
+            "the 1e-2 map_gradient_norm_max reference in "
+            ".pi/skills/bayesian-workflow/scripts/diagnose_idata.py:27 in "
+            "every cell, but that reference is keyed to a different field "
+            "(gradient_norm) and is a skill-script default, not a protocol "
+            "gate. The non-smooth one-sided transfer potentials can leave a "
+            "non-zero subgradient at the optimum; this is an optimizer limit, "
+            "not evidence of a better or worse forecast."
+        ),
+    }
 
 
 def _run_meta(repo_root: Path, run_id: str) -> dict:
@@ -1403,6 +1475,7 @@ def build_bundle(
             f"{run['reproduction']['failed']} cell(s) did not reproduce the baseline units digest",
         )
     diagnostics = diagnostics_rows(Path(results_root), cells)
+    map_diagnostics = map_diagnostics_rows(Path(results_root), cells)
     requirements = [dict(row) for row in REQUIREMENTS]
     label_counts: dict[str, int] = {}
     role_counts: dict[str, int] = {}
@@ -1452,6 +1525,7 @@ def build_bundle(
         "index_rows": len(run["index_rows"]),
         "reproduction_rows": len(run["reproduction_rows"]) - 1,
         "diagnostics_rows": len(diagnostics),
+        "map_diagnostics_rows": len(map_diagnostics),
         "requirements_rows": len(requirements),
         "artifacts": len(run["index_rows"]),
         "failed_cells": int(failures["failed_cells"]),
@@ -1575,6 +1649,7 @@ def build_bundle(
                 ".fit_info.json sidecar exists)"
             ),
         },
+        "map_diagnostics": _map_diagnostics_summary(map_diagnostics),
         "requirements": {
             "rows": len(requirements),
             "verdicts": {
@@ -1611,10 +1686,14 @@ def build_bundle(
         "cells_matched", "max_abs_median_delta",
     ]
     diagnostics_columns = list(diagnostics[0]) if diagnostics else []
+    map_diagnostics_columns = list(map_diagnostics[0]) if map_diagnostics else []
     requirements_columns = ["ref", "requirement", "quote", "verdict", "artifacts", "reason"]
     write_csv(bundle_dir / "index.csv", run["index_rows"], index_columns)
     write_csv(bundle_dir / "reproduction.csv", run["reproduction_rows"], reproduction_columns)
     write_csv(bundle_dir / "diagnostics.csv", diagnostics, diagnostics_columns)
+    write_csv(
+        bundle_dir / "map_diagnostics.csv", map_diagnostics, map_diagnostics_columns
+    )
     write_csv(bundle_dir / "requirements.csv", requirements, requirements_columns)
     write_json(bundle_dir / "manifest.json", gate_manifest)
     files = {}
@@ -1679,11 +1758,16 @@ def check_bundle(bundle_dir: Path, results_root: Path | None = None) -> dict:
     index_rows = read_csv(bundle_dir / "index.csv")
     reproduction = read_csv(bundle_dir / "reproduction.csv")
     diagnostics = read_csv(bundle_dir / "diagnostics.csv")
+    map_diagnostics = read_csv(bundle_dir / "map_diagnostics.csv")
     requirements = read_csv(bundle_dir / "requirements.csv")
     counts = manifest.get("counts") or {}
     expected = {
         "index_rows": (index_rows, counts.get("index_rows")),
         "diagnostics_rows": (diagnostics, counts.get("diagnostics_rows")),
+        "map_diagnostics_rows": (
+            map_diagnostics,
+            counts.get("map_diagnostics_rows"),
+        ),
         "requirements_rows": (requirements, counts.get("requirements_rows")),
     }
     for name, (rows, recorded) in expected.items():
@@ -1714,6 +1798,8 @@ def check_bundle(bundle_dir: Path, results_root: Path | None = None) -> dict:
             f"index.csv carries predictive-draw labels {sorted(labelled)} != {EXPECTED_LABEL}",
         )
     rehashed = 0
+    rehashed_units = 0
+    units_verified = False
     if results_root is not None and Path(results_root).exists():
         results_root = Path(results_root)
         for row in index_rows:
@@ -1734,13 +1820,47 @@ def check_bundle(bundle_dir: Path, results_root: Path | None = None) -> dict:
                     f"{row['role']} {row['path']}: byte size changed",
                 )
             rehashed += 1
+        baseline_by_tag = {
+            entry.get("tag"): entry.get("sha256")
+            for entry in (
+                (manifest.get("inputs") or {}).get("baseline", {}).get("files") or []
+            )
+        }
+        for row in reproduction:
+            if row.get("config") == "__summary__":
+                continue
+            tag = f"{row['config']}__{row['origin']}__seed{row['seed']}"
+            path = results_root / f"units_{tag}.csv"
+            if not path.exists():
+                raise Section11Error(
+                    "missing_artifact",
+                    f"referenced units file is missing: units_{tag}.csv",
+                )
+            digest = sha256_file(path)
+            if digest != row["run_units_sha256"]:
+                raise Section11Error(
+                    "artifact_integrity_mismatch",
+                    f"units_{tag}.csv: sha256 {digest} != reproduction.csv "
+                    f"{row['run_units_sha256']}",
+                )
+            baseline = baseline_by_tag.get(tag)
+            if baseline is not None and digest != baseline:
+                raise Section11Error(
+                    "units_digest_mismatch",
+                    f"units_{tag}.csv: sha256 {digest} != baseline {baseline}",
+                )
+            rehashed_units += 1
+        units_verified = True
     return {
         "verified": verified,
         "index_rows": len(index_rows),
         "reproduction_rows": len(reproduction),
         "diagnostics_rows": len(diagnostics),
+        "map_diagnostics_rows": len(map_diagnostics),
         "requirements_rows": len(requirements),
         "rehashed_artifacts": rehashed,
+        "rehashed_units": rehashed_units,
+        "units_verified": units_verified,
         "cells_matched": (summary or {}).get("cells_matched"),
     }
 
@@ -1787,10 +1907,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.check:
             payload = check_bundle(bundle_dir, results_root)
+            units_note = (
+                f"{payload['rehashed_units']} units re-hashed"
+                if payload["units_verified"]
+                else "units not re-hashed (results tree absent)"
+            )
             print(
                 f"bundle ok: {payload['verified']} files, {payload['index_rows']} index rows, "
                 f"{payload['reproduction_rows'] - 1} reproduction rows, "
-                f"{payload['rehashed_artifacts']} artifacts re-hashed, "
+                f"{payload['rehashed_artifacts']} artifacts + {units_note}, "
                 f"{payload['cells_matched']} cells matched"
             )
             if args.json_out:
