@@ -92,6 +92,56 @@ def frozen_inputs() -> dict:
     }
 
 
+def diagnostics_summary() -> dict:
+    """Recompute the committed source-gate outcome from diagnostics.csv.
+
+    The plan states the measured ranges and the pass count rather than a
+    hand-typed summary, so it cannot drift from the sealed diagnostics
+    (critic S2).
+    """
+    import csv
+
+    path = config.SECTION11_DIR / "diagnostics.csv"
+    with path.open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    if len(rows) != 24:
+        raise ValueError(f"expected 24 source diagnostics rows, got {len(rows)}")
+    r_hat = [float(row["max_r_hat"]) for row in rows]
+    ess_bulk = [float(row["min_ess_bulk"]) for row in rows]
+    ess_tail = [float(row["min_ess_tail"]) for row in rows]
+    bfmi = [float(row["min_bfmi"]) for row in rows]
+    tree = [int(row["n_max_tree_depth_hits"]) for row in rows]
+    divergences = [int(row["n_divergences"]) for row in rows]
+    passed = sum(
+        1
+        for row in rows
+        if float(row["max_r_hat"]) < compare.SOURCE_USABILITY_THRESHOLDS["max_r_hat"]
+        and float(row["min_ess_bulk"])
+        > compare.SOURCE_USABILITY_THRESHOLDS["min_ess_bulk"]
+        and float(row["min_ess_tail"])
+        > compare.SOURCE_USABILITY_THRESHOLDS["min_ess_tail"]
+        and float(row["min_bfmi"])
+        > compare.SOURCE_USABILITY_THRESHOLDS["min_bfmi"]
+        and int(row["n_divergences"])
+        <= compare.SOURCE_USABILITY_THRESHOLDS["max_divergences"]
+        and int(row["n_max_tree_depth_hits"])
+        <= compare.SOURCE_USABILITY_THRESHOLDS["max_tree_depth_hits"]
+    )
+    return {
+        "n_sources": len(rows),
+        "max_r_hat_min": min(r_hat),
+        "max_r_hat_max": max(r_hat),
+        "min_ess_bulk_min": min(ess_bulk),
+        "min_ess_bulk_max": max(ess_bulk),
+        "min_ess_tail_min": min(ess_tail),
+        "min_bfmi_min": min(bfmi),
+        "n_max_tree_depth_hits_min": min(tree),
+        "n_max_tree_depth_hits_max": max(tree),
+        "n_divergences_max": max(divergences),
+        "n_sources_passing_gate": int(passed),
+    }
+
+
 def build_plan() -> dict:
     """Enumerate the 48 cells and verify the frozen inputs they reuse."""
     cells = config.expected_cells()
@@ -207,13 +257,14 @@ def build_plan() -> dict:
                     f">= {compare.MIN_SOURCES_USABLE_FRACTION:.0%} of the 24 "
                     "origins have a usable source"
                 ),
-                "committed_diagnostics": (
-                    "all 24 recorded sources fail the gate (max R-hat "
-                    "1.074-1.459, min ESS-bulk 4.35-37.7, 974-992/1000 "
-                    "max-tree-depth hits); covariance_usable is therefore "
-                    "false and the classification is no_empirical_claim before "
-                    "any marginal fit"
-                ),
+                "committed_diagnostics": {
+                    **diagnostics_summary(),
+                    "note": (
+                        "every recorded source fails the gate; covariance_usable "
+                        "is therefore false and the classification is "
+                        "no_empirical_claim before any marginal fit"
+                    ),
+                },
             },
             "meaningful_covariance_rule": {
                 "expected_origins": len(config.origins()),
@@ -250,10 +301,11 @@ def build_plan() -> dict:
                 "individual-pooling twin has a prior-width confound)"
             ),
             "practical_gain_rule": (
-                "pooled median diff > 0 and both per-twin medians > 0; reported "
-                "descriptively beside each arm's median Relative MAE and the "
-                "sign-disagreement flag; it does not lift the outcome above "
-                "secondary and is never attributed to covariance"
+                "both per-twin paired medians > 0; reported descriptively beside "
+                "each arm's paired-subset median Relative MAE and the "
+                "sign-disagreement flags; the twin-pooled median is descriptive "
+                "only (it double-counts series x origin); it does not lift the "
+                "outcome above secondary and is never attributed to covariance"
             ),
             "main_reachable": False,
         },

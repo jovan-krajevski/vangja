@@ -190,12 +190,12 @@ def test_planner_writes_only_under_out_dir_and_never_fits(tmp_path):
         compare.SOURCE_USABILITY_THRESHOLDS
     )
     assert "75%" in plan["covariance_summary"]["source_usability_gate"]["rule"]
-    assert "0 of 24" not in plan["covariance_summary"]["source_usability_gate"][
-        "committed_diagnostics"
-    ]  # the plan states the computed ranges, not an arbitrary count
-    assert "1.074" in plan["covariance_summary"]["source_usability_gate"][
-        "committed_diagnostics"
-    ]
+    computed = run.diagnostics_summary()
+    gate = plan["covariance_summary"]["source_usability_gate"]["committed_diagnostics"]
+    for key, value in computed.items():
+        assert gate[key] == pytest.approx(value), key
+    assert gate["n_sources"] == 24
+    assert gate["n_sources_passing_gate"] == 0
     assert set(plan["classification"]["keys"]) == set(
         compare.CLASSIFICATION_LABELS
     )
@@ -447,6 +447,16 @@ def test_source_usability_gate_uses_the_project_thresholds():
     broken = _diagnostics(True)
     del broken["min_ess_bulk"]
     assert compare.source_is_usable(broken) is False
+    # The frozen gate is strict: the boundary values are NOT usable.
+    for key, value in (
+        ("max_r_hat", 1.01),
+        ("min_ess_bulk", 400.0),
+        ("min_ess_tail", 400.0),
+        ("min_bfmi", 0.3),
+    ):
+        boundary = _diagnostics(True)
+        boundary[key] = value
+        assert compare.source_is_usable(boundary) is False, key
     assert compare.SOURCE_USABILITY_THRESHOLDS == {
         "max_r_hat": 1.01,
         "min_ess_bulk": 400.0,
@@ -457,10 +467,11 @@ def test_source_usability_gate_uses_the_project_thresholds():
     }
 
 
-def test_per_origin_covariance_gates_on_source_usability():
+def test_per_origin_covariance_gates_on_source_usability(monkeypatch):
     strong = _prior_payload([[1.0, 0.4, 0.2], [0.4, 1.0, 0.1], [0.2, 0.1, 1.0]])
     weak = _prior_payload([[1.0, 0.05], [0.05, 1.0]])
     origins = ["2023-01-01", "2023-02-01", "2023-03-01", "2023-04-01"]
+    monkeypatch.setattr(config, "origins", lambda: origins)
     summary = compare.per_origin_covariance(
         {
             "2023-01-01": strong,
@@ -474,7 +485,6 @@ def test_per_origin_covariance_gates_on_source_usability():
             "2023-03-01": _diagnostics(True),
             "2023-04-01": _diagnostics(False),
         },
-        expected_origins=origins,
     )
     assert summary["n_origins"] == 4
     assert summary["n_sources_usable"] == 3
@@ -504,18 +514,23 @@ def test_per_origin_covariance_gates_on_source_usability():
             "2023-03-01": _diagnostics(False),
             "2023-04-01": _diagnostics(False),
         },
-        expected_origins=origins,
     )
     assert half_usable["covariance_usable"] is False
     assert half_usable["covariance_meaningful"] is False
 
     all_unusable = compare.per_origin_covariance(
-        {"2023-01-01": strong, "2023-02-01": strong},
+        {
+            "2023-01-01": strong,
+            "2023-02-01": strong,
+            "2023-03-01": strong,
+            "2023-04-01": strong,
+        },
         {
             "2023-01-01": _diagnostics(False),
             "2023-02-01": _diagnostics(False),
+            "2023-03-01": _diagnostics(False),
+            "2023-04-01": _diagnostics(False),
         },
-        expected_origins=["2023-01-01", "2023-02-01"],
     )
     assert all_unusable["covariance_usable"] is False
     assert all_unusable["covariance_meaningful"] is False

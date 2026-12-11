@@ -135,7 +135,7 @@ difference it shows cannot be attributed to covariance alone.
   `run_pipeline.CONFIRMATION_CONFIGS`.
 - **Same cached NUTS source per origin.** The source-fit seed is
   `source_seed_for(origin)` (constant across configurations of an origin,
-  `runner.py:481`), so the twin reads the identical cached
+  `runner.py:479`), so the twin reads the identical cached
   `source__<origin>__nuts__seed<source_seed>` posterior set (`.pkl`,
   `.json` t-scale, `.fit_info.json`) that its joint comparator used. The 24
   sets and their digests are listed in §11; they are the ones the frozen
@@ -194,8 +194,10 @@ form of this section.
 ## 6. Covariance summary (pre-declared)
 
 Source: **one** joint `transferred_prior_<joint_tag>.json` payload per origin
-(`label="prior_from_idata_mvn"`) from the sealed `section11/` bundle, digest
-verified against `section11/index.csv`. The two finalists transfer the same
+(`label="prior_from_idata_mvn`), indexed by `section11/index.csv` and restored
+from the producing worktree's gitignored `stocks/results/confirmation/` tree
+per §9.7 (the sealed `section11/` bundle holds the index and digests, not the
+payload bytes). The two finalists transfer the same
 two source variables from the same cached source, so their joint matrices are
 identical at an origin (checked for all 24: identical mapping, mean and
 correlation; only tag/config attrs and the source `.nc` digest differ). Using
@@ -208,10 +210,10 @@ For each origin, for the **joint** vector and separately per **variable**
 with `|ρ| ≥ 0.30`.
 
 **Source usability gate.** A source posterior is a usable covariance estimate
-only if it passes the project's NUTS gate: max R-hat ≤ 1.01, min ESS-bulk ≥
-400, min ESS-tail ≥ 400, min BFMI ≥ 0.3, 0 divergences and 0 max-tree-depth
-hits (`section11/diagnostics.csv`, one row per origin). An origin contributes
-to the covariance leg only if its source passes this gate.
+only if it passes the project's NUTS gate **strictly**: max R-hat < 1.01, min
+ESS-bulk > 400, min ESS-tail > 400, min BFMI > 0.3, 0 divergences and 0
+max-tree-depth hits (`section11/diagnostics.csv`, one row per origin). An
+origin contributes to the covariance leg only if its source passes this gate.
 
 **Per-origin rule.** An origin counts as meaningful when its source is usable
 **and** its joint prior has max off-diagonal `|ρ| ≥ 0.30` **and** median
@@ -230,6 +232,10 @@ fit and before any correlation statistic was computed for this design, but
 the 24 joint priors already existed and were computable. This is a post-hoc
 design; the rule is descriptive, not a hypothesis test, and it must not be
 described as blind pre-registration.
+
+The trend slope's per-variable correlation block is 1x1 and therefore empty
+by construction (one coefficient); the report says so instead of printing a
+blank block.
 
 **What it can and cannot say.** The summary describes the correlation
 structure of the *prior the target fit received*, not covariance preservation
@@ -295,8 +301,12 @@ above. The "pooled" median over both twins double-counts each series × origin
 and is descriptive only. Wording is sign-aware:
 
 - positive in both twins: "the point-forecast median difference favours the
-  joint arm on these frozen origins; not attributed to covariance because of
-  the prior-width confound and the under-mixed source";
+  joint arm on these frozen origins; not attributed to covariance" — for
+  `transfer_only` because its individual-pooling joint prior is about
+  `sqrt(2)` wider, for `seasonal_reg_on` because an MVN dependence effect is
+  inseparable from conditional shrinkage plus the `Deterministic`-vs-free
+  parameter and different initvals (§3); both remain conditional on the
+  under-mixed sources;
 - negative: "no practical gain over marginal transfer (median difference
   negative)" — never "limited gains";
 - twins disagree in sign: "the two twins disagree in sign; no coherent
@@ -385,11 +395,15 @@ seeds. It must produce, and the report must cite:
      --configs` with the twins: that script derives the seed from the
      position in `--configs`, so a twin would get `seed_for(oi, 1)` instead
      of its comparator's `seed_for(oi, ci)`.
-   - the 24 source-cache files (`.pkl`, `.json`, `.fit_info.json`) are
+   - the 24 source-cache triples (`.pkl`, `.json`, `.fit_info.json`) are
+     restored from the same producing-worktree tree into
+     `<out_dir>/source_cache/` (the path `runner.py:370` reads) and
      digest-verified against `section11/MANIFEST.json` **before the first
      fit**. `load_or_fit_source` silently refits when a `.pkl` is missing
      (`stocks/runner.py:545-566`); that is forbidden here, so a missing or
-     mismatched entry stops the run.
+     mismatched entry stops the run. Every marginal cell's recorded
+     `transferred_prior.source_draws_sha256` must equal its joint
+     comparator's, so a silent refit cannot pass as the frozen source.
    - `out_dir` is a dedicated comparison results directory, never
      `stocks/results/confirmation`.
    - each origin's `universe_sha256` equals `confirmation/cells.csv`, and the

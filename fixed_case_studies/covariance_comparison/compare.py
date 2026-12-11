@@ -352,9 +352,10 @@ def meaningful_covariance(quantiles: dict) -> bool:
 def source_is_usable(metrics: dict | None) -> bool:
     """The project's NUTS gate for a source posterior usable as covariance.
 
-    Thresholds are the bayesian-workflow skill's: R-hat <= 1.01, ESS-bulk
-    and ESS-tail >= 400, BFMI >= 0.3, zero divergences, zero max-tree-depth
-    hits.  Missing diagnostics mean "not usable" rather than "pass".
+    Thresholds are the bayesian-workflow skill's **strict** gate: R-hat <
+    1.01, ESS-bulk and ESS-tail > 400, BFMI > 0.3, zero divergences, zero
+    max-tree-depth hits.  Missing diagnostics mean "not usable" rather than
+    "pass".
     """
     if not metrics:
         return False
@@ -379,8 +380,6 @@ def source_is_usable(metrics: dict | None) -> bool:
 def per_origin_covariance(
     payloads_by_origin: dict[str, dict],
     diagnostics_by_origin: dict[str, dict | None],
-    *,
-    expected_origins: list[str] | None = None,
 ) -> dict:
     """Per-origin covariance evidence and the pre-declared aggregate rule.
 
@@ -393,14 +392,12 @@ def per_origin_covariance(
     when at least ``MIN_MEANINGFUL_ORIGIN_FRACTION`` of origins qualify; the
     full per-origin table is returned either way.
     """
-    if expected_origins is None:
-        # The frozen denominator is the 24 confirmation origins.  A caller
-        # cannot shrink it by passing fewer payloads: the rule is "12 of the
-        # 24", not "half of whatever was found" (DESIGN.md §6; critic N1).
-        from fixed_case_studies.covariance_comparison import config as _config
+    # The frozen denominator is always the 24 confirmation origins.  There is
+    # deliberately no parameter to shrink it: the rule is "12 of the 24", not
+    # "half of whatever was found" (DESIGN.md §6; critic N1).
+    from fixed_case_studies.covariance_comparison import config as _config
 
-        expected_origins = _config.origins()
-    expected = list(dict.fromkeys(expected_origins))
+    expected = list(dict.fromkeys(_config.origins()))
     missing = sorted(set(expected) - set(payloads_by_origin))
     extra = sorted(set(payloads_by_origin) - set(expected))
     if missing or extra:
