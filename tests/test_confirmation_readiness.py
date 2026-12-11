@@ -1055,9 +1055,13 @@ def test_readiness_json_is_reproduced_by_the_harness(readiness):
             ]
             assert complete, "no complete T-009 development archive is visible"
             assert incomplete, "the incomplete-candidate reading did not reproduce"
-            assert any(
-                cand.parents[3].name == "T-021" for cand in incomplete
-            ), incomplete
+            # The incomplete candidate may be this worktree's preflight copy or a
+            # future one; the class, not the worktree name, is what is pinned.
+            assert all(
+                (cand / "summary_by_config.csv").is_file()
+                and not list(cand.glob("units_*.csv"))
+                for cand in incomplete
+            )
             continue
         # Exactly one direction is allowed, and only for the rows whose input
         # is the gitignored archive (B-11): where the archive is absent the row
