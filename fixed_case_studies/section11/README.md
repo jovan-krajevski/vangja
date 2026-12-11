@@ -18,24 +18,23 @@ draw count.
 
 | file | what it is |
 |---|---|
-| `index.csv` | one row per emitted §11 artifact: 336 rows (96 source posterior, 48 transferred prior, 96 labelled predictive draws, 96 per-horizon errors); the `source_draws_sha256` column links each transferred prior to the source draws it was built from |
+| `index.csv` | one row per emitted §11 artifact: 336 rows (96 source posterior, 48 transferred prior, 96 labelled predictive draws, 96 per-horizon errors); the `source_draws_sha256` column records the writer's sha256 of the flattened source draws each transferred prior was built from (the .nc file digest is a separate column) |
 | `reproduction.csv` | 96 frozen-vs-run `units_<tag>.csv` digests with `n_units`/`n_excluded`/`n_failures`/median per cell, plus one `__summary__` line |
 | `diagnostics.csv` | one row per cached NUTS source fit: R-hat, ESS bulk/tail, divergences, tree-depth hits, BFMI, `fit_info` sha256 vs the frozen MANIFEST, method, draws, under-mixing note |
 | `requirements.csv` | every retention item at `PROTOCOL.md:280-284` and each of the six categories at `:286-292`, quoted, with `met`/`partial`/`absent` and the reason |
 | `manifest.json` | lowercase, gate-shaped provenance: `commit_sha`, `seeds`, `environment`, `reproduction_command` |
-| `MANIFEST.json` | full provenance: schema, task, base/code-head SHA, run id, command, environment, seeds (rule + all 96 cells), input digests, source-cache digests, frozen-bundle digests, counts, labels, gaps, reproduction summary, fixed point, non-claims |
+| `MANIFEST.json` | full provenance: schema, task, base/code-head SHA, run id, command, environment, seeds (rule + all 96 cells), input digests, source-cache digests, frozen-bundle digests, counts, labels, gaps, reproduction summary, failures census, fixed point, non-claims |
 | `SHA256SUMS` | `sha256sum` of every bundle file except itself |
+| `build_index.py` / `prepare_run.py` | the builder and the frozen-input preparer; both are hashed in `MANIFEST.files` and `SHA256SUMS`, so an edit reds `--check` until the bundle is resealed |
 
-**Fixed point.** `MANIFEST.json` + `SHA256SUMS` are the two self-excluded files
-(a file cannot hash itself). The six **data** files — `README.md`, `index.csv`,
-`reproduction.csv`, `diagnostics.csv`, `requirements.csv`, `manifest.json` —
-are listed in both; `build_index.py` and `prepare_run.py` are the builder code
-and are deliberately not hashed (they are pinned by the branch commit, not by
-this bundle). `build_index.py --check` re-verifies the hashes, the row counts,
-the gate shape and — when the results tree is present — re-hashes every
-referenced artifact against its `index.csv` entry. A coordinated rewrite of
-`MANIFEST.json` and `SHA256SUMS` is detectable only by re-running
-`--write`/`--check`.
+**Fixed point.** `MANIFEST.json` + `SHA256SUMS` are the only self-excluded files
+(a file cannot hash itself). Every other file in this directory, including the
+builder code `build_index.py` and the preparer `prepare_run.py`, is listed in
+both; an edit to either script reds `--check` until the bundle is resealed.
+`build_index.py --check` re-verifies the hashes, the row counts, the gate shape
+and — when the results tree is present — re-hashes every referenced artifact
+against its `index.csv` entry. A coordinated rewrite of `MANIFEST.json` and
+`SHA256SUMS` is detectable only by re-running `--write`/`--check`.
 
 ## What the run executed
 
@@ -99,7 +98,9 @@ referenced artifact against its `index.csv` entry. A coordinated rewrite of
   (48 gaps of exactly that one kind; `MANIFEST.json:gaps`).
 - **Source posterior.** 96 `source_posterior_<tag>.nc` files, each a DataTree
   NetCDF with `posterior` + `sample_stats` groups, self-describing attrs, 1000
-  draws (2 chains × 500), `source_inference_class=mcmc`.
+  draws (2 chains × 500), `source_inference_class=mcmc`. The 96 files are the
+  24 distinct source posteriors written once per config of an origin: the same
+  cached draws, but distinct tags/attrs and therefore distinct file sha256.
 - **Per-horizon errors.** 96 `per_horizon_errors_<tag>.csv`, aligned with the
   cell's forecast frame (`series`, `group_code`, `ds`, `h`, `draw_index`,
   `days_ahead`, `y`, `yhat`, `error`, `abs_error`, `squared_error`).
@@ -135,15 +136,15 @@ referenced artifact against its `index.csv` entry. A coordinated rewrite of
 1.07–1.46 (median 1.15), `min_ess_bulk` 4.35–37.7, `min_ess_tail` 9.3–58.8,
 0 divergences, 974–992 max-tree-depth hits out of 1000 draws, `min_bfmi`
 0.87–1.11. Every row's `fit_info` sha256 equals the frozen confirmation
-MANIFEST entry. **The diagnostics fail conventional thresholds**: at the worst
-origin the effective sample size is 4.35 and 41–44 of the 46 parameters are
-below ESS 400, so the chains are not sampling the posterior. The frozen design
-passes this posterior moment summary into the target prior, so
-`transferred_prior_*.json` documents **the prior the target fit was given**,
-not a stable estimate of the source posterior; the scored numbers measure
-accuracy with those priors, not transfer strength or its uncertainty. No
-re-fit was performed here (that is not this task's authority), and no
-covariance-preservation claim may rest on these files.
+MANIFEST entry. **The diagnostics fail conventional thresholds**: the worst
+origin has ESS-bulk 4.35, and across the 24 fits 41–44 of the 46 parameters are
+below ESS 400 (974–992 of 1000 draws hit max tree depth). The chains are not
+sampling the posterior. The frozen design passes this posterior moment summary
+into the target prior, so `transferred_prior_*.json` documents **the prior the
+target fit was given**, not a stable estimate of the source posterior; the
+scored numbers measure accuracy with those priors, not transfer strength or
+its uncertainty. No re-fit was performed here (that is not this task's
+authority), and no covariance-preservation claim may rest on these files.
 
 ## What remains absent — P0-15 is PARTIAL, never closed
 
@@ -183,8 +184,12 @@ sha256sum -c fixed_case_studies/confirmation/SHA256SUMS   # frozen bundle, 11/11
 development summary) into the task worktree and wrote `preflight.json`
 (13/13 checks). The frozen confirmation bundle and the T-012 worktree were
 read-only for this task; the data-tree digest and file count are identical
-before and after the run. `--write` now refuses without
-`--preflight`, and `MANIFEST.json` records its sha256.
+before and after the run. `--write` refuses without `--preflight`, refuses a
+stage whose exit code is nonzero or whose progress is not 96/96, and
+`MANIFEST.json` records the preflight's sha256. The preflight itself lives
+under the gitignored `.pi/artifacts/` tree, so its recorded digest can be
+re-checked only on the machine that produced it; it is an archived working
+file, not a committed one.
 
 ## Note on the data path
 

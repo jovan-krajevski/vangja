@@ -364,8 +364,10 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 - Reproduce/verify the index:
   `uv run python fixed_case_studies/section11/build_index.py --check`
   (re-hashes every referenced artifact when the gitignored results tree is
-  present); `--write` rebuilds it and refuses unless 96/96 cells reproduce.
-  The frozen `confirmation/SHA256SUMS` verifies 11/11 before and after.
+  present); `--write` rebuilds it, requires the preparer's preflight.json, and
+  refuses unless the stage exited 0 with 96/96 progress and all 96 cells
+  reproduce. The frozen `confirmation/SHA256SUMS` verifies 11/11 before and
+  after.
 - Everything is checkpointed: completed cells are skipped on restart, so
   HPC jobs can be resubmitted.
 

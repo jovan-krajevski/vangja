@@ -41,14 +41,16 @@
   "total_units": 96
  },
  "files": {
-  "README.md": "dd1e96a69315913c7d4bd20f4177df8db514bd44f185fe89e34e2eaea661882d",
+  "README.md": "09c1a91d143da79845764bf28ce03c37af613da17a1625145c421291d81d870d",
+  "build_index.py": "97d97c2289ffe300fcf1f5531cb5441a44e669302bc06e0a7a9001cf2293864c",
   "diagnostics.csv": "40beb725b93426d662283d4042ec46444f6a206953cea8c2026cbf3a9e75d34b",
   "index.csv": "132ef476a855ca4cff511693b6a179fac73101f80b9d974e6f7f827d39398752",
-  "manifest.json": "6e75f84f517612b3d0e5b4e033b5276a8c065667e697beccc59603a48671149a",
+  "manifest.json": "1e346efbc3c999e246c653ce1f208da5a780d3245bc67f062f1048eaf89c3a01",
+  "prepare_run.py": "a90c44dff309aad718cefd726ccd57ce519d3e2fbaecd74ca3a3b2b1a9583821",
   "reproduction.csv": "3d5756d99ec12f40d4020f4136515a598ccee7f74109b23bb6a622f8d44c6e7a",
-  "requirements.csv": "d1c3a081c08e016ef35bdd5191f3c72e653a3ba9358bc7bd8c9d84b0bfb41725"
+  "requirements.csv": "03390d6796aa15c0e00173533028d8021e9c88816dfe7b0dcc673891921df597"
  },
- "fixed_point": "MANIFEST.json + SHA256SUMS are the two self-excluded files (a file cannot hash itself). Every other bundle file is listed in both; re-running build_index.py --check (or --write) is the only way to detect a coordinated rewrite of these two.",
+ "fixed_point": "MANIFEST.json + SHA256SUMS are the only self-excluded files (a file cannot hash itself). Every other file in this directory, including the builder code build_index.py and prepare_run.py, is listed in both; re-running build_index.py --check (or --write) is the only way to detect a coordinated rewrite of the two self-excluded files, and any edit to the builder reds --check until the bundle is resealed.",
  "gaps": {
   "transferred_prior": 48
  },
@@ -62,6 +64,7 @@
   "development_summary_sha256": "621c0ed3d7335df387a85b5e013b0bcbb1cbac40b086053088f033245c59b787",
   "frozen_confirmation": {
    "cells_sha256": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
+   "failures_by_cell_sha256": "ec7138c4d7df45550e8db0f1494a57a8e086f829662ccbdacff3509cfb87e29a",
    "manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
    "sha256sums_verified": 11
   },
@@ -275,7 +278,7 @@
  "non_claims": [
   "Every target predictive draw in this run is the MAP residual-calibrated heuristic labelled map_residual_heuristic: it is not a posterior predictive and is not usable for interval scores (CRPS, PIT, coverage, sharpness).",
   "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or seed-variability claim is made or supported by this bundle. The label distribution=student_t_residual_calibrated means residual-scaled (the scale is estimated from residuals); it is not a probabilistic calibration claim.",
-  "The six PROTOCOL \u00a711 categories are met only for what the MAP + cached NUTS-source design can support; the posterior-predictive categories (P1-4), category 6 / joint-vs-marginal (P0-17), repeated-seed finalists (P1-10) and the smart-home retention set (B-15c) are absent.",
+  "The six PROTOCOL \u00a711 categories are met only for what the MAP + cached NUTS-source design can support; categories 1 and 2 are partial, and categories 3 (no probabilistic baseline exists in the frozen design), 4 and 5 (no representative-case selection: the outcomes were already observed, so no outcome-blind rule can now be pre-registered) and 6 (joint-vs-marginal, P0-17) are ABSENT; the posterior-predictive parts (P1-4), repeated-seed finalists (P1-10) and the smart-home retention set (B-15c) are absent too. See requirements.csv for the row-by-row verdicts.",
   "P0-15 is PARTIAL after this task, never closed.",
   "The 24 NUTS source fits are reused byte-identically from the frozen confirmation run; they are not re-estimated here, so this is a reproduction of the frozen stage under the same seeds, not a new sample.",
   "The source fits are badly under-mixed (diagnostics.csv: min ESS-bulk 4.35, 41-44 of 46 parameters below ESS 400, 974-992 of 1000 draws hitting max tree depth). The chains are not sampling the posterior, so transferred_prior_*.json documents THE PRIOR THE TARGET FIT WAS GIVEN, not a stable estimate of the source posterior; it must not be used for covariance-preservation, transfer-strength or interval evidence.",
@@ -997,7 +1000,7 @@
  },
  "task_id": "T-021",
  "timestamps": {
-  "built_at": "2026-12-11T07:34:00.379835",
+  "built_at": "2026-12-11T08:04:07.213957",
   "run_finished_at": "2026-12-11T06:24:56.476944",
   "run_started_at": "2026-12-11T03:53:04.661788"
  }
