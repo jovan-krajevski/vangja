@@ -409,12 +409,14 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `usable_for_interval_scores=false`), because the frozen targets are MAP
   (`smart_home/runner.py:169-190`). The repeated seeds are a frozen
   reproducibility device (they are part of the baseline), not a
-  seed-variability estimate: the numeric output is seed-invariant (identical
-  forecasts and byte-identical `per_horizon_errors` files, identical
-  objective/gradient and medians, and element-identical `.npz` `draws`
-  arrays; only the `seed` column in `units_*.csv` and the `.npz` `fit_seed`
-  metadata — and therefore the file sha256 — differ), so the 18 finalist
-  cells are a plumbing check, not replication.
+  seed-variability estimate: every numeric result is seed-invariant
+  (identical forecasts and byte-identical `per_horizon_errors` files,
+  identical objective/gradient and medians, and element-identical `.npz`
+  `draws` arrays). Only seed labels and file-identity metadata differ: the
+  `seed` column in `units_*.csv`, the `.npz` `fit_seed` field, and per-cell
+  tag/filename, timestamps and pointer hashes (e.g.
+  `source_posterior_sha256`); hence the file sha256. So the 18 finalist cells
+  are a plumbing check, not replication.
 - **P0-15 stays PARTIAL.** Still absent: real posterior-predictive draws for
   the six §11 categories (P1-4, NUTS target refits), category 6 /
   joint-vs-marginal (P0-17), repeated-seed stocks finalists (P1-10) and §11
