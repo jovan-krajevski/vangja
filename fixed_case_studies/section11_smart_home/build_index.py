@@ -1800,6 +1800,32 @@ def check_bundle(bundle_dir: Path, results_root: Path | None = None) -> dict:
     rehashed = 0
     rehashed_units = 0
     units_verified = False
+    baseline_by_tag = {
+        entry.get("tag"): entry.get("sha256")
+        for entry in (
+            (manifest.get("inputs") or {}).get("baseline", {}).get("files") or []
+        )
+    }
+    # Table-to-table veto check: reproduction.csv's run digests and the
+    # committed baseline digests in MANIFEST.json must agree cell by cell even
+    # when the results tree is absent (no bytes needed, both tables committed).
+    for row in reproduction:
+        if row.get("config") == "__summary__":
+            continue
+        tag = f"{row['config']}__{row['origin']}__seed{row['seed']}"
+        baseline = baseline_by_tag.get(tag)
+        if baseline is None:
+            raise Section11Error(
+                "bundle_integrity",
+                f"reproduction.csv tag {tag} has no baseline digest in "
+                "MANIFEST.inputs.baseline.files",
+            )
+        if row["run_units_sha256"] != baseline:
+            raise Section11Error(
+                "units_digest_mismatch",
+                f"units_{tag}.csv: reproduction.csv run digest "
+                f"{row['run_units_sha256']} != baseline {baseline}",
+            )
     if results_root is not None and Path(results_root).exists():
         results_root = Path(results_root)
         for row in index_rows:
@@ -1820,12 +1846,6 @@ def check_bundle(bundle_dir: Path, results_root: Path | None = None) -> dict:
                     f"{row['role']} {row['path']}: byte size changed",
                 )
             rehashed += 1
-        baseline_by_tag = {
-            entry.get("tag"): entry.get("sha256")
-            for entry in (
-                (manifest.get("inputs") or {}).get("baseline", {}).get("files") or []
-            )
-        }
         for row in reproduction:
             if row.get("config") == "__summary__":
                 continue
@@ -1843,11 +1863,10 @@ def check_bundle(bundle_dir: Path, results_root: Path | None = None) -> dict:
                     f"units_{tag}.csv: sha256 {digest} != reproduction.csv "
                     f"{row['run_units_sha256']}",
                 )
-            baseline = baseline_by_tag.get(tag)
-            if baseline is not None and digest != baseline:
+            if digest != baseline_by_tag[tag]:
                 raise Section11Error(
                     "units_digest_mismatch",
-                    f"units_{tag}.csv: sha256 {digest} != baseline {baseline}",
+                    f"units_{tag}.csv: sha256 {digest} != baseline {baseline_by_tag[tag]}",
                 )
             rehashed_units += 1
         units_verified = True

@@ -792,6 +792,20 @@ class TestBundle:
         ):
             bi.check_bundle(mini["bundle"], mini["results"])
 
+    def test_check_cross_checks_reproduction_against_committed_baseline(
+        self, mini
+    ) -> None:
+        _write(mini)
+        manifest = json.loads((mini["bundle"] / "MANIFEST.json").read_text())
+        manifest["inputs"]["baseline"]["files"][0]["sha256"] = "0" * 64
+        (mini["bundle"] / "MANIFEST.json").write_text(json.dumps(manifest))
+        # Re-seal only the hash chain; the revoked baseline digest is inside the
+        # manifest, so the table-to-table veto must red even with no results tree.
+        bi._write_sha256sums(mini["bundle"], bi.BUNDLE_FILES)
+        with pytest.raises(bi.Section11Error, match=r"^units_digest_mismatch: ") as excinfo:
+            bi.check_bundle(mini["bundle"])
+        assert "reproduction.csv run digest" in str(excinfo.value)
+
     def test_map_diagnostics_covers_all_33_cells(self, mini) -> None:
         _write(mini)
         rows = bi.read_csv(mini["bundle"] / "map_diagnostics.csv")

@@ -149,12 +149,13 @@ artifact against its `index.csv` entry. A coordinated rewrite of
   consistency check (delta exactly 0 here because the units digests are
   equal), not independent evidence. **What a clone can and cannot verify:**
   the committed bundle hash chain, the PROGRESS.md 3-dp anchor and the
-  recorded digests are verifiable from a clone; the 33/33 veto itself was
-  evaluated at write time against the machine-local T-009 baseline, so a
-  clone without that baseline (and without the run results tree) cannot
-  re-derive it — only re-run the stage. `--check --results-root` at least
-  re-hashes the 33 units against `reproduction.csv` and the baseline digests
-  committed in `MANIFEST.json` when the run tree is present.
+  recorded digests are verifiable from a clone; the committed
+  `reproduction.csv` and `MANIFEST.inputs.baseline` digests are cross-checked
+  cell-by-cell in both `--check` modes. What a clone without the results tree
+  cannot do is re-hash the unit **bytes** or the §11 payloads; only the run
+  tree (or re-running the stage) can do that. `--check --results-root` also
+  re-hashes the 33 units against `reproduction.csv` and the committed baseline
+  digests when the run tree is present.
 - **63 §11 files** (exactly the expected set, no strays): 18
   `source_posterior_<tag>.nc`, 9 `transferred_prior_<tag>.json` (the 9 `main`
   cells; the 9 `no_transfer` cells record exactly one structural

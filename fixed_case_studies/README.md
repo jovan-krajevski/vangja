@@ -368,9 +368,10 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   (`method='mapx'`). They are not posterior predictives and must not be scored
   as intervals.
 - **The frozen smart-home §11 set exists.** T-022 (`E-0013`) re-ran the frozen
-  smart-home retrospective matrix (7 `MAIN_MATRIX` configs × 3 split labels =
-  33 cells; the two finalists `main`/`no_transfer` on the repeated
-  `FINALIST_SEEDS=(42, 20240816, 7)`, the other five on `seed_for`) at
+  smart-home retrospective matrix ((2 finalists × 3 repeated seeds + 5
+  non-finalists) × 3 split labels = 33 cells; the two finalists
+  `main`/`no_transfer` on the repeated `FINALIST_SEEDS=(42, 20240816, 7)`, the
+  other five on `seed_for`) at
   `0e516c4` on base `045f47c` and verified it as a *reproduction*: all 33 run
   `units_<tag>.csv` sha256 equal the frozen T-009 baseline digests (`n_units`
   4/cell, 0 excluded, 0 failures; max cell-median delta `0.0`), and the seven
@@ -406,12 +407,13 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `predictive_draws_*.npz` are `map_residual_heuristic`
   (`student_t_residual_calibrated`, `includes_observation_noise=false`,
   `usable_for_interval_scores=false`), because the frozen targets are MAP
-  (`smart_home/runner.py:170-183`). The repeated seeds are a frozen
+  (`smart_home/runner.py:169-190`). The repeated seeds are a frozen
   reproducibility device (they are part of the baseline), not a
-  seed-variability estimate: the MAP point is seed-invariant (byte-identical
-  forecasts, identical objective/gradient and medians; only the residual
-  draws differ), so the 18 finalist cells are a plumbing check, not
-  replication.
+  seed-variability estimate: the MAP point is seed-invariant (identical
+  forecasts and byte-identical `per_horizon_errors` files, identical
+  objective/gradient and medians; only the `seed` column in `units_*.csv` and
+  the residual draws differ), so the 18 finalist cells are a plumbing check,
+  not replication.
 - **P0-15 stays PARTIAL.** Still absent: real posterior-predictive draws for
   the six §11 categories (P1-4, NUTS target refits), category 6 /
   joint-vs-marginal (P0-17), repeated-seed stocks finalists (P1-10) and §11
