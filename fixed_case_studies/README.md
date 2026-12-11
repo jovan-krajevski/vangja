@@ -257,9 +257,19 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   diverge from the fitted one. The prior file also records the source
   inference class and whether the source is covariance-capable (MCMC) or
   mean-field (ADVI), so a later joint-vs-marginal comparison cannot silently
-  treat a diagonal variational covariance as evidence. This is emission only:
-  no joint-vs-marginal comparison exists yet, and the authorized run that
-  fills the §11 set for the frozen confirmation origins has not happened.
+  treat a diagonal variational covariance as evidence.
+- That authorized run **has now happened**: the `G-009`/`D-012` reproduction
+  of the frozen confirmation stage (`E-0012`, T-021) wrote the §11 set for all
+  96 frozen cells and froze `fixed_case_studies/section11/` (index bundle;
+  `section11/README.md`). Its `transferred_prior_<tag>.json` files exist for the
+  48 `seasonal_reg_on`/`transfer_only` cells (`source_covariance_capable=true`,
+  `mean_field=false`, 1000 source draws, per-variable and joint moments over
+  the transferred prior dimensions — 2 variables / 13 coefficients in every
+  transfer cell); the 48 `no_transfer`/`target_only` cells have
+  no transferred prior by frozen design and record the structural gap. It
+  remains emission only: **no joint-vs-marginal comparison exists yet** (the
+  parametric arm is P0-17 and would need a frozen config change), and no
+  covariance-preservation claim is made or supported.
 
 ### 3.10 Uncertainty & calibration (F-15, P1-2, P1-4)
 
@@ -311,6 +321,37 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   refit** and recorded in `uncertainty_gaps.json` (tag + reason), so a
   missing §11 artifact is visible rather than silent. Emission failures are
   recorded there and then fail the cell.
+- **The frozen confirmation §11 set exists.** T-021 (`E-0012`, under `G-009` /
+  `D-012`) re-ran the frozen 96-cell confirmation stage with the writer on and
+  verified it as a *reproduction*: all 96 run `units_<tag>.csv` sha256 equal
+  the frozen `confirmation/cells.csv` digests (and `n_units`/`n_excluded`/
+  `n_failures` match; max cell-median delta `4.98e-07`, the frozen CSV's
+  six-decimal rounding). The 24 NUTS source fits were reused byte-identically
+  (no source refit). The committed index
+  `fixed_case_studies/section11/` records 336 §11 artifacts: 96
+  `source_posterior_*.nc` (1000 draws, DataTree with `posterior` +
+  `sample_stats`), 48 `transferred_prior_*.json` (the other 48 are the
+  structural no-transfer gap), 96 `predictive_draws_*.npz` and 96
+  `per_horizon_errors_*.csv`, plus `reproduction.csv`, `diagnostics.csv` (24
+  under-mixed NUTS sources restated), `requirements.csv` (17 PROTOCOL §11 rows:
+  9 met, 3 partial, 5 absent) and the gate-shaped manifests. No §11 data file
+  is committed; only path + sha256 + shape enter the index.
+- **Every target predictive draw is the labelled MAP heuristic.** All 96
+  `predictive_draws_*.npz` are `map_residual_heuristic`
+  (`student_t_residual_calibrated`, no observation noise,
+  `usable_for_interval_scores=false`) because the frozen targets are MAP
+  (`method='mapx'`). They are not posterior predictives and must not be scored
+  as intervals.
+- **P0-15 stays PARTIAL.** Still absent: real posterior-predictive draws for
+  the six §11 categories (P1-4, NUTS target refits), category 6 /
+  joint-vs-marginal (P0-17), repeated-seed stocks finalists (P1-10) and the
+  smart-home §11 set (B-15c). No calibration, coverage, CRPS, PIT, sharpness,
+  covariance-preservation or seed-variability claim is made.
+- Reproduce/verify the index:
+  `uv run python fixed_case_studies/section11/build_index.py --check`
+  (re-hashes every referenced artifact when the gitignored results tree is
+  present); `--write` rebuilds it and refuses unless 96/96 cells reproduce.
+  The frozen `confirmation/SHA256SUMS` verifies 11/11 before and after.
 - Everything is checkpointed: completed cells are skipped on restart, so
   HPC jobs can be resubmitted.
 
