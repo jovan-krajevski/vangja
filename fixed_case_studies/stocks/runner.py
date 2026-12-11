@@ -315,19 +315,39 @@ def run_cell(
     max_stocks: int | None = None,
     progressbar: bool = False,
     horizon_days: int | None = None,
+    save_uncertainty: bool = False,
 ) -> pd.DataFrame:
     """Fit source + target for one (origin, config) cell and record the
     full artifact bundle. Returns the per-unit metric rows.
 
     ``horizon_days`` overrides the frozen horizon (fast iteration only).
+    ``save_uncertainty`` additionally writes the PROTOCOL §11 uncertainty set
+    (source posterior, transferred prior moments, labelled predictive draws,
+    per-horizon errors) from the already-cached source fit; it never triggers
+    a second source fit.
     """
     horizon = HORIZON_DAYS if horizon_days is None else horizon_days
     out_dir.mkdir(parents=True, exist_ok=True)
     htag = f"__h{horizon}" if horizon_days is not None else ""
-    tag = f"{cfg.name}__{origin}__seed{seed}{htag}".replace("/", "_")
-    if (out_dir / f"manifest_{tag}.json").exists():
+    tag = common.uncertainty_tag(
+        config=cfg.name, origin=origin, seed=seed, tag_suffix=htag
+    )
+    manifest_path = out_dir / f"manifest_{tag}.json"
+    if manifest_path.exists():
         units_path = out_dir / f"units_{tag}.csv"
         if units_path.exists():
+            if save_uncertainty:
+                cached = common.load_json(manifest_path)
+                if "uncertainty" not in cached:
+                    common.record_uncertainty_gap(
+                        out_dir,
+                        tag=tag,
+                        reason=(
+                            "cached manifest (artifact_schema "
+                            f"{cached.get('artifact_schema', 'unknown')}) has no "
+                            "uncertainty block; cell reused without a refit"
+                        ),
+                    )
             common.progress_tick(tag, cached=True)
             return pd.read_csv(units_path)
 
@@ -359,6 +379,36 @@ def run_cell(
             model, stocks_test, yhat, origin=origin, config=cfg.name, stage=stage
         )
         unit_df["seed"] = seed
+        uncertainty = None
+        if save_uncertainty:
+            try:
+                uncertainty = common.save_uncertainty_artifacts(
+                    out_dir,
+                    study="stocks",
+                    stage=stage,
+                    origin=origin,
+                    config=cfg.name,
+                    model=model,
+                    future_df=yhat,
+                    test_df=stocks_test,
+                    horizon=horizon,
+                    source_idata=source_model.trace,
+                    source_fit_info=getattr(source_model, "fit_info", {}),
+                    source_method=source_method,
+                    tag_suffix=htag,
+                )
+            except Exception as err:
+                # Never hide a missing §11 artifact: record it, then fail the
+                # cell (a silently incomplete bundle is what P0-15 fixes).
+                common.record_uncertainty_gap(
+                    out_dir,
+                    tag=tag,
+                    reason=(
+                        "uncertainty artifact emission failed: "
+                        f"{type(err).__name__}: {err}"
+                    ),
+                )
+                raise
         common.record_artifact(
             out_dir,
             study="stocks",
@@ -369,6 +419,7 @@ def run_cell(
             unit_df=unit_df,
             future_df=yhat,
             tag_suffix=htag,
+            uncertainty=uncertainty,
             extra={
                 "availability": availability,
                 "source_method": source_method,

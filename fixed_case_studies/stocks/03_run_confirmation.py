@@ -48,6 +48,22 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--horizon-days", type=int, default=None, help="fast-iteration override only")
     ap.add_argument("--source-method", choices=["advi", "nuts"], default="nuts")
     ap.add_argument("--seed", type=int, default=common.BASE_SEED)
+    ap.add_argument(
+        "--save-uncertainty",
+        dest="save_uncertainty",
+        action="store_true",
+        default=True,
+        help=(
+            "write the PROTOCOL §11 uncertainty set for every confirmation "
+            "cell (default)"
+        ),
+    )
+    ap.add_argument(
+        "--no-save-uncertainty",
+        dest="save_uncertainty",
+        action="store_false",
+        help="skip the PROTOCOL §11 uncertainty set (fast-iteration override only)",
+    )
     ap.add_argument("--progressbar", action="store_true")
     return ap.parse_args()
 
@@ -112,6 +128,7 @@ def main() -> None:
                     max_stocks=args.max_stocks,
                     progressbar=args.progressbar,
                     horizon_days=args.horizon_days,
+                    save_uncertainty=args.save_uncertainty,
                 )
             )
 

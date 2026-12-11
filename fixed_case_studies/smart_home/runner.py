@@ -194,14 +194,35 @@ def run_cell(
     seed: int,
     out_dir: Path,
     progressbar: bool = False,
+    save_uncertainty: bool = False,
 ) -> pd.DataFrame:
     """Fit temperature + target for one (origin, config) cell and record
-    the full artifact bundle. Returns the per-unit metric rows."""
+    the full artifact bundle. Returns the per-unit metric rows.
+
+    ``save_uncertainty`` additionally writes the PROTOCOL §11 uncertainty set
+    for this cell from the already-cached temperature fit (the retrospective
+    finalists); it never triggers a second source fit.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = f"{cfg.name}__{split['label']}__seed{seed}"
-    if (out_dir / f"manifest_{tag}.json").exists():
+    tag = common.uncertainty_tag(
+        config=cfg.name, origin=split["label"], seed=seed
+    )
+    manifest_path = out_dir / f"manifest_{tag}.json"
+    if manifest_path.exists():
         units_path = out_dir / f"units_{tag}.csv"
         if units_path.exists():
+            if save_uncertainty:
+                cached = common.load_json(manifest_path)
+                if "uncertainty" not in cached:
+                    common.record_uncertainty_gap(
+                        out_dir,
+                        tag=tag,
+                        reason=(
+                            "cached manifest (artifact_schema "
+                            f"{cached.get('artifact_schema', 'unknown')}) has no "
+                            "uncertainty block; cell reused without a refit"
+                        ),
+                    )
             # A resumed run still counts the cached cell so that, when the
             # stage ends, completed == total.
             common.progress_tick(tag, cached=True)
@@ -237,6 +258,33 @@ def run_cell(
             stage="retrospective",
         )
         unit_df["seed"] = seed
+        uncertainty = None
+        if save_uncertainty:
+            try:
+                uncertainty = common.save_uncertainty_artifacts(
+                    out_dir,
+                    study="smart_home",
+                    stage="retrospective",
+                    origin=split["label"],
+                    config=cfg.name,
+                    model=model,
+                    future_df=yhat,
+                    test_df=test,
+                    horizon=horizon,
+                    source_idata=temp_model.trace,
+                    source_fit_info=getattr(temp_model, "fit_info", {}),
+                    source_method="nuts",
+                )
+            except Exception as err:
+                common.record_uncertainty_gap(
+                    out_dir,
+                    tag=tag,
+                    reason=(
+                        "uncertainty artifact emission failed: "
+                        f"{type(err).__name__}: {err}"
+                    ),
+                )
+                raise
         common.record_artifact(
             out_dir,
             study="smart_home",
@@ -246,6 +294,7 @@ def run_cell(
             model=model,
             unit_df=unit_df,
             future_df=yhat,
+            uncertainty=uncertainty,
             extra={
                 "split": split,
                 "temp_context_end": temp_train["ds"].max().strftime("%Y-%m-%d"),

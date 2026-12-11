@@ -63,6 +63,7 @@ def main() -> None:
 
     if args.splits:
         splits = [s for s in splits if s["label"] in set(args.splits)]
+    finalists = {name for pair in cfg.FINALIST_PAIRS for name in pair}
     for oi, split in enumerate(splits):
         for ci, name in enumerate(configs):
             cell_cfg = cfg.CONFIGS[name]
@@ -83,6 +84,7 @@ def main() -> None:
                     seed=seed,
                     out_dir=out_dir,
                     progressbar=args.progressbar,
+                    save_uncertainty=name in finalists,
                 )
     print("Smart-home main run finished. Results in", out_dir)
 
