@@ -577,12 +577,14 @@ def verify_cell(
             f"{tag}: n_units/n_excluded {n_units}/{n_excluded} != frozen "
             f"{frozen_row['n_units']}/{frozen_row['n_excluded']}",
         )
-    if not math.isclose(
-        median, float(frozen_row["median_rel_mae"]), rel_tol=1e-12, abs_tol=1e-12
-    ):
+    # The frozen cells.csv prints the median with six decimals; compare at that
+    # precision and keep the exact delta in reproduction.csv.  The exact proof
+    # of reproduction is the units digest above; this is its consistency check.
+    frozen_median = float(frozen_row["median_rel_mae"])
+    if round(median, 6) != round(frozen_median, 6):
         raise Section11Error(
             "counts_mismatch",
-            f"{tag}: median {median!r} != frozen {frozen_row['median_rel_mae']!r}",
+            f"{tag}: median {median!r} != frozen {frozen_median!r}",
         )
     return {
         "rows": rows,
