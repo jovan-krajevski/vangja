@@ -1,5 +1,5 @@
 {
-  "audited_sha": "dd84c530d3519054fc5e94bcadce3ff35ce807d3",
+  "audited_sha": "783a658eef026f215c4c3311f2b4bfab5b585bbc",
   "citations": {
     "F-11": {
       "src/vangja/time_series.py": "7bbfec4f10d013d1af2353d6e5ee76069025c45e13ac853488e0b64ba53d2934",
