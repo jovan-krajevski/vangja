@@ -1,0 +1,863 @@
+{
+ "base_sha": "045f47c78c15c6c153c54c4225c1b2aad5f92940",
+ "branch": "work/T-022-p015c-smart-home-retention",
+ "code_head_sha": "0e516c4ae041a5bc66eb7217816e866b732cc8d5",
+ "command": "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-022 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/run_pipeline.py --study smart_home --profile full --stages main --run-id t022-section11-smart-home",
+ "counts": {
+  "artifacts": 63,
+  "baseline_units_files": 33,
+  "cells": 33,
+  "cells_with_warnings": 0,
+  "diagnostics_rows": 3,
+  "failed_cells": 0,
+  "finalist_cells": 18,
+  "index_rows": 63,
+  "non_finalist_cells": 15,
+  "reproduction_rows": 33,
+  "requirements_rows": 17
+ },
+ "diagnostics": {
+  "fit_info": "absent on the reused traces (fit_info_sha256=null; no .fit_info.json sidecar exists)",
+  "rows": 3,
+  "source": "recomputed from the retained source posterior draws"
+ },
+ "environment": {
+  "MKL_NUM_THREADS": "1",
+  "NUMEXPR_NUM_THREADS": "1",
+  "OMP_NUM_THREADS": "1",
+  "OPENBLAS_NUM_THREADS": "1",
+  "PYTHONUNBUFFERED": "1",
+  "XLA_FLAGS": "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1",
+  "arviz": "1.3.0",
+  "netcdf_engine": "h5netcdf",
+  "numpy": "2.5.5",
+  "packages": {
+   "arviz": "1.3.0",
+   "h5netcdf": "1.8.3",
+   "h5py": "3.16.0",
+   "numpy": "2.5.5",
+   "pandas": "3.0.5",
+   "pymc": "6.4.0",
+   "pytensor": "3.3.8",
+   "vangja": "0.3.0",
+   "xarray": "2026.7.0"
+  },
+  "pandas": "3.0.5",
+  "pymc": "6.4.0",
+  "pytensor": "3.3.8",
+  "python": "3.14.7",
+  "scikit-learn": "1.9.1",
+  "vangja": "0.3.0"
+ },
+ "failures": {
+  "cells_with_manifest": 33,
+  "cells_with_warnings": 0,
+  "completed": 33,
+  "exit_code": 0,
+  "failed_cells": 0,
+  "failures_csv_present": false,
+  "pipeline_manifest": "/home/jovan/repos/vangja/.pi/state/worktrees/T-022/fixed_case_studies/results/pipeline/t022-section11-smart-home/manifest.json",
+  "source": "a failed cell raises and aborts the stage before a manifest is written; the census is the pipeline stage exit code + completed/total progress + the per-cell warning lists",
+  "status": "finished",
+  "total_units": 33
+ },
+ "files": {
+  "README.md": "a8384b5398288aba2085aae6188f842343eb60e09a81dbfd1151c9d6e978db82",
+  "build_index.py": "eca0a538e22315a5b3cc2137bd5e25caca913f5838de4950f63f6f30bff21837",
+  "diagnostics.csv": "d1e9e1455f0f22dbf99d3d4547b84e83a5be0d316ace340ec1107de20c90b08c",
+  "index.csv": "465ce7ffb2411d02da7ff13db39d9480a39108edbef53de8161d82eaf1d2a8bf",
+  "manifest.json": "44d46fe25d3ff3e7ba4d695cd5a3a4447501fda315ab311e52bb7ad6689e8291",
+  "prepare_run.py": "4ae2caf1ca47715e3aa9e1f5f97204b4be540c62ac5c6e64671c9ac194c67369",
+  "reproduction.csv": "45fe3aa554f4ddc54471e00f955891394beafd245b240a763b78ac929b08965c",
+  "requirements.csv": "282419bd39bc8e41bfb5fb9412b77ff6b0e2d48a5c63b15001a8bbaff37f752b"
+ },
+ "fixed_point": "MANIFEST.json + SHA256SUMS are the only self-excluded files (a file cannot hash itself). Every other file in this directory, including the builder code build_index.py and prepare_run.py, is listed in both; re-running build_index.py --check (or --write) is the only way to detect a coordinated rewrite of the two self-excluded files, and any edit to the builder reds --check until the bundle is resealed.",
+ "gaps": {
+  "transferred_prior": 9
+ },
+ "inputs": {
+  "baseline": {
+   "dir": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-022/baseline",
+   "files": [
+    {
+     "bytes": 841,
+     "median_rel_mae": 1.533347887232007,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "82de8a8ab8c1020304d1d92e9227894269eea528e043d01b7a742197ace63069",
+     "tag": "context_group__origin_apr__seed145"
+    },
+    {
+     "bytes": 843,
+     "median_rel_mae": 1.1216098920990678,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "338cb4ef279052d29f45343519821b809b6829c742e2760bf59f95265831a722",
+     "tag": "context_group__origin_jul__seed245"
+    },
+    {
+     "bytes": 825,
+     "median_rel_mae": 1.533347887232007,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "27e404c18ad99a72089c620050218950ce8c22f1f5e54a34569ee0ac54da3401",
+     "tag": "context_group__primary__seed45"
+    },
+    {
+     "bytes": 830,
+     "median_rel_mae": 0.8921822733945213,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "ff2a054d3babcee75c37725f99b2bdc52a2035d166d231b8fffa210282373030",
+     "tag": "main__origin_apr__seed20240816"
+    },
+    {
+     "bytes": 806,
+     "median_rel_mae": 0.8921822733945213,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "7dec48e00c356e46ca6db2720e6fed5c5a676a78256b8b5a026bf54e111b4d96",
+     "tag": "main__origin_apr__seed42"
+    },
+    {
+     "bytes": 802,
+     "median_rel_mae": 0.8921822733945213,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "7ca79d6bec858c15753942b24d930ad2dbbb07c5ed04775b3c2ba24e427f48d1",
+     "tag": "main__origin_apr__seed7"
+    },
+    {
+     "bytes": 827,
+     "median_rel_mae": 0.8264954398067572,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "80aba49e3506fd5be6580e4bdb5f46de6cadd76d9fdaecad58bcf7d63aed1fce",
+     "tag": "main__origin_jul__seed20240816"
+    },
+    {
+     "bytes": 803,
+     "median_rel_mae": 0.8264954398067572,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "796df7871d533a83c2e329973ae790a59c93e83b68f3cf40d02c5abac146c5de",
+     "tag": "main__origin_jul__seed42"
+    },
+    {
+     "bytes": 799,
+     "median_rel_mae": 0.8264954398067572,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": true,
+     "sha256": "9f21883a43cad935ef01e892c63b52e75ec7c41c50f1e3fc895dff985e387bd3",
+     "tag": "main__origin_jul__seed7"
+    },
+    {
+     "bytes": 818,
+     "median_rel_mae": 0.8921822733945213,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "fa3b9f67b0c6668416859a2c689993d44aa3abf487948bceea1545e0539b58a8",
+     "tag": "main__primary__seed20240816"
+    },
+    {
+     "bytes": 794,
+     "median_rel_mae": 0.8921822733945213,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": true,
+     "sha256": "51b7d6e208b991226cf619699f8706defcf3aac338273c7e7cbdaf2f1923fc51",
+     "tag": "main__primary__seed42"
+    },
+    {
+     "bytes": 790,
+     "median_rel_mae": 0.8921822733945213,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "bc947651df919e721965eb6befde7410689289d4975462e236f747265ce39b23",
+     "tag": "main__primary__seed7"
+    },
+    {
+     "bytes": 852,
+     "median_rel_mae": 1.5333928781006692,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "8b7abaf8175a5bea89937ccf9717ec7bd6f7010905863c3a78210524878d4814",
+     "tag": "no_transfer__origin_apr__seed20240816"
+    },
+    {
+     "bytes": 828,
+     "median_rel_mae": 1.5333928781006692,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "a74c4e57e8c83629efc417d8442fa6041f1a29bd33fffb337ca616759d951a5c",
+     "tag": "no_transfer__origin_apr__seed42"
+    },
+    {
+     "bytes": 824,
+     "median_rel_mae": 1.5333928781006692,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "78c64f685ec8d46b54f28f2d3561c5e14254ef3db2e41d0fb4ad84d6f14eb83c",
+     "tag": "no_transfer__origin_apr__seed7"
+    },
+    {
+     "bytes": 857,
+     "median_rel_mae": 1.1216048620806498,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "b43df4dbfafe6b7e7a486f4d60419f1b580c695666402e587a73ad23ae9e5249",
+     "tag": "no_transfer__origin_jul__seed20240816"
+    },
+    {
+     "bytes": 833,
+     "median_rel_mae": 1.1216048620806498,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "1e4e84e962a8bd400f2638e704d646fa7f18999cfaa6ee0c2f4e77c2b2707399",
+     "tag": "no_transfer__origin_jul__seed42"
+    },
+    {
+     "bytes": 829,
+     "median_rel_mae": 1.1216048620806498,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "31692e0237b82968df2d4700b930a349dda1c39f6fe8b1d9d6abf926c9a1123a",
+     "tag": "no_transfer__origin_jul__seed7"
+    },
+    {
+     "bytes": 840,
+     "median_rel_mae": 1.5333928781006692,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "794e1bef2372fcaa20b61d4e230c6f29362c0cc33d8b88c32d3612337e3231f8",
+     "tag": "no_transfer__primary__seed20240816"
+    },
+    {
+     "bytes": 816,
+     "median_rel_mae": 1.5333928781006692,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": true,
+     "sha256": "e6c7834bf2a112f1ac6c01ecdb61858977a2837bce2f6937ff2597d879193da6",
+     "tag": "no_transfer__primary__seed42"
+    },
+    {
+     "bytes": 812,
+     "median_rel_mae": 1.5333928781006692,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "99e0b1df3d1f8920d9eb64e3318fa0432ad267f45bc7f685ae9a9084dce247dc",
+     "tag": "no_transfer__primary__seed7"
+    },
+    {
+     "bytes": 830,
+     "median_rel_mae": 0.9529940025581416,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "b75343810b1170ddeeb24935e9977797270ee7ade78c3068b5e50606975f5a73",
+     "tag": "regularised__origin_apr__seed146"
+    },
+    {
+     "bytes": 836,
+     "median_rel_mae": 0.8264949268144782,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "dd4af369385691db05200e0f722aec793d38878709f5f79a478e1e640559be77",
+     "tag": "regularised__origin_jul__seed246"
+    },
+    {
+     "bytes": 814,
+     "median_rel_mae": 0.9529940025581416,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "9b743a0e22db7d4446ce59312059f92ddfb13bdac31af31f88eee388cfdc7ee0",
+     "tag": "regularised__primary__seed46"
+    },
+    {
+     "bytes": 839,
+     "median_rel_mae": 1.815397589190548,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "7013a25ac1dd05b917bf3be38d611acd60ee722b12654be2148821cae620fad3",
+     "tag": "shrinkage_10__origin_apr__seed148"
+    },
+    {
+     "bytes": 842,
+     "median_rel_mae": 0.8283343561607079,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "b16af43c5c4c0a1c77c423c041bfe1463341e995d88ebed399cd5fb97adfadea",
+     "tag": "shrinkage_10__origin_jul__seed248"
+    },
+    {
+     "bytes": 823,
+     "median_rel_mae": 1.815397589190548,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "5b99b5bb9dae6ae05c289842a589889474156d998fa6e5f5c007097573a6281e",
+     "tag": "shrinkage_10__primary__seed48"
+    },
+    {
+     "bytes": 828,
+     "median_rel_mae": 1.91593517515568,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "c72849bee204130c32e88e6b30493b8ed0519be259c3952624f469ce985cdd50",
+     "tag": "target_only__origin_apr__seed144"
+    },
+    {
+     "bytes": 825,
+     "median_rel_mae": 2.138926010362431,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "72550b0e818de3a356b17994f01e56fd8e2fc547176e616839621e2275f46713",
+     "tag": "target_only__origin_jul__seed244"
+    },
+    {
+     "bytes": 812,
+     "median_rel_mae": 1.91593517515568,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": true,
+     "sha256": "6044da642f85caba54d9317cf7fa0db51f56601f200c3193be6dc8606b65b93b",
+     "tag": "target_only__primary__seed44"
+    },
+    {
+     "bytes": 860,
+     "median_rel_mae": 2.3291341660173153,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "34b4a8b654e799e759ba40dad56176311f0e75dccd1e627a1720323aa6393fa2",
+     "tag": "uniform_constant_off__origin_apr__seed147"
+    },
+    {
+     "bytes": 868,
+     "median_rel_mae": 1.1826576570008247,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "f6e2d297064ad43e68dd4df1eba22825a5d845a1b5414299095cdf87f8c1fd19",
+     "tag": "uniform_constant_off__origin_jul__seed247"
+    },
+    {
+     "bytes": 844,
+     "median_rel_mae": 2.3291341660173153,
+     "n_excluded": 0,
+     "n_units": 4,
+     "pinned": false,
+     "sha256": "537bb406c396aac725485c1f5ad7ef610db0adaebdb547d3f8092f81b659bdb8",
+     "tag": "uniform_constant_off__primary__seed47"
+    }
+   ],
+   "medians_6dp": {
+    "context_group": 1.26301,
+    "main": 0.850589,
+    "no_transfer": 1.263025,
+    "regularised": 0.853742,
+    "shrinkage_10": 0.973836,
+    "target_only": 1.976016,
+    "uniform_constant_off": 1.340797
+   },
+   "progress_md": {
+    "medians_3dp": {
+     "context_group": 1.263,
+     "main": 0.851,
+     "no_transfer": 1.263,
+     "regularised": 0.854,
+     "shrinkage_10": 0.974,
+     "target_only": 1.976,
+     "uniform_constant_off": 1.341
+    },
+    "path": "/home/jovan/repos/vangja/.pi/state/worktrees/T-022/PROGRESS.md",
+    "sha256": "fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b"
+   },
+   "recipe": "drop excluded rows; take the mean rel_mae across seeds per (config, series, origin); take the median over the resulting 12 units",
+   "source_commit": "258a39155ce51a9ac00bf0a77677d4f0c97934a8"
+  },
+  "data": {
+   "bytes": 154364,
+   "digest": "dfafc804259f369e65478fc698400e9e6e1c6038828ebb2b57934c662245db3e",
+   "digest_recipe": "sha256 over sorted '<relpath> <sha256>' lines, no trailing newline",
+   "files": 3
+  },
+  "preflight": {
+   "checks": {
+    "baseline_units": "ok",
+    "cell_enumeration": "ok",
+    "cell_tags_absent": "ok",
+    "data_sha256": "ok",
+    "data_tree": "ok",
+    "disk_free": "ok",
+    "netcdf_engine": "ok",
+    "progress_medians": "ok",
+    "source_tree": "ok",
+    "temp_cache": "ok",
+    "uv_lock": "ok",
+    "writer_code": "ok"
+   },
+   "loader_egress": {
+    "consequence": "the frozen runner path makes one metadata request per dataset; no bytes are downloaded, the fetch stage is not selected, and the frozen data tree digest is identical before and after the run",
+    "loader": "src/vangja/datasets/loaders.py:452 load_kaggle_temperature, :554 load_smart_home_readings",
+    "network_call": "kagglehub.dataset_download() resolves the latest dataset version over api.kaggle.com even when the payload is cached (kagglehub 1.0.2 DatasetHttpResolver._resolve -> _get_current_version)"
+   },
+   "path": "/home/jovan/repos/vangja/.pi/artifacts/tasks/T-022/preflight.json",
+   "sha256": "8f179a14a9bf14f9110a8feab7bf4016a60af88364e5b8cef705c190cd508769",
+   "status": "ok"
+  },
+  "temperature_traces": {
+   "files": [
+    {
+     "fit_info_sha256": null,
+     "pkl_bytes": 496279,
+     "pkl_sha256": "460c291e83b8602f5f0627ae8f5e7b7e39d4b0d1b034fe1754b9fd77cb2428ed",
+     "split": "origin_apr",
+     "stem": "temp__origin_apr__seed42",
+     "t_scale_bytes": 66,
+     "t_scale_sha256": "bfc8623fb5a5f1c0f1e7f8f97d98951f7828bf54a066c18afa3876a3635d773c"
+    },
+    {
+     "fit_info_sha256": null,
+     "pkl_bytes": 497735,
+     "pkl_sha256": "d1cfd9e169bc9b402b40d8fa44729fef65fff2957af4576d4504c6cdffda8620",
+     "split": "origin_jul",
+     "stem": "temp__origin_jul__seed42",
+     "t_scale_bytes": 66,
+     "t_scale_sha256": "b0eeef2a5fea119fdd52f25471c37a12846b10366f210cae18b2011c6d0a34ef"
+    },
+    {
+     "fit_info_sha256": null,
+     "pkl_bytes": 496279,
+     "pkl_sha256": "1ab17b3bb6e24ab837926fc7d9743787bf748c2b4f20c6bfc388e616f8f77c8b",
+     "split": "primary",
+     "stem": "temp__primary__seed42",
+     "t_scale_bytes": 66,
+     "t_scale_sha256": "bfc8623fb5a5f1c0f1e7f8f97d98951f7828bf54a066c18afa3876a3635d773c"
+    }
+   ],
+   "reuse_note": "copied byte-identically from /home/jovan/repos/vangja/.pi/state/worktrees/T-009 (T-009, commit 258a39155ce51a9ac00bf0a77677d4f0c97934a8); no temperature refit, no .fit_info.json sidecar exists, source diagnostics are recomputed from the retained draws"
+  },
+  "uv_lock_sha256": "5b314d926a7173c5ee7fd7c36f472595e55590088fe883997fe3beb95ae179b4",
+  "writer_code": {
+   "code_sha256": "a5f6a58669fd186ff936a0e64eb9430d9a780ae72239dc763b80c4fb9eaabda5",
+   "files": {
+    "fixed_case_studies/common.py": "ffb4a031b435f5538d090148bb7e8d99c349d73db44849f920d2fa791d5573e5",
+    "fixed_case_studies/run_pipeline.py": "0028969f814def699d2b11a8357d2b96fbcb3ad82c13abe7e96d64986a6f483e",
+    "fixed_case_studies/smart_home/03_run_main.py": "5db906f9eaaa21f752dddfce221472ed2fc56da5a674b392f1196a0f306b48e2",
+    "fixed_case_studies/smart_home/config.py": "6a51e7b1740bd760dc8102809ff7b73c66adee236376770828d8412b2f26f11e",
+    "fixed_case_studies/smart_home/runner.py": "2b69fcef777413480ad48173d64002d116fcf373be594cdb1a12e32006bbb1ad"
+   }
+  }
+ },
+ "labels": {
+  "expected_label": "map_residual_heuristic",
+  "interpretation": "every target predictive draw is the MAP residual-calibrated heuristic; none is a posterior predictive",
+  "posterior_predictive_label": {
+   "map_residual_heuristic": 18
+  }
+ },
+ "medians": [
+  {
+   "baseline_median_6dp": 1.26301,
+   "config": "context_group",
+   "delta": 0.0,
+   "progress_median_3dp": 1.263,
+   "run_median_6dp": 1.26301
+  },
+  {
+   "baseline_median_6dp": 0.850589,
+   "config": "main",
+   "delta": 0.0,
+   "progress_median_3dp": 0.851,
+   "run_median_6dp": 0.850589
+  },
+  {
+   "baseline_median_6dp": 1.263025,
+   "config": "no_transfer",
+   "delta": 0.0,
+   "progress_median_3dp": 1.263,
+   "run_median_6dp": 1.263025
+  },
+  {
+   "baseline_median_6dp": 0.853742,
+   "config": "regularised",
+   "delta": 0.0,
+   "progress_median_3dp": 0.854,
+   "run_median_6dp": 0.853742
+  },
+  {
+   "baseline_median_6dp": 0.973836,
+   "config": "shrinkage_10",
+   "delta": 0.0,
+   "progress_median_3dp": 0.974,
+   "run_median_6dp": 0.973836
+  },
+  {
+   "baseline_median_6dp": 1.976016,
+   "config": "target_only",
+   "delta": 0.0,
+   "progress_median_3dp": 1.976,
+   "run_median_6dp": 1.976016
+  },
+  {
+   "baseline_median_6dp": 1.340797,
+   "config": "uniform_constant_off",
+   "delta": 0.0,
+   "progress_median_3dp": 1.341,
+   "run_median_6dp": 1.340797
+  }
+ ],
+ "non_claims": [
+  "Every target predictive draw in this run is the MAP residual-calibrated heuristic labelled map_residual_heuristic: it is not a posterior predictive and is not usable for interval scores (CRPS, PIT, coverage, sharpness).",
+  "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or seed-variability claim is made or supported by this bundle. The label distribution=student_t_residual_calibrated means residual-scaled (the scale is estimated from residuals); it is not a probabilistic calibration claim, and the three repeated seeds are a reproducibility device, not a seed-variability estimate.",
+  "The smart-home study is retrospective development (PROTOCOL \u00a73): it has no confirmation stage, so nothing here is a confirmatory result. PROGRESS.md and the frozen baseline are development evidence.",
+  "P0-15 is PARTIAL after this task, never closed: P1-4 (six-category finalist posterior predictives), P0-17 / \u00a711 category 6 (joint-vs-marginal covariance comparison), P1-10 (repeated-seed stocks finalists) and \u00a711 categories 3/4/5 remain absent.",
+  "The three Boston-temperature source traces are reused byte-identically from the T-009 run (commit 258a391) under the frozen split seeds; there is no temperature refit in this task. They have no .fit_info.json sidecar (the T-009 runner predates it), so diagnostics.csv recomputes the source diagnostics from the retained posterior/sample_stats draws and records fit_info_sha256=null with that reason.",
+  "The frozen study runner loads its datasets through the package loaders, which resolve the Kaggle dataset version over api.kaggle.com even when the payload is cached (kagglehub 1.0.2). No data was fetched, the fetch stage was not selected, and the frozen data tree digest is identical before and after the run; the metadata request is disclosed rather than hidden.",
+  "primary and origin_apr share train_end 2016-04-01 (smart_home/config.py:38-44): the frozen matrix has three split labels but two distinct training windows. That is recorded, not changed; the horizon differs (260 vs 259 days).",
+  "The reproduction veto (all 33 units_<tag>.csv digests equal the frozen T-009 baseline) certifies the scored panel only. No frozen digest exists for the \u00a711 payloads, so their integrity rests on the writer's recorded digests plus the index re-hash. The seven per-config medians are a seed-collapse rounding consistency check, not independent evidence.",
+  "The \u00a711 data files are not committed: they live under the gitignored, machine-local results tree, so re-hashing index.csv requires that tree. Only the path + sha256 + shape + draw count are committed."
+ ],
+ "p0_15_status": "PARTIAL",
+ "provenance": {
+  "cell_commits": {
+   "by_commit": {
+    "0e516c4ae041a5bc66eb7217816e866b732cc8d5": 33
+   },
+   "note": "cell manifests record the commit that wrote them; a replay from an atomic per-cell checkpoint keeps the original commit"
+  },
+  "reproduction_veto": "freezing is refused unless all 33 units_<tag>.csv sha256 equal the frozen T-009 baseline digests; that veto certifies the scored panel, not the \u00a711 payloads"
+ },
+ "reproduction": {
+  "cells": 33,
+  "failed": 0,
+  "matched": 33,
+  "max_abs_median_delta": 0.0
+ },
+ "requirements": {
+  "rows": 17,
+  "verdicts": {
+   "absent": 5,
+   "met": 9,
+   "partial": 3
+  }
+ },
+ "roles": {
+  "per_horizon_errors": 18,
+  "predictive_draws": 18,
+  "source_posterior": 18,
+  "transferred_prior": 9
+ },
+ "run_id": "t022-section11-smart-home",
+ "schema": "vangja-section11-retention-1.0",
+ "seeds": {
+  "base_seed": 42,
+  "cell_seed_rule": "42 + 100*split_index + config_index for the five non-finalist configurations (split_index in smart_home_splits() order, config_index in cfg.MAIN_MATRIX order); FINALIST_SEEDS = (42, 20240816, 7) for the two frozen finalists",
+  "cells": [
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "main__primary__seed42"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "main__primary__seed20240816"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "main__primary__seed7"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "no_transfer__primary__seed42"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "no_transfer__primary__seed20240816"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "primary",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "no_transfer__primary__seed7"
+   },
+   {
+    "config": "target_only",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 44,
+    "source_seed": 42,
+    "tag": "target_only__primary__seed44"
+   },
+   {
+    "config": "context_group",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 45,
+    "source_seed": 42,
+    "tag": "context_group__primary__seed45"
+   },
+   {
+    "config": "regularised",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 46,
+    "source_seed": 42,
+    "tag": "regularised__primary__seed46"
+   },
+   {
+    "config": "uniform_constant_off",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 47,
+    "source_seed": 42,
+    "tag": "uniform_constant_off__primary__seed47"
+   },
+   {
+    "config": "shrinkage_10",
+    "finalist": false,
+    "origin": "primary",
+    "seed": 48,
+    "source_seed": 42,
+    "tag": "shrinkage_10__primary__seed48"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "main__origin_apr__seed42"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "main__origin_apr__seed20240816"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "main__origin_apr__seed7"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_apr__seed42"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_apr__seed20240816"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_apr",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_apr__seed7"
+   },
+   {
+    "config": "target_only",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 144,
+    "source_seed": 42,
+    "tag": "target_only__origin_apr__seed144"
+   },
+   {
+    "config": "context_group",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 145,
+    "source_seed": 42,
+    "tag": "context_group__origin_apr__seed145"
+   },
+   {
+    "config": "regularised",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 146,
+    "source_seed": 42,
+    "tag": "regularised__origin_apr__seed146"
+   },
+   {
+    "config": "uniform_constant_off",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 147,
+    "source_seed": 42,
+    "tag": "uniform_constant_off__origin_apr__seed147"
+   },
+   {
+    "config": "shrinkage_10",
+    "finalist": false,
+    "origin": "origin_apr",
+    "seed": 148,
+    "source_seed": 42,
+    "tag": "shrinkage_10__origin_apr__seed148"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "main__origin_jul__seed42"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "main__origin_jul__seed20240816"
+   },
+   {
+    "config": "main",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "main__origin_jul__seed7"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 42,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_jul__seed42"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 20240816,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_jul__seed20240816"
+   },
+   {
+    "config": "no_transfer",
+    "finalist": true,
+    "origin": "origin_jul",
+    "seed": 7,
+    "source_seed": 42,
+    "tag": "no_transfer__origin_jul__seed7"
+   },
+   {
+    "config": "target_only",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 244,
+    "source_seed": 42,
+    "tag": "target_only__origin_jul__seed244"
+   },
+   {
+    "config": "context_group",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 245,
+    "source_seed": 42,
+    "tag": "context_group__origin_jul__seed245"
+   },
+   {
+    "config": "regularised",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 246,
+    "source_seed": 42,
+    "tag": "regularised__origin_jul__seed246"
+   },
+   {
+    "config": "uniform_constant_off",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 247,
+    "source_seed": 42,
+    "tag": "uniform_constant_off__origin_jul__seed247"
+   },
+   {
+    "config": "shrinkage_10",
+    "finalist": false,
+    "origin": "origin_jul",
+    "seed": 248,
+    "source_seed": 42,
+    "tag": "shrinkage_10__origin_jul__seed248"
+   }
+  ],
+  "finalist_seeds": [
+   42,
+   20240816,
+   7
+  ],
+  "n_cells": 33,
+  "source_seed_rule": "the cached temperature trace is keyed temp__<split>__seed42 (common.BASE_SEED); one trace per split, shared by every config"
+ },
+ "task_id": "T-022",
+ "timestamps": {
+  "built_at": "2026-12-11T11:39:50.947867",
+  "run_finished_at": "2026-12-11T11:33:25.633343",
+  "run_started_at": "2026-12-11T11:31:50.521407"
+ }
+}

@@ -1136,10 +1136,10 @@ def diagnostics_rows(results_root: Path, cells: list[dict]) -> list[dict]:
             sources.setdefault(cell["origin"], cell)
     rows = []
     note = (
-        "the reused trace has no .fit_info.json sidecar; diagnostics are "
-        "recomputed from the retained posterior/sample_stats draws, so the "
-        "target prior is the prior the fit was given, not a stable posterior "
-        "estimate for covariance or transfer-strength claims"
+        "fit_info_sha256=null: the reused trace has no .fit_info.json sidecar; "
+        "diagnostics are recomputed from the retained posterior/sample_stats "
+        "draws, so the target prior is the prior the fit was given, not a "
+        "stable posterior estimate for covariance or transfer-strength claims"
     )
     for origin in sorted(sources):
         cell = sources[origin]
@@ -1169,8 +1169,8 @@ def diagnostics_rows(results_root: Path, cells: list[dict]) -> list[dict]:
                 "n_max_tree_depth_hits": diag["n_max_tree_depth_hits"],
                 "n_params_r_hat_above_1.01": diag["n_params_r_hat_above_1.01"],
                 "n_params_ess_bulk_below_400": diag["n_params_ess_bulk_below_400"],
-                "target_accept": "",
-                "fit_info_sha256": "",
+                "target_accept": "null",
+                "fit_info_sha256": "null",
                 "mixing_verdict": _mixing_verdict(diag),
                 "note": note,
             }
@@ -1415,13 +1415,11 @@ def build_bundle(
         manifest = load_json(Path(results_root) / f"manifest_{cell['tag']}.json")
         for gap in (manifest.get("uncertainty") or {}).get("gaps") or []:
             gap_counts[gap["component"]] = gap_counts.get(gap["component"], 0) + 1
-    meta = None
-    if command is None or code_head_sha is None or env is None:
-        meta = _run_meta(repo_root, run_id)
+    meta = _run_meta(repo_root, run_id)
     command = command if command is not None else meta["stage"]["command"]
     code_head_sha = code_head_sha if code_head_sha is not None else meta["commit"]
-    env = env if env is not None else meta["environment"]
     environment = {
+        **(meta.get("environment") or {}),
         **(env or {}),
         "python": sys.version.split()[0],
         "netcdf_engine": _netcdf_engine(),
@@ -1572,7 +1570,10 @@ def build_bundle(
         "diagnostics": {
             "rows": len(diagnostics),
             "source": "recomputed from the retained source posterior draws",
-            "fit_info": "absent on the reused traces (fit_info_sha256 empty)",
+            "fit_info": (
+                "absent on the reused traces (fit_info_sha256=null; no "
+                ".fit_info.json sidecar exists)"
+            ),
         },
         "requirements": {
             "rows": len(requirements),
@@ -1771,6 +1772,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--command", default=None)
     parser.add_argument("--code-head-sha", default=None)
+    parser.add_argument(
+        "--env-file",
+        type=Path,
+        default=None,
+        help="JSON object of extra environment variables (e.g. the run's thread env)",
+    )
     parser.add_argument("--json-out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -1797,6 +1804,7 @@ def main(argv: list[str] | None = None) -> int:
             preflight_path=args.preflight,
             command=args.command,
             code_head_sha=args.code_head_sha,
+            env=load_json(args.env_file) if args.env_file else None,
             write=args.write,
         )
     except Section11Error as err:

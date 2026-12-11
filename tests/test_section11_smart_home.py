@@ -773,6 +773,31 @@ class TestBundle:
         assert gate["task_id"] == "T-022"
         assert gate["base_sha"] == bi.BASE_SHA
 
+    def test_environment_merges_the_recorded_thread_vars(self, mini) -> None:
+        _write(
+            mini,
+            command="cd /tmp && OMP_NUM_THREADS=1 uv run fake",
+            code_head_sha="0" * 40,
+            env={"OMP_NUM_THREADS": "1", "PYTHONUNBUFFERED": "1"},
+        )
+        gate = json.loads((mini["bundle"] / "manifest.json").read_text())
+        assert gate["environment"]["OMP_NUM_THREADS"] == "1"
+        assert gate["environment"]["PYTHONUNBUFFERED"] == "1"
+        # The package versions the pipeline manifest recorded are kept.
+        assert gate["environment"]["packages"]["pymc"]
+        assert gate["reproduction_command"].startswith("cd /tmp")
+        assert gate["commit_sha"] == "0" * 40
+
+    def test_diagnostics_records_absent_fit_info_as_null(self, mini) -> None:
+        _write(mini)
+        rows = bi.read_csv(mini["bundle"] / "diagnostics.csv")
+        assert len(rows) == 3
+        assert all(row["fit_info_sha256"] == "null" for row in rows)
+        assert all(row["target_accept"] == "null" for row in rows)
+        assert all("no .fit_info.json sidecar" in row["note"] for row in rows)
+        manifest = json.loads((mini["bundle"] / "MANIFEST.json").read_text())
+        assert "fit_info_sha256=null" in manifest["diagnostics"]["fit_info"]
+
     def test_deletion_mutation_on_an_index_row_reds(self, mini) -> None:
         _write(mini)
         rows = bi.read_csv(mini["bundle"] / "index.csv")
