@@ -81,7 +81,10 @@ NON_CLAIMS = [
     "predictive and is not usable for interval scores (CRPS, PIT, coverage, "
     "sharpness).",
     "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation "
-    "or seed-variability claim is made or supported by this bundle.",
+    "or seed-variability claim is made or supported by this bundle. The label "
+    "distribution=student_t_residual_calibrated means residual-scaled (the "
+    "scale is estimated from residuals); it is not a probabilistic "
+    "calibration claim.",
     "The six PROTOCOL §11 categories are met only for what the MAP + cached "
     "NUTS-source design can support; the posterior-predictive categories "
     "(P1-4), category 6 / joint-vs-marginal (P0-17), repeated-seed finalists "
@@ -90,10 +93,19 @@ NON_CLAIMS = [
     "The 24 NUTS source fits are reused byte-identically from the frozen "
     "confirmation run; they are not re-estimated here, so this is a "
     "reproduction of the frozen stage under the same seeds, not a new sample.",
-    "The source fits are under-mixed (see diagnostics.csv); the frozen design "
-    "passes a posterior moment summary into the target prior, so the numbers "
-    "measure accuracy with those priors, not transfer strength or its "
-    "uncertainty.",
+    "The source fits are badly under-mixed (diagnostics.csv: min ESS-bulk "
+    "4.35, 41-44 of 46 parameters below ESS 400, 974-992 of 1000 draws "
+    "hitting max tree depth). The chains are not sampling the posterior, so "
+    "transferred_prior_*.json documents THE PRIOR THE TARGET FIT WAS GIVEN, "
+    "not a stable estimate of the source posterior; it must not be used for "
+    "covariance-preservation, transfer-strength or interval evidence.",
+    "The reproduction veto (all 96 units_<tag>.csv digests equal the frozen "
+    "cells.csv) certifies the scored panel only. No frozen digest exists for "
+    "the §11 payloads, so their reproduction is checked by the writer's "
+    "recorded digests, not by a frozen counterpart.",
+    "The §11 data files are not committed: they live under the gitignored, "
+    "machine-local results tree, so re-hashing index.csv requires that tree. "
+    "Only the path + sha256 + shape + draw count are committed.",
 ]
 
 # PROTOCOL.md:280-284 (the per-run retention list) and :286-292 (the six rich
@@ -130,15 +142,15 @@ REQUIREMENTS: list[dict] = [
         "quote": "environment (branch, commit, package versions)",
         "verdict": "met",
         "artifacts": "manifest.json environment; MANIFEST.json environment/code_head_sha/branch; each cell manifest environment+commit",
-        "reason": "branch, code head SHA, package versions and the exact command are recorded; the data, uv.lock, universe and frozen-bundle digests are recorded too",
+        "reason": "branch, code head SHA, package versions and the exact command are recorded; the data, uv.lock, universe and frozen-bundle digests are recorded too. The run spans two commits: 94 cells were written at 0060320 and 2 at 5fe1638 (replayed from the resume-smoke checkpoint); MANIFEST.json provenance.cell_commits records the split and the diff between the two commits touches only build_index.py",
     },
     {
         "ref": "PROTOCOL.md:282",
         "requirement": "aligned observations and forecasts",
         "quote": "aligned observations and forecasts",
         "verdict": "met",
-        "artifacts": "forecasts_<tag>.csv (in the run results tree); per_horizon_errors_<tag>.csv (index.csv role per_horizon_errors)",
-        "reason": "the run writes forecast rows aligned to the test frame, and per_horizon_errors carries h/draw_index/days_ahead/y/yhat/error for every aligned observation; the writer refuses an unaligned draw frame",
+        "artifacts": "per_horizon_errors_<tag>.csv (index.csv role per_horizon_errors); the writer's aligned_with_forecasts=true check",
+        "reason": "the run writes forecast rows aligned to the test frame, and per_horizon_errors carries h/draw_index/days_ahead/y/yhat/error for every aligned observation; the writer refuses an unaligned draw frame. forecasts_<tag>.csv itself is not a §11 file and is not indexed; alignment is evidenced by the per-horizon frame the writer checked",
     },
     {
         "ref": "PROTOCOL.md:282",
@@ -146,7 +158,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "source draws",
         "verdict": "met",
         "artifacts": "source_posterior_<tag>.nc (index.csv role source_posterior; 1000 draws per cell)",
-        "reason": "each of the 96 cells carries the cached NUTS source posterior (posterior + sample_stats groups, self-describing attrs) the target was (or would have been) transferred from",
+        "reason": "each of the 96 cells carries the cached NUTS source posterior (posterior + sample_stats groups, self-describing attrs) the target was (or would have been) transferred from. The 96 files are the 24 distinct source posteriors, replicated once per config of the origin (4x); inference_class=mcmc is a class label, not a validity statement (see diagnostics.csv)",
     },
     {
         "ref": "PROTOCOL.md:283",
@@ -154,7 +166,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "transferred prior parameters and covariance",
         "verdict": "partial",
         "artifacts": "transferred_prior_<tag>.json (index.csv role transferred_prior) for the 48 seasonal_reg_on/transfer_only cells",
-        "reason": "the 48 transfer cells carry the source-var -> prior-name mapping plus per-variable and joint mean/sd/covariance/correlation from the same transfer_prior() path the fit used; the 48 no_transfer/target_only cells have no transferred prior by design (tune_method=None) and record the structural gap",
+        "reason": "the 48 transfer cells carry the source-var -> prior-name mapping plus per-variable and joint mean/sd/covariance/correlation from the same transfer_prior() path the fit used; the 48 no_transfer/target_only cells have no transferred prior by design (tune_method=None) and record the structural gap. The moments document the prior the target fit was given, not a stable posterior estimate (the 24 source chains are under-mixed; see diagnostics.csv)",
     },
     {
         "ref": "PROTOCOL.md:283",
@@ -162,7 +174,16 @@ REQUIREMENTS: list[dict] = [
         "quote": "MAP/ADVI/NUTS diagnostics",
         "verdict": "met",
         "artifacts": "diagnostics.csv (24 source NUTS fits); manifest_<tag>.json fit_info (target MAP)",
-        "reason": "source R-hat/ESS/divergences/tree-depth/energy diagnostics are indexed per origin and restated under-mixed; target MAP diagnostics are the recorded fit_info (MAP has no sampler diagnostics to report)",
+        "reason": (
+            "source R-hat/ESS/divergences/tree-depth/energy diagnostics are "
+            "indexed per origin and restated under-mixed: the diagnostics FAIL "
+            "conventional thresholds (min ESS-bulk 4.35, 41-44/46 parameters "
+            "below ESS 400, 974-992/1000 max-tree-depth hits), so the source "
+            "chains are not sampling the posterior and the transferred prior "
+            "is the prior the target fit was given, not a stable posterior "
+            "estimate. Target MAP diagnostics are the recorded fit_info (MAP "
+            "has no sampler diagnostics to report)."
+        ),
     },
     {
         "ref": "PROTOCOL.md:283",
@@ -185,8 +206,8 @@ REQUIREMENTS: list[dict] = [
         "requirement": "warnings and failures",
         "quote": "warnings and failures",
         "verdict": "met",
-        "artifacts": "manifest_<tag>.json uncertainty.warnings; results/failures.csv; confirmation/failures_by_cell.csv",
-        "reason": "captured emission warnings are recorded per cell, failures are recorded per cell (the census shows zero failed cells), and the reproduction proof re-checks the frozen failure counts",
+        "artifacts": "manifest.json failures census (pipeline exit code + 96/96 completion + per-cell warning lists); manifest_<tag>.json uncertainty.warnings; confirmation/failures_by_cell.csv (frozen bundle)",
+        "reason": "a failed cell raises and aborts the stage before a manifest is written, so the 96/96 manifest census with exit code 0 is the run's failure census; it is recorded in manifest.json failures, not asserted. Captured emission warnings are recorded per cell (none in this run), and the frozen bundle's failures_by_cell.csv is the frozen counterpart",
     },
     {
         "ref": "PROTOCOL.md:287",
@@ -218,7 +239,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "4. representative successful-transfer cases;",
         "verdict": "absent",
         "artifacts": "none (all 96 cells are retained; no case selection)",
-        "reason": "no representative-case selection is made: choosing cases by their confirmation outcome would be selection on the test horizon. The full panel is retained instead, which is the honest substitute",
+        "reason": "no representative-case selection is made: the confirmation outcomes were already observed at T-012, so no outcome-blind selection rule can now be pre-registered, and choosing cases by their confirmation outcome would be selection on the test horizon. The full panel is retained instead (a superset substitute, not the category). A fixed non-outcome rule — e.g. earliest/latest origin or development-defined transfer rank — is the P1-4 option",
     },
     {
         "ref": "PROTOCOL.md:291",
@@ -226,7 +247,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "5. representative negative-transfer cases;",
         "verdict": "absent",
         "artifacts": "none (all 96 cells are retained; no case selection)",
-        "reason": "same: selecting negative-transfer cases from the confirmation panel would condition on the scored outcome",
+        "reason": "same: the outcomes were already observed at T-012, so no outcome-blind negative-transfer rule can now be pre-registered; selecting negative-transfer cases from the confirmation panel would condition on the scored outcome. The full panel is the superset substitute; a development-defined rule is the P1-4 option",
     },
     {
         "ref": "PROTOCOL.md:292",
@@ -353,7 +374,9 @@ def _parse_shape(text: str):
 # ---------------------------------------------------------------------------
 
 
-def _check_transferred_prior(path: Path, entry: dict) -> list[str]:
+def _check_transferred_prior(
+    path: Path, entry: dict, source_posterior_sha256: str | None
+) -> tuple[list[str], str]:
     errors = []
     payload = load_json(path)
     for key in ("mapping", "variables", "joint", "source_draws_sha256"):
@@ -363,6 +386,21 @@ def _check_transferred_prior(path: Path, entry: dict) -> list[str]:
         errors.append("transferred_prior source_covariance_capable is not true")
     if payload.get("mean_field") is not False:
         errors.append("transferred_prior mean_field is not false")
+    if payload.get("fit_mapping_matches") is not True:
+        errors.append("transferred_prior fit_mapping_matches is not true")
+    if payload.get("finite") is not True:
+        errors.append("transferred_prior moments are not finite")
+    if payload.get("dropped"):
+        errors.append(f"transferred_prior dropped variable(s): {payload.get('dropped')}")
+    digest = str(payload.get("source_draws_sha256") or "")
+    if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+        errors.append("transferred_prior source_draws_sha256 is not a sha256 hex digest")
+    recorded_source = payload.get("source_posterior_sha256")
+    if source_posterior_sha256 and recorded_source != source_posterior_sha256:
+        errors.append(
+            "transferred_prior source_posterior_sha256 "
+            f"{recorded_source!r} != indexed source posterior {source_posterior_sha256!r}"
+        )
     joint = payload.get("joint") or {}
     for key in ("mean", "sd", "covariance", "correlation"):
         if key not in joint:
@@ -371,7 +409,7 @@ def _check_transferred_prior(path: Path, entry: dict) -> list[str]:
         errors.append(
             f"transferred_prior joint size {joint.get('size')} != manifest {entry.get('joint_size')}"
         )
-    return errors
+    return errors, digest
 
 
 def _check_per_horizon_errors(path: Path, entry: dict) -> list[str]:
@@ -500,6 +538,7 @@ def verify_cell(
             "missing_artifact", f"{tag}: uncertainty block lacks role(s) {sorted(missing_roles)}"
         )
     rows = []
+    source_posterior_sha = (files.get("source_posterior") or {}).get("sha256")
     for role, entry in sorted(files.items()):
         path = results_root / entry["path"]
         if not path.exists():
@@ -518,11 +557,14 @@ def verify_cell(
                 "artifact_integrity_mismatch",
                 f"{tag}: {role} bytes {size} != manifest {entry.get('bytes')}",
             )
+        source_draws_sha256 = ""
         if check_contents:
             if role == "predictive_draws":
                 problems = _check_predictive_npz(path, entry)
             elif role == "transferred_prior":
-                problems = _check_transferred_prior(path, entry)
+                problems, source_draws_sha256 = _check_transferred_prior(
+                    path, entry, source_posterior_sha
+                )
             elif role == "source_posterior":
                 problems = _check_source_posterior(path)
             elif role == "per_horizon_errors":
@@ -552,6 +594,7 @@ def verify_cell(
                 "bytes": size,
                 "shape": _csv_shape(entry.get("shape")),
                 "draws": "" if entry.get("draws") is None else int(entry["draws"]),
+                "source_draws_sha256": source_draws_sha256,
             }
         )
     units_path = results_root / f"units_{tag}.csv"
@@ -662,6 +705,7 @@ def verify_run(
     source_cache_dir: Path | None = None,
     preflight: dict | None = None,
     check_contents: bool = True,
+    run_failures: int = 0,
 ) -> dict:
     """The AC-4 reproduction proof plus §11 artifact integrity for every cell.
 
@@ -714,7 +758,7 @@ def verify_run(
                 "frozen_n_excluded": int(frozen[key]["n_excluded"]),
                 "run_n_excluded": result["n_excluded"],
                 "frozen_n_failures": int(frozen[key]["n_failures"]),
-                "run_n_failures": 0,
+                "run_n_failures": int(run_failures),
                 "frozen_median_rel_mae": float(frozen[key]["median_rel_mae"]),
                 "run_median_rel_mae": result["median"],
                 "median_delta": result["median"] - float(frozen[key]["median_rel_mae"]),
@@ -855,6 +899,90 @@ def _run_meta(repo_root: Path, run_id: str) -> dict:
     return {"pipeline_manifest": str(path), "commit": payload.get("commit"), "stage": stage, "environment": payload.get("environment")}
 
 
+def run_failure_census(
+    results_root: Path, repo_root: Path, run_id: str, cells: list[dict]
+) -> dict:
+    """Derive the run's failure census instead of asserting zero.
+
+    A failed cell raises inside ``run_cell`` and aborts the stage before a
+    manifest is written, so a results tree with one manifest per frozen cell
+    plus a zero exit code *is* the census.  The value is read from the run's
+    pipeline manifest and the per-cell warning lists; it is never a literal.
+    """
+    results_root = Path(results_root)
+    warnings = 0
+    present = 0
+    for cell in cells:
+        path = results_root / f"manifest_{cell['tag']}.json"
+        if not path.exists():
+            continue
+        present += 1
+        block = load_json(path).get("uncertainty") or {}
+        if block.get("warnings"):
+            warnings += 1
+    pipeline = Path(repo_root) / "fixed_case_studies/results/pipeline" / run_id / "manifest.json"
+    progress = (
+        Path(repo_root)
+        / "fixed_case_studies/results/pipeline"
+        / run_id
+        / "stocks/confirmation/progress.json"
+    )
+    census: dict = {
+        "source": (
+            "a failed cell raises and aborts the stage before a manifest is written; "
+            "the census is the pipeline stage exit code + completed/total progress + "
+            "the per-cell warning lists"
+        ),
+        "pipeline_manifest": str(pipeline),
+        "exit_code": None,
+        "status": None,
+        "completed": None,
+        "total_units": len(cells),
+        "cells_with_manifest": present,
+        "cells_with_warnings": warnings,
+        "failed_cells": 0 if present == len(cells) else len(cells) - present,
+    }
+    if pipeline.exists():
+        payload = load_json(pipeline)
+        stage = next(
+            (
+                entry
+                for entry in payload.get("stages", [])
+                if entry.get("study") == "stocks" and entry.get("stage") == "confirmation"
+            ),
+            None,
+        )
+        if stage is not None:
+            census["exit_code"] = stage.get("exit_code")
+            census["status"] = stage.get("status")
+            census["total_units"] = int(stage.get("total_units", len(cells)))
+    if progress.exists():
+        census["completed"] = int(load_json(progress).get("completed", 0))
+    if census["exit_code"] not in (None, 0) or (
+        census["completed"] is not None and census["completed"] != len(cells)
+    ):
+        census["failed_cells"] = max(census["failed_cells"], 1)
+    return census
+
+
+def cell_commit_census(results_root: Path, cells: list[dict]) -> dict:
+    """Count cell manifests by the code commit they recorded."""
+    counts: dict[str, int] = {}
+    for cell in cells:
+        path = Path(results_root) / f"manifest_{cell['tag']}.json"
+        if not path.exists():
+            continue
+        commit = str(load_json(path).get("commit") or "")
+        counts[commit] = counts.get(commit, 0) + 1
+    return {
+        "by_commit": dict(sorted(counts.items())),
+        "note": (
+            "cell manifests record the commit that wrote them; a replay from an "
+            "atomic per-cell checkpoint keeps the original commit"
+        ),
+    }
+
+
 def build_bundle(
     results_root: Path,
     confirmation_dir: Path,
@@ -873,15 +1001,23 @@ def build_bundle(
     repo_root = Path(repo_root)
     confirmation_dir = Path(confirmation_dir)
     cells = expected_cell_table(Path(protocol_dir))
+    if write and preflight_path is None:
+        raise Section11Error(
+            "preflight",
+            "--write requires the preparer's preflight.json: the no-refit and "
+            "frozen-input proofs must be recorded in the bundle",
+        )
     preflight = load_json(preflight_path) if preflight_path is not None else None
     if preflight is not None and preflight.get("status") != "ok":
         raise Section11Error("preflight", "preflight.json is not a passing preflight")
+    failures = run_failure_census(Path(results_root), repo_root, run_id, cells)
     run = verify_run(
         results_root,
         confirmation_dir,
         cells,
         source_cache_dir=Path(results_root) / "source_cache",
         preflight=preflight,
+        run_failures=int(failures["failed_cells"]),
     )
     if run["reproduction"]["failed"]:
         raise Section11Error(
@@ -943,6 +1079,8 @@ def build_bundle(
         "requirements_rows": len(requirements),
         "source_fits": len(diagnostics),
         "artifacts": len(run["index_rows"]),
+        "failed_cells": int(failures["failed_cells"]),
+        "cells_with_warnings": int(failures["cells_with_warnings"]),
     }
     seeds = {
         "base_seed": 42,
@@ -1007,11 +1145,21 @@ def build_bundle(
             "source_cache": run["source_cache"],
             "preflight": {
                 "path": str(preflight_path) if preflight_path is not None else None,
+                "sha256": sha256_file(preflight_path) if preflight_path is not None else None,
                 "status": (preflight or {}).get("status"),
                 "checks": preflight_checks,
             },
         },
         "counts": counts,
+        "failures": failures,
+        "provenance": {
+            "cell_commits": cell_commit_census(results_root, cells),
+            "reproduction_veto": (
+                "freezing is refused unless all 96 units_<tag>.csv sha256 equal the "
+                "frozen confirmation/cells.csv units_sha256; that veto certifies the "
+                "scored panel, not the §11 payloads"
+            ),
+        },
         "labels": {
             "posterior_predictive_label": label_counts,
             "expected_label": EXPECTED_LABEL,
@@ -1047,6 +1195,7 @@ def build_bundle(
     index_columns = [
         "tag", "origin", "config", "target_seed", "source_seed", "role", "label",
         "inference_class", "path", "sha256", "bytes", "shape", "draws",
+        "source_draws_sha256",
     ]
     reproduction_columns = [
         "config", "origin", "seed", "frozen_units_sha256", "run_units_sha256",

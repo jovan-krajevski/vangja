@@ -346,6 +346,11 @@ def _make_cell(results_dir: Path, cell: dict, *, transfer: bool, corrupt=None) -
                     "source_draws_sha256": "a" * 64,
                     "source_covariance_capable": True,
                     "mean_field": False,
+                    "fit_mapping_matches": True,
+                    "finite": True,
+                    "dropped": [],
+                    "source_posterior_file": nc.name,
+                    "source_posterior_sha256": files["source_posterior"]["sha256"],
                 }
             )
         )
@@ -517,7 +522,28 @@ def mini(tmp_path: Path, monkeypatch):
     return {"repo": repo, "results": results, "confirmation": confirmation, "cells": cells}
 
 
+def _mini_preflight(mini) -> dict:
+    cache = mini["results"] / "source_cache"
+    files = []
+    for pkl in sorted(cache.glob("*.pkl")):
+        stem = pkl.name[: -len(".pkl")]
+        files.append(
+            {
+                "stem": stem,
+                "pkl_sha256": sha256(pkl),
+                "fit_info_sha256": sha256(cache / f"{stem}.fit_info.json"),
+            }
+        )
+    return {
+        "status": "ok",
+        "checks": [{"name": "source_cache", "status": "ok", "detail": {"files": files}}],
+    }
+
+
 def _build(mini, bundle: Path, *, write: bool = True, preflight=None):
+    if preflight is None:
+        preflight = mini["repo"] / "preflight.json"
+        preflight.write_text(json.dumps(_mini_preflight(mini)))
     return bi.build_bundle(
         mini["results"],
         mini["confirmation"],
@@ -636,6 +662,22 @@ class TestVerifyRun:
         with pytest.raises(bi.Section11Error, match="missing_cell"):
             self._verify(mini)
 
+    def test_transferred_prior_must_match_its_source_posterior(self, mini) -> None:
+        tag = next(
+            cell["tag"] for cell in mini["cells"] if cell["config"] == "seasonal_reg_on"
+        )
+        path = mini["results"] / f"transferred_prior_{tag}.json"
+        payload = json.loads(path.read_text())
+        payload["source_posterior_sha256"] = "0" * 64
+        path.write_text(json.dumps(payload))
+        manifest_path = mini["results"] / f"manifest_{tag}.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest["uncertainty"]["files"]["transferred_prior"]["sha256"] = sha256(path)
+        manifest["uncertainty"]["files"]["transferred_prior"]["bytes"] = path.stat().st_size
+        manifest_path.write_text(json.dumps(manifest))
+        with pytest.raises(bi.Section11Error, match="artifact_integrity_mismatch"):
+            self._verify(mini)
+
     def test_source_cache_refit_detected(self, mini) -> None:
         cells = mini["cells"]
         preflight = {
@@ -672,6 +714,47 @@ class TestVerifyRun:
 
 
 class TestBundle:
+    def test_write_refuses_without_preflight(self, mini, tmp_path: Path) -> None:
+        bundle = tmp_path / "section11"
+        bundle.mkdir()
+        (bundle / "README.md").write_text("retention index\n")
+        with pytest.raises(bi.Section11Error, match="preflight: --write requires"):
+            bi.build_bundle(
+                mini["results"],
+                mini["confirmation"],
+                REPO / bi.PROTOCOL_REL,
+                bundle,
+                repo_root=mini["repo"],
+                run_id="t021-test",
+                preflight_path=None,
+                command="uv run python fixed_case_studies/run_pipeline.py --study stocks",
+                code_head_sha="a" * 40,
+                env={"pymc": "6.4.0"},
+                write=True,
+            )
+
+    def test_index_carries_the_source_draws_digest(self, mini, tmp_path: Path) -> None:
+        import pandas as pd
+
+        bundle = tmp_path / "section11"
+        bundle.mkdir()
+        (bundle / "README.md").write_text("retention index\n")
+        _build(mini, bundle)
+        index = pd.read_csv(bundle / "index.csv")
+        prior = index[index["role"] == "transferred_prior"]
+        assert len(prior) == 1
+        assert prior.iloc[0]["source_draws_sha256"] == "a" * 64
+        other = index[index["role"] != "transferred_prior"]
+        assert other["source_draws_sha256"].isna().all()
+
+    def test_failure_census_is_read_not_asserted(self, mini, tmp_path: Path) -> None:
+        census = bi.run_failure_census(
+            mini["results"], mini["repo"], "t021-test", mini["cells"]
+        )
+        assert census["cells_with_manifest"] == 2
+        assert census["failed_cells"] == 0
+        assert census["exit_code"] is None  # the mini fixture has no pipeline manifest
+
     def test_write_then_check_is_green(self, mini, tmp_path: Path) -> None:
         bundle = tmp_path / "section11"
         bundle.mkdir()
