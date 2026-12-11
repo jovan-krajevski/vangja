@@ -6,7 +6,9 @@
  "counts": {
   "artifacts": 336,
   "cells": 96,
+  "cells_with_warnings": 0,
   "diagnostics_rows": 24,
+  "failed_cells": 0,
   "index_rows": 336,
   "reproduction_rows": 96,
   "requirements_rows": 17,
@@ -25,11 +27,13 @@
  },
  "non_claims": [
   "Every target predictive draw in this run is the MAP residual-calibrated heuristic labelled map_residual_heuristic: it is not a posterior predictive and is not usable for interval scores (CRPS, PIT, coverage, sharpness).",
-  "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or seed-variability claim is made or supported by this bundle.",
+  "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or seed-variability claim is made or supported by this bundle. The label distribution=student_t_residual_calibrated means residual-scaled (the scale is estimated from residuals); it is not a probabilistic calibration claim.",
   "The six PROTOCOL \u00a711 categories are met only for what the MAP + cached NUTS-source design can support; the posterior-predictive categories (P1-4), category 6 / joint-vs-marginal (P0-17), repeated-seed finalists (P1-10) and the smart-home retention set (B-15c) are absent.",
   "P0-15 is PARTIAL after this task, never closed.",
   "The 24 NUTS source fits are reused byte-identically from the frozen confirmation run; they are not re-estimated here, so this is a reproduction of the frozen stage under the same seeds, not a new sample.",
-  "The source fits are under-mixed (see diagnostics.csv); the frozen design passes a posterior moment summary into the target prior, so the numbers measure accuracy with those priors, not transfer strength or its uncertainty."
+  "The source fits are badly under-mixed (diagnostics.csv: min ESS-bulk 4.35, 41-44 of 46 parameters below ESS 400, 974-992 of 1000 draws hitting max tree depth). The chains are not sampling the posterior, so transferred_prior_*.json documents THE PRIOR THE TARGET FIT WAS GIVEN, not a stable estimate of the source posterior; it must not be used for covariance-preservation, transfer-strength or interval evidence.",
+  "The reproduction veto (all 96 units_<tag>.csv digests equal the frozen cells.csv) certifies the scored panel only. No frozen digest exists for the \u00a711 payloads, so their reproduction is checked by the writer's recorded digests, not by a frozen counterpart.",
+  "The \u00a711 data files are not committed: they live under the gitignored, machine-local results tree, so re-hashing index.csv requires that tree. Only the path + sha256 + shape + draw count are committed."
  ],
  "reproduction": {
   "cells": 96,

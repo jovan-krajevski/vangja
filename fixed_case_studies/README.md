@@ -269,7 +269,10 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   no transferred prior by frozen design and record the structural gap. It
   remains emission only: **no joint-vs-marginal comparison exists yet** (the
   parametric arm is P0-17 and would need a frozen config change), and no
-  covariance-preservation claim is made or supported.
+  covariance-preservation claim is made or supported. The 24 source fits are
+  badly under-mixed (min ESS-bulk 4.35; 41–44 of 46 parameters below ESS 400),
+  so the saved joint covariance is the prior the target fit received, not
+  a stable estimate of the source posterior.
 
 ### 3.10 Uncertainty & calibration (F-15, P1-2, P1-4)
 
@@ -325,17 +328,28 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `D-012`) re-ran the frozen 96-cell confirmation stage with the writer on and
   verified it as a *reproduction*: all 96 run `units_<tag>.csv` sha256 equal
   the frozen `confirmation/cells.csv` digests (and `n_units`/`n_excluded`/
-  `n_failures` match; max cell-median delta `4.98e-07`, the frozen CSV's
-  six-decimal rounding). The 24 NUTS source fits were reused byte-identically
-  (no source refit). The committed index
+  `n_failures` match; max cell-median delta `4.98e-07`, a rounding
+  consistency check bounded by `5e-7` once the digests are equal). The veto
+  certifies the scored panel, not the §11 payloads (no frozen digest exists
+  for those). The 24 NUTS source fits were reused byte-identically (no source
+  refit). The committed index
   `fixed_case_studies/section11/` records 336 §11 artifacts: 96
   `source_posterior_*.nc` (1000 draws, DataTree with `posterior` +
   `sample_stats`), 48 `transferred_prior_*.json` (the other 48 are the
   structural no-transfer gap), 96 `predictive_draws_*.npz` and 96
   `per_horizon_errors_*.csv`, plus `reproduction.csv`, `diagnostics.csv` (24
-  under-mixed NUTS sources restated), `requirements.csv` (17 PROTOCOL §11 rows:
-  9 met, 3 partial, 5 absent) and the gate-shaped manifests. No §11 data file
-  is committed; only path + sha256 + shape enter the index.
+  source fits whose diagnostics fail conventional thresholds: min ESS-bulk
+  4.35, 41–44/46 parameters below ESS 400, 974–992/1000 max-tree-depth hits,
+  so the chains are not sampling the posterior and the transferred prior
+  documents the prior the target fit was given, not a stable posterior
+  estimate), `requirements.csv` (17 PROTOCOL §11 rows:
+  9 met, 3 partial, 5 absent) and the gate-shaped manifests. Two of the 96
+  cells record the resume-smoke commit `5fe1638` and 94 the run head
+  `0060320` (`MANIFEST.json` `provenance.cell_commits`; the diff between the
+  commits touches only `build_index.py`). The failure census is read from the
+  pipeline exit code + 96/96 completion + the per-cell warning lists, not
+  asserted. No §11 data file is committed; only path + sha256 + shape enter
+  the index, so re-hashing it needs the machine-local results tree.
 - **Every target predictive draw is the labelled MAP heuristic.** All 96
   `predictive_draws_*.npz` are `map_residual_heuristic`
   (`student_t_residual_calibrated`, no observation noise,

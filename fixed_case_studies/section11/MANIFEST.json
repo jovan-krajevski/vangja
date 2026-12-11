@@ -6,7 +6,9 @@
  "counts": {
   "artifacts": 336,
   "cells": 96,
+  "cells_with_warnings": 0,
   "diagnostics_rows": 24,
+  "failed_cells": 0,
   "index_rows": 336,
   "reproduction_rows": 96,
   "requirements_rows": 17,
@@ -27,13 +29,24 @@
   "scikit-learn": "1.9.1",
   "vangja": "0.3.0"
  },
+ "failures": {
+  "cells_with_manifest": 96,
+  "cells_with_warnings": 0,
+  "completed": 96,
+  "exit_code": 0,
+  "failed_cells": 0,
+  "pipeline_manifest": "/home/jovan/repos/vangja/.pi/state/worktrees/T-021/fixed_case_studies/results/pipeline/t021-section11/manifest.json",
+  "source": "a failed cell raises and aborts the stage before a manifest is written; the census is the pipeline stage exit code + completed/total progress + the per-cell warning lists",
+  "status": "finished",
+  "total_units": 96
+ },
  "files": {
-  "README.md": "060b93f3cbf25dd528ea7fb8c1c4fda92d0dc7e177532beac331a9a61041d239",
+  "README.md": "dd1e96a69315913c7d4bd20f4177df8db514bd44f185fe89e34e2eaea661882d",
   "diagnostics.csv": "40beb725b93426d662283d4042ec46444f6a206953cea8c2026cbf3a9e75d34b",
-  "index.csv": "bc967415c1090281c9250023b87ccd1031815be603aa1e7ec7937eb770058a28",
-  "manifest.json": "0891ee8d39fcf341142c749aa8104e85e8d1c730473f7d721f50f37e1167d832",
+  "index.csv": "132ef476a855ca4cff511693b6a179fac73101f80b9d974e6f7f827d39398752",
+  "manifest.json": "6e75f84f517612b3d0e5b4e033b5276a8c065667e697beccc59603a48671149a",
   "reproduction.csv": "3d5756d99ec12f40d4020f4136515a598ccee7f74109b23bb6a622f8d44c6e7a",
-  "requirements.csv": "a66b8cbe5490b148a21cdabe9a5aa634f9d4dba6fe4659b4194527f8f1efdace"
+  "requirements.csv": "d1c3a081c08e016ef35bdd5191f3c72e653a3ba9358bc7bd8c9d84b0bfb41725"
  },
  "fixed_point": "MANIFEST.json + SHA256SUMS are the two self-excluded files (a file cannot hash itself). Every other bundle file is listed in both; re-running build_index.py --check (or --write) is the only way to detect a coordinated rewrite of these two.",
  "gaps": {
@@ -69,6 +82,7 @@
     "uv_lock": "ok"
    },
    "path": ".pi/artifacts/tasks/T-021/preflight.json",
+   "sha256": "b3427c26a9d0f252cc7cbcbaba4fd42d425db171c0581f9e119e34470013f5f7",
    "status": "ok"
   },
   "source_cache": {
@@ -260,13 +274,25 @@
  },
  "non_claims": [
   "Every target predictive draw in this run is the MAP residual-calibrated heuristic labelled map_residual_heuristic: it is not a posterior predictive and is not usable for interval scores (CRPS, PIT, coverage, sharpness).",
-  "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or seed-variability claim is made or supported by this bundle.",
+  "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or seed-variability claim is made or supported by this bundle. The label distribution=student_t_residual_calibrated means residual-scaled (the scale is estimated from residuals); it is not a probabilistic calibration claim.",
   "The six PROTOCOL \u00a711 categories are met only for what the MAP + cached NUTS-source design can support; the posterior-predictive categories (P1-4), category 6 / joint-vs-marginal (P0-17), repeated-seed finalists (P1-10) and the smart-home retention set (B-15c) are absent.",
   "P0-15 is PARTIAL after this task, never closed.",
   "The 24 NUTS source fits are reused byte-identically from the frozen confirmation run; they are not re-estimated here, so this is a reproduction of the frozen stage under the same seeds, not a new sample.",
-  "The source fits are under-mixed (see diagnostics.csv); the frozen design passes a posterior moment summary into the target prior, so the numbers measure accuracy with those priors, not transfer strength or its uncertainty."
+  "The source fits are badly under-mixed (diagnostics.csv: min ESS-bulk 4.35, 41-44 of 46 parameters below ESS 400, 974-992 of 1000 draws hitting max tree depth). The chains are not sampling the posterior, so transferred_prior_*.json documents THE PRIOR THE TARGET FIT WAS GIVEN, not a stable estimate of the source posterior; it must not be used for covariance-preservation, transfer-strength or interval evidence.",
+  "The reproduction veto (all 96 units_<tag>.csv digests equal the frozen cells.csv) certifies the scored panel only. No frozen digest exists for the \u00a711 payloads, so their reproduction is checked by the writer's recorded digests, not by a frozen counterpart.",
+  "The \u00a711 data files are not committed: they live under the gitignored, machine-local results tree, so re-hashing index.csv requires that tree. Only the path + sha256 + shape + draw count are committed."
  ],
  "p0_15_status": "PARTIAL",
+ "provenance": {
+  "cell_commits": {
+   "by_commit": {
+    "00603204664bbc5be7cb43b9f93593cfac8a559d": 94,
+    "5fe16387aa2031e27e9793806d2ce6ad36ad266e": 2
+   },
+   "note": "cell manifests record the commit that wrote them; a replay from an atomic per-cell checkpoint keeps the original commit"
+  },
+  "reproduction_veto": "freezing is refused unless all 96 units_<tag>.csv sha256 equal the frozen confirmation/cells.csv units_sha256; that veto certifies the scored panel, not the \u00a711 payloads"
+ },
  "reproduction": {
   "cells": 96,
   "failed": 0,
@@ -971,7 +997,7 @@
  },
  "task_id": "T-021",
  "timestamps": {
-  "built_at": "2026-12-11T06:34:07.138874",
+  "built_at": "2026-12-11T07:34:00.379835",
   "run_finished_at": "2026-12-11T06:24:56.476944",
   "run_started_at": "2026-12-11T03:53:04.661788"
  }
