@@ -222,7 +222,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "posterior-predictive draws for finalists",
         "verdict": "absent",
         "artifacts": "predictive_draws_<tag>.npz are labelled map_residual_heuristic, usable_for_interval_scores=false",
-        "reason": "the frozen targets are MAP point fits (smart_home/runner.py:170-183 method='mapx'), so no target posterior exists; real posterior-predictive draws need NUTS target refits (P1-4). The labelled heuristic draws are retained for the 18 finalist cells but are not counted as meeting this item. The 18 cells are emitted on FINALIST_SEEDS, but the MAP point is seed-invariant (identical forecasts, objective/gradient and medians across the three seeds; only the residual-heuristic draws differ), so this is a plumbing/reproducibility check, not replication or a variance estimate",
+        "reason": "the frozen targets are MAP point fits (smart_home/runner.py:170-183 method='mapx'), so no target posterior exists; real posterior-predictive draws need NUTS target refits (P1-4). The labelled heuristic draws are retained for the 18 finalist cells but are not counted as meeting this item. The 18 cells are emitted on FINALIST_SEEDS, but all numeric output is seed-invariant (identical forecasts and per-horizon errors, objective/gradient, medians and npz draw arrays across the three seeds; only the units' seed column and the npz fit_seed metadata differ), so this is a plumbing/reproducibility check, not replication or a variance estimate",
     },
     {
         "ref": "PROTOCOL.md:284",

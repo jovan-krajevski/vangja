@@ -247,11 +247,13 @@ artifact against its `index.csv` entry. A coordinated rewrite of
   scored (CRPS, PIT, coverage, sharpness) from these files.
 - The repeated finalist seeds are a **reproducibility device** (they are
   themselves part of the frozen baseline), not a seed-variability estimate.
-  They are numerically inert for the point fit: the three seeds produce
-  byte-identical `forecasts_<tag>.csv`, identical objective/gradient and
-  identical cell medians to 16 dp; only the residual-heuristic `.npz` draws
-  differ. So the 18 finalist cells are a plumbing/reproducibility check, not
-  replication or variance.
+  The entire numeric output is seed-invariant: the three seeds produce
+  byte-identical `forecasts_<tag>.csv` and `per_horizon_errors_<tag>.csv`,
+  identical objective/gradient and identical cell medians to 16 dp, and
+  element-identical residual-heuristic `.npz` `draws` arrays; only the
+  `seed` column in `units_*.csv` and the `.npz` `fit_seed` metadata (and
+  therefore the `.npz` file sha256) differ. So the 18 finalist cells are a
+  plumbing/reproducibility check, not replication or variance.
 - The three temperature traces were **reused**, not refit; there is no
   `.fit_info.json` sidecar for them, so `fit_info_sha256`/`target_accept` are
   `null` and the source diagnostics are recomputed from the retained draws.

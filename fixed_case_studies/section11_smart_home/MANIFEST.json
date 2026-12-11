@@ -63,15 +63,15 @@
   "total_units": 33
  },
  "files": {
-  "README.md": "18dcabe2fbe34258403dd65a43a6cb3fb94c43037fdd7836f1e954f41f8a1f6c",
-  "build_index.py": "fcf1f3df8f150f6ba1dffe8e58ab224f1996871e57b07e11a347f8200ed0bc1b",
+  "README.md": "35d65c44aa5c4ce38552a383937845b38a0891fe94ab408dc418844ce0cc7999",
+  "build_index.py": "df542094612cb51bef7d98c292a280286eb250370a4c98fd5da493db4b643b02",
   "diagnostics.csv": "d1e9e1455f0f22dbf99d3d4547b84e83a5be0d316ace340ec1107de20c90b08c",
   "index.csv": "465ce7ffb2411d02da7ff13db39d9480a39108edbef53de8161d82eaf1d2a8bf",
   "manifest.json": "a2b0d4b57dc8bd88586112edb1bc1c257de707e3c03516d05a258bf8d0ec0fba",
   "map_diagnostics.csv": "f5b1a68972ec749b7138b8f645d4616e4ff198aac8ada75f528c0ac0063da6bf",
   "prepare_run.py": "4ae2caf1ca47715e3aa9e1f5f97204b4be540c62ac5c6e64671c9ac194c67369",
   "reproduction.csv": "45fe3aa554f4ddc54471e00f955891394beafd245b240a763b78ac929b08965c",
-  "requirements.csv": "083b89aba73bd92eef78b6022ee22587dfe326931c19259beeec043c2d384451"
+  "requirements.csv": "285b4b63bbb48107c8f8be4c10409436885768b691ad29bc7415c46043845096"
  },
  "fixed_point": "MANIFEST.json + SHA256SUMS are the only self-excluded files (a file cannot hash itself). Every other file in this directory, including the builder code build_index.py and prepare_run.py, is listed in both; re-running build_index.py --check (or --write) is the only way to detect a coordinated rewrite of the two self-excluded files, and any edit to the builder reds --check until the bundle is resealed.",
  "gaps": {
@@ -869,7 +869,7 @@
  },
  "task_id": "T-022",
  "timestamps": {
-  "built_at": "2026-12-11T12:52:32.482329",
+  "built_at": "2026-12-11T13:41:10.157982",
   "run_finished_at": "2026-12-11T11:33:25.633343",
   "run_started_at": "2026-12-11T11:31:50.521407"
  }
