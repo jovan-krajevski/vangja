@@ -2,7 +2,7 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 3cf94b058772820fa7cd84256338fa1e6465622c
+# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-022-p015c-smart-home-retention
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
