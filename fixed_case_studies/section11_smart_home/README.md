@@ -222,9 +222,10 @@ artifact against its `index.csv` entry. A coordinated rewrite of
   `.pi/skills/bayesian-workflow/scripts/diagnose_idata.py:27` in every cell.
   That reference is keyed to a different field (`gradient_norm`) and is a
   skill-script default, not a protocol gate; the non-smooth one-sided
-  transfer potentials can leave a non-zero subgradient at the optimum. It is
-  disclosed as an optimizer limit, not evidence of a better or worse
-  forecast.
+  transfer potentials are a plausible but unverified explanation for a
+  non-zero subgradient, and no optimality certificate exists. It is disclosed
+  as an optimizer limit, not a diagnosis and not evidence of a better or
+  worse forecast.
 - Failure census: 33/33 cell manifests present, pipeline exit code 0,
   progress 33/33, 0 cells with emission warnings, no `failures.csv`
   (`MANIFEST.json` `failures`; read from the pipeline manifest and progress

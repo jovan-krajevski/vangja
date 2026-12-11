@@ -393,7 +393,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   null because the T-009 traces predate the sidecar), `map_diagnostics.csv`
   (all 33 target MAP fits: single L-BFGS-B start, no multi-start;
   `jac_l2` 0.020–41.80, above the `1e-2` skill-script reference in every cell,
-  disclosed as an optimizer limit) and `requirements.csv` (17 PROTOCOL §11
+  disclosed as an optimizer limit, not a diagnosis) and `requirements.csv` (17 PROTOCOL §11
   rows: 9 met, 3 partial, 5 absent). `primary` and `origin_apr` share
   train_start/train_end 2016-01-01 → 2016-04-01 **and the same 260-day
   horizon** (`smart_home/config.py:36-45`, `03_run_main.py:46-61`), so the

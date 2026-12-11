@@ -214,7 +214,7 @@ REQUIREMENTS: list[dict] = [
         "quote": "MAP/ADVI/NUTS diagnostics",
         "verdict": "met",
         "artifacts": "diagnostics.csv (3 source-label rows, 2 distinct reused source fits); map_diagnostics.csv (all 33 target MAP fits); manifest_<tag>.json fit_info",
-        "reason": "source R-hat/ESS/divergences/tree-depth/BFMI are recomputed from the retained posterior/sample_stats draws and reported with fit_info_sha256=null (no sidecar on the reused traces) and a mixing verdict; the 33 target MAP fits record fun/jac_l2/x_l2/nit/nfev/status/message in map_diagnostics.csv. This is a retention verdict: the diagnostics are recorded. Honest limits: one L-BFGS-B start (no multi-start); status=0 is the relative function reduction, not a gradient test; jac_l2 is 0.020-41.80 (median 0.131), above the 1e-2 map_gradient_norm_max reference in .pi/skills/bayesian-workflow/scripts/diagnose_idata.py:27, but that reference is keyed to a different field (gradient_norm) and is a skill-script default, not a protocol gate; the non-smooth one-sided transfer potentials can leave a non-zero subgradient at the optimum",
+        "reason": "source R-hat/ESS/divergences/tree-depth/BFMI are recomputed from the retained posterior/sample_stats draws and reported with fit_info_sha256=null (no sidecar on the reused traces) and a mixing verdict; the 33 target MAP fits record fun/jac_l2/x_l2/nit/nfev/status/message in map_diagnostics.csv. This is a retention verdict: the diagnostics are recorded. Honest limits: one L-BFGS-B start (no multi-start); status=0 is the relative function reduction, not a gradient test; jac_l2 is 0.020-41.80 (median 0.131), above the 1e-2 map_gradient_norm_max reference in .pi/skills/bayesian-workflow/scripts/diagnose_idata.py:27, but that reference is keyed to a different field (gradient_norm) and is a skill-script default, not a protocol gate; the non-smooth one-sided transfer potentials are a plausible but unverified explanation for a non-zero subgradient, and no optimality certificate exists (this is not a diagnosis of a bad optimum)",
     },
     {
         "ref": "PROTOCOL.md:283",
@@ -1273,9 +1273,10 @@ def _map_diagnostics_summary(rows: list[dict]) -> dict:
             ".pi/skills/bayesian-workflow/scripts/diagnose_idata.py:27 in "
             "every cell, but that reference is keyed to a different field "
             "(gradient_norm) and is a skill-script default, not a protocol "
-            "gate. The non-smooth one-sided transfer potentials can leave a "
-            "non-zero subgradient at the optimum; this is an optimizer limit, "
-            "not evidence of a better or worse forecast."
+            "gate. The non-smooth one-sided transfer potentials are a plausible "
+            "but unverified explanation for a non-zero subgradient; the operative "
+            "limit is that no optimality certificate exists, and this is not a "
+            "diagnosis."
         ),
     }
 
