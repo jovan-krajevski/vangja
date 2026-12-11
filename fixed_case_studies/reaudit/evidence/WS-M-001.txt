@@ -2,7 +2,7 @@
 # title: Test-set config selection, no validation split; Vangja pool ~1,296x the baseline's
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: d772cd968fc57115faf3c9c8aacaa602ec8cfd9b
+# audited_sha: 74ee4d7fdf45aca28b684ebc684241f0f1aeeb5c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-022-p015c-smart-home-retention
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022

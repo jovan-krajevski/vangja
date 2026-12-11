@@ -3,7 +3,7 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "d772cd968fc57115faf3c9c8aacaa602ec8cfd9b",
+  "audited_sha": "74ee4d7fdf45aca28b684ebc684241f0f1aeeb5c",
   "branch": "work/T-022-p015c-smart-home-retention",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
