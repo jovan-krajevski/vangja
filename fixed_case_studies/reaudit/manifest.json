@@ -3,7 +3,7 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "74ee4d7fdf45aca28b684ebc684241f0f1aeeb5c",
+  "commit_sha": "3cf94b058772820fa7cd84256338fa1e6465622c",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "branch": "work/T-022-p015c-smart-home-retention",
   "seeds": {
