@@ -2,7 +2,7 @@
 # title: Abstract omits classical baseline beats Vangja on stocks; 'persistence' framing inaccurate
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 5d18d1dba648df045718a77465b603a9bc1eecda
+# audited_sha: dd84c530d3519054fc5e94bcadce3ff35ce807d3
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-021-p015b-section11-retention
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.80s ===============================
 ---
 6:``03_run_confirmation.py`` and ``04_run_baselines.py``:
 16:* the selected configuration against the best classical baseline on the
@@ -34,9 +34,9 @@ tests/test_fixed_case_studies.py .                                       [100%]
 171:  by the classical-baseline scripts (`smart_home/04_run_baselines.py`,
 172:  `stocks/05_run_baselines.py`, shared model code in
 173:  `fixed_case_studies/baselines.py`) on the identical processed data — the
-415:# the classical baselines additionally need statsmodels:
-435:# 4. Classical baselines (persistence, drift, seasonal naive, ARIMA,
-438:python fixed_case_studies/stocks/04_run_baselines.py --stage development
+429:# the classical baselines additionally need statsmodels:
+449:# 4. Classical baselines (persistence, drift, seasonal naive, ARIMA,
+452:python fixed_case_studies/stocks/04_run_baselines.py --stage development
 --- pre-fix historical snapshot ---
 timeseries,start_date,use_temp_df,hierarchical,uniform_constant,tune_method,tune_loss_factor,shrinkage_strength,intercept_sd,beta_sd,scaler,mse,rmse,mae,mape
 Boston,2013-01-01,with_temp_df,partial,False,parametric,0,1,0.1,0.5,maxabs,10.909671905103618,3.3029792468472485,2.5775342570406052,0.4179247552627533

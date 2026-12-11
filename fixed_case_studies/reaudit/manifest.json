@@ -3,7 +3,7 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "5d18d1dba648df045718a77465b603a9bc1eecda",
+  "commit_sha": "dd84c530d3519054fc5e94bcadce3ff35ce807d3",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "branch": "work/T-021-p015b-section11-retention",
   "seeds": {

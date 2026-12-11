@@ -2,7 +2,7 @@
 # title: fit() exposes no target_accept; NUTS stuck at the default 0.8
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 5d18d1dba648df045718a77465b603a9bc1eecda
+# audited_sha: dd84c530d3519054fc5e94bcadce3ff35ce807d3
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-021-p015b-section11-retention
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
