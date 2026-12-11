@@ -37,7 +37,8 @@ robustness or accuracy claim is made by this task.
 ## 2. Protocol reading (stated explicitly, as the brief requires)
 
 PROTOCOL §8 mandates fitting the finalist source with a covariance-capable
-method (done: the confirmation sources are NUTS) and comparing the **joint**
+method (performed; the 24 confirmation sources are NUTS but they fail the
+usability gate in §6) and comparing the **joint**
 transfer prior directly with **marginal moment matching**, saving source
 draws, diagnostics, covariance/correlation matrices, transferred-prior
 covariance, forecasting results and calibration/uncertainty results. The
@@ -93,16 +94,24 @@ per-variable mean/sd). The weekly Fourier component has `tune_method=None` in
 both arms and is never transferred.
 
 **The contrast is the full transfer construction, not "correlation alone".**
-The component definition differs by pooling mode. With `individual` pooling,
-the joint arm draws a location from the MVN and then places a Normal of the
-source scale on it (`linear_trend.py:723-731`,
-`fourier_seasonality.py:472-486`), while the marginal arm uses the mean/sd
-directly (`linear_trend.py:720-722`, `fourier_seasonality.py:464-470`); the
-joint prior is therefore wider by roughly `sqrt(2)` in the toy probe, not just
-correlated. With `partial` pooling the extra layer is a shared parameter plus
-a hierarchical offset, so the inflation is smaller but still present
-(`linear_trend.py:538-556`, `fourier_seasonality.py:366-379`). An MVN prior
-also shrinks toward the conditional mean whenever off-diagonal mass is
+The component definition differs by pooling mode.
+
+- With `individual` pooling the joint arm draws a location from the MVN and
+  places a Normal of the source scale on it (`linear_trend.py:726-731`,
+  `fourier_seasonality.py:481-486`), while the marginal arm uses the mean/sd
+  directly (`linear_trend.py:721-723`, `fourier_seasonality.py:473-478`). The
+  joint prior's marginal sd is therefore about `sqrt(2)` times the marginal
+  arm's (analytic: `sqrt(sd² + sd²)`), not merely correlated.
+- With `partial` pooling both arms use the same shared-parameter plus
+  hierarchical-offset structure. The joint arm's shared parameter is a
+  `Deterministic` of the MVN draw and the marginal arm's is a `Normal` with
+  the same moments; the offset and its scale prior are identical in both arms
+  (`linear_trend.py:539-566`, `fourier_seasonality.py:366-393`). So
+  `seasonal_reg_on` has **no prior-width inflation**; its contrast is the MVN
+  dependence (conditional shrinkage) plus the `Deterministic`-vs-free
+  parameter and the different initvals.
+
+An MVN prior shrinks toward the conditional mean whenever off-diagonal mass is
 present, so correlation and conditional-shrinkage strength are inseparable in
 this construction. `transfer_only` (individual) is consequently a two-factor
 twin. Interpretation limit, frozen here: **covariance-attributable wording is
@@ -158,10 +167,11 @@ form of this section.
   `diff_rel_mae = rel_mae(marginal) − rel_mae(joint)`.
   Positive = the joint transfer was more accurate on that unit.
 - **Aggregation:** median of the paired differences, per twin, per origin and
-  pooled; **each arm's median Relative MAE** (the paper's primary aggregate,
-  PROTOCOL §4), the mean, IQR, share of positive differences and share of
-  `|difference| > 1e-3` are reported beside it. The paired median is the
-  frozen decision quantity. Median-of-differences is not
+  pooled; **each arm's median Relative MAE on the paired subset** (the full
+  per-arm aggregate, PROTOCOL §4, is in the units artifacts), the mean, IQR,
+  share of positive differences and share of `|difference| > 1e-3` are
+  reported beside it. The paired median is the primary **descriptive**
+  quantity, not a decision threshold. Median-of-differences is not
   difference-of-medians: when the paired median and the difference of the two
   arm medians disagree in sign, the report says so and makes no practical-gain
   wording.
@@ -205,10 +215,15 @@ to the covariance leg only if its source passes this gate.
 
 **Per-origin rule.** An origin counts as meaningful when its source is usable
 **and** its joint prior has max off-diagonal `|ρ| ≥ 0.30` **and** median
-off-diagonal `|ρ| ≥ 0.10`. The covariance leg is **established** when at least
-**12 of the 24** origins qualify (50%). The full 24-row table (usable? max,
-median, rule holds, counts toward the leg) and the pooled quantiles are
-always reported, so no reader depends on the threshold.
+off-diagonal `|ρ| ≥ 0.10`. The covariance leg is **usable** when at least
+**18 of the 24** origins have a usable source (75%): claiming *absence* of
+covariance is a stronger statement than claiming presence, so it needs most
+origins usable. Meaningful covariance is only evaluated on a usable leg and
+is **established** when at least **12 of the 24** origins qualify (50%). The
+full 24-row table (usable? max, median, rule holds, counts toward the leg)
+and the pooled quantiles are always reported, so no reader depends on the
+thresholds. The frozen denominator is the 24 confirmation origins; a caller
+cannot shrink it by passing fewer payloads.
 
 **Exposure, stated honestly.** The thresholds were fixed before any marginal
 fit and before any correlation statistic was computed for this design, but
@@ -218,11 +233,13 @@ described as blind pre-registration.
 
 **What it can and cannot say.** The summary describes the correlation
 structure of the *prior the target fit received*, not covariance preservation
-in the target posterior. The 24 reused sources are under-mixed (T-021/RV-037:
-min ESS-bulk 4.35, 974–992 of 1000 draws at max tree depth), so with the
-frozen draws the gate is expected to fail; in that case the covariance leg is
-**not established** and the outcome is `no_empirical_claim`, never "package
-capability only" (which would assert that covariance adds no value). The
+in the target posterior. The committed diagnostics already settle the gate:
+`section11/diagnostics.csv` has max R-hat 1.074–1.459, min ESS-bulk 4.35–37.7
+and 974–992 of 1000 draws at max tree depth in **every** one of the 24 rows,
+so **0 of 24 sources is usable**. `covariance_usable` is therefore false and
+the §8 outcome is `no_empirical_claim` **before any marginal fit** — reported
+as "attempted; no source meets the gate", never as "not performed". The 48
+marginal fits buy only the descriptive point-forecast contrast. The
 forecasting leg's prior means also come from those fits, so a null or
 negative forecast result is not evidence about covariance-preserving transfer
 in general.
@@ -245,7 +262,7 @@ Pre-declared mapping (canonical key → wording):
 
 | evidence (frozen) | outcome |
 |---|---|
-| comparison not performed, or no covariance leg because fewer than 12/24 sources pass the usability gate | `no_empirical_claim` — "No empirical covariance claim" |
+| comparison not performed, or the covariance leg is not usable (< 18/24 sources pass the gate) | `no_empirical_claim` — "No empirical covariance claim" |
 | covariance leg usable, but meaningful covariance not established (< 12/24 origins) | `package_capability_only` — "Package capability only" |
 | meaningful covariance established (≥ 12/24) | `secondary` — "Secondary contribution" |
 | meaningful covariance **and** calibration/robustness evidence **and** a covariance-isolating design | `main` — "Main contribution" |
@@ -260,11 +277,22 @@ evidence and/or a design that isolates covariance from conditional shrinkage.
 `compare.classify(..., main_supported=True)` exists only for such a future
 design; the P1-3 runner must not pass it.
 
-**Reporting rule.** `practical_gain` (pooled paired median > 0 and both
-per-twin medians > 0) is reported as a descriptive Boolean beside each arm's
-median Relative MAE, the paired IQR, the bootstrap interval, the
+**Fourth-row qualifier.** When the 48 cells ran but no source meets the gate,
+the report must write "attempted; no source posterior meets the usability
+gate, so no covariance evidence exists", not "the comparison was not
+performed". The protocol's fourth row is the closest truthful option; it must
+not be used to imply that the forecast contrast was skipped.
+
+**All four rows are reported with numbers**, including the forecast contrast;
+dropping or suppressing the comparison after seeing it is a protocol
+violation (the file-drawer condition).
+
+**Reporting rule.** `practical_gain` (both per-twin paired medians > 0) is
+reported as a descriptive Boolean beside each arm's median Relative MAE on
+the paired subset, the paired IQR, the bootstrap interval, the
 sign-disagreement flags and the effect size. It does not change the outcome
-above. Wording is sign-aware:
+above. The "pooled" median over both twins double-counts each series × origin
+and is descriptive only. Wording is sign-aware:
 
 - positive in both twins: "the point-forecast median difference favours the
   joint arm on these frozen origins; not attributed to covariance because of
@@ -275,7 +303,10 @@ above. Wording is sign-aware:
   point-forecast direction".
 
 If the paired median and the difference of per-arm medians disagree in sign,
-the text says so and makes no gain claim.
+the text says so and makes no gain claim. If the two twins disagree in sign,
+the report states that there is no coherent point-forecast direction; that
+prohibits any gain wording and the outcome stays at most `secondary` (never
+`main`).
 
 ## 8. Post-hoc label and non-claims
 
@@ -365,10 +396,17 @@ seeds. It must produce, and the report must cite:
      joint per-unit panel is verified against `confirmation/cells.csv`
      `units_sha256`; the joint prior payloads are verified against
      `section11/index.csv`.
-   - if the joint per-unit files or the 24 joint prior payloads are missing
-     from the machine (they live in a gitignored results tree), do **not**
-     refit the joint arm: skip the paired table (or the covariance leg) and
-     report `no_empirical_claim` for the missing question.
+   - the joint per-unit files and the 24 joint prior payloads are restored
+     from the **producing worktree's gitignored
+     `fixed_case_studies/stocks/results/confirmation/` tree** (the T-021
+     §11 run) and verified against `confirmation/cells.csv`
+     (`units_sha256`) and `section11/index.csv` (prior sha256). Read one real
+     prior payload and assert its schema (`label=prior_from_idata_mvn`,
+     `joint.correlation` and `variables.*.correlation` present) before the
+     first marginal fit.
+   - if those files are missing, do **not** refit the joint arm: skip the
+     paired table (or the covariance leg) and report `no_empirical_claim` for
+     the missing question.
    - every marginal cell's
      `manifest.uncertainty.files.transferred_prior.label` is
      `parametric_mean_sd` with `joint_covariance_used=false`, verified by
@@ -452,10 +490,13 @@ digests from the sealed `section11/MANIFEST.json`
 
 The design is frozen when `DESIGN.sha256` is committed. Before the P1-3
 fits, any change to this document (or to the twins, endpoint, bootstrap
-settings, source-usability gate, per-origin covariance rule, the `main` cap or
-the classification rule) requires a recorded decision and a new digest; after
+settings, source-usability gate, the 75% usable rule, per-origin covariance
+rule, the `main` cap or the classification rule) requires a recorded decision
+and a new digest; after
 a marginal fit has been inspected it is a protocol amendment and needs the
 human gate. The planner refuses to run if
 `DESIGN.md` does not match `DESIGN.sha256`, if the frozen registry sha256
-changed, if the 24 source digests are not the sealed set, or if a marginal tag
-collides with the sealed §11 index.
+changed, if the sealed §11 manifest does not record the 24 source-cache
+digests (the planner records the sealed digests; it does not hash the
+gitignored cache bytes), or if a marginal tag collides with the sealed §11
+index.

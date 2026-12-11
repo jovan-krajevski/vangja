@@ -183,9 +183,19 @@ def test_planner_writes_only_under_out_dir_and_never_fits(tmp_path):
     assert plan["covariance_summary"]["meaningful_covariance_rule"][
         "max_abs_offdiag_at_least"
     ] == compare.MEANINGFUL_MAX_ABS_OFFDIAG
+    assert plan["covariance_summary"]["meaningful_covariance_rule"][
+        "expected_origins"
+    ] == 24
     assert plan["covariance_summary"]["source_usability_gate"]["thresholds"] == (
         compare.SOURCE_USABILITY_THRESHOLDS
     )
+    assert "75%" in plan["covariance_summary"]["source_usability_gate"]["rule"]
+    assert "0 of 24" not in plan["covariance_summary"]["source_usability_gate"][
+        "committed_diagnostics"
+    ]  # the plan states the computed ranges, not an arbitrary count
+    assert "1.074" in plan["covariance_summary"]["source_usability_gate"][
+        "committed_diagnostics"
+    ]
     assert set(plan["classification"]["keys"]) == set(
         compare.CLASSIFICATION_LABELS
     )
@@ -331,8 +341,16 @@ def test_summary_reports_median_and_descriptive_bootstrap():
     assert set(summary["by_twin"]) == {"seasonal_reg_on_marginal"}
     assert summary["by_twin"]["seasonal_reg_on_marginal"]["n_units"] == 6
     assert set(summary["by_origin"]) == {"2023-01-01"}
-    # Positive pooled median -> descriptive practical gain (both twins > 0).
-    assert compare.practical_forecasting_gain(summary) is True
+    assert summary["pooled"]["median_joint_rel_mae_paired"] == pytest.approx(
+        float(np.median([1.0, 2.0, 0.5, 0.7, 0.9, 1.1]))
+    )
+    assert summary["pooled"]["median_marginal_rel_mae_paired"] == pytest.approx(
+        float(np.median([0.8, 2.2, 0.4, 0.7, 1.2, 1.2]))
+    )
+    assert summary["sign_disagreement_across_twins"] is False
+    # practical_gain requires both twins; a one-twin frame is not a gain
+    # (the dedicated test covers the two-twin rule).
+    assert compare.practical_forecasting_gain(summary) is False
 
 
 def test_practical_gain_requires_both_twins_positive():
@@ -345,6 +363,10 @@ def test_practical_gain_requires_both_twins_positive():
     }
     assert compare.practical_forecasting_gain(summary) is False
     summary["by_twin"]["transfer_only_marginal"]["median_diff_rel_mae"] = 0.0
+    assert compare.practical_forecasting_gain(summary) is False
+    summary["by_twin"]["transfer_only_marginal"]["median_diff_rel_mae"] = 0.05
+    assert compare.practical_forecasting_gain(summary) is True
+    summary["by_twin"].pop("transfer_only_marginal")
     assert compare.practical_forecasting_gain(summary) is False
 
 
@@ -438,23 +460,54 @@ def test_source_usability_gate_uses_the_project_thresholds():
 def test_per_origin_covariance_gates_on_source_usability():
     strong = _prior_payload([[1.0, 0.4, 0.2], [0.4, 1.0, 0.1], [0.2, 0.1, 1.0]])
     weak = _prior_payload([[1.0, 0.05], [0.05, 1.0]])
+    origins = ["2023-01-01", "2023-02-01", "2023-03-01", "2023-04-01"]
     summary = compare.per_origin_covariance(
-        {"2023-01-01": strong, "2023-02-01": weak, "2023-03-01": strong},
+        {
+            "2023-01-01": strong,
+            "2023-02-01": weak,
+            "2023-03-01": strong,
+            "2023-04-01": strong,
+        },
+        {
+            "2023-01-01": _diagnostics(True),
+            "2023-02-01": _diagnostics(True),
+            "2023-03-01": _diagnostics(True),
+            "2023-04-01": _diagnostics(False),
+        },
+        expected_origins=origins,
+    )
+    assert summary["n_origins"] == 4
+    assert summary["n_sources_usable"] == 3
+    assert summary["n_origins_meaningful"] == 2
+    assert summary["covariance_usable"] is True  # 3/4 = 75% >= 75%
+    assert summary["covariance_meaningful"] is True  # 2/4 = 50%
+    assert summary["per_origin"]["2023-01-01"]["counts_toward_covariance"] is True
+    assert summary["per_origin"]["2023-03-01"]["counts_toward_covariance"] is True
+    assert summary["per_origin"]["2023-04-01"]["source_usable"] is False
+    assert summary["per_origin"]["2023-02-01"]["per_origin_rule_holds"] is False
+    assert summary["pooled_joint_quantiles"]["n_pairs"] > 0
+    assert summary["expected_origins"] == origins
+    assert summary["min_sources_usable_fraction"] == 0.75
+    assert summary["min_meaningful_origin_fraction"] == 0.5
+
+    # 2 of 4 usable (50%) is not enough to claim *absence* of covariance.
+    half_usable = compare.per_origin_covariance(
+        {
+            "2023-01-01": strong,
+            "2023-02-01": strong,
+            "2023-03-01": strong,
+            "2023-04-01": strong,
+        },
         {
             "2023-01-01": _diagnostics(True),
             "2023-02-01": _diagnostics(True),
             "2023-03-01": _diagnostics(False),
+            "2023-04-01": _diagnostics(False),
         },
+        expected_origins=origins,
     )
-    assert summary["n_origins"] == 3
-    assert summary["n_sources_usable"] == 2
-    assert summary["n_origins_meaningful"] == 1
-    assert summary["covariance_usable"] is True  # 2/3 >= 50%
-    assert summary["covariance_meaningful"] is False  # 1/3 < 50%
-    assert summary["per_origin"]["2023-01-01"]["counts_toward_covariance"] is True
-    assert summary["per_origin"]["2023-03-01"]["source_usable"] is False
-    assert summary["per_origin"]["2023-02-01"]["per_origin_rule_holds"] is False
-    assert summary["pooled_joint_quantiles"]["n_pairs"] > 0
+    assert half_usable["covariance_usable"] is False
+    assert half_usable["covariance_meaningful"] is False
 
     all_unusable = compare.per_origin_covariance(
         {"2023-01-01": strong, "2023-02-01": strong},
@@ -462,9 +515,27 @@ def test_per_origin_covariance_gates_on_source_usability():
             "2023-01-01": _diagnostics(False),
             "2023-02-01": _diagnostics(False),
         },
+        expected_origins=["2023-01-01", "2023-02-01"],
     )
     assert all_unusable["covariance_usable"] is False
     assert all_unusable["covariance_meaningful"] is False
+
+
+def test_per_origin_covariance_refuses_a_shrunk_denominator():
+    """The frozen rule is 12 of the 24 confirmation origins, not half of
+    whatever payload set a caller happens to pass (critic N1)."""
+    strong = _prior_payload([[1.0, 0.4], [0.4, 1.0]])
+    with pytest.raises(ValueError, match="frozen origin set"):
+        compare.per_origin_covariance(
+            {"2023-01-01": strong},
+            {"2023-01-01": _diagnostics(True)},
+        )
+    # Passing five strong origins must not be accepted as "half".
+    with pytest.raises(ValueError, match="frozen origin set"):
+        compare.per_origin_covariance(
+            {origin: strong for origin in config.origins()[:5]},
+            {origin: _diagnostics(True) for origin in config.origins()[:5]},
+        )
 
 
 def test_covariance_summary_refuses_marginal_artifacts():

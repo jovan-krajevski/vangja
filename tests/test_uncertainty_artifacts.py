@@ -1089,6 +1089,7 @@ def test_marginal_bundle_is_truthful_and_reverifies(marginal_cell, tmp_path):
     assert entry["parameter_size"] == 8
     assert block["transfer_mode"] == "marginal"
     assert block["joint_covariance_used"] is False
+    assert block["source_covariance_used"] is False
     assert any(
         gap.get("reason", "").startswith("joint_covariance_not_used")
         for gap in block["gaps"]
@@ -1124,6 +1125,7 @@ def test_joint_bundle_artifact_is_unchanged(map_cell, tmp_path):
     assert entry["label"] == "prior_from_idata_mvn"
     assert block["transfer_mode"] == "joint"
     assert block["joint_covariance_used"] is True
+    assert block["source_covariance_used"] is True
     payload = common.load_json(out / entry["path"])
     assert payload["label"] == "prior_from_idata_mvn"
     assert payload["source_covariance_capable"] is True
@@ -1175,6 +1177,7 @@ def test_no_transfer_cell_records_the_transfer_gap(tmp_path):
     assert "transferred_prior" not in block["files"]
     assert block["transfer_mode"] == "none"
     assert block["joint_covariance_used"] is False
+    assert block["source_covariance_used"] is False
     assert any(
         gap.get("component") == "transferred_prior"
         and "no prior_from_idata transfer variables" in gap.get("reason", "")

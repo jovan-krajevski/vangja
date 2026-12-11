@@ -199,20 +199,34 @@ def build_plan() -> dict:
             ),
             "source_usability_gate": {
                 "thresholds": dict(compare.SOURCE_USABILITY_THRESHOLDS),
+                "comparison": "strict: R-hat < 1.01, ESS-bulk/tail > 400, BFMI > 0.3, 0 divergences, 0 tree-depth hits",
                 "source": "section11/diagnostics.csv (one row per origin)",
                 "rule": (
                     "an origin contributes to the covariance leg only if its "
-                    "source passes R-hat <= 1.01, ESS-bulk and ESS-tail >= 400, "
-                    "BFMI >= 0.3, zero divergences and zero max-tree-depth hits"
+                    "source passes the gate; the covariance leg is usable when "
+                    f">= {compare.MIN_SOURCES_USABLE_FRACTION:.0%} of the 24 "
+                    "origins have a usable source"
+                ),
+                "committed_diagnostics": (
+                    "all 24 recorded sources fail the gate (max R-hat "
+                    "1.074-1.459, min ESS-bulk 4.35-37.7, 974-992/1000 "
+                    "max-tree-depth hits); covariance_usable is therefore "
+                    "false and the classification is no_empirical_claim before "
+                    "any marginal fit"
                 ),
             },
             "meaningful_covariance_rule": {
+                "expected_origins": len(config.origins()),
+                "min_sources_usable_fraction": compare.MIN_SOURCES_USABLE_FRACTION,
+                "min_meaningful_origin_fraction": compare.MIN_MEANINGFUL_ORIGIN_FRACTION,
                 "max_abs_offdiag_at_least": compare.MEANINGFUL_MAX_ABS_OFFDIAG,
                 "median_abs_offdiag_at_least": compare.MEANINGFUL_MEDIAN_ABS_OFFDIAG,
                 "aggregation": (
-                    "per origin (source usable AND rule holds); established "
-                    f"when >= {compare.MIN_MEANINGFUL_ORIGIN_FRACTION:.0%} of "
-                    "the 24 origins qualify"
+                    "per origin (source usable AND rule holds); usable when "
+                    f">= {compare.MIN_SOURCES_USABLE_FRACTION:.0%} of the 24 "
+                    "origins have a usable source; established when "
+                    f">= {compare.MIN_MEANINGFUL_ORIGIN_FRACTION:.0%} of the "
+                    "24 origins satisfy the per-origin rule"
                 ),
                 "nature": (
                     "pre-declared descriptive rule, not a hypothesis test; "
@@ -227,12 +241,13 @@ def build_plan() -> dict:
             "keys": list(compare.CLASSIFICATION_LABELS),
             "labels": compare.CLASSIFICATION_LABELS,
             "rule": (
-                "comparison not performed or sources not usable -> no empirical "
-                "covariance claim; usable and no meaningful covariance -> "
-                "package capability only; usable and meaningful -> secondary "
-                "(main is unreachable in this MAP-only design because "
-                "calibration/robustness are untested and the individual-pooling "
-                "twin has a prior-width confound)"
+                "comparison not performed, or <75% of the 24 sources usable -> "
+                "no empirical covariance claim (recorded as 'attempted; no "
+                "source meets the gate', not 'not performed'); usable and no "
+                "meaningful covariance -> package capability only; usable and "
+                "meaningful -> secondary (main is unreachable in this MAP-only "
+                "design because calibration/robustness are untested and the "
+                "individual-pooling twin has a prior-width confound)"
             ),
             "practical_gain_rule": (
                 "pooled median diff > 0 and both per-twin medians > 0; reported "

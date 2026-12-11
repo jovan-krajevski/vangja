@@ -41,6 +41,10 @@ MEANINGFUL_MEDIAN_ABS_OFFDIAG = 0.10
 #: covariance leg to count as established; the full per-origin table is always
 #: reported so a reader can apply another rule.
 MIN_MEANINGFUL_ORIGIN_FRACTION = 0.5
+#: Claiming *absence* of meaningful covariance ("package capability only") is
+#: a stronger statement than claiming presence, so it needs most origins to
+#: have a usable source (DESIGN.md §6).
+MIN_SOURCES_USABLE_FRACTION = 0.75
 
 #: The project's NUTS convergence gate (bayesian-workflow skill).  A source
 #: whose posterior fails it is not a usable covariance estimate; its origin
@@ -165,9 +169,9 @@ def _median_block(paired: pd.DataFrame) -> dict:
         # paper's primary aggregate) are both reported: median-of-differences
         # is not difference-of-medians, and the P1-3 text must not conflate
         # them (DESIGN.md §5).
-        "median_joint_rel_mae": joint_median,
-        "median_marginal_rel_mae": marginal_median,
-        "aggregate_diff_rel_mae": marginal_median - joint_median,
+        "median_joint_rel_mae_paired": joint_median,
+        "median_marginal_rel_mae_paired": marginal_median,
+        "aggregate_diff_paired_rel_mae": marginal_median - joint_median,
         "sign_agreement_paired_vs_aggregate": bool(
             np.sign(paired_median) == np.sign(marginal_median - joint_median)
         ),
@@ -223,6 +227,7 @@ def summarize_pairs(
         str(twin): float(np.sign(block["median_diff_rel_mae"]))
         for twin, block in by_twin.items()
     }
+    nonzero_signs = {int(sign) for sign in twin_signs.values() if sign != 0}
     return {
         "diff_definition": "rel_mae(marginal) - rel_mae(joint); positive favours joint",
         "n_iter": int(n_iter),
@@ -233,24 +238,25 @@ def summarize_pairs(
         "by_origin": by_origin,
         "twin_median_signs": twin_signs,
         "sign_disagreement_across_twins": bool(
-            len(set(twin_signs.values())) > 1
+            -1 in nonzero_signs and 1 in nonzero_signs
         ),
     }
 
 
 def practical_forecasting_gain(summary: dict) -> bool:
-    """Pre-declared descriptive rule: pooled median > 0 and both twins > 0.
+    """Pre-declared descriptive rule: both per-twin paired medians > 0.
 
-    This is not a significance test and says nothing about calibration or
-    robustness; it only decides which PROTOCOL §8 row to present.  The size
-    and the descriptive interval are always reported alongside.
+    This is not a significance test, it says nothing about calibration or
+    robustness, and it does **not** change the PROTOCOL §8 outcome (DESIGN.md
+    §7).  It only drives the descriptive wording; the size, the descriptive
+    interval and the twin-pooled median (which double-counts each
+    series x origin across the two twins) are reported beside it.
     """
-    pooled = float(summary["pooled"]["median_diff_rel_mae"])
     twins = [
         float(block["median_diff_rel_mae"])
         for block in summary["by_twin"].values()
     ]
-    return bool(pooled > 0 and twins and all(value > 0 for value in twins))
+    return bool(len(twins) == 2 and all(value > 0 for value in twins))
 
 
 def _offdiag_abs(correlation) -> np.ndarray:
@@ -354,13 +360,13 @@ def source_is_usable(metrics: dict | None) -> bool:
         return False
     try:
         return bool(
-            float(metrics["max_r_hat"]) <= SOURCE_USABILITY_THRESHOLDS["max_r_hat"]
+            float(metrics["max_r_hat"]) < SOURCE_USABILITY_THRESHOLDS["max_r_hat"]
             and float(metrics["min_ess_bulk"])
-            >= SOURCE_USABILITY_THRESHOLDS["min_ess_bulk"]
+            > SOURCE_USABILITY_THRESHOLDS["min_ess_bulk"]
             and float(metrics["min_ess_tail"])
-            >= SOURCE_USABILITY_THRESHOLDS["min_ess_tail"]
+            > SOURCE_USABILITY_THRESHOLDS["min_ess_tail"]
             and float(metrics["min_bfmi"])
-            >= SOURCE_USABILITY_THRESHOLDS["min_bfmi"]
+            > SOURCE_USABILITY_THRESHOLDS["min_bfmi"]
             and int(metrics["n_divergences"])
             <= SOURCE_USABILITY_THRESHOLDS["max_divergences"]
             and int(metrics["n_max_tree_depth_hits"])
@@ -373,6 +379,8 @@ def source_is_usable(metrics: dict | None) -> bool:
 def per_origin_covariance(
     payloads_by_origin: dict[str, dict],
     diagnostics_by_origin: dict[str, dict | None],
+    *,
+    expected_origins: list[str] | None = None,
 ) -> dict:
     """Per-origin covariance evidence and the pre-declared aggregate rule.
 
@@ -385,9 +393,22 @@ def per_origin_covariance(
     when at least ``MIN_MEANINGFUL_ORIGIN_FRACTION`` of origins qualify; the
     full per-origin table is returned either way.
     """
-    origins = sorted(payloads_by_origin)
-    if not origins:
-        raise ValueError("no origin payloads; cannot summarise covariance")
+    if expected_origins is None:
+        # The frozen denominator is the 24 confirmation origins.  A caller
+        # cannot shrink it by passing fewer payloads: the rule is "12 of the
+        # 24", not "half of whatever was found" (DESIGN.md §6; critic N1).
+        from fixed_case_studies.covariance_comparison import config as _config
+
+        expected_origins = _config.origins()
+    expected = list(dict.fromkeys(expected_origins))
+    missing = sorted(set(expected) - set(payloads_by_origin))
+    extra = sorted(set(payloads_by_origin) - set(expected))
+    if missing or extra:
+        raise ValueError(
+            "covariance summary must use the frozen origin set: "
+            f"missing={missing} extra={extra}"
+        )
+    origins = sorted(expected)
     per_origin: dict[str, dict] = {}
     usable_count = 0
     meaningful_count = 0
@@ -413,17 +434,22 @@ def per_origin_covariance(
     fraction_usable = usable_count / n_origins
     fraction_meaningful = meaningful_count / n_origins
     return {
+        "expected_origins": origins,
         "n_origins": n_origins,
         "n_sources_usable": int(usable_count),
         "n_origins_meaningful": int(meaningful_count),
         "fraction_sources_usable": float(fraction_usable),
         "fraction_origins_meaningful": float(fraction_meaningful),
-        "min_fraction": float(MIN_MEANINGFUL_ORIGIN_FRACTION),
+        "min_sources_usable_fraction": float(MIN_SOURCES_USABLE_FRACTION),
+        "min_meaningful_origin_fraction": float(MIN_MEANINGFUL_ORIGIN_FRACTION),
         "covariance_usable": bool(
-            fraction_usable >= MIN_MEANINGFUL_ORIGIN_FRACTION
+            fraction_usable >= MIN_SOURCES_USABLE_FRACTION
         ),
+        # A meaningful-correlation bit cannot be true when the leg is not
+        # usable: the absence/presence claims both need a usable source set.
         "covariance_meaningful": bool(
-            fraction_meaningful >= MIN_MEANINGFUL_ORIGIN_FRACTION
+            fraction_usable >= MIN_SOURCES_USABLE_FRACTION
+            and fraction_meaningful >= MIN_MEANINGFUL_ORIGIN_FRACTION
         ),
         "pooled_joint_quantiles": pooled,
         "per_origin": per_origin,
@@ -431,8 +457,9 @@ def per_origin_covariance(
         "rule": (
             "per origin: source passes R-hat/ESS/BFMI/divergence/tree-depth "
             "gate AND joint prior has max |rho| >= 0.30 AND median |rho| >= "
-            "0.10; established when >= 50% of the 24 origins qualify; "
-            "descriptive, not a hypothesis test"
+            "0.10; usable when >= 75% of the 24 origins have a usable source; "
+            "meaningful when >= 50% satisfy the per-origin rule; descriptive, "
+            "not a hypothesis test"
         ),
     }
 

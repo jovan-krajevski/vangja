@@ -262,11 +262,13 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   dataset/market data (only the committed frozen metadata it hashes) and
   cannot select or score. **P0-17 is pipeline plus design only**: the 48
   marginal fits are the P1-3 experiment, and no marginal cell has been
-  fitted or inspected. Because every target is MAP and the individual-pooling
-  twin carries a prior-width confound, the design caps the eventual
-  classification at "secondary contribution" (or "no empirical covariance
-  claim" if the under-mixed sources fail the pre-declared usability gate);
-  "main" is not reachable from this run.
+  fitted or inspected. The committed §11 source diagnostics already fail the
+  design's pre-declared usability gate on all 24 sources (max R-hat 1.074–1.459,
+  min ESS-bulk 4.35–37.7, 974–992/1000 max-tree-depth hits), so the covariance
+  leg is `no empirical covariance claim` before any marginal fit and the 48
+  fits buy only a descriptive forecast contrast. Because every target is MAP
+  and the individual-pooling twin carries a prior-width confound, "main" is
+  not reachable from this run.
 - What a stocks finalist cell **now writes** (code: `common.save_uncertainty_artifacts`,
   wired into `stocks/runner.py::run_cell(save_uncertainty=True)` and on by
   default for `03_run_confirmation.py`): `source_posterior_<tag>.nc` (the
