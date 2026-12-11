@@ -415,6 +415,7 @@ def test_posterior_model_writes_posterior_predictive(posterior_cell, tmp_path):
     assert block["inference_class"] == "vi_meanfield"
     assert block["includes_observation_noise"] is True
     assert block["usable_for_interval_scores"] is True
+    assert "inference_diagnostics" in {gap["component"] for gap in block["gaps"]}
     with np.load(out / block["files"]["predictive_draws"]["path"]) as draws:
         assert str(draws["label"]) == "posterior_predictive"
         assert str(draws["inference_method"]) == "advi"

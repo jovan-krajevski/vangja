@@ -1235,6 +1235,19 @@ def save_uncertainty_artifacts(
 
     files: dict[str, dict] = {}
     gaps: list[dict] = []
+    if target_class.startswith("vi"):
+        # fit_info does not carry the VI loss/convergence trace; say so next
+        # to the draws instead of letting a reader assume MCMC diagnostics.
+        gaps.append(
+            {
+                "component": "inference_diagnostics",
+                "reason": (
+                    "the target is a variational fit; fit_info has no "
+                    "ELBO/convergence trace, and §11 diagnostics for VI are "
+                    "recorded only as inference_class/method"
+                ),
+            }
+        )
     created_at = datetime.now().isoformat()
     base_attrs = {
         "study": study,
