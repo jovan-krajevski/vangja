@@ -204,6 +204,10 @@ def test_transfer_prior_matches_prior_from_idata_derivation():
     )
     assert summary["joint"]["size"] == 5
     assert summary["n_draws"] == 80
+    assert summary["declared"] == ["ft_0 - intercept", "fs_0 - beta"]
+    assert summary["dropped"] == []
+    assert summary["finite"] is True
+    assert len(summary["source_draws_sha256"]) == 64
 
     # Per-variable blocks sit in mapping order in the same flat matrix.
     intercept = np.asarray(summary["variables"]["ft_0 - intercept"]["covariance"])
@@ -242,6 +246,7 @@ def test_fit_and_artifact_writer_share_the_transfer_derivation(map_cell):
         np.asarray(summary["joint"]["covariance"]),
         np.asarray(recorded["joint"]["covariance"]),
     )
+    assert summary["source_draws_sha256"] == recorded["source_draws_sha256"]
     assert sorted(model.model.named_vars) == before
     assert list(priors) == list(recorded["mapping"].values())
 
@@ -284,6 +289,12 @@ def test_map_bundle_is_labelled_and_every_hash_reverifies(map_cell, tmp_path):
     assert block["gaps"] == []
     assert block["posterior_predictive_label"] == "map_residual_heuristic"
     assert block["posterior_predictive_label"] in LABELS
+    assert block["inference_class"] == "map_point"
+    assert block["source_inference_class"] == "mcmc"
+    assert block["source_covariance_capable"] is True
+    assert block["includes_observation_noise"] is False
+    assert block["usable_for_interval_scores"] is False
+    assert block["aligned_with_forecasts"] is True
 
     # Manifests record path + sha256 + bytes + shape + draws + label.  Each
     # file carries its own role label; the predictive file's label is the
@@ -307,6 +318,8 @@ def test_map_bundle_is_labelled_and_every_hash_reverifies(map_cell, tmp_path):
     predictive = block["files"]["predictive_draws"]
     assert predictive["shape"] == [25, 2, map_cell.horizon]
     assert predictive["draws"] == 25
+    assert predictive["aligned_with_forecasts"] is True
+    assert predictive["usable_for_interval_scores"] is False
     assert block["n_predictive_draws"] == 25
 
     # The .nc is a self-describing DataTree file with diagnostics.
@@ -337,8 +350,16 @@ def test_map_bundle_is_labelled_and_every_hash_reverifies(map_cell, tmp_path):
         description = str(draws["label_description"])
         assert "Residual-calibrated heuristic" in description
         assert "NOT a posterior predictive" in description
+        assert "not usable" in description
         assert draws["draws"].shape == (25, 2, map_cell.horizon)
         assert np.isfinite(draws["draws"]).all()
+        assert str(draws["inference_class"]) == "map_point"
+        assert bool(draws["includes_observation_noise"]) is False
+        assert bool(draws["usable_for_interval_scores"]) is False
+        assert bool(draws["aligned_with_forecasts"]) is True
+        assert int(draws["dof"]) == max(len(map_cell.model.data) - 2, 1)
+        assert "predict_uncertainty" in str(draws["dof_basis"])
+        assert "predict_uncertainty" in str(draws["noise_source"])
 
     errors = pd.read_csv(out / block["files"]["per_horizon_errors"]["path"])
     assert len(errors) == 2 * map_cell.horizon
@@ -347,6 +368,7 @@ def test_map_bundle_is_labelled_and_every_hash_reverifies(map_cell, tmp_path):
         "group_code",
         "ds",
         "h",
+        "draw_index",
         "days_ahead",
         "y",
         "yhat",
@@ -356,6 +378,10 @@ def test_map_bundle_is_labelled_and_every_hash_reverifies(map_cell, tmp_path):
     ]
     assert errors.groupby("series")["h"].min().eq(1).all()
     assert (errors["days_ahead"] > 0).all()
+    anchor = pd.Timestamp(map_cell.model.t_scale_params["ds_max"])
+    expected_h = (pd.to_datetime(errors["ds"]) - anchor).dt.days
+    assert (errors["h"] == expected_h).all()
+    assert (errors["draw_index"] == errors["h"] - 1).all()
     assert np.allclose(errors["error"], errors["y"] - errors["yhat"])
 
     # The manifest embeds the block, and re-verification is green.
@@ -386,11 +412,23 @@ def test_posterior_model_writes_posterior_predictive(posterior_cell, tmp_path):
     assert block["posterior_predictive_label"] == "posterior_predictive"
     assert block["posterior_predictive_label"] in LABELS
     assert block["inference_method"] == "advi"
+    assert block["inference_class"] == "vi_meanfield"
+    assert block["includes_observation_noise"] is True
+    assert block["usable_for_interval_scores"] is True
     with np.load(out / block["files"]["predictive_draws"]["path"]) as draws:
         assert str(draws["label"]) == "posterior_predictive"
         assert str(draws["inference_method"]) == "advi"
+        assert str(draws["distribution"]) == (
+            "posterior_draws_with_observation_noise"
+        )
         assert "Posterior predictive draws" in str(draws["label_description"])
+        assert "vi_meanfield" in str(draws["label_description"])
+        assert bool(draws["includes_observation_noise"]) is True
         assert draws["draws"].shape[0] == block["files"]["predictive_draws"]["draws"]
+        posterior = posterior_cell.model.trace.posterior
+        available = int(posterior.sizes["chain"] * posterior.sizes["draw"])
+        assert int(draws["n_available_draws"]) == available
+        assert bool(draws["draws_subsampled"]) is (available > 25)
 
 
 def test_label_classifier_and_forced_map_label(map_cell, monkeypatch, tmp_path):
@@ -451,6 +489,23 @@ def test_verify_uncertainty_block_names_deletions_and_tampering(map_cell, tmp_pa
         common.UncertaintyArtifactError, match="sha256 mismatch"
     ):
         common.verify_uncertainty_block(tampered, out)
+
+    # A relabelled predictive file must not pass even when the manifest is
+    # updated to the new hash/byte size: the file's own metadata is checked.
+    relabelled = copy.deepcopy(block)
+    draw_path = out / relabelled["files"]["predictive_draws"]["path"]
+    with np.load(draw_path) as payload:
+        arrays = {key: payload[key] for key in payload.files}
+    arrays["label"] = np.asarray("posterior_predictive")
+    np.savez_compressed(draw_path, **arrays)
+    relabelled["files"]["predictive_draws"]["sha256"] = common.sha256_file(draw_path)
+    relabelled["files"]["predictive_draws"]["bytes"] = int(
+        draw_path.stat().st_size
+    )
+    with pytest.raises(
+        common.UncertaintyArtifactError, match="label mismatch"
+    ):
+        common.verify_uncertainty_block(relabelled, out)
 
 
 # ---------------------------------------------------------------------------
@@ -627,3 +682,184 @@ def test_smart_home_finalist_call_shape_emits_the_same_set(map_cell, tmp_path):
         "per_horizon_errors",
     }
     assert common.verify_uncertainty_block(block, out)
+
+
+# ---------------------------------------------------------------------------
+# Reviewer-driven regressions: divergence, alignment, gaps and wiring
+# ---------------------------------------------------------------------------
+
+
+def test_prior_source_draw_digest_mismatch_is_refused(map_cell, tmp_path):
+    """The writer must not save moments from a different trace than fit used.
+
+    Same variable names, same shapes, different draws: only the digest can
+    tell them apart, and AC 2 asks that the saved prior cannot diverge from
+    the prior the fit used.
+    """
+    other_source = _source_idata(seed=99)
+    with pytest.raises(
+        common.UncertaintyArtifactError, match="source draws differ"
+    ):
+        _write_bundle(
+            map_cell,
+            tmp_path / "digest",
+            source_idata=other_source,
+        )
+
+
+def test_declared_but_absent_transfer_variables_are_reported():
+    """A declared transfer variable missing from the source is not silent."""
+    idata = _source_idata()
+    del idata["posterior"]["fs_0 - beta"]
+    model = _transfer_target()
+    priors, summary = model.transfer_prior(idata)
+    assert summary["declared"] == ["ft_0 - intercept", "fs_0 - beta"]
+    assert summary["dropped"] == ["fs_0 - beta"]
+    assert summary["mapping"] == {"ft_0 - intercept": "prior_ft_0 - intercept"}
+    assert list(priors) == ["prior_ft_0 - intercept"]
+
+
+def test_gapped_test_rows_align_to_the_draw_axis(map_cell):
+    """``h``/``draw_index`` are calendar-day steps, not matched-row counters.
+
+    The stocks study scores trading days, so dropping a weekend must leave a
+    gap in ``h`` that indexes the daily draw axis exactly.
+    """
+    anchor = pd.Timestamp(map_cell.model.t_scale_params["ds_max"])
+    gapped = map_cell.test[
+        pd.to_datetime(map_cell.test["ds"]).isin(
+            pd.to_datetime(
+                ["2020-03-01", "2020-03-04", "2020-03-09", "2020-03-14"]
+            )
+        )
+    ]
+    errors = common.per_horizon_errors(map_cell.model, gapped, map_cell.yhat)
+    assert not errors.empty
+    expected_h = (pd.to_datetime(errors["ds"]) - anchor).dt.days
+    assert (errors["h"] == expected_h).all()
+    assert (errors["draw_index"] == errors["h"] - 1).all()
+    # Matched-row counting would give 1,2,3,4; the calendar steps are 1,4,9,14.
+    assert sorted(errors["h"].unique()) == [1, 4, 9, 14]
+
+
+def test_no_aligned_test_rows_is_recorded_as_a_gap(map_cell, tmp_path):
+    out = tmp_path / "unaligned"
+    far_away = map_cell.test.copy()
+    far_away["ds"] = far_away["ds"] + pd.Timedelta(days=3650)
+    block = _write_bundle(map_cell, out, test_df=far_away)
+    reasons = {gap["component"] for gap in block["gaps"]}
+    assert "per_horizon_errors" in reasons
+    assert block["files"]["per_horizon_errors"]["shape"] == [0, 11]
+
+
+def test_fit_without_recorded_mapping_is_not_claimed_as_matching(
+    map_cell, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(map_cell.model, "transfer_prior_info", None)
+    out = tmp_path / "no-record"
+    block = _write_bundle(map_cell, out)
+    prior = common.load_json(out / block["files"]["transferred_prior"]["path"])
+    assert prior["fit_mapping_matches"] is None
+    reasons = [gap["component"] for gap in block["gaps"]]
+    assert "transferred_prior" in reasons
+
+
+def test_stocks_run_cell_emits_the_block_from_the_cached_source(
+    map_cell, monkeypatch, tmp_path
+):
+    """The runner wiring, not just the helper: one source reference, one block."""
+    from fixed_case_studies.stocks import config as stock_cfg
+    from fixed_case_studies.stocks import runner as stock_runner
+
+    calls = {"source": 0}
+
+    def _load_origin_data(*args, **kwargs):
+        return (
+            map_cell.train,
+            map_cell.test,
+            map_cell.train,
+            map_cell.test,
+            {"n_used": 2},
+        )
+
+    def _source(*args, **kwargs):
+        calls["source"] += 1
+        return stock_runner.SourceRef(
+            trace=map_cell.source,
+            t_scale_params=map_cell.model.t_scale_params,
+            fit_info={"method": "nuts", "mcmc_diagnostics": {"max_r_hat": 1.01}},
+        )
+
+    monkeypatch.setattr(stock_runner, "load_origin_data", _load_origin_data)
+    monkeypatch.setattr(stock_runner, "rescale_dataset", lambda a, b, c: (b, c))
+    monkeypatch.setattr(stock_runner, "load_or_fit_source", _source)
+    monkeypatch.setattr(stock_runner, "fit_target", lambda *a, **k: map_cell.model)
+
+    out = tmp_path / "confirmation"
+    stock_runner.run_cell(
+        stock_cfg.CONFIGS["main"],
+        "2020-03-01",
+        "confirmation",
+        ["AAA", "BBB"],
+        seed=42,
+        source_method="nuts",
+        out_dir=out,
+        horizon_days=14,
+        save_uncertainty=True,
+    )
+    assert calls["source"] == 1  # the cached source ref is reused, never refit
+    manifest = common.load_json(
+        out / "manifest_main__2020-03-01__seed42__h14.json"
+    )
+    assert manifest["artifact_schema"] == "vangja-fixed-case-studies-1.1"
+    assert manifest["uncertainty"]["source_method"] == "nuts"
+    assert manifest["uncertainty"]["gaps"] == []
+    assert set(manifest["uncertainty"]["files"]) == {
+        "source_posterior",
+        "transferred_prior",
+        "predictive_draws",
+        "per_horizon_errors",
+    }
+    assert common.verify_uncertainty_block(manifest["uncertainty"], out)
+
+
+def test_smart_home_run_cell_emits_the_block(map_cell, monkeypatch, tmp_path):
+    from fixed_case_studies.smart_home import config as home_cfg
+    from fixed_case_studies.smart_home import runner as home_runner
+
+    monkeypatch.setattr(
+        home_runner,
+        "train_test_for_split",
+        lambda train_end: (map_cell.train, map_cell.test, map_cell.train),
+    )
+    monkeypatch.setattr(
+        home_runner,
+        "load_or_fit_temp_model",
+        lambda *a, **k: SimpleNamespace(
+            trace=map_cell.source,
+            t_scale_params=map_cell.model.t_scale_params,
+            fit_info={"method": "nuts"},
+        ),
+    )
+    monkeypatch.setattr(home_runner, "fit_target", lambda *a, **k: map_cell.model)
+
+    out = tmp_path / "main"
+    home_runner.run_cell(
+        home_cfg.CONFIGS["main"],
+        {"label": "primary", "train_end": "2020-02-29", "horizon": 14},
+        seed=42,
+        out_dir=out,
+        save_uncertainty=True,
+    )
+    manifest = common.load_json(out / "manifest_main__primary__seed42.json")
+    block = manifest["uncertainty"]
+    assert block["study"] == "smart_home"
+    assert block["stage"] == "retrospective"
+    assert block["posterior_predictive_label"] == "map_residual_heuristic"
+    assert block["gaps"] == []
+    assert common.verify_uncertainty_block(block, out)
+
+
+def test_netcdf_engine_preflight():
+    """The §11 writer's engine requirement is checkable before a long run."""
+    assert common.require_netcdf_engine() in {"h5netcdf", "netCDF4"}

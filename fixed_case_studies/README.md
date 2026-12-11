@@ -251,10 +251,15 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   NetCDF file) and `transferred_prior_<tag>.json` (the source-var → prior-name
   mapping plus per-variable and joint mean, sd, covariance and correlation
   matrices). The moments are derived through the same
-  `TimeSeriesModel.transfer_prior()` path the fit uses, so the saved prior
-  cannot diverge from the fitted one. This is emission only: no
-  joint-vs-marginal comparison exists yet, and the authorized run that fills
-  the §11 set for the frozen confirmation origins has not happened.
+  `TimeSeriesModel.transfer_prior()` path the fit uses, and the writer
+  records a sha256 digest of the flattened source draws that `fit()` recorded
+  and refuses a source whose digest differs, so the saved prior cannot
+  diverge from the fitted one. The prior file also records the source
+  inference class and whether the source is covariance-capable (MCMC) or
+  mean-field (ADVI), so a later joint-vs-marginal comparison cannot silently
+  treat a diagonal variational covariance as evidence. This is emission only:
+  no joint-vs-marginal comparison exists yet, and the authorized run that
+  fills the §11 set for the frozen confirmation origins has not happened.
 
 ### 3.10 Uncertainty & calibration (F-15, P1-2, P1-4)
 
@@ -268,10 +273,18 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   helper): `predictive_draws_<tag>.npz` with an explicit label —
   `map_residual_heuristic` for the current all-MAP target path (the file's own
   metadata and manifest block both say "residual-calibrated heuristic, NOT a
-  posterior predictive"), `posterior_predictive` only when the fitted model
-  really carries a posterior — and `per_horizon_errors_<tag>.csv` (aligned
-  test rows, `h`, `days_ahead`, error columns). Coverage, CRPS, PIT and
-  sharpness are still absent; they need the authorized run.
+  posterior predictive, not usable for interval scores"), `posterior_predictive`
+  only when the fitted model really carries a posterior. Posterior-predictive
+  draws include the observation noise (`mu + sigma * epsilon`); the MAP draws
+  do not and are marked `usable_for_interval_scores: false`. The block records
+  the target and source `inference_class` (`map_point` / `vi_meanfield` /
+  `mcmc`) so ADVI and NUTS can never be pooled anonymously. The per-horizon
+  file carries aligned test rows, `h`/`draw_index` on the daily draw axis,
+  `days_ahead` and the error columns. `TimeSeriesModel.predict_uncertainty`'s
+  own MCMC interval path still propagates the conditional mean without adding
+  observation noise; that pre-existing behaviour is not changed here and §12
+  must not score those intervals as posterior predictive. Coverage, CRPS, PIT
+  and sharpness remain absent; they need the authorized run.
 - The paper must disclose that the MAP interval path is a residual
   heuristic unless the calibration results say otherwise.
 

@@ -100,6 +100,10 @@ def main() -> None:
 
     configs = resolve_configs(args)
     out_dir = RESULTS_ROOT / "confirmation"
+    if args.save_uncertainty:
+        # Fail before the first expensive source+target fit, not after it.
+        engine = common.require_netcdf_engine()
+        print(f"[confirmation] §11 source-posterior engine: {engine}", flush=True)
     frames = []
     for oi, origin in enumerate(origins):
         try:
@@ -131,6 +135,17 @@ def main() -> None:
                     save_uncertainty=args.save_uncertainty,
                 )
             )
+            if not args.save_uncertainty:
+                common.record_uncertainty_gap(
+                    out_dir,
+                    tag=common.uncertainty_tag(
+                        config=name, origin=origin, seed=seed
+                    ),
+                    reason=(
+                        "--no-save-uncertainty: the operator disabled the "
+                        "PROTOCOL §11 set for this cell"
+                    ),
+                )
 
     if frames:
         units = pd.concat(frames, ignore_index=True)

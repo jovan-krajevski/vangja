@@ -17,6 +17,7 @@ CombinedTimeSeries
     Base class for combined time series models.
 """
 
+import hashlib
 import os
 from pathlib import Path
 
@@ -1493,14 +1494,20 @@ class TimeSeriesModel:
         """
         return []
 
-    def _transfer_prior_vars(self, idata) -> dict[str, str]:
+    def _transfer_prior_vars(self, idata, report: dict | None = None) -> dict[str, str]:
         """Map source posterior variables to transferred-prior variable names.
 
         Only components whose ``needs_priors()`` is true declare variables,
         and only variables present in the source posterior are transferred.
         The mapping is deterministic for a given model structure and source
-        trace; it is the same pre-pass :meth:`fit` performs.
+        trace; it is the same pre-pass :meth:`fit` performs.  When ``report``
+        is given it is filled with the declared/available/dropped names, so a
+        declared variable silently absent from the source cannot disappear
+        from the artifact record (AGENTS.md: no silent drops).
         """
+        report = report if report is not None else {}
+        report["declared"] = []
+        report["dropped"] = []
         if idata is None or not self.needs_priors():
             return {}
         # Pre-assign model indices so components can declare which posterior
@@ -1509,6 +1516,8 @@ class TimeSeriesModel:
         self._assign_model_idx(pre_idxs)
         needed_vars = self._get_prior_var_names()
         available = set(idata["posterior"].data_vars)
+        report["declared"] = list(needed_vars)
+        report["dropped"] = [var for var in needed_vars if var not in available]
         return {var: f"prior_{var}" for var in needed_vars if var in available}
 
     def transfer_prior(
@@ -1545,13 +1554,18 @@ class TimeSeriesModel:
             JSON-serialisable with ``mapping``, per-variable ``mean``, ``sd``,
             ``covariance``, ``correlation`` and the joint matrices.
         """
-        prior_vars = self._transfer_prior_vars(idata)
+        report: dict = {}
+        prior_vars = self._transfer_prior_vars(idata, report)
         if not prior_vars:
             return None, {
                 "mapping": {},
                 "variables": {},
                 "joint": None,
                 "n_draws": 0,
+                "declared": report.get("declared", []),
+                "dropped": report.get("dropped", []),
+                "finite": True,
+                "source_draws_sha256": None,
                 "estimator": "np.cov(rowvar=False, ddof=1) over chain x draw",
             }
 
@@ -1598,6 +1612,16 @@ class TimeSeriesModel:
                 "correlation": correlation.tolist(),
             },
             "n_draws": int(joint.shape[0]),
+            "declared": report.get("declared", []),
+            "dropped": report.get("dropped", []),
+            "finite": bool(np.all(np.isfinite(joint))),
+            # A digest of the exact flattened chain x draw block: the artifact
+            # writer recomputes it from the source it is handed and requires
+            # equality, so "same variable names, different draws" cannot be
+            # written as the prior the fit used.
+            "source_draws_sha256": hashlib.sha256(
+                np.ascontiguousarray(joint, dtype=np.float64).tobytes()
+            ).hexdigest(),
             "estimator": "np.cov(rowvar=False, ddof=1) over chain x draw",
         }
         return priors, summary

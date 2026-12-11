@@ -64,6 +64,10 @@ def main() -> None:
     if args.splits:
         splits = [s for s in splits if s["label"] in set(args.splits)]
     finalists = {name for pair in cfg.FINALIST_PAIRS for name in pair}
+    if finalists & set(configs):
+        # Fail before the first fit if the NetCDF4 engine is missing.
+        engine = common.require_netcdf_engine()
+        print(f"[retrospective] §11 source-posterior engine: {engine}", flush=True)
     for oi, split in enumerate(splits):
         for ci, name in enumerate(configs):
             cell_cfg = cfg.CONFIGS[name]
