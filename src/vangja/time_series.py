@@ -67,6 +67,15 @@ def _covariance_summary(
     return covariance, correlation, sd
 
 
+def _json_moment(value) -> float | list:
+    """A moment array as a JSON scalar (0-d) or nested list (>=1-d)."""
+    array = np.asarray(value, dtype=float)
+    if array.ndim == 0:
+        return float(array)
+    return array.tolist()
+
+
+
 def _drop_dense_hess_inv(result):
     """Drop L-BFGS-B's low-rank inverse-Hessian from a MAP OptimizeResult.
 
@@ -566,6 +575,9 @@ class TimeSeriesModel:
         # The mapping/moment summary of the transferred prior actually built
         # from ``idata`` (PROTOCOL §8/§11); ``None`` when no transfer ran.
         self.transfer_prior_info = None
+        # The marginal (parametric mean/sd) transfer summary actually used;
+        # ``None`` when no component uses a parametric transfer.
+        self.transfer_marginal_info = None
 
         with self.model:
             priors = None
@@ -573,6 +585,10 @@ class TimeSeriesModel:
                 priors, self.transfer_prior_info = self.transfer_prior(
                     idata, model=self.model
                 )
+            if idata is not None:
+                marginal = self.marginal_transfer_prior(idata)
+                if marginal["variables"]:
+                    self.transfer_marginal_info = marginal
 
             mu = self.definition(self.model, self.data, self.model_idxs, priors, idata)
             if sigma_pool_type == "partial":
@@ -1625,6 +1641,121 @@ class TimeSeriesModel:
             "estimator": "np.cov(rowvar=False, ddof=1) over chain x draw",
         }
         return priors, summary
+
+    def _get_marginal_prior_vars(self) -> list[str]:
+        """Source-posterior variables the ``parametric`` transfer path reads.
+
+        Leaf components override this.  Separate from
+        :meth:`_get_prior_var_names`, which lists the variables a
+        ``prior_from_idata`` (joint MVN) transfer declares; a parametric
+        transfer conditions on ``idata`` directly and therefore has
+        ``needs_priors() == False`` while still consuming source draws.
+        """
+        return []
+
+    def _get_marginal_prior_params(self, idata) -> dict[str, dict]:
+        """Marginal moments the ``parametric`` path uses, per source variable.
+
+        Leaf components override this by calling the very helper their
+        parametric branch calls, so the summary is never a re-derivation from
+        a different formula.
+        """
+        return {}
+
+    def marginal_transfer_prior(self, idata) -> dict:
+        """Summarise the marginal (mean/sd) transfer prior actually used.
+
+        ``tune_method='parametric'`` builds one independent prior per
+        transferred variable from the source posterior's moments.  That prior
+        is invisible to :meth:`transfer_prior`, whose mapping is empty when
+        ``needs_priors()`` is false, so this method records it for the §11
+        writer (PROTOCOL §8/§11) without ever claiming a covariance.
+
+        The moments come from each component's own helper (the same call the
+        definition makes), including the left-sided ``delta_side`` slope sum
+        and the ``override_*_for_tune`` fields.  ``source_draws_sha256`` is a
+        digest of the flattened raw ``chain x draw`` blocks of the declared
+        source variables in declaration order, so a source with the same
+        names but different draws cannot be written as this fit's prior.
+
+        Returns
+        -------
+        dict
+            JSON-serialisable with ``mode='marginal'``, per-variable
+            ``mean``/``sd``/``shape``/``transform``, ``declared``/``dropped``,
+            ``n_draws``, ``source_draws_sha256``,
+            ``joint_covariance_used=False`` and the structural gap
+            ``joint_covariance_not_used``.  Empty ``variables`` when no
+            component uses a parametric transfer or no source is given.
+        """
+        empty = {
+            "mode": "marginal",
+            "variables": {},
+            "declared": [],
+            "dropped": [],
+            "n_draws": 0,
+            "source_draws_sha256": None,
+            "joint_covariance_used": False,
+            "structural_gaps": ["joint_covariance_not_used"],
+            "finite": True,
+            "estimator": (
+                "component helpers (numpy mean/std, ddof=0) over chain x "
+                "draw; independent per variable, no covariance"
+            ),
+        }
+        if idata is None:
+            return empty
+        # Pre-assign model indices so component declarations and helpers use
+        # the same variable names the definition did (same pre-pass as
+        # _transfer_prior_vars).
+        pre_idxs: dict[str, int] = {}
+        self._assign_model_idx(pre_idxs)
+        leaves = self._get_leaf_components()
+        declared: list[str] = []
+        for leaf in leaves:
+            declared.extend(leaf._get_marginal_prior_vars())
+        available = set(idata["posterior"].data_vars)
+        dropped = [var for var in declared if var not in available]
+        variables: dict[str, dict] = {}
+        for leaf in leaves:
+            for name, spec in leaf._get_marginal_prior_params(idata).items():
+                if name in variables:
+                    raise ValueError(
+                        "duplicate marginal transfer variable "
+                        f"{name!r}; two components read the same source "
+                        "variable under different transforms"
+                    )
+                mean = spec.get("mean")
+                sd = spec.get("sd")
+                variables[name] = {
+                    **spec,
+                    "mean": _json_moment(mean),
+                    "sd": _json_moment(sd),
+                    "shape": [int(size) for size in np.shape(mean)],
+                }
+        if not variables:
+            return {**empty, "declared": declared, "dropped": dropped}
+        blocks: list[np.ndarray] = []
+        for var in declared:
+            if var not in available:
+                continue
+            values = np.asarray(idata["posterior"][var].values, dtype=np.float64)
+            n_chain, n_draw = int(values.shape[0]), int(values.shape[1])
+            blocks.append(
+                np.ascontiguousarray(values).reshape(n_chain * n_draw, -1)
+            )
+        joint = np.concatenate(blocks, axis=1)
+        return {
+            **empty,
+            "variables": variables,
+            "declared": declared,
+            "dropped": dropped,
+            "n_draws": int(joint.shape[0]),
+            "source_draws_sha256": hashlib.sha256(
+                np.ascontiguousarray(joint, dtype=np.float64).tobytes()
+            ).hexdigest(),
+            "finite": bool(np.all(np.isfinite(joint))),
+        }
 
     def _assign_model_idx(self, model_idxs: dict[str, int]) -> None:
         """Pre-assign the component's model index without building the PyMC model.

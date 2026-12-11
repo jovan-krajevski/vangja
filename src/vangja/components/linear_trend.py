@@ -269,6 +269,97 @@ class LinearTrend(TimeSeriesModel):
 
         return delta_loc, delta_scale
 
+    def _get_marginal_prior_vars(self) -> list[str]:
+        """Source-posterior variables the ``tune_method='parametric'`` path reads.
+
+        The parametric branch conditions on ``idata`` directly instead of
+        going through ``prior_from_idata``, so ``needs_priors()`` is false
+        even though the source draws are used.  These names let
+        :meth:`TimeSeriesModel.marginal_transfer_prior` report the transfer
+        the fit actually performed (PROTOCOL §8/§11).
+        """
+        names: list[str] = []
+        if self.tune_method == "parametric":
+            names.append(f"lt_{self.model_idx} - slope")
+        if self.n_changepoints > 0 and self.delta_tune_method == "parametric":
+            names.append(f"lt_{self.model_idx} - delta")
+        return names
+
+    def _get_marginal_prior_params(self, idata: az.InferenceData) -> dict[str, dict]:
+        """Marginal moments the parametric branch actually uses, per variable.
+
+        Calls the same helpers the definition calls
+        (:meth:`_get_slope_params_from_idata` including the left-sided
+        ``delta_side`` sum, :meth:`_get_delta_params_from_idata` including
+        the ``override_*_for_tune`` fields), so a recorded summary cannot be a
+        different formula from the fitted prior.
+        """
+        out: dict[str, dict] = {}
+        slope_key = f"lt_{self.model_idx} - slope"
+        delta_key = f"lt_{self.model_idx} - delta"
+        if self.tune_method == "parametric" and slope_key in idata["posterior"]:
+            slope_mean, slope_sd = self._get_slope_params_from_idata(idata)
+            left_sum = (
+                self.n_changepoints > 0
+                and self.delta_side == "left"
+                and delta_key in idata["posterior"]
+            )
+            overrides = [
+                name
+                for name in (
+                    "override_slope_mean_for_tune",
+                    "override_slope_sd_for_tune",
+                )
+                if getattr(self, name) is not None
+            ]
+            out[slope_key] = {
+                "source_variable": slope_key,
+                "target_prior_variable": slope_key,
+                "prior_family": "normal",
+                "mean": slope_mean,
+                "sd": slope_sd,
+                "transform": (
+                    "normal(loc=mean(slope + sum(delta)), "
+                    "scale=std(slope + sum(delta)))"
+                    if left_sum
+                    else "normal(loc=mean(slope), scale=std(slope))"
+                ),
+                "sd_convention": "posterior standard deviation (numpy std, ddof=0)",
+                "broadcast_over_groups": self.pool_type != "complete",
+                "override_applied": bool(overrides),
+                "override_fields": overrides,
+            }
+        if (
+            self.n_changepoints > 0
+            and self.delta_tune_method == "parametric"
+            and delta_key in idata["posterior"]
+        ):
+            delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
+            overrides = [
+                name
+                for name in (
+                    "override_delta_loc_for_tune",
+                    "override_delta_scale_for_tune",
+                )
+                if getattr(self, name) is not None
+            ]
+            out[delta_key] = {
+                "source_variable": delta_key,
+                "target_prior_variable": delta_key,
+                "prior_family": "laplace",
+                "mean": delta_loc,
+                "sd": delta_scale,
+                "transform": "laplace(loc=mean(delta), scale=std(delta)/sqrt(2))",
+                "sd_convention": (
+                    "Laplace scale = posterior standard deviation / sqrt(2) "
+                    "(numpy std, ddof=0)"
+                ),
+                "broadcast_over_groups": self.pool_type != "complete",
+                "override_applied": bool(overrides),
+                "override_fields": overrides,
+            }
+        return out
+
     def _get_skipped_deltas(self, data: pd.DataFrame, idata: az.InferenceData):
         """
         Calculate the sum of the skipped change point deltas for each time series.
