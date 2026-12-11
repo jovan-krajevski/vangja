@@ -1,5 +1,5 @@
 {
-  "audited_sha": "7ed0afaac714fef6067a3d8e63904f83c16ceac6",
+  "audited_sha": "5d18d1dba648df045718a77465b603a9bc1eecda",
   "citations": {
     "F-11": {
       "src/vangja/time_series.py": "7bbfec4f10d013d1af2353d6e5ee76069025c45e13ac853488e0b64ba53d2934",
@@ -100,6 +100,8 @@
       "fixed_case_studies/prior_selection/selection.py": "f02d593d69651dd2c07daa1c0cdd1cf2b5551e009438224df67a4c6966711040",
       "fixed_case_studies/protocol/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "fixed_case_studies/run_pipeline.py": "0028969f814def699d2b11a8357d2b96fbcb3ad82c13abe7e96d64986a6f483e",
+      "fixed_case_studies/section11/build_index.py": "e39f45f5546746dde3a87e0323c5a64dbdb4bcb94666bbd32e30c07a5efa41f5",
+      "fixed_case_studies/section11/prepare_run.py": "a90c44dff309aad718cefd726ccd57ce519d3e2fbaecd74ca3a3b2b1a9583821",
       "fixed_case_studies/smart_home/01_fetch_data.py": "abc4353feb209aae774d30f5266d8e80bcd1c55377de2e765ce85df42fe24e21",
       "fixed_case_studies/smart_home/02_select_hyperparams.py": "04b6e442b1fadba769e12e0db6fc968f74e610444a399adb87cc4a022c7ee047",
       "fixed_case_studies/smart_home/03_run_main.py": "5db906f9eaaa21f752dddfce221472ed2fc56da5a674b392f1196a0f306b48e2",

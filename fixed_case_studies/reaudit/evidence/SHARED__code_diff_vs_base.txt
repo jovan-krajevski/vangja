@@ -179,6 +179,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-7ed0afaac714fef6067a3d8e63904f83c16ceac6
+5d18d1dba648df045718a77465b603a9bc1eecda
 work/T-021-p015b-section11-retention
 

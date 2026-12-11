@@ -2,7 +2,7 @@
 # title: NUTS dispatch passes both step=pm.NUTS() and nuts_sampler; 3/4 backends unusable
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 7ed0afaac714fef6067a3d8e63904f83c16ceac6
+# audited_sha: 5d18d1dba648df045718a77465b603a9bc1eecda
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-021-p015b-section11-retention
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-021
@@ -19,7 +19,7 @@ collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.95s ===============================
+============================== 8 passed in 3.96s ===============================
 ---
 490:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
 528:                f"{supported_samplers}. The 'blackjax' backend is not supported: "
