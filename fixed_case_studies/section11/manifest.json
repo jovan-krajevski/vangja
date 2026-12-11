@@ -1,0 +1,724 @@
+{
+ "base_sha": "5e8a8717fff653679c0d80ff884e6dcef6862313",
+ "branch": "work/T-021-p015b-section11-retention",
+ "code_head_sha": "00603204664bbc5be7cb43b9f93593cfac8a559d",
+ "commit_sha": "00603204664bbc5be7cb43b9f93593cfac8a559d",
+ "counts": {
+  "artifacts": 336,
+  "cells": 96,
+  "diagnostics_rows": 24,
+  "index_rows": 336,
+  "reproduction_rows": 96,
+  "requirements_rows": 17,
+  "source_fits": 24
+ },
+ "environment": {
+  "arviz": "1.3.0",
+  "netcdf_engine": "h5netcdf",
+  "numpy": "2.5.5",
+  "pandas": "3.0.5",
+  "pymc": "6.4.0",
+  "pytensor": "3.3.8",
+  "python": "3.14.7",
+  "scikit-learn": "1.9.1",
+  "vangja": "0.3.0"
+ },
+ "non_claims": [
+  "Every target predictive draw in this run is the MAP residual-calibrated heuristic labelled map_residual_heuristic: it is not a posterior predictive and is not usable for interval scores (CRPS, PIT, coverage, sharpness).",
+  "No calibration, coverage, CRPS, PIT, sharpness, covariance-preservation or seed-variability claim is made or supported by this bundle.",
+  "The six PROTOCOL \u00a711 categories are met only for what the MAP + cached NUTS-source design can support; the posterior-predictive categories (P1-4), category 6 / joint-vs-marginal (P0-17), repeated-seed finalists (P1-10) and the smart-home retention set (B-15c) are absent.",
+  "P0-15 is PARTIAL after this task, never closed.",
+  "The 24 NUTS source fits are reused byte-identically from the frozen confirmation run; they are not re-estimated here, so this is a reproduction of the frozen stage under the same seeds, not a new sample.",
+  "The source fits are under-mixed (see diagnostics.csv); the frozen design passes a posterior moment summary into the target prior, so the numbers measure accuracy with those priors, not transfer strength or its uncertainty."
+ ],
+ "reproduction": {
+  "cells": 96,
+  "failed": 0,
+  "matched": 96,
+  "max_abs_median_delta": 4.975593111966603e-07
+ },
+ "reproduction_command": "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-021 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/run_pipeline.py --study stocks --profile full --allow-confirmation --stages confirmation --run-id t021-section11",
+ "run_id": "t021-section11",
+ "schema": "vangja-section11-gate-manifest-1.0",
+ "seeds": {
+  "base_seed": 42,
+  "cell_seed_rule": "seed_for(oi, ci) = 42 + 100*oi + ci (oi = frozen-origin index 0..23 in protocol/CONFIRMATION_ORIGINS.csv order, ci = run_pipeline.CONFIRMATION_CONFIGS index 0..3)",
+  "cells": [
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-01-01",
+    "seed": 42,
+    "source_seed": 120042,
+    "tag": "seasonal_reg_on__2023-01-01__seed42"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-01-01",
+    "seed": 43,
+    "source_seed": 120042,
+    "tag": "no_transfer__2023-01-01__seed43"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-01-01",
+    "seed": 44,
+    "source_seed": 120042,
+    "tag": "transfer_only__2023-01-01__seed44"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-01-01",
+    "seed": 45,
+    "source_seed": 120042,
+    "tag": "target_only__2023-01-01__seed45"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-02-01",
+    "seed": 142,
+    "source_seed": 120043,
+    "tag": "seasonal_reg_on__2023-02-01__seed142"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-02-01",
+    "seed": 143,
+    "source_seed": 120043,
+    "tag": "no_transfer__2023-02-01__seed143"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-02-01",
+    "seed": 144,
+    "source_seed": 120043,
+    "tag": "transfer_only__2023-02-01__seed144"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-02-01",
+    "seed": 145,
+    "source_seed": 120043,
+    "tag": "target_only__2023-02-01__seed145"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-03-01",
+    "seed": 242,
+    "source_seed": 120044,
+    "tag": "seasonal_reg_on__2023-03-01__seed242"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-03-01",
+    "seed": 243,
+    "source_seed": 120044,
+    "tag": "no_transfer__2023-03-01__seed243"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-03-01",
+    "seed": 244,
+    "source_seed": 120044,
+    "tag": "transfer_only__2023-03-01__seed244"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-03-01",
+    "seed": 245,
+    "source_seed": 120044,
+    "tag": "target_only__2023-03-01__seed245"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-04-01",
+    "seed": 342,
+    "source_seed": 120045,
+    "tag": "seasonal_reg_on__2023-04-01__seed342"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-04-01",
+    "seed": 343,
+    "source_seed": 120045,
+    "tag": "no_transfer__2023-04-01__seed343"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-04-01",
+    "seed": 344,
+    "source_seed": 120045,
+    "tag": "transfer_only__2023-04-01__seed344"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-04-01",
+    "seed": 345,
+    "source_seed": 120045,
+    "tag": "target_only__2023-04-01__seed345"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-05-01",
+    "seed": 442,
+    "source_seed": 120046,
+    "tag": "seasonal_reg_on__2023-05-01__seed442"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-05-01",
+    "seed": 443,
+    "source_seed": 120046,
+    "tag": "no_transfer__2023-05-01__seed443"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-05-01",
+    "seed": 444,
+    "source_seed": 120046,
+    "tag": "transfer_only__2023-05-01__seed444"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-05-01",
+    "seed": 445,
+    "source_seed": 120046,
+    "tag": "target_only__2023-05-01__seed445"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-06-01",
+    "seed": 542,
+    "source_seed": 120047,
+    "tag": "seasonal_reg_on__2023-06-01__seed542"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-06-01",
+    "seed": 543,
+    "source_seed": 120047,
+    "tag": "no_transfer__2023-06-01__seed543"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-06-01",
+    "seed": 544,
+    "source_seed": 120047,
+    "tag": "transfer_only__2023-06-01__seed544"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-06-01",
+    "seed": 545,
+    "source_seed": 120047,
+    "tag": "target_only__2023-06-01__seed545"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-07-01",
+    "seed": 642,
+    "source_seed": 120048,
+    "tag": "seasonal_reg_on__2023-07-01__seed642"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-07-01",
+    "seed": 643,
+    "source_seed": 120048,
+    "tag": "no_transfer__2023-07-01__seed643"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-07-01",
+    "seed": 644,
+    "source_seed": 120048,
+    "tag": "transfer_only__2023-07-01__seed644"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-07-01",
+    "seed": 645,
+    "source_seed": 120048,
+    "tag": "target_only__2023-07-01__seed645"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-08-01",
+    "seed": 742,
+    "source_seed": 120049,
+    "tag": "seasonal_reg_on__2023-08-01__seed742"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-08-01",
+    "seed": 743,
+    "source_seed": 120049,
+    "tag": "no_transfer__2023-08-01__seed743"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-08-01",
+    "seed": 744,
+    "source_seed": 120049,
+    "tag": "transfer_only__2023-08-01__seed744"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-08-01",
+    "seed": 745,
+    "source_seed": 120049,
+    "tag": "target_only__2023-08-01__seed745"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-09-01",
+    "seed": 842,
+    "source_seed": 120050,
+    "tag": "seasonal_reg_on__2023-09-01__seed842"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-09-01",
+    "seed": 843,
+    "source_seed": 120050,
+    "tag": "no_transfer__2023-09-01__seed843"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-09-01",
+    "seed": 844,
+    "source_seed": 120050,
+    "tag": "transfer_only__2023-09-01__seed844"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-09-01",
+    "seed": 845,
+    "source_seed": 120050,
+    "tag": "target_only__2023-09-01__seed845"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-10-01",
+    "seed": 942,
+    "source_seed": 120051,
+    "tag": "seasonal_reg_on__2023-10-01__seed942"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-10-01",
+    "seed": 943,
+    "source_seed": 120051,
+    "tag": "no_transfer__2023-10-01__seed943"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-10-01",
+    "seed": 944,
+    "source_seed": 120051,
+    "tag": "transfer_only__2023-10-01__seed944"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-10-01",
+    "seed": 945,
+    "source_seed": 120051,
+    "tag": "target_only__2023-10-01__seed945"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-11-01",
+    "seed": 1042,
+    "source_seed": 120052,
+    "tag": "seasonal_reg_on__2023-11-01__seed1042"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-11-01",
+    "seed": 1043,
+    "source_seed": 120052,
+    "tag": "no_transfer__2023-11-01__seed1043"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-11-01",
+    "seed": 1044,
+    "source_seed": 120052,
+    "tag": "transfer_only__2023-11-01__seed1044"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-11-01",
+    "seed": 1045,
+    "source_seed": 120052,
+    "tag": "target_only__2023-11-01__seed1045"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2023-12-01",
+    "seed": 1142,
+    "source_seed": 120053,
+    "tag": "seasonal_reg_on__2023-12-01__seed1142"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2023-12-01",
+    "seed": 1143,
+    "source_seed": 120053,
+    "tag": "no_transfer__2023-12-01__seed1143"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2023-12-01",
+    "seed": 1144,
+    "source_seed": 120053,
+    "tag": "transfer_only__2023-12-01__seed1144"
+   },
+   {
+    "config": "target_only",
+    "origin": "2023-12-01",
+    "seed": 1145,
+    "source_seed": 120053,
+    "tag": "target_only__2023-12-01__seed1145"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-01-01",
+    "seed": 1242,
+    "source_seed": 132042,
+    "tag": "seasonal_reg_on__2024-01-01__seed1242"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-01-01",
+    "seed": 1243,
+    "source_seed": 132042,
+    "tag": "no_transfer__2024-01-01__seed1243"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-01-01",
+    "seed": 1244,
+    "source_seed": 132042,
+    "tag": "transfer_only__2024-01-01__seed1244"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-01-01",
+    "seed": 1245,
+    "source_seed": 132042,
+    "tag": "target_only__2024-01-01__seed1245"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-02-01",
+    "seed": 1342,
+    "source_seed": 132043,
+    "tag": "seasonal_reg_on__2024-02-01__seed1342"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-02-01",
+    "seed": 1343,
+    "source_seed": 132043,
+    "tag": "no_transfer__2024-02-01__seed1343"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-02-01",
+    "seed": 1344,
+    "source_seed": 132043,
+    "tag": "transfer_only__2024-02-01__seed1344"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-02-01",
+    "seed": 1345,
+    "source_seed": 132043,
+    "tag": "target_only__2024-02-01__seed1345"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-03-01",
+    "seed": 1442,
+    "source_seed": 132044,
+    "tag": "seasonal_reg_on__2024-03-01__seed1442"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-03-01",
+    "seed": 1443,
+    "source_seed": 132044,
+    "tag": "no_transfer__2024-03-01__seed1443"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-03-01",
+    "seed": 1444,
+    "source_seed": 132044,
+    "tag": "transfer_only__2024-03-01__seed1444"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-03-01",
+    "seed": 1445,
+    "source_seed": 132044,
+    "tag": "target_only__2024-03-01__seed1445"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-04-01",
+    "seed": 1542,
+    "source_seed": 132045,
+    "tag": "seasonal_reg_on__2024-04-01__seed1542"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-04-01",
+    "seed": 1543,
+    "source_seed": 132045,
+    "tag": "no_transfer__2024-04-01__seed1543"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-04-01",
+    "seed": 1544,
+    "source_seed": 132045,
+    "tag": "transfer_only__2024-04-01__seed1544"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-04-01",
+    "seed": 1545,
+    "source_seed": 132045,
+    "tag": "target_only__2024-04-01__seed1545"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-05-01",
+    "seed": 1642,
+    "source_seed": 132046,
+    "tag": "seasonal_reg_on__2024-05-01__seed1642"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-05-01",
+    "seed": 1643,
+    "source_seed": 132046,
+    "tag": "no_transfer__2024-05-01__seed1643"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-05-01",
+    "seed": 1644,
+    "source_seed": 132046,
+    "tag": "transfer_only__2024-05-01__seed1644"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-05-01",
+    "seed": 1645,
+    "source_seed": 132046,
+    "tag": "target_only__2024-05-01__seed1645"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-06-01",
+    "seed": 1742,
+    "source_seed": 132047,
+    "tag": "seasonal_reg_on__2024-06-01__seed1742"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-06-01",
+    "seed": 1743,
+    "source_seed": 132047,
+    "tag": "no_transfer__2024-06-01__seed1743"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-06-01",
+    "seed": 1744,
+    "source_seed": 132047,
+    "tag": "transfer_only__2024-06-01__seed1744"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-06-01",
+    "seed": 1745,
+    "source_seed": 132047,
+    "tag": "target_only__2024-06-01__seed1745"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-07-01",
+    "seed": 1842,
+    "source_seed": 132048,
+    "tag": "seasonal_reg_on__2024-07-01__seed1842"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-07-01",
+    "seed": 1843,
+    "source_seed": 132048,
+    "tag": "no_transfer__2024-07-01__seed1843"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-07-01",
+    "seed": 1844,
+    "source_seed": 132048,
+    "tag": "transfer_only__2024-07-01__seed1844"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-07-01",
+    "seed": 1845,
+    "source_seed": 132048,
+    "tag": "target_only__2024-07-01__seed1845"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-08-01",
+    "seed": 1942,
+    "source_seed": 132049,
+    "tag": "seasonal_reg_on__2024-08-01__seed1942"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-08-01",
+    "seed": 1943,
+    "source_seed": 132049,
+    "tag": "no_transfer__2024-08-01__seed1943"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-08-01",
+    "seed": 1944,
+    "source_seed": 132049,
+    "tag": "transfer_only__2024-08-01__seed1944"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-08-01",
+    "seed": 1945,
+    "source_seed": 132049,
+    "tag": "target_only__2024-08-01__seed1945"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-09-01",
+    "seed": 2042,
+    "source_seed": 132050,
+    "tag": "seasonal_reg_on__2024-09-01__seed2042"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-09-01",
+    "seed": 2043,
+    "source_seed": 132050,
+    "tag": "no_transfer__2024-09-01__seed2043"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-09-01",
+    "seed": 2044,
+    "source_seed": 132050,
+    "tag": "transfer_only__2024-09-01__seed2044"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-09-01",
+    "seed": 2045,
+    "source_seed": 132050,
+    "tag": "target_only__2024-09-01__seed2045"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-10-01",
+    "seed": 2142,
+    "source_seed": 132051,
+    "tag": "seasonal_reg_on__2024-10-01__seed2142"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-10-01",
+    "seed": 2143,
+    "source_seed": 132051,
+    "tag": "no_transfer__2024-10-01__seed2143"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-10-01",
+    "seed": 2144,
+    "source_seed": 132051,
+    "tag": "transfer_only__2024-10-01__seed2144"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-10-01",
+    "seed": 2145,
+    "source_seed": 132051,
+    "tag": "target_only__2024-10-01__seed2145"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-11-01",
+    "seed": 2242,
+    "source_seed": 132052,
+    "tag": "seasonal_reg_on__2024-11-01__seed2242"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-11-01",
+    "seed": 2243,
+    "source_seed": 132052,
+    "tag": "no_transfer__2024-11-01__seed2243"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-11-01",
+    "seed": 2244,
+    "source_seed": 132052,
+    "tag": "transfer_only__2024-11-01__seed2244"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-11-01",
+    "seed": 2245,
+    "source_seed": 132052,
+    "tag": "target_only__2024-11-01__seed2245"
+   },
+   {
+    "config": "seasonal_reg_on",
+    "origin": "2024-12-01",
+    "seed": 2342,
+    "source_seed": 132053,
+    "tag": "seasonal_reg_on__2024-12-01__seed2342"
+   },
+   {
+    "config": "no_transfer",
+    "origin": "2024-12-01",
+    "seed": 2343,
+    "source_seed": 132053,
+    "tag": "no_transfer__2024-12-01__seed2343"
+   },
+   {
+    "config": "transfer_only",
+    "origin": "2024-12-01",
+    "seed": 2344,
+    "source_seed": 132053,
+    "tag": "transfer_only__2024-12-01__seed2344"
+   },
+   {
+    "config": "target_only",
+    "origin": "2024-12-01",
+    "seed": 2345,
+    "source_seed": 132053,
+    "tag": "target_only__2024-12-01__seed2345"
+   }
+  ],
+  "n_cells": 96,
+  "source_seed_rule": "source_seed_for(origin) = 42 + 1000*(year-2013)*12 + (month-1); constant across the four configs of an origin"
+ },
+ "task_id": "T-021"
+}
