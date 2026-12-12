@@ -554,6 +554,23 @@ class TestFitSeedsAndSamplerDispatch:
         assert mock_map.call_args.kwargs["random_seed"] == 42
         assert model.fit_info["random_seed"] == 42
 
+    def test_map_starts_default_keeps_single_start_behaviour(self, small_data):
+        """T-024: map_starts is opt-in; the default fit adds no multi-start."""
+        model = FlatTrend()
+        with pytest.raises(ValueError, match="map_starts"):
+            model.fit(small_data, method="mapx", map_starts=0, progressbar=False)
+        with pytest.raises(ValueError, match="mapx"):
+            model.fit(small_data, method="nuts", map_starts=2, progressbar=False)
+
+        with patch(
+            "vangja.time_series.pmx.find_MAP", return_value=_fake_map_result()
+        ) as mock_map:
+            model = FlatTrend()
+            model.fit(small_data, method="mapx", random_seed=42, progressbar=False)
+        assert mock_map.call_count == 1
+        assert model.fit_info["random_seed"] == 42
+        assert "map_multistart" not in model.fit_info
+
     def test_nuts_uses_backend_sampler_without_explicit_step(self, small_data):
         with patch(
             "vangja.time_series.pm.sample", return_value=_fake_trace()

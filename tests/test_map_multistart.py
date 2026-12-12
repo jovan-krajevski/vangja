@@ -1,0 +1,595 @@
+"""Tests for opt-in multi-start MAP and the P1-2 diagnostics stage (T-024).
+
+The library contract (``fit(..., map_starts=N)``):
+
+- ``N == 1`` is today's single-start behaviour, byte-for-byte: one
+  ``pmx.find_MAP`` call with the analytic initvals and the caller's seed, a
+  ``map_diagnostics`` block with the same keys/values, and **no**
+  ``map_multistart`` key;
+- ``N > 1`` runs exactly ``N`` deterministic seeded starts, records every
+  start, and delivers the start with the lowest finite final objective;
+- no sampler is invoked by a MAP fit.
+
+The stage contract (``fixed_case_studies/stocks/08_map_multistart.py``): the
+plan is the frozen 4 x 24 x 5 panel, the run is resumable per cell, and the
+collector refuses a partial run.  These tests never fit a confirmation or
+development origin and never touch the network.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import xarray as xr
+
+from vangja.components import FlatTrend
+from vangja.time_series import (
+    MAP_MULTISTART_ADD_ABS,
+    MAP_MULTISTART_ADD_REL,
+    map_parameter_vector,
+    map_start_seed,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+STAGE = importlib.import_module("fixed_case_studies.stocks.08_map_multistart")
+
+
+# ---------------------------------------------------------------------------
+# Fake optimizer results (no JAX, no sampling, no compilation)
+# ---------------------------------------------------------------------------
+
+
+def _posterior_variable(value) -> xr.DataArray:
+    array = np.asarray(value, dtype=float)
+    dims = ("chain", "draw") + tuple(f"d{i}" for i in range(array.ndim))
+    return xr.DataArray(array.reshape((1, 1) + array.shape), dims=dims)
+
+
+def _optimizer_dataset(
+    *,
+    fun: float,
+    x: np.ndarray,
+    status: float = 0.0,
+    success: float = 1.0,
+    message: str = "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+    nit: float = 5.0,
+    nfev: float = 6.0,
+    njev: float = 6.0,
+) -> xr.Dataset:
+    return xr.Dataset(
+        {
+            "fun": xr.DataArray(float(fun)),
+            "status": xr.DataArray(float(status)),
+            "success": xr.DataArray(float(success)),
+            "message": xr.DataArray(str(message)),
+            "nit": xr.DataArray(float(nit)),
+            "nfev": xr.DataArray(float(nfev)),
+            "njev": xr.DataArray(float(njev)),
+            "x": xr.DataArray(np.asarray(x, dtype=float)),
+        }
+    )
+
+
+class _FakeMapResult:
+    """Minimal stand-in for the pymc_extras ``find_MAP`` DataTree."""
+
+    def __init__(self, posterior: dict, optimizer: xr.Dataset):
+        self.posterior = xr.Dataset(
+            {name: _posterior_variable(value) for name, value in posterior.items()}
+        )
+        self._optimizer = optimizer
+
+    def __getitem__(self, key):
+        if key != "optimizer_result":
+            raise KeyError(key)
+        return self._optimizer
+
+
+def _fake_result(
+    fun: float, intercept: float = 0.0, sigma: float = 1.0, **kwargs
+) -> _FakeMapResult:
+    x = np.asarray([intercept, sigma], dtype=float)
+    return _FakeMapResult(
+        {"ft_0 - intercept": np.asarray(intercept), "sigma": np.asarray(sigma)},
+        _optimizer_dataset(fun=fun, x=x, **kwargs),
+    )
+
+
+def _install_fake_find_map(monkeypatch, results: list[_FakeMapResult]) -> list[dict]:
+    calls: list[dict] = []
+
+    def fake_find_map(**kwargs):
+        calls.append(kwargs)
+        return results[len(calls) - 1]
+
+    monkeypatch.setattr("vangja.time_series.pmx.find_MAP", fake_find_map)
+    return calls
+
+
+def _small_data() -> pd.DataFrame:
+    dates = pd.date_range("2020-01-01", periods=30)
+    y = np.sin(2 * np.pi * np.arange(30) / 7)
+    return pd.DataFrame({"ds": dates, "y": y, "series": "s"})
+
+
+# ---------------------------------------------------------------------------
+# Library: single-start behaviour is unchanged
+# ---------------------------------------------------------------------------
+
+
+class TestSingleStartUnchanged:
+    def test_map_starts_one_runs_one_call_and_adds_no_multistart(self, monkeypatch):
+        calls = _install_fake_find_map(monkeypatch, [_fake_result(3.5)])
+        model = FlatTrend()
+        model.fit(_small_data(), method="mapx", random_seed=42, progressbar=False)
+        assert len(calls) == 1
+        assert calls[0]["random_seed"] == 42
+        assert "map_multistart" not in model.fit_info
+        assert "map_starts" not in model.fit_info
+        assert model.map_starts_approx is None
+        assert model.fit_info["map_diagnostics"]["fun"] == pytest.approx(3.5)
+
+    def test_map_starts_one_matches_default_exactly(self, monkeypatch):
+        _install_fake_find_map(monkeypatch, [_fake_result(1.25), _fake_result(1.25)])
+        data = _small_data()
+        default = FlatTrend()
+        default.fit(data, method="mapx", random_seed=7, progressbar=False)
+        explicit = FlatTrend()
+        explicit.fit(
+            data, method="mapx", random_seed=7, map_starts=1, progressbar=False
+        )
+        assert (
+            default.fit_info["map_diagnostics"] == explicit.fit_info["map_diagnostics"]
+        )
+        assert "map_multistart" not in explicit.fit_info
+
+    def test_default_is_map_starts_one(self, monkeypatch):
+        calls = _install_fake_find_map(monkeypatch, [_fake_result(2.0)])
+        FlatTrend().fit(_small_data(), method="mapx", random_seed=1, progressbar=False)
+        assert len(calls) == 1
+
+
+# ---------------------------------------------------------------------------
+# Library: multi-start contract
+# ---------------------------------------------------------------------------
+
+
+class TestMultiStart:
+    def test_runs_exactly_n_starts_with_deterministic_seeds(self, monkeypatch):
+        calls = _install_fake_find_map(
+            monkeypatch,
+            [_fake_result(9.0, 0.1), _fake_result(4.0, 0.2), _fake_result(7.0, 0.3)],
+        )
+        model = FlatTrend()
+        model.fit(
+            _small_data(),
+            method="mapx",
+            random_seed=42,
+            map_starts=3,
+            progressbar=False,
+        )
+        assert len(calls) == 3
+        assert [call["random_seed"] for call in calls] == [
+            42,
+            map_start_seed(42, 1),
+            map_start_seed(42, 2),
+        ]
+        records = model.fit_info["map_multistart"]
+        assert [record["start_index"] for record in records] == [0, 1, 2]
+        assert [record["seed"] for record in records] == [
+            42,
+            map_start_seed(42, 1),
+            map_start_seed(42, 2),
+        ]
+        required = {
+            "start_index",
+            "seed",
+            "initval_digest",
+            "initval_summary",
+            "status",
+            "fun",
+            "jac_l2",
+            "nit",
+            "nfev",
+            "njev",
+            "message",
+            "x_l2",
+            "x_digest",
+            "n_params",
+            "x_abs_max",
+            "n_at_transform_boundary",
+            "x_has_nonfinite",
+            "warnings",
+        }
+        assert required <= set(records[0])
+
+    def test_selects_best_finite_objective_and_records_each_point(self, monkeypatch):
+        _install_fake_find_map(
+            monkeypatch,
+            [
+                _fake_result(9.0, intercept=0.9, sigma=0.9),
+                _fake_result(4.0, intercept=0.4, sigma=0.4),
+                _fake_result(7.0, intercept=0.7, sigma=0.7),
+            ],
+        )
+        model = FlatTrend()
+        model.fit(
+            _small_data(),
+            method="mapx",
+            random_seed=11,
+            map_starts=3,
+            progressbar=False,
+        )
+        assert model.fit_info["map_selected_start"] == 1
+        assert model.fit_info["map_diagnostics"]["fun"] == pytest.approx(4.0)
+        # The delivered point is the selected start's point.
+        assert float(model.map_approx["ft_0 - intercept"]) == pytest.approx(0.4)
+        assert len(model.map_starts_approx) == 3
+        digests = [record["x_digest"] for record in model.fit_info["map_multistart"]]
+        assert len(set(digests)) == 3
+
+    def test_non_finite_start_is_never_selected(self, monkeypatch):
+        results = [
+            _fake_result(5.0, intercept=0.5),
+            _FakeMapResult(
+                {"ft_0 - intercept": np.asarray(0.1), "sigma": np.asarray(0.1)},
+                _optimizer_dataset(fun=float("nan"), x=np.asarray([0.1, 0.1])),
+            ),
+            _fake_result(6.0, intercept=0.6),
+        ]
+        _install_fake_find_map(monkeypatch, results)
+        model = FlatTrend()
+        model.fit(
+            _small_data(),
+            method="mapx",
+            random_seed=3,
+            map_starts=3,
+            progressbar=False,
+        )
+        assert model.fit_info["map_selected_start"] == 0
+        assert model.fit_info["map_multistart"][1]["fun"] is None or not np.isfinite(
+            model.fit_info["map_multistart"][1]["fun"]
+        )
+
+    def test_all_non_finite_starts_raise(self, monkeypatch):
+        nan = float("nan")
+        nan_result = _FakeMapResult(
+            {"ft_0 - intercept": np.asarray(0.1), "sigma": np.asarray(0.1)},
+            _optimizer_dataset(fun=nan, x=np.asarray([0.1, 0.1])),
+        )
+        _install_fake_find_map(monkeypatch, [nan_result, nan_result])
+        with pytest.raises(RuntimeError, match="non-finite final objective"):
+            FlatTrend().fit(
+                _small_data(),
+                method="mapx",
+                random_seed=1,
+                map_starts=2,
+                progressbar=False,
+            )
+
+    def test_perturbation_is_declared_and_reproducible(self, monkeypatch):
+        calls = _install_fake_find_map(
+            monkeypatch, [_fake_result(1.0), _fake_result(1.0)]
+        )
+        FlatTrend().fit(
+            _small_data(), method="mapx", random_seed=8, map_starts=2, progressbar=False
+        )
+        first = calls[0]["initvals"]
+        perturbed = calls[1]["initvals"]
+        # Same keys, different analytic values; the perturbation is bounded by
+        # the declared additive rule for non-sigma entries.
+        for key in first:
+            if "sigma" in getattr(key, "name", str(key)):
+                assert perturbed[key] > 0
+            else:
+                value = float(np.asarray(first[key]))
+                bound = MAP_MULTISTART_ADD_REL * abs(value) + MAP_MULTISTART_ADD_ABS
+                # 6 sigma is far beyond any plausible draw; guards a broken rule.
+                assert abs(float(np.asarray(perturbed[key])) - value) < 6 * bound + 1e-9
+
+    def test_determinism_under_fixed_seed(self, monkeypatch):
+        records = []
+        for _ in range(2):
+            _install_fake_find_map(
+                monkeypatch,
+                [
+                    _fake_result(3.0, 0.1),
+                    _fake_result(2.0, 0.2),
+                    _fake_result(2.5, 0.3),
+                ],
+            )
+            model = FlatTrend()
+            model.fit(
+                _small_data(),
+                method="mapx",
+                random_seed=99,
+                map_starts=3,
+                progressbar=False,
+            )
+            records.append(json.dumps(model.fit_info["map_multistart"], sort_keys=True))
+        assert records[0] == records[1]
+
+    def test_warnings_are_captured(self, monkeypatch):
+        import warnings
+
+        def fake_find_map(**kwargs):
+            warnings.warn("optimizer grumbled", RuntimeWarning)
+            return _fake_result(1.0)
+
+        monkeypatch.setattr("vangja.time_series.pmx.find_MAP", fake_find_map)
+        model = FlatTrend()
+        model.fit(
+            _small_data(), method="mapx", random_seed=1, map_starts=2, progressbar=False
+        )
+        assert model.fit_info["map_multistart"][0]["warnings"]
+        assert (
+            "optimizer grumbled" in model.fit_info["map_multistart"][0]["warnings"][0]
+        )
+
+    def test_boundary_flag_counts_saturated_coordinates(self, monkeypatch):
+        _install_fake_find_map(
+            monkeypatch,
+            [
+                _fake_result(1.0, intercept=0.0, sigma=1.0),
+                _fake_result(2.0, intercept=40.0, sigma=1e-20),
+            ],
+        )
+        model = FlatTrend()
+        model.fit(
+            _small_data(), method="mapx", random_seed=1, map_starts=2, progressbar=False
+        )
+        assert model.fit_info["map_multistart"][0]["n_at_transform_boundary"] == 0
+        # 40 > 30 in the canonical vector; log(1e-20) is not stored here (the
+        # posterior point is 1e-20, whose |x| is small), so exactly one.
+        assert model.fit_info["map_multistart"][1]["n_at_transform_boundary"] == 1
+
+    def test_no_sampler_is_invoked(self, monkeypatch):
+        def boom(*args, **kwargs):  # pragma: no cover - must never run
+            raise AssertionError("a MAP fit must not invoke a sampler")
+
+        monkeypatch.setattr("vangja.time_series.pm.sample", boom)
+        monkeypatch.setattr("vangja.time_series.pm.fit", boom)
+        model = FlatTrend()
+        model.fit(
+            _small_data(),
+            method="mapx",
+            random_seed=42,
+            map_starts=2,
+            progressbar=False,
+        )
+        assert model.fit_info["map_starts"] == 2
+
+    def test_invalid_map_starts_are_rejected(self):
+        model = FlatTrend()
+        with pytest.raises(ValueError, match=">= 1"):
+            model.fit(_small_data(), method="mapx", map_starts=0)
+        with pytest.raises(TypeError, match="integer"):
+            model.fit(_small_data(), method="mapx", map_starts=2.5)
+        with pytest.raises(ValueError, match="mapx"):
+            model.fit(_small_data(), method="nuts", map_starts=3)
+        with pytest.raises(ValueError, match="random_seed"):
+            model.fit(_small_data(), method="mapx", map_starts=2)
+
+
+# ---------------------------------------------------------------------------
+# Library: real tiny fits (no mocks) — start 0 reproduces the single start
+# ---------------------------------------------------------------------------
+
+
+class TestRealTinyFits:
+    def test_start_zero_reproduces_single_start_exactly(self):
+        data = _small_data()
+        single = FlatTrend()
+        single.fit(data, method="mapx", random_seed=42, progressbar=False)
+        multi = FlatTrend()
+        multi.fit(data, method="mapx", random_seed=42, map_starts=3, progressbar=False)
+        start0 = multi.fit_info["map_multistart"][0]
+        single_diag = single.fit_info["map_diagnostics"]
+        assert start0["fun"] == pytest.approx(single_diag["fun"], rel=1e-12)
+        assert start0["x_digest"] == _digest_of(single.map_approx)
+        assert start0["status"] == single_diag["status"]
+        assert start0["jac_l2"] == pytest.approx(single_diag["jac_l2"], rel=1e-12)
+
+    def test_two_real_multistart_fits_are_identical(self):
+        data = _small_data()
+        records = []
+        for _ in range(2):
+            model = FlatTrend()
+            model.fit(
+                data, method="mapx", random_seed=5, map_starts=3, progressbar=False
+            )
+            records.append(json.dumps(model.fit_info["map_multistart"], sort_keys=True))
+        assert records[0] == records[1]
+
+
+def _digest_of(approx: dict) -> str:
+    import hashlib
+
+    vector = map_parameter_vector(approx)
+    return hashlib.sha256(
+        np.ascontiguousarray(vector, dtype=np.float64).tobytes()
+    ).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# Stage: plan, distinctness, resume, collect, reproduction
+# ---------------------------------------------------------------------------
+
+
+class TestPlan:
+    def test_plan_is_the_frozen_4x24x5_panel(self):
+        plan = STAGE.build_plan(5)
+        assert plan["n_cells"] == 96
+        assert plan["n_configs"] == 4
+        assert plan["n_origins"] == 24
+        assert plan["configs"] == list(STAGE.CONFIRMATION_CONFIGS)
+        assert len(plan["cells"]) == 96
+        cells_csv = pd.read_csv(STAGE.CELLS_CSV)
+        for cell in plan["cells"]:
+            row = cells_csv[
+                (cells_csv["config"] == cell["config"])
+                & (cells_csv["origin"] == cell["origin"])
+            ]
+            assert len(row) == 1
+            assert int(row.iloc[0]["seed"]) == cell["seed"]
+            assert [spec["start_index"] for spec in cell["starts"]] == [0, 1, 2, 3, 4]
+            assert cell["starts"][0]["seed"] == cell["seed"]
+            assert [spec["seed"] for spec in cell["starts"][1:]] == [
+                map_start_seed(cell["seed"], k) for k in range(1, 5)
+            ]
+
+    def test_plan_never_selects_or_ranks(self):
+        plan = STAGE.build_plan(5)
+        assert plan["configs"] == list(STAGE.CONFIRMATION_CONFIGS)
+        assert "SELECTED_CONFIG" not in json.dumps(plan)
+        assert plan["stage"] == "map_multistart"
+
+    def test_stage_cannot_reach_a_source_fit(self):
+        source = Path(STAGE.__file__).read_text()
+        assert "load_or_fit_source(" not in source
+        assert "fit_source(" not in source
+
+
+class TestDistinctness:
+    def test_identical_vectors_are_one_solution(self):
+        vectors = [np.zeros(10), np.zeros(10), np.full(10, 1e-9)]
+        stats = STAGE.cluster_solutions(vectors)
+        assert stats["n_distinct"] == 1
+        assert stats["cluster_ids"] == [0, 0, 0]
+        assert stats["max_pairwise_rel_dist"] <= STAGE.DISTINCT_REL_TOL
+
+    def test_materially_different_vectors_are_distinct(self):
+        a = np.zeros(10)
+        b = np.zeros(10)
+        b[0] = 0.1
+        stats = STAGE.cluster_solutions([a, b, a.copy()])
+        assert stats["n_distinct"] == 2
+        assert stats["cluster_ids"] == [0, 1, 0]
+        assert stats["max_pairwise_rel_dist"] > STAGE.DISTINCT_REL_TOL
+
+    def test_relative_solution_distance_matches_the_declared_formula(self):
+        a = np.append(np.zeros(9), 1.0)
+        b = np.append(np.zeros(9), 1.1)
+        # d = ||a-b|| / (1 + max(||a||, ||b||)); the +1 regularises near zero.
+        assert STAGE.relative_solution_distance(a, b) == pytest.approx(
+            0.1 / (1.0 + 1.1)
+        )
+        assert STAGE.relative_solution_distance(
+            a * 1000.0, b * 1000.0
+        ) == pytest.approx(100.0 / (1.0 + 1100.0))
+
+
+class TestCheckpointContract:
+    def test_cell_complete_requires_ok_payload_and_units(self, tmp_path):
+        tag = "seasonal_reg_on__2023-01-01__seed42__starts5"
+        paths = STAGE.cell_paths(tmp_path, tag)
+        paths["json"].parent.mkdir(parents=True)
+        assert not STAGE.cell_complete(tmp_path, tag, 5)
+        paths["json"].write_text(json.dumps({"status": "ok", "n_starts": 5}))
+        assert not STAGE.cell_complete(tmp_path, tag, 5)
+        paths["starts"].write_text("start_index\n0\n")
+        assert not STAGE.cell_complete(tmp_path, tag, 5)
+        paths["units"].write_text("series\nA\n")
+        assert STAGE.cell_complete(tmp_path, tag, 5)
+        assert not STAGE.cell_complete(tmp_path, tag, 4)
+
+    def test_collect_refuses_a_partial_run(self, tmp_path):
+        with pytest.raises(SystemExit, match="expected 96"):
+            STAGE.collect(tmp_path / "run", tmp_path / "bundle", None)
+
+
+class TestReproductionCheck:
+    def _payload(self):
+        return {
+            "config": "seasonal_reg_on",
+            "origin": "2023-01-01",
+            "seed": 42,
+            "starts": 5,
+            "tag": "seasonal_reg_on__2023-01-01__seed42__starts5",
+            "fun_start0": -100.0,
+            "start_summary": {"rel_mae_median_start0": 1.25},
+            "_start_rows": [
+                {
+                    "start_index": 0,
+                    "x_l2": 10.0,
+                    "jac_l2": 0.5,
+                }
+            ],
+        }
+
+    def test_match_and_tolerances_are_recorded(self, tmp_path, monkeypatch):
+        frozen_dir = tmp_path / "frozen"
+        frozen_dir.mkdir()
+        (frozen_dir / "manifest_seasonal_reg_on__2023-01-01__seed42.json").write_text(
+            json.dumps(
+                {
+                    "fit_info": {
+                        "map_diagnostics": {
+                            "fun": -100.0,
+                            "x_l2": 10.0,
+                            "jac_l2": 0.5,
+                        }
+                    }
+                }
+            )
+        )
+        cells_csv = tmp_path / "cells.csv"
+        pd.DataFrame(
+            [
+                {
+                    "config": "seasonal_reg_on",
+                    "origin": "2023-01-01",
+                    "median_rel_mae": 1.25,
+                }
+            ]
+        ).to_csv(cells_csv, index=False)
+        monkeypatch.setattr(STAGE, "CELLS_CSV", cells_csv)
+        rows = STAGE._reproduction_rows([self._payload()], frozen_dir)
+        assert set(rows["status"]) == {"match"}
+        assert set(rows["tolerance_mode"]) == {"rel", "abs"}
+
+    def test_mismatch_is_reported_not_repaired(self, tmp_path, monkeypatch):
+        frozen_dir = tmp_path / "frozen"
+        frozen_dir.mkdir()
+        (frozen_dir / "manifest_seasonal_reg_on__2023-01-01__seed42.json").write_text(
+            json.dumps(
+                {
+                    "fit_info": {
+                        "map_diagnostics": {
+                            "fun": -101.0,
+                            "x_l2": 10.0,
+                            "jac_l2": 0.5,
+                        }
+                    }
+                }
+            )
+        )
+        cells_csv = tmp_path / "cells.csv"
+        pd.DataFrame(
+            [
+                {
+                    "config": "seasonal_reg_on",
+                    "origin": "2023-01-01",
+                    "median_rel_mae": 9.0,
+                }
+            ]
+        ).to_csv(cells_csv, index=False)
+        monkeypatch.setattr(STAGE, "CELLS_CSV", cells_csv)
+        rows = STAGE._reproduction_rows([self._payload()], frozen_dir)
+        mismatches = set(rows.loc[rows["status"] == "mismatch", "comparison"])
+        assert mismatches == {"fun", "median_rel_mae"}
+        # The recorded tolerance is the pre-declared one.
+        assert set(rows["tolerance"]) == {
+            STAGE.REPRO_FUN_REL_TOL,
+            STAGE.REPRO_X_L2_REL_TOL,
+            STAGE.REPRO_JAC_L2_REL_TOL,
+            STAGE.REPRO_MEDIAN_ABS_TOL,
+        }

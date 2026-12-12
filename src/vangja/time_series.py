@@ -18,7 +18,9 @@ CombinedTimeSeries
 """
 
 import hashlib
+import json
 import os
+import warnings
 from pathlib import Path
 
 import arviz as az
@@ -74,6 +76,181 @@ def _json_moment(value) -> float | list:
         return float(array)
     return array.tolist()
 
+
+# ---------------------------------------------------------------------------
+# Opt-in multi-start MAP (diagnostics; see
+# fixed_case_studies/map_multistart/MULTISTART.md for the pre-registered
+# design).  Start 0 is always the analytic initval dict exactly as a
+# single-start fit passes it; starts 1..N-1 are a declared seeded
+# perturbation of the same dict.  Every start is recorded in
+# ``fit_info['map_multistart']`` and the delivered MAP point is the start
+# with the lowest finite final objective (ties break to the lower index).
+# ---------------------------------------------------------------------------
+
+MAP_MULTISTART_SEED_STRIDE = 1_000_003
+MAP_MULTISTART_SEED_MOD = 2**31 - 1
+MAP_MULTISTART_SIGMA_LOG_SD = 0.5
+MAP_MULTISTART_ADD_REL = 0.5
+MAP_MULTISTART_ADD_ABS = 0.1
+# A transformed coordinate this far from zero is numerically saturated
+# (exp(30) ~ 1e13, exp(-30) ~ 1e-13): a boundary/invalid-estimate indicator,
+# not a formal KKT boundary test.
+MAP_MULTISTART_BOUNDARY_ABS = 30.0
+
+
+def map_start_seed(base_seed: int, start_index: int) -> int:
+    """Deterministic seed for MAP start ``start_index``.
+
+    Start 0 uses the fit seed itself (so a single-start fit and the first
+    start of a multi-start fit pass the identical ``random_seed`` to the
+    optimizer); later starts use ``base_seed + 1000003 * k`` modulo
+    ``2**31 - 1``.  Recorded per start in ``fit_info['map_multistart']``.
+    """
+    return int(
+        (int(base_seed) + MAP_MULTISTART_SEED_STRIDE * int(start_index))
+        % MAP_MULTISTART_SEED_MOD
+    )
+
+
+def perturb_map_initvals(initvals: dict, seed: int) -> dict:
+    """Declared seeded perturbation of the analytic MAP initvals.
+
+    Only the keys present in the analytic initval dict (per-group slope and
+    intercept, plus ``sigma``) are perturbed; every other free variable keeps
+    PyMC's default initial point.  Slope/intercept receive additive
+    ``Normal(0, 0.5*|v| + 0.1)`` jitter; positive scale parameters (variable
+    names containing ``sigma``) receive multiplicative log-normal jitter with
+    log-sd 0.5, so the start always stays in the parameter's support.  The
+    dict keys are preserved (components key initvals by PyMC variable).
+    """
+    rng = np.random.default_rng(int(seed))
+    out: dict = {}
+    for key, value in initvals.items():
+        name = _initval_key_name(key)
+        arr = np.asarray(value, dtype=float)
+        if "sigma" in name.lower():
+            new = arr * np.exp(
+                rng.normal(0.0, MAP_MULTISTART_SIGMA_LOG_SD, size=arr.shape)
+            )
+        else:
+            sd = MAP_MULTISTART_ADD_REL * np.abs(arr) + MAP_MULTISTART_ADD_ABS
+            new = arr + rng.normal(0.0, 1.0, size=arr.shape) * sd
+        out[key] = float(new) if arr.ndim == 0 else new
+    return out
+
+
+def _initval_key_name(key) -> str:
+    """Stable name for an initval key (PyMC variables or plain strings)."""
+    name = getattr(key, "name", None)
+    return str(name) if name is not None else str(key)
+
+
+def map_parameter_vector(approx: dict) -> np.ndarray:
+    """Canonical float64 parameter vector of a MAP point.
+
+    Variables are sorted by name and each is flattened in C order before
+    concatenation.  This is the order behind every per-start ``x_digest`` and
+    the across-start distances in the diagnostics stage, so two points can be
+    compared without relying on the posterior's storage order.
+    """
+    keys = sorted(approx)
+    if not keys:
+        return np.zeros(0, dtype=np.float64)
+    return np.concatenate(
+        [np.asarray(approx[k], dtype=np.float64).ravel(order="C") for k in keys]
+    )
+
+
+def _sha256_vector(vector: np.ndarray) -> str:
+    """SHA-256 of a float64 vector's little-endian bytes."""
+    return hashlib.sha256(
+        np.ascontiguousarray(vector, dtype=np.float64).tobytes()
+    ).hexdigest()
+
+
+def _initval_digest(initvals: dict) -> str:
+    """SHA-256 of the canonical JSON form of an initval dict."""
+    items = []
+    for key, value in initvals.items():
+        array = np.asarray(value, dtype=float).ravel(order="C")
+        items.append([_initval_key_name(key), array.tolist()])
+    items.sort(key=lambda pair: pair[0])
+    payload = json.dumps(items, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _initval_summary(initvals: dict) -> dict:
+    """Small, JSON-serialisable summary of an initval dict."""
+    blocks = [
+        np.asarray(value, dtype=float).ravel(order="C") for value in initvals.values()
+    ]
+    values = np.concatenate(blocks) if blocks else np.zeros(0, dtype=float)
+    if values.size == 0:
+        return {"n_params": 0, "mean": None, "sd": None, "min": None, "max": None}
+    return {
+        "n_params": int(values.size),
+        "mean": float(values.mean()),
+        "sd": float(values.std(ddof=1)) if values.size > 1 else 0.0,
+        "min": float(values.min()),
+        "max": float(values.max()),
+    }
+
+
+def _map_diagnostics_from_result(map_result) -> dict | None:
+    """The single-start ``map_diagnostics`` block for one optimizer result."""
+    try:
+        diag: dict = {}
+        for key in map_result["optimizer_result"].data_vars:
+            val = map_result["optimizer_result"][key]
+            if val.ndim == 0:
+                try:
+                    diag[key] = float(val)
+                except (TypeError, ValueError):
+                    diag[key] = str(val.values)
+            else:
+                arr = np.asarray(val)
+                diag[f"{key}_l2"] = float(np.linalg.norm(arr))
+                diag[f"{key}_shape"] = list(arr.shape)
+        return diag
+    except Exception:  # pragma: no cover - diagnostics never break a fit
+        return None
+
+
+def _map_start_record(
+    start_index: int,
+    seed,
+    initvals: dict,
+    approx: dict,
+    diag: dict | None,
+    warnings_seen: list[str] | None = None,
+) -> dict:
+    """One serialisable per-start record for ``fit_info['map_multistart']``."""
+    vector = map_parameter_vector(approx)
+    diag = diag or {}
+    return {
+        "start_index": int(start_index),
+        "seed": None if seed is None else int(seed),
+        "initval_digest": _initval_digest(initvals),
+        "initval_summary": _initval_summary(initvals),
+        "status": diag.get("status"),
+        "success": diag.get("success"),
+        "fun": diag.get("fun"),
+        "jac_l2": diag.get("jac_l2"),
+        "nit": diag.get("nit"),
+        "nfev": diag.get("nfev"),
+        "njev": diag.get("njev"),
+        "message": diag.get("message"),
+        "x_l2": diag.get("x_l2"),
+        "x_shape": diag.get("x_shape"),
+        "n_params": int(vector.size),
+        "x_digest": _sha256_vector(vector),
+        "x_abs_max": float(np.max(np.abs(vector))) if vector.size else 0.0,
+        "n_at_transform_boundary": int(
+            np.sum(np.abs(vector) >= MAP_MULTISTART_BOUNDARY_ABS)
+        ),
+        "x_has_nonfinite": bool(not np.all(np.isfinite(vector))),
+        "warnings": list(warnings_seen or [])[:20],
+    }
 
 
 def _drop_dense_hess_inv(result):
@@ -425,6 +602,7 @@ class TimeSeriesModel:
         method: Method = "mapx",
         optimization_method: OptimizationMethod = "L-BFGS-B",
         maxiter: int = 10000,
+        map_starts: int = 1,
         n: int = 10000,
         samples: int = 1000,
         tune: int = 1000,
@@ -467,6 +645,22 @@ class TimeSeriesModel:
         maxiter: int
             The maximum number of iterations for the L-BFGS-B optimization algorithm
             when using MAP inference.
+        map_starts: int
+            Number of MAP starts for ``method="mapx"`` (default 1).  ``1`` keeps
+            the historical single-start behaviour exactly: the analytic
+            data-derived initvals, the caller's ``random_seed``, and a
+            ``fit_info["map_diagnostics"]`` block with the same keys/values; no
+            ``map_multistart`` key is added.  ``N > 1`` runs ``N`` deterministic
+            starts: start 0 uses the analytic initvals and the fit seed (the
+            reproduction check), starts 1..N-1 use a declared seeded
+            perturbation of the same dict (see
+            ``fixed_case_studies/map_multistart/MULTISTART.md``).  Every start is
+            recorded in ``fit_info["map_multistart"]``; the delivered MAP point
+            is the start with the lowest finite final objective (ties to the
+            lower index) and ``fit_info["map_diagnostics"]`` describes it.  The
+            per-start posterior points stay in ``self.map_starts_approx`` for
+            diagnostics; the best point is ``self.map_approx``.  ``N > 1``
+            requires an integer ``random_seed`` and ``method="mapx"``.
         n: int
             The number of iterations to be used for the VI methods.
         samples: int
@@ -542,6 +736,18 @@ class TimeSeriesModel:
             )
         if target_accept is not None and not (0 < target_accept < 1):
             raise ValueError("target_accept must be in (0, 1)")
+        if isinstance(map_starts, bool) or not isinstance(
+            map_starts, (int, np.integer)
+        ):
+            raise TypeError("map_starts must be an integer >= 1")
+        map_starts = int(map_starts)
+        if map_starts < 1:
+            raise ValueError("map_starts must be >= 1")
+        if map_starts > 1 and method != "mapx":
+            raise ValueError(
+                "map_starts > 1 is only supported for method='mapx'; got "
+                f"method={method!r}"
+            )
 
         self.random_seed = random_seed
         self.target_accept = target_accept
@@ -578,6 +784,9 @@ class TimeSeriesModel:
         # The marginal (parametric mean/sd) transfer summary actually used;
         # ``None`` when no component uses a parametric transfer.
         self.transfer_marginal_info = None
+        # Per-start MAP posterior points (``map_starts > 1`` only); each entry
+        # has the same variable keys as ``self.map_approx``.
+        self.map_starts_approx: list[dict] | None = None
 
         with self.model:
             priors = None
@@ -641,41 +850,99 @@ class TimeSeriesModel:
 
                 _pmx_find_map.minimize = _minimize_without_dense_hess_inv
                 try:
-                    map_result = pmx.find_MAP(
-                        method=optimization_method,
-                        use_grad=True,
-                        initvals=initval_dict,
-                        progressbar=progressbar,
-                        random_seed=random_seed,
-                        gradient_backend="jax",
-                        compile_kwargs={"mode": "JAX"},
-                        options={"maxiter": maxiter},
-                    )
+                    if map_starts == 1:
+                        start_specs = [(initval_dict, random_seed)]
+                    else:
+                        base_seed = self.fit_info["random_seed"]
+                        if base_seed is None:
+                            raise ValueError(
+                                "map_starts > 1 requires a non-None random_seed "
+                                "so every start is reproducible"
+                            )
+                        start_specs = [(initval_dict, base_seed)]
+                        for start_index in range(1, map_starts):
+                            start_seed = map_start_seed(base_seed, start_index)
+                            start_specs.append(
+                                (
+                                    perturb_map_initvals(initval_dict, start_seed),
+                                    start_seed,
+                                )
+                            )
+
+                    per_start_approx: list[dict] = []
+                    per_start_diag: list[dict | None] = []
+                    start_records: list[dict] = []
+                    best_index = None
+                    best_fun = None
+                    best_approx = None
+                    best_diag = None
+                    for start_index, (start_initvals, start_seed) in enumerate(
+                        start_specs
+                    ):
+                        with warnings.catch_warnings(record=True) as caught:
+                            warnings.simplefilter("always")
+                            map_result = pmx.find_MAP(
+                                method=optimization_method,
+                                use_grad=True,
+                                initvals=start_initvals,
+                                progressbar=progressbar,
+                                random_seed=start_seed,
+                                gradient_backend="jax",
+                                compile_kwargs={"mode": "JAX"},
+                                options={"maxiter": maxiter},
+                            )
+                        # Convert InferenceData to dict format for consistent access
+                        approx = {
+                            var: map_result.posterior[var].values.squeeze()
+                            for var in map_result.posterior.data_vars
+                        }
+                        # Keep the raw optimizer result for MAP diagnostics
+                        # (termination status, objective, gradient norm, ...).
+                        diag = _map_diagnostics_from_result(map_result)
+                        start_records.append(
+                            _map_start_record(
+                                start_index,
+                                start_seed,
+                                start_initvals,
+                                approx,
+                                diag,
+                                [f"{w.category.__name__}: {w.message}" for w in caught],
+                            )
+                        )
+                        per_start_approx.append(approx)
+                        per_start_diag.append(diag)
+                        fun = (diag or {}).get("fun")
+                        if (
+                            fun is not None
+                            and np.isfinite(fun)
+                            and (best_fun is None or fun < best_fun)
+                        ):
+                            best_index = start_index
+                            best_fun = fun
+                            best_approx = approx
+                            best_diag = diag
                 finally:
                     _pmx_find_map.minimize = _pmx_minimize
-                # Convert InferenceData to dict format for consistent access
-                self.map_approx = {
-                    var: map_result.posterior[var].values.squeeze()
-                    for var in map_result.posterior.data_vars
-                }
-                # Keep the raw optimizer result for MAP diagnostics
-                # (termination status, objective, gradient norm, ...).
-                try:
-                    diag: dict = {}
-                    for key in map_result["optimizer_result"].data_vars:
-                        val = map_result["optimizer_result"][key]
-                        if val.ndim == 0:
-                            try:
-                                diag[key] = float(val)
-                            except (TypeError, ValueError):
-                                diag[key] = str(val.values)
-                        else:
-                            arr = np.asarray(val)
-                            diag[f"{key}_l2"] = float(np.linalg.norm(arr))
-                            diag[f"{key}_shape"] = list(arr.shape)
-                    self.fit_info["map_diagnostics"] = diag
-                except Exception:  # pragma: no cover
-                    self.fit_info["map_diagnostics"] = None
+                if best_index is None:
+                    if map_starts == 1:
+                        # Historical single-start behaviour: deliver the one
+                        # point even when the optimizer diagnostics are
+                        # unavailable (they are recorded as None).
+                        best_index = 0
+                        best_approx = per_start_approx[0]
+                        best_diag = per_start_diag[0]
+                    else:
+                        raise RuntimeError(
+                            "every MAP start produced a non-finite final objective; "
+                            "no MAP point can be delivered"
+                        )
+                self.map_approx = best_approx
+                self.fit_info["map_diagnostics"] = best_diag
+                if map_starts > 1:
+                    self.map_starts_approx = per_start_approx
+                    self.fit_info["map_multistart"] = start_records
+                    self.fit_info["map_starts"] = map_starts
+                    self.fit_info["map_selected_start"] = int(best_index)
             elif self.method == "map":
                 self.map_approx = pm.find_MAP(
                     start=initval_dict,
