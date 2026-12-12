@@ -3,7 +3,7 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "7957575706050553a67ae3d0415327d6b5491397",
+  "audited_sha": "63bd379801cfd7fb62c60200f46f7c52d47a0d0c",
   "branch": "work/T-024-p12-map-multistart",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
