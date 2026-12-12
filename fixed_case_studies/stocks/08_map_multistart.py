@@ -853,6 +853,7 @@ def run(
     configs: list[str] | None = None,
     max_new_cells: int | None = None,
     progressbar: bool = False,
+    progress_file: Path | None = None,
 ) -> int:
     preflight(source_cache)
     plan = build_plan(starts)
@@ -1816,6 +1817,12 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="fit at most N new cells (tests only)",
     )
+    ap.add_argument(
+        "--progress-file",
+        type=Path,
+        default=None,
+        help="progress marker for the local watchdog (written per completed cell)",
+    )
     ap.add_argument("--progressbar", action="store_true")
     return ap.parse_args()
 
@@ -1840,6 +1847,7 @@ def main() -> None:
                 configs=args.configs,
                 max_new_cells=args.max_new_cells,
                 progressbar=args.progressbar,
+                progress_file=args.progress_file,
             )
         )
     if args.collect:
