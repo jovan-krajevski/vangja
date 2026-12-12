@@ -1623,6 +1623,7 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         "environment": common.environment_info(),
         "thread_env": thread_env(),
         "seed_policy": build_plan()["seed_policy"],
+        "seeds": [int(common.BASE_SEED)],
         "starts": STARTS,
         "inputs": {
             "config_sha256": _sha256(CONFIG_PATH),
