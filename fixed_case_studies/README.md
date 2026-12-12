@@ -325,9 +325,31 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 ### 3.10 Uncertainty & calibration (F-15, P1-2, P1-4)
 
-- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
-  optimizer diagnostics (status, objective, gradient norm, parameter spread)
-  for the finalists.
+- MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
+  four frozen stocks finalists: `stocks/08_map_multistart.py` fits the frozen
+  4 configs x 24 frozen confirmation origins x 5 seeded starts (480 target MAP
+  fits) from the cached NUTS sources and writes the thin bundle
+  `map_multistart/` (design sha256 `90b46aa9...`; MANIFEST sha256
+  `6b6a94cf...`). It records per start the seed, initval/parameter digests,
+  status, objective, `jac_l2`, `nit`/`nfev`, message, warnings and
+  boundary/non-finite flags, and per cell the distinct-solution count
+  (`d <= 1e-4`), the start-0 vs best objective gap and the across-start
+  per-unit Relative MAE range. **Diagnostics only:** it runs on origins that
+  were already scored, it cannot select, rank or re-score a configuration,
+  `SELECTED_CONFIG` is still `seasonal_reg_on`, the scored numbers remain
+  those in `confirmation/` (MANIFEST sha256 `84894411...`), and no optimality
+  certificate, accuracy, covariance, calibration or significance claim is
+  made. Every start 0 reproduces the frozen cell (768/768 recorded
+  comparisons match); the recorded finding is that the frozen MAP fit is one
+  of several distinct local solutions (5 distinct solutions in 21 of the 22
+  `seasonal_reg_on` cells with at least two converged starts) and that the
+  `no_transfer` MAP fits reach the 10,000-evaluation cap in all 5 starts of
+  all 24 cells, so they have no distinct-solution evidence. Numbers and the
+  full failure accounting: `map_multistart/summary_by_config.csv`,
+  `distinct_solutions.csv`, `forecast_variability.csv`,
+  `representative_failures.csv`, `reproduction_check.csv`.
+- `stocks/07_calibration.py` remains unimplemented; coverage, CRPS, PIT and
+  posterior-predictive draws for the finalists are still absent (P1-4).
 - Empirical coverage/width of the MAP residual-based intervals on the test
   set, and CRPS from posterior-predictive draws (NUTS refit of the finalists
   on a subset), are computed and saved.
