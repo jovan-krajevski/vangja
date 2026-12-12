@@ -5,6 +5,23 @@ is committed in `MULTISTART.sha256`; the diagnostics stage refuses to run if
 the two differ. Nothing below may be moved, narrowed or widened after any
 result from the frozen panel is seen.
 
+**Amendment A2 (pre-run, methodologist + critic review).** Two defects were
+found in the pre-run code and fixed before the full run; no tolerance, seed,
+metric, exclusion or selection rule changed. (1) The perturbation of starts
+1..4 was silently dropped: ``get_initval`` keys the analytic initvals by PyMC
+free-RV *objects*, and ``pmx.find_MAP(freeze_model=True)`` calls
+``freeze_dims_and_data``, which clones the model, so the cloned variables no
+longer match those keys and ``make_initial_point_fn`` ignores them. This is
+the historical frozen behaviour (start 0 keeps it, which is why it reproduces
+the frozen fit), but a perturbed start must actually reach the optimizer;
+starts 1..4 are now passed name-keyed copies of the same values, perturbed.
+(2) The distinct-solution count clustered every start, including non-converged
+or non-finite ones, which inflates distinctness exactly when the optimizer
+failed; only usable starts (finite objective/vector, ``status == 0``) are
+clustered now, and a cell with fewer than two usable starts reports no
+evidence. Both changes are stated in §3/§4 below. The pre-A2 pilot payloads
+were discarded and are re-run after this text.
+
 **Amendment A1 (pre-run, methodologist review).** Before the full run was
 queued, the methodologist reviewed the design and required: (i) the
 boundary/saturation flag must count the optimizer's *transformed* coordinates,
@@ -79,27 +96,38 @@ full job is queued.
 Start 0 is exactly the frozen single-start fit:
 
 - initvals: `TimeSeriesModel.get_initval(TimeSeriesModel._get_model_initvals(), model)`
-  — data-derived per-group slope/intercept plus `sigma` (the same dict the
-  frozen run passed to `pmx.find_MAP`);
+  — data-derived per-group slope/intercept plus `sigma`, the same dict object
+  the frozen run passed to `pmx.find_MAP`. That dict is keyed partly by free-RV
+  objects; `pmx.find_MAP(freeze_model=True)` clones the model via
+  `freeze_dims_and_data`, so those keys do not match the clones and PyMC's
+  `make_initial_point_fn` ignores them. This is the historical behaviour and
+  start 0 keeps it unchanged, because start 0 is the reproduction check;
 - seed: the cell seed above, passed unchanged as `random_seed`;
 - optimizer: `pmx.find_MAP(method="L-BFGS-B", use_grad=True,
   gradient_backend="jax", compile_kwargs={"mode": "JAX"},
   options={"maxiter": 10000})`, with the existing dense-inverse-Hessian drop
   (`time_series.py:_drop_dense_hess_inv`) unchanged.
 
-Starts 1..4 perturb that same dict deterministically:
+Starts 1..4 perturb that same dict deterministically, keyed by variable
+**name** so the start actually reaches the optimizer:
 
+- the analytic values are copied to a name-keyed dict (`_named_initvals`);
+  for `sigma` the name key is already a string and is unchanged;
 - seed for start `k`: `map_start_seed(cell_seed, k) = (cell_seed + 1_000_003*k) mod (2^31 - 1)`
   (so start seeds are `cell_seed + 1_000_003`, `+ 2_000_006`, `+ 3_000_009`,
   `+ 4_000_012`);
 - slope/intercept entries: `v + Normal(0, 0.5*|v| + 0.1)`;
 - positive scale entries (`sigma`): `v * exp(Normal(0, 0.5))`;
-- every other free variable keeps PyMC's default initial point (only the
-  analytic initvals are perturbed; those are the only data-derived entries).
+- every other free variable keeps PyMC's default initial point.
 
-No jitter is added by `find_MAP` itself (`jitter_rvs` is empty in the bookkeeping
-used here), so the start seeds control only the declared perturbation and are
-recorded truthfully.
+If the name-keyed perturbation were dropped too, all starts would reproduce
+start 0; a regression test builds the exact frozen model + `_make_initial_point`
+call and asserts the start vectors differ, and the pilot's per-start
+`initval_digest`/`nit`/`nfev` are recorded so the panel itself shows it.
+
+No jitter is added by `find_MAP` itself (`jitter_rvs` is empty in the
+bookkeeping used here), so the start seeds control only the declared
+perturbation and are recorded truthfully.
 
 Selection rule (fixed before results): among starts whose final objective
 `fun` is finite, deliver the one with the **lowest** `fun`; ties break to the
@@ -124,8 +152,13 @@ max-iterations) is reported, not filtered.
 
 ## 4. Distinct final solutions (declared metric and tolerance)
 
-Two final solutions `a`, `b` are compared on the canonical float64 parameter
-vectors used for `x_digest`:
+Only **usable** starts enter the comparison: a start is usable iff its final
+objective and parameter vector are finite and its optimizer `status == 0`.
+A cell with fewer than two usable starts reports `n_distinct = None` (no
+evidence), never a fabricated count; unusable starts keep a null cluster id
+and blank pairwise distances. The per-cell record carries
+`n_starts_usable`. Two final solutions `a`, `b` are compared on the canonical
+float64 parameter vectors used for `x_digest`:
 
 ```
 d(a, b) = ||a - b||_2 / (1 + max(||a||_2, ||b||_2))
@@ -179,13 +212,21 @@ descriptive ranges, not a variance estimate.
 A cell is a **representative optimizer failure** if at least one of these
 pre-declared criteria holds: a non-finite final objective on any start, a
 non-finite parameter vector on any start, or an abnormal termination status
-(`status != 0`) on any start. The count may be zero; `representative_failures.csv`
+(`status != 0`) on any start. Start 0 can be at the optimizer's iteration cap
+for a configuration (the frozen `no_transfer`/`2023-01-01` manifest records
+`status 1.0`, `nfev 10001`, `nit 9498`); this is an optimizer limit, not a
+model diagnosis, and such cells are failures under this rule. Failure rows are
+filtered against the completed cells at collection: a failure that a resumed
+run later turned into a completed cell is recorded as superseded, not counted
+as an unresolved failure. The count may be zero; `representative_failures.csv`
 is then header-only. Separately, the cell with the highest `fun_best` in each
 configuration is reported as a descriptive "highest-objective cell" in
 `summary_by_config.csv`; it is **not** called a failure and no criterion is
 derived from where it lands. `anomalies.csv` lists every cell with any reason
-(failure criteria plus `n_distinct > 1` and `transform_boundary`) and its
-reasons.
+(failure criteria plus `n_distinct > 1`, `not_enough_converged_starts` and
+`transform_boundary`) and its reasons. Both `anomalies.csv` and
+`representative_failures.csv` are written with their declared header even when
+there are zero rows.
 
 
 - A missing source-cache file, universe file, data file, plan/design mismatch
