@@ -112,6 +112,25 @@ def map_start_seed(base_seed: int, start_index: int) -> int:
     )
 
 
+def _named_initvals(initvals: dict) -> dict:
+    """Copy an initval dict keyed by PyMC variable *name*.
+
+    The historical single-start path passes the dict returned by
+    ``get_initval``, whose keys are free-RV objects.  ``pmx.find_MAP`` calls
+    ``freeze_dims_and_data``, which clones the model; RV-object keys from the
+    unfrozen model no longer match the frozen clones and are silently dropped
+    by ``make_initial_point_fn``.  That behaviour is preserved for start 0
+    (the reproduction path), but a perturbed start must actually reach the
+    optimizer, so starts 1..N are passed name-keyed copies of the same values.
+    ``_initval_key_name`` keeps string keys (e.g. ``sigma``) unchanged.
+    """
+    out: dict = {}
+    for key, value in initvals.items():
+        array = np.asarray(value, dtype=float)
+        out[_initval_key_name(key)] = float(array) if array.ndim == 0 else array
+    return out
+
+
 def perturb_map_initvals(initvals: dict, seed: int) -> dict:
     """Declared seeded perturbation of the analytic MAP initvals.
 
@@ -662,8 +681,10 @@ class TimeSeriesModel:
             ``fit_info["map_diagnostics"]`` block with the same keys/values; no
             ``map_multistart`` key is added.  ``N > 1`` runs ``N`` deterministic
             starts: start 0 uses the analytic initvals and the fit seed (the
-            reproduction check), starts 1..N-1 use a declared seeded
-            perturbation of the same dict (see
+            reproduction check, exactly as a single-start fit passes them);
+            starts 1..N-1 use a seeded perturbation of the same values keyed
+            by variable *name* so the perturbation survives
+            ``freeze_dims_and_data`` and actually reaches the optimizer (see
             ``fixed_case_studies/map_multistart/MULTISTART.md``).  Every start is
             recorded in ``fit_info["map_multistart"]``; the delivered MAP point
             is the start with the lowest finite final objective (ties to the
@@ -870,11 +891,14 @@ class TimeSeriesModel:
                                 "so every start is reproducible"
                             )
                         start_specs = [(initval_dict, base_seed)]
+                        named_initvals = _named_initvals(initval_dict)
                         for start_index in range(1, map_starts):
                             start_seed = map_start_seed(base_seed, start_index)
                             start_specs.append(
                                 (
-                                    perturb_map_initvals(initval_dict, start_seed),
+                                    perturb_map_initvals(
+                                        named_initvals, start_seed
+                                    ),
                                     start_seed,
                                 )
                             )

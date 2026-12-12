@@ -452,9 +452,20 @@ def relative_solution_distance(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.linalg.norm(a - b) / denominator)
 
 
-def cluster_solutions(vectors: list[np.ndarray], tol: float = DISTINCT_REL_TOL) -> dict:
-    """Count distinct final solutions by transitive closure at ``tol``."""
+def cluster_solutions(
+    vectors: list[np.ndarray],
+    usable: list[bool] | None = None,
+    tol: float = DISTINCT_REL_TOL,
+) -> dict:
+    """Count distinct final solutions among usable starts.
+
+    A start is usable only when its objective and parameter vector are finite
+    and its optimizer status is 0 (``MULTISTART.md`` §4).  Unusable starts are
+    recorded (``cluster_ids`` null) but never merged into a cluster; with fewer
+    than two usable starts the distinct count is ``None`` (no evidence).
+    """
     n = len(vectors)
+    usable = [True] * n if usable is None else list(usable)
     parent = list(range(n))
 
     def find(i: int) -> int:
@@ -463,10 +474,12 @@ def cluster_solutions(vectors: list[np.ndarray], tol: float = DISTINCT_REL_TOL) 
             i = parent[i]
         return i
 
-    distances = [[0.0] * n for _ in range(n)]
+    distances = [[None] * n for _ in range(n)]
     pairs = []
     for i in range(n):
         for j in range(i + 1, n):
+            if not (usable[i] and usable[j]):
+                continue
             d = relative_solution_distance(vectors[i], vectors[j])
             distances[i][j] = distances[j][i] = d
             pairs.append(d)
@@ -475,19 +488,24 @@ def cluster_solutions(vectors: list[np.ndarray], tol: float = DISTINCT_REL_TOL) 
                 if ri != rj:
                     parent[rj] = ri
     roots: dict[int, int] = {}
-    cluster_ids = []
+    cluster_ids: list[int | None] = []
     for i in range(n):
+        if not usable[i]:
+            cluster_ids.append(None)
+            continue
         root = find(i)
         if root not in roots:
             roots[root] = len(roots)
         cluster_ids.append(roots[root])
+    usable_count = int(sum(usable))
     return {
         "tolerance": float(tol),
-        "n_distinct": len(roots),
+        "n_starts_usable": usable_count,
+        "n_distinct": len(roots) if usable_count >= 2 else None,
         "cluster_ids": cluster_ids,
         "pairwise_rel_dist": distances,
-        "min_pairwise_rel_dist": min(pairs) if pairs else 0.0,
-        "max_pairwise_rel_dist": max(pairs) if pairs else 0.0,
+        "min_pairwise_rel_dist": min(pairs) if pairs else None,
+        "max_pairwise_rel_dist": max(pairs) if pairs else None,
     }
 
 
@@ -565,8 +583,11 @@ def forecast_variability(
             changed += 1
     ranges = list(unit_ranges.values())
     forecast_ranges = _unit_forecast_ranges(model, forecasts, test_df)
+    unit_zero = unit_frames[0]
+    zero_scored = int((~unit_zero["excluded"].astype(bool)).sum())
     return {
         "n_units_total": len(all_units),
+        "n_units_start0": zero_scored,
         "n_units_scored": len(unit_ranges),
         "n_units_excluded": len(excluded_units),
         "n_units_missing": len(missing_units),
@@ -633,7 +654,16 @@ def _finish_cell(
     records = model.fit_info["map_multistart"]
     selected = int(model.fit_info["map_selected_start"])
     vectors = [map_parameter_vector(point) for point in model.map_starts_approx]
-    distinct = cluster_solutions(vectors)
+    usable = [
+        bool(
+            rec.get("fun") is not None
+            and np.isfinite(rec["fun"])
+            and not rec.get("x_has_nonfinite")
+            and rec.get("status") == 0
+        )
+        for rec in records
+    ]
+    distinct = cluster_solutions(vectors, usable)
     aggregates = [common.aggregate_rel_mae(frame) for frame in unit_frames]
     medians = [agg["median"] for agg in aggregates]
     funs = [rec.get("fun") for rec in records]
@@ -716,7 +746,14 @@ def _finish_cell(
             sum(1 for rec in records if rec.get("status") not in (0.0, 0, None))
         ),
         "n_at_transform_boundary_total": int(
-            sum((rec["n_at_transform_boundary"] or 0) for rec in records)
+            sum(
+                rec["n_at_transform_boundary"]
+                for rec in records
+                if rec["n_at_transform_boundary"] is not None
+            )
+        ),
+        "n_at_transform_boundary_unmeasured": int(
+            sum(1 for rec in records if rec["n_at_transform_boundary"] is None)
         ),
         "n_starts_with_warnings": int(sum(1 for rec in records if rec["warnings"])),
         "distinct_solutions": distinct,
@@ -813,6 +850,12 @@ def run_cell(
         )
         unit_frames.append(unit)
         forecasts.append(forecast)
+
+    # Leave the model at the delivered (selected) point; the loop above moved
+    # it across starts.  fit_info["map_diagnostics"] already describes it.
+    model.map_approx = model.map_starts_approx[
+        int(model.fit_info["map_selected_start"])
+    ]
 
     return _finish_cell(
         cell,
@@ -973,6 +1016,7 @@ def run(
                 return 99
 
     if max_new_cells is not None and new_cells >= max_new_cells:
+        common.progress_finish("finished", stopped_after_max_new_cells=True)
         print(
             f"[map_multistart] stopped after {new_cells} new cell(s) "
             "(--max-new-cells); checkpointed cells are reused by --resume",
@@ -1026,8 +1070,11 @@ def cell_anomaly_reasons(payload: dict) -> list[str]:
         for row in start_records
     ):
         reasons.append("abnormal_status")
-    if int(payload.get("distinct_solutions", {}).get("n_distinct", 1)) > 1:
+    n_distinct = payload.get("distinct_solutions", {}).get("n_distinct")
+    if n_distinct is not None and int(n_distinct) > 1:
         reasons.append("distinct_solutions")
+    if n_distinct is None:
+        reasons.append("not_enough_converged_starts")
     if int(payload.get("n_at_transform_boundary_total", 0)) > 0:
         reasons.append("transform_boundary")
     return reasons
@@ -1146,7 +1193,7 @@ def _reproduction_rows(
             ),
             (
                 "n_units",
-                variability.get("n_units_scored"),
+                variability.get("n_units_start0"),
                 None if cells_row is None else float(cells_row["n_units"]),
                 0.0,
                 "abs",
@@ -1365,7 +1412,15 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         )
     for config_index, config in enumerate(CONFIRMATION_CONFIGS):
         rows = [p for p in payloads if p["config"] == config]
-        distinct_counts = [p["distinct_solutions"]["n_distinct"] for p in rows]
+        distinct_counts = [
+            p["distinct_solutions"]["n_distinct"]
+            for p in rows
+            if p["distinct_solutions"]["n_distinct"] is not None
+        ]
+        not_converged = sum(
+            1 for p in rows if p["distinct_solutions"]["n_distinct"] is None
+        )
+        usable_counts = [p["distinct_solutions"]["n_starts_usable"] for p in rows]
         gaps = [
             p["objective_gap_start0_minus_best"]
             for p in rows
@@ -1399,9 +1454,13 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
                 "max_fun_best_descriptive_only": (
                     float(highest["fun_best"]) if highest is not None else None
                 ),
+                "n_cells_all_starts_converged": len(distinct_counts),
                 "n_cells_all_starts_same_solution": int(
                     sum(1 for n in distinct_counts if n == 1)
                 ),
+                "n_cells_not_enough_converged_starts": not_converged,
+                "n_starts_usable_total": int(sum(usable_counts)),
+                "n_starts_total": int(len(rows) * STARTS),
                 "median_n_distinct": float(np.median(distinct_counts))
                 if distinct_counts
                 else None,
@@ -1441,12 +1500,51 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
                 "at",
             ]
         )
+    # A resumed cell may have failed once and succeeded later; the append-only
+    # failures log keeps the old row.  A completed cell is no longer a failure.
+    superseded_failures = 0
+    if not failures_frame.empty and {
+        "config",
+        "origin",
+        "seed",
+    } <= set(failures_frame.columns):
+        keep = []
+        for _, row in failures_frame.iterrows():
+            complete = cell_complete(
+                run_dir,
+                cell_tag(
+                    str(row["config"]),
+                    str(row["origin"]),
+                    int(row["seed"]),
+                    STARTS,
+                ),
+                STARTS,
+            )
+            keep.append(not complete)
+        superseded_failures = int(sum(1 for value in keep if not value))
+        failures_frame = failures_frame[keep].reset_index(drop=True)
+    anomaly_columns = [
+        "config",
+        "origin",
+        "seed",
+        "n_distinct",
+        "n_nonfinite_fun",
+        "n_status_nonzero",
+        "n_at_transform_boundary_total",
+        "fun_best",
+        "reasons",
+    ]
+    failure_columns = anomaly_columns + ["failure_reasons"]
     _atomic_write_csv(out_dir / "start_diagnostics.csv", start_rows)
     _atomic_write_csv(out_dir / "distinct_solutions.csv", pd.DataFrame(distinct_rows))
     _atomic_write_csv(out_dir / "pairwise_distances.csv", pd.DataFrame(pairwise_rows))
-    _atomic_write_csv(out_dir / "anomalies.csv", pd.DataFrame(anomaly_rows))
     _atomic_write_csv(
-        out_dir / "representative_failures.csv", pd.DataFrame(failure_rows)
+        out_dir / "anomalies.csv",
+        pd.DataFrame(anomaly_rows, columns=anomaly_columns),
+    )
+    _atomic_write_csv(
+        out_dir / "representative_failures.csv",
+        pd.DataFrame(failure_rows, columns=failure_columns),
     )
     _atomic_write_csv(out_dir / "summary_by_config.csv", pd.DataFrame(summary_rows))
     _atomic_write_csv(
@@ -1532,6 +1630,9 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
             "distinct_solution_rows": len(distinct_rows),
             "forecast_variability_rows": len(variability_rows),
             "failures": len(failures_frame),
+            "superseded_failures": superseded_failures,
+            "anomaly_cells": len(anomaly_rows),
+            "representative_failures": len(failure_rows),
             "reproduction_mismatches": int(
                 (reproduction["status"] == "mismatch").sum()
             ),
@@ -1658,17 +1759,30 @@ def _write_readme(
         f"same solution iff d <= {DISTINCT_REL_TOL:g} (transitive closure).",
         "The complete pairwise distances are in `pairwise_distances.csv`.",
         "",
-        "| config | cells | cells with >1 solution | median n_distinct | max n_distinct | median objective gap (start0-best) | max objective gap |",
-        "|---|---|---|---|---|---|---|",
+        "| config | cells | usable starts | cells with all starts converged | cells with >1 solution | median n_distinct (converged) | max n_distinct | median objective gap (start0-best) | max objective gap |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for row in summary_rows:
         lines.append(
             f"| {row['config']} | {row['n_cells']} | "
-            f"{row['n_cells'] - row['n_cells_all_starts_same_solution']} | "
+            f"{row['n_starts_usable_total']}/{row['n_starts_total']} | "
+            f"{row['n_cells_all_starts_converged']} | "
+            f"{row['n_cells_all_starts_converged'] - row['n_cells_all_starts_same_solution']} | "
             f"{_fmt(row['median_n_distinct'])} | {_fmt(row['max_n_distinct'])} | "
             f"{_fmt(row['median_objective_gap_start0_minus_best'])} | "
             f"{_fmt(row['max_objective_gap_start0_minus_best'])} |"
         )
+    lines += [
+        "",
+        "A cell with fewer than two converged starts (status 0, finite",
+        "objective/vector) has no distinct-solution evidence: `n_distinct` is",
+        "`n/a` and the cell is listed in `anomalies.csv` as",
+        "`not_enough_converged_starts`, never merged into a cluster. Unusable",
+        "starts keep their pairwise distances blank. Start 0 may terminate at the",
+        "optimizer's iteration cap (status 1, `nfev` at the limit); that is",
+        "recorded per start and such cells are representative failures under the",
+        "pre-declared criteria, not a model diagnosis.",
+    ]
     lines += [
         "",
         "The per-config cell with the highest `fun_best` is reported in",

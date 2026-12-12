@@ -305,16 +305,53 @@ class TestMultiStart:
         )
         first = calls[0]["initvals"]
         perturbed = calls[1]["initvals"]
-        # Same keys, different analytic values; the perturbation is bounded by
-        # the declared additive rule for non-sigma entries.
-        for key in first:
-            if "sigma" in getattr(key, "name", str(key)):
-                assert perturbed[key] > 0
+        # Starts 1..N are name-keyed so the perturbation survives the
+        # freeze_dims_and_data clone inside find_MAP; start 0 keeps the frozen
+        # initval keys unchanged.
+        assert all(isinstance(key, str) for key in perturbed)
+        by_name = {
+            getattr(key, "name", str(key)): float(np.asarray(value))
+            for key, value in first.items()
+        }
+        for name, value in by_name.items():
+            if "sigma" in name:
+                assert perturbed[name] > 0
             else:
-                value = float(np.asarray(first[key]))
                 bound = MAP_MULTISTART_ADD_REL * abs(value) + MAP_MULTISTART_ADD_ABS
                 # 6 sigma is far beyond any plausible draw; guards a broken rule.
-                assert abs(float(np.asarray(perturbed[key])) - value) < 6 * bound + 1e-9
+                assert abs(float(np.asarray(perturbed[name])) - value) < 6 * bound + 1e-9
+
+    def test_starts_actually_reach_the_optimizer_initial_point(self, monkeypatch):
+        """Regression: RV-keyed perturbed initvals used to be dropped.
+
+        pmx.find_MAP freezes/clones the model before building the initial
+        point, so a dict keyed by RV objects of the unfrozen model is silently
+        ignored. This reproduces the exact freeze + initial-point call inside
+        find_MAP and asserts that start 0 and start 1 produce different
+        initial vectors (without paying for a real optimization).
+        """
+        import pymc as pm
+        from pymc.model.transform.optimization import freeze_dims_and_data
+        from pymc_extras.inference.laplace_approx.find_map import _make_initial_point
+
+        initial_points = []
+
+        def spy(**kwargs):
+            frozen = freeze_dims_and_data(pm.modelcontext(None))
+            point = _make_initial_point(
+                frozen, kwargs["initvals"], kwargs["random_seed"], set()
+            )
+            initial_points.append(np.asarray(point.data, dtype=float))
+            return _fake_result(1.0)
+
+        monkeypatch.setattr("vangja.time_series.pmx.find_MAP", spy)
+        FlatTrend().fit(
+            _small_data(), method="mapx", random_seed=42, map_starts=3, progressbar=False
+        )
+        assert len(initial_points) == 3
+        assert initial_points[0].shape == initial_points[1].shape
+        assert not np.allclose(initial_points[0], initial_points[1])
+        assert not np.allclose(initial_points[1], initial_points[2])
 
     def test_determinism_under_fixed_seed(self, monkeypatch):
         records = []
@@ -498,6 +535,21 @@ class TestDistinctness:
         assert stats["cluster_ids"] == [0, 1, 0]
         assert stats["max_pairwise_rel_dist"] > STAGE.DISTINCT_REL_TOL
 
+    def test_unusable_starts_are_excluded_from_the_count(self):
+        a = np.zeros(10)
+        b = np.zeros(10)
+        b[0] = 0.1
+        stats = STAGE.cluster_solutions(
+            [a, b, a.copy()], usable=[True, True, False]
+        )
+        assert stats["n_distinct"] == 2
+        assert stats["cluster_ids"] == [0, 1, None]
+        assert stats["n_starts_usable"] == 2
+        # Fewer than two usable starts -> no evidence, never a fake count.
+        stats = STAGE.cluster_solutions([a, b], usable=[True, False])
+        assert stats["n_distinct"] is None
+        assert stats["max_pairwise_rel_dist"] is None
+
     def test_relative_solution_distance_matches_the_declared_formula(self):
         a = np.append(np.zeros(9), 1.0)
         b = np.append(np.zeros(9), 1.1)
@@ -643,7 +695,10 @@ class TestReadmeWriter:
                 {
                     "config": "seasonal_reg_on",
                     "n_cells": 1,
+                    "n_cells_all_starts_converged": 1,
                     "n_cells_all_starts_same_solution": 1,
+                    "n_starts_usable_total": 5,
+                    "n_starts_total": 5,
                     "median_n_distinct": 1.0,
                     "max_n_distinct": 1,
                     "median_objective_gap_start0_minus_best": 0.0,
@@ -696,6 +751,7 @@ class TestReproductionCheck:
             "start_summary": {"rel_mae_median_start0": 1.25},
             "forecast_variability": {
                 "n_units_total": 100,
+                "n_units_start0": 98,
                 "n_units_scored": 98,
                 "n_units_excluded": 2,
             },
