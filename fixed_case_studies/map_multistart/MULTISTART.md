@@ -62,14 +62,17 @@ confirmation run and not a model-selection exercise.
 
 Sizing (from the committed evidence, not a guess): the 96 frozen cells in
 `confirmation/cells.csv` record `sum(fit_seconds) = 3547.2 s` (0.99 h) for one
-start and `sum(elapsed_seconds) = 5295.3 s`; the largest single cell is
-`no_transfer`/`2023-01-01` at 73.1 s fit / 123.3 s elapsed. Five starts are
-therefore about `5 x 3547 s + 1748 s of per-cell overhead = 5.4 h` as an upper
-bound (the first start pays the JAX compile per process, later starts in the
-same process reuse it). The job has a 6 h wall clock and a per-cell checkpoint,
-so an overrun loses at most the in-flight cell. The experiment record carries
-the measured pilot on the **slowest** config (`no_transfer`) before the full
-job is queued.
+start and `sum(elapsed_seconds) = 5295.3 s`; the slowest configuration by mean
+fit time is `no_transfer` (1626.1 s / 24 cells = 67.8 s per cell), whose
+`2023-01-01` cell records 66.0 s fit / 73.2 s elapsed (the largest elapsed
+single cell is `seasonal_reg_on`/`2024-12-01` at 123.3 s because of its data
+load, not its fit). Five starts are therefore about
+`5 x 3547 s + 1748 s of per-cell overhead = 5.4 h` as an upper bound (the first
+start pays the JAX compile in each process, later starts in the same process
+reuse it). The job has a 6 h wall clock and a per-cell checkpoint, so an
+overrun loses at most the in-flight cell. The experiment record carries the
+measured pilot on `no_transfer`/`2023-01-01` (the slowest config) before the
+full job is queued.
 
 ## 3. Start scheme (declared)
 
