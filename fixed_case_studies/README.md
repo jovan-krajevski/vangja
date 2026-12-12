@@ -330,7 +330,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   4 configs x 24 frozen confirmation origins x 5 seeded starts (480 target MAP
   fits) from the cached NUTS sources and writes the thin bundle
   `map_multistart/` (design sha256 `90b46aa9...`; MANIFEST sha256
-  `cfcc5870...`, fit head `a352f51` / collector head `fbac381`). It records
+  `64b4f23f...`, fit head `a352f51` / collector head `58b20c8`). It records
   per start the seed, initval/parameter digests,
   status, objective, `jac_l2`, `nit`/`nfev`, message, warnings and
   boundary/non-finite flags, and per cell the distinct-solution count
@@ -340,8 +340,17 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `SELECTED_CONFIG` is still `seasonal_reg_on`, the scored numbers remain
   those in `confirmation/` (MANIFEST sha256 `84894411...`), and no optimality
   certificate, accuracy, covariance, calibration or significance claim is
-  made. Every start 0 reproduces the frozen cell (768/768 recorded
-  comparisons match). In 78 of the 96 cells a perturbed start reaches a lower
+  made. Every start 0 matches the frozen cell within the pre-declared
+  tolerance (768/768 comparisons match; `rel_diff` is 0 in 654 rows and
+  <= 2.5647e-07 in the other 114: the 96 `median_rel_mae` rows carry the
+  sealed `cells.csv` 6-dp rounding, and 16 `jac_l2` plus 2 `x_l2` rows differ
+  at machine precision, <= 2.1e-16 relative), against the T-021 §11
+  retention rewrite of the results-tree manifests: their current digests
+  differ from the sealed `confirmation/cells.csv` `manifest_sha256`, while
+  the unit tables equal the sealed `units_sha256` (96/96 cells) and the 288
+  `median_rel_mae`/`n_units`/`n_units_excluded` comparisons read the sealed
+  `cells.csv` directly (bundle README, 'Provenance of the compared
+  artifacts'). In 78 of the 96 cells a perturbed start reaches a lower
   final training objective than start 0, so the frozen delivered point is one
   of several numerically distinct final parameter vectors, not a unique or
   certified optimum (5 distinct of 5 starts in 21 of the 22 `seasonal_reg_on`

@@ -116,7 +116,7 @@ fixed_case_studies/common.py
  fixed_case_studies/map_multistart/MANIFEST.json    |   228 +
  fixed_case_studies/map_multistart/MULTISTART.md    |   312 +
  .../map_multistart/MULTISTART.sha256               |     1 +
- fixed_case_studies/map_multistart/README.md        |   244 +
+ fixed_case_studies/map_multistart/README.md        |   252 +
  fixed_case_studies/map_multistart/SHA256SUMS       |    16 +
  fixed_case_studies/map_multistart/anomalies.csv    |    97 +
  .../map_multistart/distinct_solutions.csv          |    97 +
@@ -178,7 +178,7 @@ fixed_case_studies/common.py
  fixed_case_studies/stocks/01_fetch_data.py         |   461 +-
  fixed_case_studies/stocks/03_run_confirmation.py   |    57 +-
  fixed_case_studies/stocks/05_report.py             |    79 +-
- fixed_case_studies/stocks/08_map_multistart.py     |  2249 ++++
+ fixed_case_studies/stocks/08_map_multistart.py     |  2545 +++++
  fixed_case_studies/stocks/provenance/MANIFEST.json |   472 +
  fixed_case_studies/stocks/provenance/README.md     |   281 +
  fixed_case_studies/stocks/provenance/SHA256SUMS    |     5 +
@@ -195,7 +195,7 @@ fixed_case_studies/common.py
  tests/test_covariance_comparison.py                |   610 +
  tests/test_fetch_data.py                           |   608 +
  tests/test_fixed_case_studies.py                   |    98 +
- tests/test_map_multistart.py                       |   974 ++
+ tests/test_map_multistart.py                       |  1215 ++
  tests/test_mechanism.py                            |   617 +
  tests/test_prior_selection.py                      |   139 +-
  tests/test_readiness_audit.py                      |   239 +
@@ -206,7 +206,7 @@ fixed_case_studies/common.py
  tests/test_section11_smart_home.py                 |   979 ++
  tests/test_time_series.py                          |   179 +
  tests/test_uncertainty_artifacts.py                |  1294 +++
- 149 files changed, 69432 insertions(+), 182 deletions(-)
+ 149 files changed, 69977 insertions(+), 182 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -219,6 +219,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-512c0712b3e8666287f57f510a2eaf7831669732
+fd66d72a655124433441bc83dc31662ce3a2307b
 work/T-024-p12-map-multistart
 

@@ -2,7 +2,7 @@
 # title: PyMC not a declared dependency; the sampler stack floats on every install
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 512c0712b3e8666287f57f510a2eaf7831669732
+# audited_sha: fd66d72a655124433441bc83dc31662ce3a2307b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-024-p12-map-multistart
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-024
