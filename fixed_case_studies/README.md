@@ -330,7 +330,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   4 configs x 24 frozen confirmation origins x 5 seeded starts (480 target MAP
   fits) from the cached NUTS sources and writes the thin bundle
   `map_multistart/` (design sha256 `90b46aa9...`; MANIFEST sha256
-  `2faf3eb7...`, fit head `a352f51` / collector head `90756e4`). It records
+  `cfcc5870...`, fit head `a352f51` / collector head `90756e4`). It records
   per start the seed, initval/parameter digests,
   status, objective, `jac_l2`, `nit`/`nfev`, message, warnings and
   boundary/non-finite flags, and per cell the distinct-solution count

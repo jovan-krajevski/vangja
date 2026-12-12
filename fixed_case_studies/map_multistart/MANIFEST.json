@@ -7,7 +7,7 @@
     "rescoring_of_frozen_confirmation": false,
     "selection_or_ranking": false
   },
-  "code_head_sha": "90756e4f92eacf20b8fad7f77b2808ae5b76cb61",
+  "code_head_sha": "fbac38194751b20bf3f941e6e066da0a0eb5544a",
   "counts": {
     "anomaly_cells": 96,
     "cells_complete": 96,
@@ -46,7 +46,7 @@
     "index.csv": "5dfd9b6230de96d13221ae11de76ecf4c5bc317599a98ceb99d485e96fda568b",
     "pairwise_distances.csv": "03a6453b752a582596db0e7e7433b93c8f25a0cea69afcacbbac4c0872bfdded",
     "plan.json": "147931a335a759aa2731c506c9de4f8e39f8811f4ea86d1e699a90ce65092606",
-    "plan_manifest.json": "3d1731e1b93949b4a1720de4d3f5dfeabce64a5ac7e96ad653389cce85dc0b89",
+    "plan_manifest.json": "56598a9cc76eb553cbba34656012e690668e6232a59824cb20bb6288c6ab1464",
     "representative_failures.csv": "97bde046f80eaa37927b1ee8fcae7225766586ef0fef9e27b864f40b6fd85411",
     "reproduction_check.csv": "a0696a9f399e46b5c2046085b51f0dc609a71bd5628161c9a5a3577ed1299cfe",
     "start_diagnostics.csv": "cd8ed5f8d753af92a2918b58ba66217ab449b7d15a11d1f36e554d6431047840",
@@ -193,7 +193,7 @@
   },
   "plan": {
     "manifest_path": "fixed_case_studies/map_multistart/plan_manifest.json",
-    "manifest_sha256": "3d1731e1b93949b4a1720de4d3f5dfeabce64a5ac7e96ad653389cce85dc0b89",
+    "manifest_sha256": "56598a9cc76eb553cbba34656012e690668e6232a59824cb20bb6288c6ab1464",
     "path": "fixed_case_studies/map_multistart/plan.json",
     "sha256": "147931a335a759aa2731c506c9de4f8e39f8811f4ea86d1e699a90ce65092606"
   },
@@ -209,6 +209,9 @@
     "start_seed_0": "cell seed (frozen single-start reproduction)",
     "start_seed_k": "map_start_seed(cell_seed, k)"
   },
+  "seeds": [
+    42
+  ],
   "stage": "map_multistart",
   "starts": 5,
   "study": "stocks",
