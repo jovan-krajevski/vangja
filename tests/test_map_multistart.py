@@ -905,3 +905,56 @@ class TestReproductionCheck:
             STAGE.REPRO_JAC_L2_REL_TOL,
             STAGE.REPRO_MEDIAN_ABS_TOL,
         }
+
+
+class TestSealGuard:
+    """``--seal`` must not bless a table that no longer matches the manifest."""
+
+    def _bundle(self, tmp_path):
+        tables = {
+            "start_diagnostics.csv": pd.DataFrame(
+                [{"config": "c", "start_index": 0}, {"config": "c", "start_index": 1}]
+            ),
+            "distinct_solutions.csv": pd.DataFrame([{"config": "c", "n_distinct": 1}]),
+            "forecast_variability.csv": pd.DataFrame(
+                [{"config": "c", "n_units_scored": 3}]
+            ),
+            "failures.csv": pd.DataFrame(columns=["config", "error"]),
+            "representative_failures.csv": pd.DataFrame(columns=["config", "reasons"]),
+            "reproduction_check.csv": pd.DataFrame(
+                [{"comparison": "fun", "status": "match"}]
+            ),
+        }
+        for name, frame in tables.items():
+            frame.to_csv(tmp_path / name, index=False)
+        manifest = {
+            "counts": {
+                "start_rows": 2,
+                "distinct_solution_rows": 1,
+                "forecast_variability_rows": 1,
+                "representative_failures": 0,
+                "failures": 0,
+                "reproduction_mismatches": 0,
+            }
+        }
+        (tmp_path / "MANIFEST.json").write_text(json.dumps(manifest))
+        readme = tmp_path / "README.md"
+        readme.write_text("# bundle\n")
+        return manifest
+
+    def test_matching_tables_seal_and_record_the_manifest(self, tmp_path):
+        self._bundle(tmp_path)
+        STAGE._seal(tmp_path)
+        sums = (tmp_path / "SHA256SUMS").read_text().strip().splitlines()
+        assert sums[-1].endswith("  MANIFEST.json")
+        assert (tmp_path / "MANIFEST.json").exists()
+
+    def test_edited_table_is_refused_instead_of_blessed(self, tmp_path):
+        self._bundle(tmp_path)
+        with open(tmp_path / "start_diagnostics.csv", "a") as handle:
+            handle.write("c,2\n")
+        assert STAGE._seal_count_mismatches(
+            tmp_path, json.loads((tmp_path / "MANIFEST.json").read_text())
+        )
+        with pytest.raises(SystemExit, match="Refusing to seal"):
+            STAGE._seal(tmp_path)

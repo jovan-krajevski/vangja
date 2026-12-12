@@ -1222,7 +1222,14 @@ def _reproduction_rows(
             ),
         ]
         for name, seen, expected, tol, mode in comparisons:
-            if name.startswith("unit_rel_mae"):
+            if name == "unit_rel_mae_max_abs":
+                # Not a frozen value: the expected value is 0.0, i.e. the
+                # observed/frozen per-unit Relative MAE vectors must agree
+                # exactly within REPRO_UNIT_REL_TOL.  Label it so the recorded
+                # "frozen" column is not read as a frozen quantity.
+                source = "self-consistency (max |observed-frozen| must be 0)"
+                source_sha = None
+            elif name.startswith("unit_rel_mae"):
                 source = frozen_units_path.name if units_sha is not None else None
                 source_sha = units_sha
             elif name in ("fun", "x_l2", "jac_l2"):
@@ -1455,7 +1462,15 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
                 "max_fun_best_descriptive_only": (
                     float(highest["fun_best"]) if highest is not None else None
                 ),
-                "n_cells_all_starts_converged": len(distinct_counts),
+                "n_cells_with_distinct_evidence": len(distinct_counts),
+                "n_cells_all_starts_converged": int(
+                    sum(
+                        1
+                        for p in rows
+                        if p["distinct_solutions"]["n_starts_usable"]
+                        == p["n_starts"]
+                    )
+                ),
                 "n_cells_all_starts_same_solution": int(
                     sum(1 for n in distinct_counts if n == 1)
                 ),
@@ -1687,6 +1702,57 @@ def _write_readme(
         "mismatch": int((reproduction["status"] == "mismatch").sum()),
         "not_reachable": int((reproduction["status"] == "not_reachable").sum()),
     }
+    n_cells = len(payloads)
+    start_rows = [
+        row for payload in payloads for row in payload.get("_start_rows", [])
+    ]
+    usable_jac = [
+        float(row["jac_l2"])
+        for row in start_rows
+        if row.get("status") == 0
+        and row.get("jac_l2") is not None
+        and np.isfinite(float(row["jac_l2"]))
+    ]
+    pair_distances = [
+        float(value)
+        for payload in payloads
+        for matrix in [
+            payload.get("distinct_solutions", {}).get("pairwise_rel_dist") or []
+        ]
+        for i, row in enumerate(matrix)
+        for j, value in enumerate(row)
+        if j > i and value is not None
+    ]
+    selected_rows = [row for row in start_rows if bool(row.get("selected"))]
+    n_selected_not_start0 = sum(
+        1 for row in selected_rows if int(row["start_index"]) != 0
+    )
+    n_selected_nonconverged = sum(
+        1 for row in selected_rows if row.get("status") != 0
+    )
+    example = None
+    for payload in payloads:
+        chosen = [
+            row
+            for row in payload.get("_start_rows", [])
+            if bool(row.get("selected"))
+        ]
+        gap = payload.get("objective_gap_start0_minus_best")
+        if not chosen or gap is None or chosen[0].get("status") == 0:
+            continue
+        if example is None or float(gap) > example[0]:
+            example = (float(gap), payload, chosen[0])
+    deltas = [
+        float(value)
+        for payload in payloads
+        for value in [
+            payload.get("start_summary", {}).get("delta_median_best_minus_start0")
+        ]
+        if value is not None
+    ]
+    n_delta_pos = sum(1 for value in deltas if value > 0)
+    n_delta_neg = sum(1 for value in deltas if value < 0)
+    n_delta_zero = sum(1 for value in deltas if value == 0)
     mismatches = reproduction[reproduction["status"] == "mismatch"]
     not_reachable = reproduction[reproduction["status"] == "not_reachable"]
     lines = [
@@ -1712,7 +1778,12 @@ def _write_readme(
             f"{STARTS} MAP starts each = {len(payloads) * STARTS} target MAP fits."
         ),
         "- Start 0 is the frozen single-start fit (analytic initvals + cell seed).",
-        "- Starts 1-4 are the pre-declared seeded perturbation of the same initvals.",
+        "- Starts 1-4 perturb start 0's *effective* initial point - the",
+        "  `model.initial_point()` dict in the transformed space `pmx.find_MAP`",
+        "  optimises in, because `freeze_dims_and_data` drops the analytic",
+        "  RV-object-keyed dict for every start - with iid `Normal(0, 0.1)`; seeds",
+        "  `(cell_seed + 1000003*k) mod (2**31-1)`. They are five points within",
+        "  0.1 of one initialisation, not five dispersed initialisations.",
         "- Source posteriors are the cached frozen NUTS fits; no source was re-fitted",
         "  and no data was fetched by this stage.",
         f"- Design sha256: `{design_digest()}` (`MULTISTART.md`).",
@@ -1760,15 +1831,52 @@ def _write_readme(
         f"same solution iff d <= {DISTINCT_REL_TOL:g} (transitive closure).",
         "The complete pairwise distances are in `pairwise_distances.csv`.",
         "",
-        "| config | cells | usable starts | cells with all starts converged | cells with >1 solution | median n_distinct (converged) | max n_distinct | median objective gap (start0-best) | max objective gap |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "The tolerance is a numerical-identity floor, not a materiality",
+        "threshold: start 0 reproduces the frozen fit exactly",
+        f"({counts['match']} matching comparisons, `rel_diff` 0 in",
+        "`reproduction_check.csv`), so two starts at the same point differ by 0.",
+    ]
+    if pair_distances:
+        lines += [
+            (
+                "In this panel the finite pairwise distances range from "
+                f"{min(pair_distances):.4f} to {max(pair_distances):.4f}, and the "
+                f"smallest is {min(pair_distances) / DISTINCT_REL_TOL:.0f}x the "
+                "tolerance, so the counts do not depend on that choice. `d` is "
+                "dominated by the largest coordinates and does not check "
+                "coordinate-wise agreement."
+            ),
+        ]
+    if usable_jac:
+        lines += [
+            (
+                "The counts are counts of numerically distinct final parameter "
+                "vectors, not of verified optima: there is no KKT check, and "
+                "`jac_l2` of the converged starts is "
+                f"{min(usable_jac):.1f}-{max(usable_jac):.1f}. `n_distinct` cannot "
+                "exceed the number of usable starts, so the count is a lower bound "
+                "on the number of distinct solutions, not an estimate."
+            ),
+        ]
+    lines += [
+        "",
+        "| config | cells | usable starts | cells with all starts converged | cells with >=2 converged (distinct evidence) | cells with >1 solution | median n_distinct (converged) | max n_distinct | median objective gap (start0-best) | max objective gap |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in summary_rows:
+        evidence = row.get(
+            "n_cells_with_distinct_evidence", row.get("n_cells_all_starts_converged")
+        )
+        more_than_one = (
+            evidence - row["n_cells_all_starts_same_solution"]
+            if evidence is not None
+            else "n/a"
+        )
         lines.append(
             f"| {row['config']} | {row['n_cells']} | "
             f"{row['n_starts_usable_total']}/{row['n_starts_total']} | "
-            f"{row['n_cells_all_starts_converged']} | "
-            f"{row['n_cells_all_starts_converged'] - row['n_cells_all_starts_same_solution']} | "
+            f"{row.get('n_cells_all_starts_converged')} | "
+            f"{evidence} | {more_than_one} | "
             f"{_fmt(row['median_n_distinct'])} | {_fmt(row['max_n_distinct'])} | "
             f"{_fmt(row['median_objective_gap_start0_minus_best'])} | "
             f"{_fmt(row['max_objective_gap_start0_minus_best'])} |"
@@ -1784,6 +1892,28 @@ def _write_readme(
         "recorded per start and such cells are representative failures under the",
         "pre-declared criteria, not a model diagnosis.",
     ]
+    lines += [
+        "",
+        "## Delivered start vs start 0",
+        "",
+        "Selection is by the lowest finite final objective, independent of the",
+        "termination status. The delivered start is not start 0 in",
+        f"{n_selected_not_start0}/{n_cells} cells, and it terminates with",
+        f"`status != 0` in {n_selected_nonconverged}/{n_cells} cells; the",
+        "delivered point for those cells is therefore not optimizer-converged.",
+    ]
+    if example is not None:
+        gap, payload, chosen = example
+        lines.append(
+            f"Largest such gap: `{payload['config']}` / `{payload['origin']}` "
+            f"delivers start {int(chosen['start_index'])} (`status` "
+            f"{_fmt(chosen['status'])}, `fun` {_fmt(chosen['fun'])}) over start 0 "
+            f"(`fun` {_fmt(payload.get('fun_start0'))}), a training-objective gap "
+            f"of {gap:.6g}; the cell-median Relative MAE is "
+            f"{_fmt(chosen.get('rel_mae_median'))} vs "
+            f"{_fmt(payload.get('start_summary', {}).get('rel_mae_median_start0'))} "
+            "for start 0. Lower training objective is not a forecast criterion."
+        )
     lines += [
         "",
         "The per-config cell with the highest `fun_best` is reported in",
@@ -1815,9 +1945,21 @@ def _write_readme(
         "",
         "The start-0 vs selected-start median difference is best-of-5 by training",
         "objective and is optimistically biased; it is never an accuracy benefit.",
-        "The per-unit forecast ranges are stored in each cell payload",
-        "(`unit_forecast_ranges_scaled`), so these cell-level numbers are",
-        "recomputable from the indexed payload.",
+    ]
+    if deltas:
+        lines.append(
+            f"In this panel that delta is > 0 in {n_delta_pos}/{len(deltas)} cells, "
+            f"< 0 in {n_delta_neg} and 0 in {n_delta_zero}, so the "
+            "lowest-objective fit has a worse-or-equal median Relative MAE in "
+            f"{n_delta_pos + n_delta_zero}/{len(deltas)} cells; a lower training "
+            "objective is not a forecast criterion."
+        )
+    lines += [
+        "The per-unit range is computed on the frozen test horizon of",
+        "already-scored origins and must not be used to choose or re-rank a",
+        "configuration. The per-unit forecast ranges are stored in each cell",
+        "payload (`unit_forecast_ranges_scaled`), so these cell-level numbers",
+        "are recomputable from the indexed payload.",
         "",
         "## Anomalies and representative failures",
         "",
@@ -1846,6 +1988,25 @@ def _write_readme(
         "vector, or an abnormal termination status; it may be zero cells. All",
         "captured optimizer warnings are in `start_diagnostics.csv`.",
         "",
+        "## Limitations",
+        "",
+        "- Five starts are five points within 0.1 (transformed space) of one",
+        "  effective initial point, not five dispersed initialisations: the",
+        "  counts are a local ruggedness probe and a lower bound, not an estimate",
+        "  of the number of distinct solutions. No jitter-scale sensitivity run",
+        "  exists.",
+        "- `n_distinct <= n_usable_starts` by construction; four perturbed",
+        "  points cannot bound the number of optima.",
+        "- `jac_l2` is the optimizer's gradient norm at termination, not a KKT",
+        "  or optimality certificate. Non-converged starts are retained and",
+        "  reported, and the best-by-objective rule can deliver one.",
+        "- No unit was excluded by the frozen epsilon rule in this panel, so the",
+        "  excluded-unit branch of the variability endpoint is unexercised.",
+        "- `failures.csv` covers this run directory only; a job-level failure",
+        "  before any cell fit is recorded in the experiment ledger, not here.",
+        "- Payloads stay in the gitignored results tree; `index.csv` records",
+        "  their digests so the tables are recomputable where the payloads exist.",
+        "",
         "## Non-claims",
         "",
         "This bundle does not claim: configuration selection or ranking; improved",
@@ -1866,6 +2027,43 @@ def _write_readme(
     (out_dir / "README.md").write_text("\n".join(lines))
 
 
+def _seal_count_mismatches(out_dir: Path, manifest: dict) -> list[str]:
+    """Re-derive the cheap table counts and compare them with ``MANIFEST``.
+
+    ``_seal`` re-hashes whatever is on disk; without this guard an edited
+    table plus a reseal would look internally consistent.  The counts below
+    are pure functions of the committed CSVs, so a table that no longer
+    matches the manifest is refused instead of blessed.
+    """
+    counts = dict(manifest.get("counts") or {})
+    problems: list[str] = []
+    row_counts = {
+        "start_rows": "start_diagnostics.csv",
+        "distinct_solution_rows": "distinct_solutions.csv",
+        "forecast_variability_rows": "forecast_variability.csv",
+        "representative_failures": "representative_failures.csv",
+        "failures": "failures.csv",
+    }
+    for key, name in row_counts.items():
+        path = out_dir / name
+        if not path.exists():
+            problems.append(f"{name} is missing")
+            continue
+        seen = len(pd.read_csv(path))
+        if key in counts and int(counts[key]) != seen:
+            problems.append(f"{key}: MANIFEST says {counts[key]}, {name} has {seen}")
+    reproduction = out_dir / "reproduction_check.csv"
+    if reproduction.exists() and "reproduction_mismatches" in counts:
+        frame = pd.read_csv(reproduction)
+        seen = int((frame["status"] == "mismatch").sum())
+        if int(counts["reproduction_mismatches"]) != seen:
+            problems.append(
+                "reproduction_mismatches: MANIFEST says "
+                f"{counts['reproduction_mismatches']}, the table has {seen}"
+            )
+    return problems
+
+
 def _seal(out_dir: Path, manifest: dict | None = None) -> None:
     """Recompute MANIFEST file digests + SHA256SUMS over the committed bundle."""
     skip = {"SHA256SUMS", "MANIFEST.json"}
@@ -1875,6 +2073,12 @@ def _seal(out_dir: Path, manifest: dict | None = None) -> None:
     digests = {path.name: _sha256(path) for path in files}
     if manifest is None:
         manifest = common.load_json(out_dir / "MANIFEST.json")
+        problems = _seal_count_mismatches(out_dir, manifest)
+        if problems:
+            raise SystemExit(
+                "Refusing to seal: the tables no longer match the MANIFEST "
+                "counts (" + "; ".join(problems[:6]) + "). Re-run --collect."
+            )
     manifest["files"] = digests
     _atomic_write_json(out_dir / "MANIFEST.json", manifest)
     lines = [f"{digest}  {name}" for name, digest in digests.items()]

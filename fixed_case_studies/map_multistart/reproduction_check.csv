@@ -5,7 +5,7 @@ seasonal_reg_on,2023-01-01,42,jac_l2,119.68532314158576,119.68532314158576,1e-06
 seasonal_reg_on,2023-01-01,42,median_rel_mae,1.3166412442201858,1.316641,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.442201858521287e-07,1.0541995322198334e-07,match
 seasonal_reg_on,2023-01-01,42,n_units,472.0,472.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-01-01,42,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-01-01,42,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-01-01__seed42.csv,7268dd4fb23851adc4b57246d6e4f94f24b0584577961a7c5da40b9e17c2d670,0.0,0.0,match
+seasonal_reg_on,2023-01-01,42,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-01-01,42,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-01-01__seed42.csv,7268dd4fb23851adc4b57246d6e4f94f24b0584577961a7c5da40b9e17c2d670,0.0,0.0,match
 seasonal_reg_on,2023-02-01,142,fun,-16606.06630827636,-16606.06630827636,1e-06,rel,manifest_seasonal_reg_on__2023-02-01__seed142.json,160485097ffb75134da3ac940d5589b5cbe073cf8e695b43a713e04e6ededf45,0.0,0.0,match
 seasonal_reg_on,2023-02-01,142,x_l2,69.67492248631865,69.67492248631865,1e-06,rel,manifest_seasonal_reg_on__2023-02-01__seed142.json,160485097ffb75134da3ac940d5589b5cbe073cf8e695b43a713e04e6ededf45,0.0,0.0,match
@@ -13,7 +13,7 @@ seasonal_reg_on,2023-02-01,142,jac_l2,110.15416031221704,110.15416031221703,1e-0
 seasonal_reg_on,2023-02-01,142,median_rel_mae,1.64750353854939,1.647504,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.614506101674465e-07,1.7429647326970856e-07,match
 seasonal_reg_on,2023-02-01,142,n_units,471.0,471.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-02-01,142,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-02-01,142,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-02-01__seed142.csv,2c795b4f4877d0f370fca0662641f8d6b65a5d83178e8661cb6ef1c05504c272,0.0,0.0,match
+seasonal_reg_on,2023-02-01,142,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-02-01,142,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-02-01__seed142.csv,2c795b4f4877d0f370fca0662641f8d6b65a5d83178e8661cb6ef1c05504c272,0.0,0.0,match
 seasonal_reg_on,2023-03-01,242,fun,-16318.469332610617,-16318.469332610617,1e-06,rel,manifest_seasonal_reg_on__2023-03-01__seed242.json,648291ca424b75b7caba188f3e8ecba126bbc664b430f9c8e876c2de425b591b,0.0,0.0,match
 seasonal_reg_on,2023-03-01,242,x_l2,68.16571856231324,68.16571856231324,1e-06,rel,manifest_seasonal_reg_on__2023-03-01__seed242.json,648291ca424b75b7caba188f3e8ecba126bbc664b430f9c8e876c2de425b591b,0.0,0.0,match
@@ -21,7 +21,7 @@ seasonal_reg_on,2023-03-01,242,jac_l2,105.91246100979116,105.91246100979117,1e-0
 seasonal_reg_on,2023-03-01,242,median_rel_mae,1.317916274459225,1.317916,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.7445922490265673e-07,1.18407752870534e-07,match
 seasonal_reg_on,2023-03-01,242,n_units,472.0,472.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-03-01,242,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-03-01,242,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-03-01__seed242.csv,2094be5d02feca2d7053f03f439e8c7336ab291438ef36e44e49ce24f45cb914,0.0,0.0,match
+seasonal_reg_on,2023-03-01,242,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-03-01,242,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-03-01__seed242.csv,2094be5d02feca2d7053f03f439e8c7336ab291438ef36e44e49ce24f45cb914,0.0,0.0,match
 seasonal_reg_on,2023-04-01,342,fun,-17544.841707697004,-17544.841707697004,1e-06,rel,manifest_seasonal_reg_on__2023-04-01__seed342.json,7eb1e99507fbc85edfc8379bf1ff39392732b109754b21c5875da87c7f0a14ce,0.0,0.0,match
 seasonal_reg_on,2023-04-01,342,x_l2,89.5177932775541,89.5177932775541,1e-06,rel,manifest_seasonal_reg_on__2023-04-01__seed342.json,7eb1e99507fbc85edfc8379bf1ff39392732b109754b21c5875da87c7f0a14ce,0.0,0.0,match
@@ -29,7 +29,7 @@ seasonal_reg_on,2023-04-01,342,jac_l2,89.74399668009683,89.74399668009683,1e-06,
 seasonal_reg_on,2023-04-01,342,median_rel_mae,1.5386138245737773,1.538614,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.7542622265942498e-07,6.910314945849388e-08,match
 seasonal_reg_on,2023-04-01,342,n_units,474.0,474.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-04-01,342,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-04-01,342,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-04-01__seed342.csv,bb34802d56ae10e3f1f4c417e2ce9f800463f0ae53d5a7256e49f750e4639db4,0.0,0.0,match
+seasonal_reg_on,2023-04-01,342,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-04-01,342,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-04-01__seed342.csv,bb34802d56ae10e3f1f4c417e2ce9f800463f0ae53d5a7256e49f750e4639db4,0.0,0.0,match
 seasonal_reg_on,2023-05-01,442,fun,-20852.771961844555,-20852.771961844555,1e-06,rel,manifest_seasonal_reg_on__2023-05-01__seed442.json,7984cf65d6eaf1a65bbfc775a2eeb874aa2c6360b16d024b743c2ef675dbdce4,0.0,0.0,match
 seasonal_reg_on,2023-05-01,442,x_l2,86.59779165057431,86.59779165057431,1e-06,rel,manifest_seasonal_reg_on__2023-05-01__seed442.json,7984cf65d6eaf1a65bbfc775a2eeb874aa2c6360b16d024b743c2ef675dbdce4,0.0,0.0,match
@@ -37,7 +37,7 @@ seasonal_reg_on,2023-05-01,442,jac_l2,102.72512729667912,102.72512729667913,1e-0
 seasonal_reg_on,2023-05-01,442,median_rel_mae,1.5142363844626754,1.514236,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.8446267547342927e-07,1.5291431491452246e-07,match
 seasonal_reg_on,2023-05-01,442,n_units,474.0,474.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-05-01,442,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-05-01,442,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-05-01__seed442.csv,1a76fd4a23bce47e403c53a6d50fdd8eea3c6235029d6b57f054c9654f16476f,0.0,0.0,match
+seasonal_reg_on,2023-05-01,442,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-05-01,442,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-05-01__seed442.csv,1a76fd4a23bce47e403c53a6d50fdd8eea3c6235029d6b57f054c9654f16476f,0.0,0.0,match
 seasonal_reg_on,2023-06-01,542,fun,-16783.59909760611,-16783.59909760611,1e-06,rel,manifest_seasonal_reg_on__2023-06-01__seed542.json,1658e02f506a99e4ac2a72d4be3e57ec1dc93809c681695bdc9d6d2ae2ab105c,0.0,0.0,match
 seasonal_reg_on,2023-06-01,542,x_l2,87.51147310865848,87.51147310865848,1e-06,rel,manifest_seasonal_reg_on__2023-06-01__seed542.json,1658e02f506a99e4ac2a72d4be3e57ec1dc93809c681695bdc9d6d2ae2ab105c,0.0,0.0,match
@@ -45,7 +45,7 @@ seasonal_reg_on,2023-06-01,542,jac_l2,132.0642934107816,132.0642934107816,1e-06,
 seasonal_reg_on,2023-06-01,542,median_rel_mae,1.58309856961179,1.583099,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.303882099598866e-07,1.6661700150086646e-07,match
 seasonal_reg_on,2023-06-01,542,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-06-01,542,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-06-01,542,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-06-01__seed542.csv,583c664ced079e358c48795c976c9b05b1726b54db8828f2dee77de418baa98a,0.0,0.0,match
+seasonal_reg_on,2023-06-01,542,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-06-01,542,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-06-01__seed542.csv,583c664ced079e358c48795c976c9b05b1726b54db8828f2dee77de418baa98a,0.0,0.0,match
 seasonal_reg_on,2023-07-01,642,fun,-16571.018393732706,-16571.018393732706,1e-06,rel,manifest_seasonal_reg_on__2023-07-01__seed642.json,b3cf71b6a473f90b6d0d07da476680db8d42b76fd9b442aa7520a053713f72f3,0.0,0.0,match
 seasonal_reg_on,2023-07-01,642,x_l2,71.46779341228113,71.46779341228113,1e-06,rel,manifest_seasonal_reg_on__2023-07-01__seed642.json,b3cf71b6a473f90b6d0d07da476680db8d42b76fd9b442aa7520a053713f72f3,0.0,0.0,match
@@ -53,7 +53,7 @@ seasonal_reg_on,2023-07-01,642,jac_l2,100.65430867256504,100.65430867256504,1e-0
 seasonal_reg_on,2023-07-01,642,median_rel_mae,1.5951514787541343,1.595151,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.78754134336512e-07,1.844802612011833e-07,match
 seasonal_reg_on,2023-07-01,642,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-07-01,642,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-07-01,642,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-07-01__seed642.csv,3b1cfd1167f2d35d509b906db96a91e698f61252babc7e9170e804fc81e1c174,0.0,0.0,match
+seasonal_reg_on,2023-07-01,642,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-07-01,642,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-07-01__seed642.csv,3b1cfd1167f2d35d509b906db96a91e698f61252babc7e9170e804fc81e1c174,0.0,0.0,match
 seasonal_reg_on,2023-08-01,742,fun,-20308.69299279885,-20308.69299279885,1e-06,rel,manifest_seasonal_reg_on__2023-08-01__seed742.json,26633f60c2f5c81bac16189b19c20a22c402baac334c8ad6087907a9c16cd6f1,0.0,0.0,match
 seasonal_reg_on,2023-08-01,742,x_l2,70.4471975964776,70.4471975964776,1e-06,rel,manifest_seasonal_reg_on__2023-08-01__seed742.json,26633f60c2f5c81bac16189b19c20a22c402baac334c8ad6087907a9c16cd6f1,0.0,0.0,match
@@ -61,7 +61,7 @@ seasonal_reg_on,2023-08-01,742,jac_l2,93.53618634971892,93.53618634971892,1e-06,
 seasonal_reg_on,2023-08-01,742,median_rel_mae,1.5921518148840148,1.592152,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.851159852073181e-07,7.141401631050883e-08,match
 seasonal_reg_on,2023-08-01,742,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-08-01,742,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-08-01,742,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-08-01__seed742.csv,c12ba23b242a74a880124e8a25408cacba38ca685a9eb7faf77afe07037d2332,0.0,0.0,match
+seasonal_reg_on,2023-08-01,742,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-08-01,742,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-08-01__seed742.csv,c12ba23b242a74a880124e8a25408cacba38ca685a9eb7faf77afe07037d2332,0.0,0.0,match
 seasonal_reg_on,2023-09-01,842,fun,-18717.68050120517,-18717.68050120517,1e-06,rel,manifest_seasonal_reg_on__2023-09-01__seed842.json,3ff803b21699fd754b0ab1b62618ef7954976950174cdabd6e906e9d49f8f571,0.0,0.0,match
 seasonal_reg_on,2023-09-01,842,x_l2,74.77404340649771,74.77404340649771,1e-06,rel,manifest_seasonal_reg_on__2023-09-01__seed842.json,3ff803b21699fd754b0ab1b62618ef7954976950174cdabd6e906e9d49f8f571,0.0,0.0,match
@@ -69,7 +69,7 @@ seasonal_reg_on,2023-09-01,842,jac_l2,84.22952202345138,84.22952202345138,1e-06,
 seasonal_reg_on,2023-09-01,842,median_rel_mae,1.5732236126841481,1.573224,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.873158518352682e-07,1.5051773644084938e-07,match
 seasonal_reg_on,2023-09-01,842,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-09-01,842,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-09-01,842,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-09-01__seed842.csv,9750acc3d5f2f1bdb190b587ccc9fc596c613fdf148cd7b116c2d7e35ee14811,0.0,0.0,match
+seasonal_reg_on,2023-09-01,842,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-09-01,842,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-09-01__seed842.csv,9750acc3d5f2f1bdb190b587ccc9fc596c613fdf148cd7b116c2d7e35ee14811,0.0,0.0,match
 seasonal_reg_on,2023-10-01,942,fun,-18544.419561249444,-18544.419561249444,1e-06,rel,manifest_seasonal_reg_on__2023-10-01__seed942.json,d74b4b23889caf6885c55209d5b77d0f05a30ff010e1d6f4a84e50d781e0080c,0.0,0.0,match
 seasonal_reg_on,2023-10-01,942,x_l2,68.63819282985159,68.63819282985159,1e-06,rel,manifest_seasonal_reg_on__2023-10-01__seed942.json,d74b4b23889caf6885c55209d5b77d0f05a30ff010e1d6f4a84e50d781e0080c,0.0,0.0,match
@@ -77,7 +77,7 @@ seasonal_reg_on,2023-10-01,942,jac_l2,79.63880963847745,79.63880963847745,1e-06,
 seasonal_reg_on,2023-10-01,942,median_rel_mae,1.2804398380663682,1.28044,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.6193363183703013e-07,7.100981908624219e-08,match
 seasonal_reg_on,2023-10-01,942,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-10-01,942,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-10-01,942,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-10-01__seed942.csv,51cf7ca2779e27df1e26c924bc780c64503efb36177db1846c14d9c5a029135a,0.0,0.0,match
+seasonal_reg_on,2023-10-01,942,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-10-01,942,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-10-01__seed942.csv,51cf7ca2779e27df1e26c924bc780c64503efb36177db1846c14d9c5a029135a,0.0,0.0,match
 seasonal_reg_on,2023-11-01,1042,fun,-21828.176082100672,-21828.176082100672,1e-06,rel,manifest_seasonal_reg_on__2023-11-01__seed1042.json,dff0dbb37e546b0235ff7a56399d087b6612c0d4c1a7fdd87d59ba9a2d5c9c5f,0.0,0.0,match
 seasonal_reg_on,2023-11-01,1042,x_l2,95.39372091180029,95.39372091180027,1e-06,rel,manifest_seasonal_reg_on__2023-11-01__seed1042.json,dff0dbb37e546b0235ff7a56399d087b6612c0d4c1a7fdd87d59ba9a2d5c9c5f,1.4210854715202004e-14,1.474251079923023e-16,match
@@ -85,7 +85,7 @@ seasonal_reg_on,2023-11-01,1042,jac_l2,85.93751648587325,85.93751648587325,1e-06
 seasonal_reg_on,2023-11-01,1042,median_rel_mae,0.9417077442587529,0.941708,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.5574124706828627e-07,1.3170942647827905e-07,match
 seasonal_reg_on,2023-11-01,1042,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-11-01,1042,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-11-01,1042,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-11-01__seed1042.csv,5da01733bf66aa1e553af5db31b955673ceb4908a29e07a95f2c1c801d9f61db,0.0,0.0,match
+seasonal_reg_on,2023-11-01,1042,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-11-01,1042,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-11-01__seed1042.csv,5da01733bf66aa1e553af5db31b955673ceb4908a29e07a95f2c1c801d9f61db,0.0,0.0,match
 seasonal_reg_on,2023-12-01,1142,fun,-20053.329881054604,-20053.329881054604,1e-06,rel,manifest_seasonal_reg_on__2023-12-01__seed1142.json,96ff7e3458af0df52f50f59e92b484cdbffe8563d36abeeff54eef3c9f564b02,0.0,0.0,match
 seasonal_reg_on,2023-12-01,1142,x_l2,71.23646609550461,71.23646609550461,1e-06,rel,manifest_seasonal_reg_on__2023-12-01__seed1142.json,96ff7e3458af0df52f50f59e92b484cdbffe8563d36abeeff54eef3c9f564b02,0.0,0.0,match
@@ -93,7 +93,7 @@ seasonal_reg_on,2023-12-01,1142,jac_l2,363.1770303243813,363.17703032438124,1e-0
 seasonal_reg_on,2023-12-01,1142,median_rel_mae,1.9102900937205245,1.91029,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,9.372052445222323e-08,3.2203156541864636e-08,match
 seasonal_reg_on,2023-12-01,1142,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2023-12-01,1142,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2023-12-01,1142,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2023-12-01__seed1142.csv,50f1b25fb3f0b4a855228fda00aba18f69c788aa23e1e4a5f79046008f74b6fb,0.0,0.0,match
+seasonal_reg_on,2023-12-01,1142,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2023-12-01,1142,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2023-12-01__seed1142.csv,50f1b25fb3f0b4a855228fda00aba18f69c788aa23e1e4a5f79046008f74b6fb,0.0,0.0,match
 seasonal_reg_on,2024-01-01,1242,fun,-23570.01565167678,-23570.01565167678,1e-06,rel,manifest_seasonal_reg_on__2024-01-01__seed1242.json,763e0f633b5918697c90773f8d042bf81a6e8f983dedf4fd304f552a461c9729,0.0,0.0,match
 seasonal_reg_on,2024-01-01,1242,x_l2,118.19437189566922,118.19437189566922,1e-06,rel,manifest_seasonal_reg_on__2024-01-01__seed1242.json,763e0f633b5918697c90773f8d042bf81a6e8f983dedf4fd304f552a461c9729,0.0,0.0,match
@@ -101,7 +101,7 @@ seasonal_reg_on,2024-01-01,1242,jac_l2,81.23820888216018,81.23820888216018,1e-06
 seasonal_reg_on,2024-01-01,1242,median_rel_mae,1.4386659766554508,1.438666,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.334454918262452e-08,9.572671773266416e-09,match
 seasonal_reg_on,2024-01-01,1242,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-01-01,1242,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-01-01,1242,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-01-01__seed1242.csv,712c87d6ccd1bd20b2a4229df55bea60c33c85b6b5747bdcdc0a5a7967ba08b3,0.0,0.0,match
+seasonal_reg_on,2024-01-01,1242,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-01-01,1242,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-01-01__seed1242.csv,712c87d6ccd1bd20b2a4229df55bea60c33c85b6b5747bdcdc0a5a7967ba08b3,0.0,0.0,match
 seasonal_reg_on,2024-02-01,1342,fun,-20560.891343735868,-20560.891343735868,1e-06,rel,manifest_seasonal_reg_on__2024-02-01__seed1342.json,974f3a02f26f1793aa5a99d818299b2eaaa6cfcfe55ae222efacd1c5d2a69c7e,0.0,0.0,match
 seasonal_reg_on,2024-02-01,1342,x_l2,74.65553567485959,74.65553567485959,1e-06,rel,manifest_seasonal_reg_on__2024-02-01__seed1342.json,974f3a02f26f1793aa5a99d818299b2eaaa6cfcfe55ae222efacd1c5d2a69c7e,0.0,0.0,match
@@ -109,7 +109,7 @@ seasonal_reg_on,2024-02-01,1342,jac_l2,86.97626051104372,86.97626051104372,1e-06
 seasonal_reg_on,2024-02-01,1342,median_rel_mae,1.661158470797921,1.661158,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.707979210927249e-07,1.7691468191393555e-07,match
 seasonal_reg_on,2024-02-01,1342,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-02-01,1342,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-02-01,1342,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-02-01__seed1342.csv,864173c497839e7192ac269591fc4f7e4ec8b87deb2fc4189826412574cf4fbc,0.0,0.0,match
+seasonal_reg_on,2024-02-01,1342,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-02-01,1342,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-02-01__seed1342.csv,864173c497839e7192ac269591fc4f7e4ec8b87deb2fc4189826412574cf4fbc,0.0,0.0,match
 seasonal_reg_on,2024-03-01,1442,fun,-16325.558828146523,-16325.558828146523,1e-06,rel,manifest_seasonal_reg_on__2024-03-01__seed1442.json,1ad3c113431d1979cc97071dd3f8841cae5fbe78efee547aa93e2db845dfcf8f,0.0,0.0,match
 seasonal_reg_on,2024-03-01,1442,x_l2,76.30331889644387,76.30331889644387,1e-06,rel,manifest_seasonal_reg_on__2024-03-01__seed1442.json,1ad3c113431d1979cc97071dd3f8841cae5fbe78efee547aa93e2db845dfcf8f,0.0,0.0,match
@@ -117,7 +117,7 @@ seasonal_reg_on,2024-03-01,1442,jac_l2,63.27716246583169,63.27716246583169,1e-06
 seasonal_reg_on,2024-03-01,1442,median_rel_mae,1.6285536426059077,1.628554,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.573940923207175e-07,1.3596604533166048e-07,match
 seasonal_reg_on,2024-03-01,1442,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-03-01,1442,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-03-01,1442,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-03-01__seed1442.csv,d054aa0456099a4a0e7325eedd22490257aafeac0f0696d70f8872ccb664adf1,0.0,0.0,match
+seasonal_reg_on,2024-03-01,1442,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-03-01,1442,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-03-01__seed1442.csv,d054aa0456099a4a0e7325eedd22490257aafeac0f0696d70f8872ccb664adf1,0.0,0.0,match
 seasonal_reg_on,2024-04-01,1542,fun,-24659.95561940934,-24659.95561940934,1e-06,rel,manifest_seasonal_reg_on__2024-04-01__seed1542.json,338f910aa2873391d269c2cf828c3b967fa15bdb63471b09f3ddb170b49f8035,0.0,0.0,match
 seasonal_reg_on,2024-04-01,1542,x_l2,149.62394662722957,149.62394662722957,1e-06,rel,manifest_seasonal_reg_on__2024-04-01__seed1542.json,338f910aa2873391d269c2cf828c3b967fa15bdb63471b09f3ddb170b49f8035,0.0,0.0,match
@@ -125,7 +125,7 @@ seasonal_reg_on,2024-04-01,1542,jac_l2,2215.8491379170573,2215.8491379170573,1e-
 seasonal_reg_on,2024-04-01,1542,median_rel_mae,4.6931856442244735,4.693186,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.557755263727813e-07,6.249146372045131e-08,match
 seasonal_reg_on,2024-04-01,1542,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-04-01,1542,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-04-01,1542,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-04-01__seed1542.csv,babff702463a075caf4b74a93198974373d109b7ea8cf5202434d48ee74f3cca,0.0,0.0,match
+seasonal_reg_on,2024-04-01,1542,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-04-01,1542,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-04-01__seed1542.csv,babff702463a075caf4b74a93198974373d109b7ea8cf5202434d48ee74f3cca,0.0,0.0,match
 seasonal_reg_on,2024-05-01,1642,fun,-22371.382097178364,-22371.382097178364,1e-06,rel,manifest_seasonal_reg_on__2024-05-01__seed1642.json,b3764c51a7d3b269a029554d6e04a7253a5b71255801787dcaec50675334c0aa,0.0,0.0,match
 seasonal_reg_on,2024-05-01,1642,x_l2,74.15423405803583,74.15423405803583,1e-06,rel,manifest_seasonal_reg_on__2024-05-01__seed1642.json,b3764c51a7d3b269a029554d6e04a7253a5b71255801787dcaec50675334c0aa,0.0,0.0,match
@@ -133,7 +133,7 @@ seasonal_reg_on,2024-05-01,1642,jac_l2,71.38838210119583,71.38838210119583,1e-06
 seasonal_reg_on,2024-05-01,1642,median_rel_mae,1.2502420470768547,1.250242,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.7076854636785015e-08,2.0920796357362903e-08,match
 seasonal_reg_on,2024-05-01,1642,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-05-01,1642,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-05-01,1642,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-05-01__seed1642.csv,87d37c7b491191a8da78389d2d977efc372eb858b1e1b7cff59e646a84413c87,0.0,0.0,match
+seasonal_reg_on,2024-05-01,1642,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-05-01,1642,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-05-01__seed1642.csv,87d37c7b491191a8da78389d2d977efc372eb858b1e1b7cff59e646a84413c87,0.0,0.0,match
 seasonal_reg_on,2024-06-01,1742,fun,-24404.593427137646,-24404.593427137646,1e-06,rel,manifest_seasonal_reg_on__2024-06-01__seed1742.json,029cbc582e4efd52cca5656c70bcad81a58fb5ea3a26dc2aa9f15a0678107bab,0.0,0.0,match
 seasonal_reg_on,2024-06-01,1742,x_l2,78.23251425988825,78.23251425988825,1e-06,rel,manifest_seasonal_reg_on__2024-06-01__seed1742.json,029cbc582e4efd52cca5656c70bcad81a58fb5ea3a26dc2aa9f15a0678107bab,0.0,0.0,match
@@ -141,7 +141,7 @@ seasonal_reg_on,2024-06-01,1742,jac_l2,99.76319552088526,99.76319552088526,1e-06
 seasonal_reg_on,2024-06-01,1742,median_rel_mae,1.2930241253845558,1.293024,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.2538455584909514e-07,5.46808737497275e-08,match
 seasonal_reg_on,2024-06-01,1742,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-06-01,1742,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-06-01,1742,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-06-01__seed1742.csv,4b2bdb99f16f0d9b474376a096ec7c5c4a39b6076ab77f795c29f340c71a2436,0.0,0.0,match
+seasonal_reg_on,2024-06-01,1742,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-06-01,1742,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-06-01__seed1742.csv,4b2bdb99f16f0d9b474376a096ec7c5c4a39b6076ab77f795c29f340c71a2436,0.0,0.0,match
 seasonal_reg_on,2024-07-01,1842,fun,-24536.651831811483,-24536.651831811483,1e-06,rel,manifest_seasonal_reg_on__2024-07-01__seed1842.json,4506a4fe6d67dc8f9cb6ff955d69e2678910e30ee71fa91c8eb526bee4ac77d8,0.0,0.0,match
 seasonal_reg_on,2024-07-01,1842,x_l2,74.90890957890913,74.90890957890913,1e-06,rel,manifest_seasonal_reg_on__2024-07-01__seed1842.json,4506a4fe6d67dc8f9cb6ff955d69e2678910e30ee71fa91c8eb526bee4ac77d8,0.0,0.0,match
@@ -149,7 +149,7 @@ seasonal_reg_on,2024-07-01,1842,jac_l2,84.44479346840681,84.44479346840681,1e-06
 seasonal_reg_on,2024-07-01,1842,median_rel_mae,1.5803277821329245,1.580328,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.1786707549154016e-07,8.443386867543204e-08,match
 seasonal_reg_on,2024-07-01,1842,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-07-01,1842,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-07-01,1842,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-07-01__seed1842.csv,a0e25d45b660dd3c99f4461a45aa70e08c20b3c638e3219f8f5d64bf9e911267,0.0,0.0,match
+seasonal_reg_on,2024-07-01,1842,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-07-01,1842,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-07-01__seed1842.csv,a0e25d45b660dd3c99f4461a45aa70e08c20b3c638e3219f8f5d64bf9e911267,0.0,0.0,match
 seasonal_reg_on,2024-08-01,1942,fun,-20959.75214073588,-20959.75214073588,1e-06,rel,manifest_seasonal_reg_on__2024-08-01__seed1942.json,72d6e561f2d6643db113069aacbce1e821f11eb79953174f1a7640177d98bc6d,0.0,0.0,match
 seasonal_reg_on,2024-08-01,1942,x_l2,73.46329990643028,73.46329990643028,1e-06,rel,manifest_seasonal_reg_on__2024-08-01__seed1942.json,72d6e561f2d6643db113069aacbce1e821f11eb79953174f1a7640177d98bc6d,0.0,0.0,match
@@ -157,7 +157,7 @@ seasonal_reg_on,2024-08-01,1942,jac_l2,157.55554195743832,157.55554195743832,1e-
 seasonal_reg_on,2024-08-01,1942,median_rel_mae,1.7628007916883157,1.762801,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.0831168434654046e-07,7.539872916889072e-08,match
 seasonal_reg_on,2024-08-01,1942,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-08-01,1942,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-08-01,1942,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-08-01__seed1942.csv,ac37aa727ad39995b2442202714501e3579a26dfbbe834f8cf13cffde235878a,0.0,0.0,match
+seasonal_reg_on,2024-08-01,1942,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-08-01,1942,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-08-01__seed1942.csv,ac37aa727ad39995b2442202714501e3579a26dfbbe834f8cf13cffde235878a,0.0,0.0,match
 seasonal_reg_on,2024-09-01,2042,fun,-26319.286598744005,-26319.286598744005,1e-06,rel,manifest_seasonal_reg_on__2024-09-01__seed2042.json,b57fc0a78f75ae47e8f5f7c453c9aba3f5e1b84fc7a2c156a585ea76e0279d8b,0.0,0.0,match
 seasonal_reg_on,2024-09-01,2042,x_l2,77.120998715278,77.120998715278,1e-06,rel,manifest_seasonal_reg_on__2024-09-01__seed2042.json,b57fc0a78f75ae47e8f5f7c453c9aba3f5e1b84fc7a2c156a585ea76e0279d8b,0.0,0.0,match
@@ -165,7 +165,7 @@ seasonal_reg_on,2024-09-01,2042,jac_l2,80.20854764993372,80.20854764993372,1e-06
 seasonal_reg_on,2024-09-01,2042,median_rel_mae,1.4668667563290436,1.466867,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.4367095630140057e-07,9.877750049005504e-08,match
 seasonal_reg_on,2024-09-01,2042,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-09-01,2042,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-09-01,2042,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-09-01__seed2042.csv,f2b4f706d127b7b37113de33e6ab1c0487796d768a51387098ea5592709f9060,0.0,0.0,match
+seasonal_reg_on,2024-09-01,2042,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-09-01,2042,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-09-01__seed2042.csv,f2b4f706d127b7b37113de33e6ab1c0487796d768a51387098ea5592709f9060,0.0,0.0,match
 seasonal_reg_on,2024-10-01,2142,fun,-26985.31737056934,-26985.31737056934,1e-06,rel,manifest_seasonal_reg_on__2024-10-01__seed2142.json,a44233cb8def5177ce3988848daf4bd416900bfac3d67b10332dc52b50870a8e,0.0,0.0,match
 seasonal_reg_on,2024-10-01,2142,x_l2,79.35718106351283,79.35718106351283,1e-06,rel,manifest_seasonal_reg_on__2024-10-01__seed2142.json,a44233cb8def5177ce3988848daf4bd416900bfac3d67b10332dc52b50870a8e,0.0,0.0,match
@@ -173,7 +173,7 @@ seasonal_reg_on,2024-10-01,2142,jac_l2,121.6136695755096,121.6136695755096,1e-06
 seasonal_reg_on,2024-10-01,2142,median_rel_mae,1.8166839754775208,1.816684,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.452247915840644e-08,8.706152042048892e-09,match
 seasonal_reg_on,2024-10-01,2142,n_units,478.0,478.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-10-01,2142,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-10-01,2142,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-10-01__seed2142.csv,51d69dfd236d4880b7af98da54acb76280d66aa4200ecd98dc5dd1edc9c17522,0.0,0.0,match
+seasonal_reg_on,2024-10-01,2142,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-10-01,2142,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-10-01__seed2142.csv,51d69dfd236d4880b7af98da54acb76280d66aa4200ecd98dc5dd1edc9c17522,0.0,0.0,match
 seasonal_reg_on,2024-11-01,2242,fun,-27417.125148374045,-27417.125148374045,1e-06,rel,manifest_seasonal_reg_on__2024-11-01__seed2242.json,9bb23345866604a3e207b6a641c809e7c13b51e814b57dcc0c9a9f5aacac0bf1,0.0,0.0,match
 seasonal_reg_on,2024-11-01,2242,x_l2,75.14780569826992,75.14780569826992,1e-06,rel,manifest_seasonal_reg_on__2024-11-01__seed2242.json,9bb23345866604a3e207b6a641c809e7c13b51e814b57dcc0c9a9f5aacac0bf1,0.0,0.0,match
@@ -181,7 +181,7 @@ seasonal_reg_on,2024-11-01,2242,jac_l2,131.2590282918111,131.2590282918111,1e-06
 seasonal_reg_on,2024-11-01,2242,median_rel_mae,1.8044517619161544,1.804452,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.3808384552737039e-07,8.489496184187512e-08,match
 seasonal_reg_on,2024-11-01,2242,n_units,478.0,478.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-11-01,2242,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-11-01,2242,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-11-01__seed2242.csv,248967da9e76bf541ad0905a3e614f896b5558f3e267628b7d0eee65b981345e,0.0,0.0,match
+seasonal_reg_on,2024-11-01,2242,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-11-01,2242,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-11-01__seed2242.csv,248967da9e76bf541ad0905a3e614f896b5558f3e267628b7d0eee65b981345e,0.0,0.0,match
 seasonal_reg_on,2024-12-01,2342,fun,-31530.080358242387,-31530.080358242387,1e-06,rel,manifest_seasonal_reg_on__2024-12-01__seed2342.json,e188fa05b991714a097d51a53504e2ff6372904faa0f711acbfa4ebac77f7e2a,0.0,0.0,match
 seasonal_reg_on,2024-12-01,2342,x_l2,143.15369061470062,143.15369061470062,1e-06,rel,manifest_seasonal_reg_on__2024-12-01__seed2342.json,e188fa05b991714a097d51a53504e2ff6372904faa0f711acbfa4ebac77f7e2a,0.0,0.0,match
@@ -189,7 +189,7 @@ seasonal_reg_on,2024-12-01,2342,jac_l2,1826.5232159794773,1826.5232159794775,1e-
 seasonal_reg_on,2024-12-01,2342,median_rel_mae,3.3396181524147757,3.339618,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.5241477546723559e-07,3.512170321609773e-08,match
 seasonal_reg_on,2024-12-01,2342,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 seasonal_reg_on,2024-12-01,2342,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-seasonal_reg_on,2024-12-01,2342,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_seasonal_reg_on__2024-12-01__seed2342.csv,ac5d159d0d6c7866803c2180f1fdc5812f8a5e523c958b39c76e5c90d37a89fb,0.0,0.0,match
+seasonal_reg_on,2024-12-01,2342,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 seasonal_reg_on,2024-12-01,2342,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_seasonal_reg_on__2024-12-01__seed2342.csv,ac5d159d0d6c7866803c2180f1fdc5812f8a5e523c958b39c76e5c90d37a89fb,0.0,0.0,match
 no_transfer,2023-01-01,43,fun,-33819.47197408252,-33819.47197408252,1e-06,rel,manifest_no_transfer__2023-01-01__seed43.json,72bccd0a8faf2e6ab59a3abf384552e0b2859d5883b6ed6134cc4fe0dec87a25,0.0,0.0,match
 no_transfer,2023-01-01,43,x_l2,72.93808391376902,72.93808391376902,1e-06,rel,manifest_no_transfer__2023-01-01__seed43.json,72bccd0a8faf2e6ab59a3abf384552e0b2859d5883b6ed6134cc4fe0dec87a25,0.0,0.0,match
@@ -197,7 +197,7 @@ no_transfer,2023-01-01,43,jac_l2,1501.9996142263892,1501.9996142263892,1e-06,rel
 no_transfer,2023-01-01,43,median_rel_mae,3.3407704671562795,3.34077,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.6715627943783034e-07,1.0762060174527338e-07,match
 no_transfer,2023-01-01,43,n_units,472.0,472.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-01-01,43,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-01-01,43,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-01-01__seed43.csv,fdeab7d3d15f442814c7c4f644104a58a439d78c6494b5bc523bad7b0e38ae32,0.0,0.0,match
+no_transfer,2023-01-01,43,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-01-01,43,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-01-01__seed43.csv,fdeab7d3d15f442814c7c4f644104a58a439d78c6494b5bc523bad7b0e38ae32,0.0,0.0,match
 no_transfer,2023-02-01,143,fun,-30442.61646880988,-30442.61646880988,1e-06,rel,manifest_no_transfer__2023-02-01__seed143.json,bd7f70f5d14c2cf321d3d6fe391724723b05c518904fbe1a46688ab1dc4080ef,0.0,0.0,match
 no_transfer,2023-02-01,143,x_l2,72.28336021085637,72.28336021085637,1e-06,rel,manifest_no_transfer__2023-02-01__seed143.json,bd7f70f5d14c2cf321d3d6fe391724723b05c518904fbe1a46688ab1dc4080ef,0.0,0.0,match
@@ -205,7 +205,7 @@ no_transfer,2023-02-01,143,jac_l2,9769.409790160602,9769.409790160602,1e-06,rel,
 no_transfer,2023-02-01,143,median_rel_mae,2.8157027701269333,2.815703,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.2987306680377628e-07,6.024396207036456e-08,match
 no_transfer,2023-02-01,143,n_units,471.0,471.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-02-01,143,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-02-01,143,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-02-01__seed143.csv,8be292a78ed01f4550f7be75a9d2c9d018a96f58694b35e4cee645bf0132356b,0.0,0.0,match
+no_transfer,2023-02-01,143,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-02-01,143,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-02-01__seed143.csv,8be292a78ed01f4550f7be75a9d2c9d018a96f58694b35e4cee645bf0132356b,0.0,0.0,match
 no_transfer,2023-03-01,243,fun,-29927.15343490187,-29927.15343490187,1e-06,rel,manifest_no_transfer__2023-03-01__seed243.json,ecb736f72f767ed65a04c2af62764683c152bd7534a4ade62592992ad7fd7a56,0.0,0.0,match
 no_transfer,2023-03-01,243,x_l2,73.36239436257326,73.36239436257326,1e-06,rel,manifest_no_transfer__2023-03-01__seed243.json,ecb736f72f767ed65a04c2af62764683c152bd7534a4ade62592992ad7fd7a56,0.0,0.0,match
@@ -213,7 +213,7 @@ no_transfer,2023-03-01,243,jac_l2,7471.684900039187,7471.684900039187,1e-06,rel,
 no_transfer,2023-03-01,243,median_rel_mae,2.608279185864686,2.608279,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.8586468586434535e-07,5.1510619290898886e-08,match
 no_transfer,2023-03-01,243,n_units,472.0,472.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-03-01,243,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-03-01,243,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-03-01__seed243.csv,88f29541b4aa73cdb0fdcf5a4f12641535e460cad47cebb0783c5f3c38db559b,0.0,0.0,match
+no_transfer,2023-03-01,243,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-03-01,243,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-03-01__seed243.csv,88f29541b4aa73cdb0fdcf5a4f12641535e460cad47cebb0783c5f3c38db559b,0.0,0.0,match
 no_transfer,2023-04-01,343,fun,-31783.958582885956,-31783.958582885956,1e-06,rel,manifest_no_transfer__2023-04-01__seed343.json,af9d4b7a0eedb8411fc4a00dcac84d26de52a2f8b13a1469b8953962d1841713,0.0,0.0,match
 no_transfer,2023-04-01,343,x_l2,74.09742932258801,74.09742932258801,1e-06,rel,manifest_no_transfer__2023-04-01__seed343.json,af9d4b7a0eedb8411fc4a00dcac84d26de52a2f8b13a1469b8953962d1841713,0.0,0.0,match
@@ -221,7 +221,7 @@ no_transfer,2023-04-01,343,jac_l2,3405.0866884739453,3405.0866884739453,1e-06,re
 no_transfer,2023-04-01,343,median_rel_mae,2.8971332732304003,2.897133,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.7323040008297994e-07,7.011061723656337e-08,match
 no_transfer,2023-04-01,343,n_units,474.0,474.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-04-01,343,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-04-01,343,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-04-01__seed343.csv,a558e01bec0e69665cfc5a6726d30ba84433923f48dd63d3279b00b558671e5f,0.0,0.0,match
+no_transfer,2023-04-01,343,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-04-01,343,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-04-01__seed343.csv,a558e01bec0e69665cfc5a6726d30ba84433923f48dd63d3279b00b558671e5f,0.0,0.0,match
 no_transfer,2023-05-01,443,fun,-32202.281686690687,-32202.281686690687,1e-06,rel,manifest_no_transfer__2023-05-01__seed443.json,f4223ef4be584ce99a6f0f17155283eb10772b1469e2fe71df1a23edbea0bbe5,0.0,0.0,match
 no_transfer,2023-05-01,443,x_l2,72.59422076529236,72.59422076529236,1e-06,rel,manifest_no_transfer__2023-05-01__seed443.json,f4223ef4be584ce99a6f0f17155283eb10772b1469e2fe71df1a23edbea0bbe5,0.0,0.0,match
@@ -229,7 +229,7 @@ no_transfer,2023-05-01,443,jac_l2,1018.7733215725042,1018.7733215725042,1e-06,re
 no_transfer,2023-05-01,443,median_rel_mae,2.592350630353204,2.592351,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.696467958391736e-07,1.0289829580661065e-07,match
 no_transfer,2023-05-01,443,n_units,474.0,474.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-05-01,443,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-05-01,443,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-05-01__seed443.csv,6911e156b8d761bf814fdc7019e356eaeebed608b9d19c750067d440961dfe39,0.0,0.0,match
+no_transfer,2023-05-01,443,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-05-01,443,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-05-01__seed443.csv,6911e156b8d761bf814fdc7019e356eaeebed608b9d19c750067d440961dfe39,0.0,0.0,match
 no_transfer,2023-06-01,543,fun,-31271.940363826336,-31271.940363826336,1e-06,rel,manifest_no_transfer__2023-06-01__seed543.json,c6d9dd83e2e12606f246421f6c9cacc6ddaa0d8956cc61699c0626f466fd9fc5,0.0,0.0,match
 no_transfer,2023-06-01,543,x_l2,71.36986251226661,71.36986251226661,1e-06,rel,manifest_no_transfer__2023-06-01__seed543.json,c6d9dd83e2e12606f246421f6c9cacc6ddaa0d8956cc61699c0626f466fd9fc5,0.0,0.0,match
@@ -237,7 +237,7 @@ no_transfer,2023-06-01,543,jac_l2,15609.694231996296,15609.694231996296,1e-06,re
 no_transfer,2023-06-01,543,median_rel_mae,2.6171221153863673,2.617122,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.1538636712771222e-07,3.190004847160594e-08,match
 no_transfer,2023-06-01,543,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-06-01,543,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-06-01,543,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-06-01__seed543.csv,643ac76e292ccf0cb68e8dc09b2519a6c88d27cdcfe21df109702f1a8b46fd73,0.0,0.0,match
+no_transfer,2023-06-01,543,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-06-01,543,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-06-01__seed543.csv,643ac76e292ccf0cb68e8dc09b2519a6c88d27cdcfe21df109702f1a8b46fd73,0.0,0.0,match
 no_transfer,2023-07-01,643,fun,-31581.476112594806,-31581.476112594806,1e-06,rel,manifest_no_transfer__2023-07-01__seed643.json,ba0c1fdd02d3fa5b632f81d29c75a39d55f0bda9960919a8f8b40cc56112aaba,0.0,0.0,match
 no_transfer,2023-07-01,643,x_l2,74.00211806055657,74.00211806055657,1e-06,rel,manifest_no_transfer__2023-07-01__seed643.json,ba0c1fdd02d3fa5b632f81d29c75a39d55f0bda9960919a8f8b40cc56112aaba,0.0,0.0,match
@@ -245,7 +245,7 @@ no_transfer,2023-07-01,643,jac_l2,1248.0300074309391,1248.0300074309393,1e-06,re
 no_transfer,2023-07-01,643,median_rel_mae,2.8416860457233843,2.841686,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.572338418995514e-08,1.1901905619031629e-08,match
 no_transfer,2023-07-01,643,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-07-01,643,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-07-01,643,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-07-01__seed643.csv,b6fd3d51f745344f2fb80631ba1e71c1cc5060bd899230abf9d4f7e479769254,0.0,0.0,match
+no_transfer,2023-07-01,643,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-07-01,643,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-07-01__seed643.csv,b6fd3d51f745344f2fb80631ba1e71c1cc5060bd899230abf9d4f7e479769254,0.0,0.0,match
 no_transfer,2023-08-01,743,fun,-34034.8924404625,-34034.8924404625,1e-06,rel,manifest_no_transfer__2023-08-01__seed743.json,1d3fc861f0bf33e6bd5772069d6b33f9c71f75d958455d56b4a8222bccc7ea43,0.0,0.0,match
 no_transfer,2023-08-01,743,x_l2,73.57294991051135,73.57294991051135,1e-06,rel,manifest_no_transfer__2023-08-01__seed743.json,1d3fc861f0bf33e6bd5772069d6b33f9c71f75d958455d56b4a8222bccc7ea43,0.0,0.0,match
@@ -253,7 +253,7 @@ no_transfer,2023-08-01,743,jac_l2,2651.309294992528,2651.3092949925276,1e-06,rel
 no_transfer,2023-08-01,743,median_rel_mae,2.7630460938417416,2.763046,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,9.384174148863167e-08,2.4937707774136078e-08,match
 no_transfer,2023-08-01,743,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-08-01,743,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-08-01,743,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-08-01__seed743.csv,73f676c43ac4694751f6241ad09aaf5203361a1e31868ea7cb251a63450fa536,0.0,0.0,match
+no_transfer,2023-08-01,743,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-08-01,743,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-08-01__seed743.csv,73f676c43ac4694751f6241ad09aaf5203361a1e31868ea7cb251a63450fa536,0.0,0.0,match
 no_transfer,2023-09-01,843,fun,-34613.40931662703,-34613.40931662703,1e-06,rel,manifest_no_transfer__2023-09-01__seed843.json,938a1e32d6d82982e37713b74cb8291c87018c418ae14ff6c0f1dde482df5750,0.0,0.0,match
 no_transfer,2023-09-01,843,x_l2,75.87475764412929,75.87475764412929,1e-06,rel,manifest_no_transfer__2023-09-01__seed843.json,938a1e32d6d82982e37713b74cb8291c87018c418ae14ff6c0f1dde482df5750,0.0,0.0,match
@@ -261,7 +261,7 @@ no_transfer,2023-09-01,843,jac_l2,2216.4768582151555,2216.4768582151555,1e-06,re
 no_transfer,2023-09-01,843,median_rel_mae,6.207864612645028,6.207865,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.873549720978531e-07,5.374059754141526e-08,match
 no_transfer,2023-09-01,843,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-09-01,843,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-09-01,843,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-09-01__seed843.csv,1e04f90e19ddd68ce239313606026890385cefc34bc7aa5f243760d31c023fef,0.0,0.0,match
+no_transfer,2023-09-01,843,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-09-01,843,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-09-01__seed843.csv,1e04f90e19ddd68ce239313606026890385cefc34bc7aa5f243760d31c023fef,0.0,0.0,match
 no_transfer,2023-10-01,943,fun,-32689.428957795382,-32689.428957795382,1e-06,rel,manifest_no_transfer__2023-10-01__seed943.json,454022c595e86ab1dc303ca828ace86c20cec97af53c4d79392281186350e47d,0.0,0.0,match
 no_transfer,2023-10-01,943,x_l2,71.74635006335495,71.74635006335495,1e-06,rel,manifest_no_transfer__2023-10-01__seed943.json,454022c595e86ab1dc303ca828ace86c20cec97af53c4d79392281186350e47d,0.0,0.0,match
@@ -269,7 +269,7 @@ no_transfer,2023-10-01,943,jac_l2,2370.1622446109027,2370.1622446109027,1e-06,re
 no_transfer,2023-10-01,943,median_rel_mae,2.0861764306565127,2.086176,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.3065651267326643e-07,1.39543730711815e-07,match
 no_transfer,2023-10-01,943,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-10-01,943,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-10-01,943,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-10-01__seed943.csv,0e1a7d70d740f5c71858d29bc730d8483ecc8eca9f5dbb0f3cddc404dc606f56,0.0,0.0,match
+no_transfer,2023-10-01,943,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-10-01,943,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-10-01__seed943.csv,0e1a7d70d740f5c71858d29bc730d8483ecc8eca9f5dbb0f3cddc404dc606f56,0.0,0.0,match
 no_transfer,2023-11-01,1043,fun,-33231.54275024798,-33231.54275024798,1e-06,rel,manifest_no_transfer__2023-11-01__seed1043.json,abe7b9bf2c6d7b4e453a96cc651cf4a22997b3cdeff04e87e315e312abee686f,0.0,0.0,match
 no_transfer,2023-11-01,1043,x_l2,73.95592622789727,73.95592622789727,1e-06,rel,manifest_no_transfer__2023-11-01__seed1043.json,abe7b9bf2c6d7b4e453a96cc651cf4a22997b3cdeff04e87e315e312abee686f,0.0,0.0,match
@@ -277,7 +277,7 @@ no_transfer,2023-11-01,1043,jac_l2,10188.30755334854,10188.30755334854,1e-06,rel
 no_transfer,2023-11-01,1043,median_rel_mae,1.9048604528303454,1.90486,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.5283034544318923e-07,1.558871496193239e-07,match
 no_transfer,2023-11-01,1043,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-11-01,1043,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-11-01,1043,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-11-01__seed1043.csv,0a3de496ab11e6335e0ed61196dea34e2a979fc3aac9268d1e1aac54d2de159d,0.0,0.0,match
+no_transfer,2023-11-01,1043,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-11-01,1043,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-11-01__seed1043.csv,0a3de496ab11e6335e0ed61196dea34e2a979fc3aac9268d1e1aac54d2de159d,0.0,0.0,match
 no_transfer,2023-12-01,1143,fun,-32351.166221555257,-32351.166221555257,1e-06,rel,manifest_no_transfer__2023-12-01__seed1143.json,2cafb9cf9a76ec0cf1cd1418b2de918c0db0795231778258fb9c565c855acae2,0.0,0.0,match
 no_transfer,2023-12-01,1143,x_l2,72.7903434618073,72.7903434618073,1e-06,rel,manifest_no_transfer__2023-12-01__seed1143.json,2cafb9cf9a76ec0cf1cd1418b2de918c0db0795231778258fb9c565c855acae2,0.0,0.0,match
@@ -285,7 +285,7 @@ no_transfer,2023-12-01,1143,jac_l2,1449.9543295448966,1449.9543295448966,1e-06,r
 no_transfer,2023-12-01,1143,median_rel_mae,2.6045313670599373,2.604531,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.670599371119465e-07,1.018329255905821e-07,match
 no_transfer,2023-12-01,1143,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2023-12-01,1143,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2023-12-01,1143,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2023-12-01__seed1143.csv,3b165db1e4bd90b3d2d360f5d51157a0fe2c6c553016553798f0d7db3e4abf84,0.0,0.0,match
+no_transfer,2023-12-01,1143,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2023-12-01,1143,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2023-12-01__seed1143.csv,3b165db1e4bd90b3d2d360f5d51157a0fe2c6c553016553798f0d7db3e4abf84,0.0,0.0,match
 no_transfer,2024-01-01,1243,fun,-38065.488601808116,-38065.488601808116,1e-06,rel,manifest_no_transfer__2024-01-01__seed1243.json,893a507a6bc0ce210bb3e704fd2645513ac30217019074eaa6cddd7f6093fc51,0.0,0.0,match
 no_transfer,2024-01-01,1243,x_l2,77.50931101420738,77.50931101420738,1e-06,rel,manifest_no_transfer__2024-01-01__seed1243.json,893a507a6bc0ce210bb3e704fd2645513ac30217019074eaa6cddd7f6093fc51,0.0,0.0,match
@@ -293,7 +293,7 @@ no_transfer,2024-01-01,1243,jac_l2,1692.0438767534702,1692.0438767534702,1e-06,r
 no_transfer,2024-01-01,1243,median_rel_mae,3.088987951634551,3.088988,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.836544897912631e-08,1.1828219838044598e-08,match
 no_transfer,2024-01-01,1243,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-01-01,1243,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-01-01,1243,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-01-01__seed1243.csv,a9d7950d274576856e02f056b95a635b670d5362c4acd1d04a006e49515fd957,0.0,0.0,match
+no_transfer,2024-01-01,1243,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-01-01,1243,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-01-01__seed1243.csv,a9d7950d274576856e02f056b95a635b670d5362c4acd1d04a006e49515fd957,0.0,0.0,match
 no_transfer,2024-02-01,1343,fun,-32587.235925663015,-32587.235925663015,1e-06,rel,manifest_no_transfer__2024-02-01__seed1343.json,5dd1dc8dd2130a2c93d391b87b37c68c1e3048617d8a68f0b83e4bf36b892a0d,0.0,0.0,match
 no_transfer,2024-02-01,1343,x_l2,72.92242802223086,72.92242802223086,1e-06,rel,manifest_no_transfer__2024-02-01__seed1343.json,5dd1dc8dd2130a2c93d391b87b37c68c1e3048617d8a68f0b83e4bf36b892a0d,0.0,0.0,match
@@ -301,7 +301,7 @@ no_transfer,2024-02-01,1343,jac_l2,1973.025975573221,1973.0259755732213,1e-06,re
 no_transfer,2024-02-01,1343,median_rel_mae,2.692528164010781,2.692528,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.6401078140049208e-07,4.441693641876029e-08,match
 no_transfer,2024-02-01,1343,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-02-01,1343,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-02-01,1343,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-02-01__seed1343.csv,6483deabb0cea290477a4e3f20864c69af2533c8ef69b5c07f9cfff940f1b8f9,0.0,0.0,match
+no_transfer,2024-02-01,1343,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-02-01,1343,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-02-01__seed1343.csv,6483deabb0cea290477a4e3f20864c69af2533c8ef69b5c07f9cfff940f1b8f9,0.0,0.0,match
 no_transfer,2024-03-01,1443,fun,-31609.934285188443,-31609.934285188443,1e-06,rel,manifest_no_transfer__2024-03-01__seed1443.json,c3340d7c9c5aa47832c3d704a6084dfaaa6bc332c728a406be88c800201a711a,0.0,0.0,match
 no_transfer,2024-03-01,1443,x_l2,74.19068245749972,74.19068245749972,1e-06,rel,manifest_no_transfer__2024-03-01__seed1443.json,c3340d7c9c5aa47832c3d704a6084dfaaa6bc332c728a406be88c800201a711a,0.0,0.0,match
@@ -309,7 +309,7 @@ no_transfer,2024-03-01,1443,jac_l2,4604.206113335957,4604.206113335957,1e-06,rel
 no_transfer,2024-03-01,1443,median_rel_mae,5.609415470959206,5.609415,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.7095920585604745e-07,7.125580794307022e-08,match
 no_transfer,2024-03-01,1443,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-03-01,1443,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-03-01,1443,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-03-01__seed1443.csv,991f82a09282376db653acb486a2ef0f0f0c85efd583fc664b5415d22c03930f,0.0,0.0,match
+no_transfer,2024-03-01,1443,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-03-01,1443,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-03-01__seed1443.csv,991f82a09282376db653acb486a2ef0f0f0c85efd583fc664b5415d22c03930f,0.0,0.0,match
 no_transfer,2024-04-01,1543,fun,-32346.197001569322,-32346.197001569322,1e-06,rel,manifest_no_transfer__2024-04-01__seed1543.json,29e4a9b5812b2c07fc883603549a3d8984dc612cb5ee29deb2b51b9ab54880e0,0.0,0.0,match
 no_transfer,2024-04-01,1543,x_l2,73.14565196996101,73.14565196996101,1e-06,rel,manifest_no_transfer__2024-04-01__seed1543.json,29e4a9b5812b2c07fc883603549a3d8984dc612cb5ee29deb2b51b9ab54880e0,0.0,0.0,match
@@ -317,7 +317,7 @@ no_transfer,2024-04-01,1543,jac_l2,2777.4177578922213,2777.4177578922213,1e-06,r
 no_transfer,2024-04-01,1543,median_rel_mae,2.6372635622649825,2.637264,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.377350175666095e-07,1.2034733183145614e-07,match
 no_transfer,2024-04-01,1543,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-04-01,1543,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-04-01,1543,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-04-01__seed1543.csv,5ab615240164c9a70f348770357c4065e0712abb633550f5963c23240e8f5d6a,0.0,0.0,match
+no_transfer,2024-04-01,1543,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-04-01,1543,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-04-01__seed1543.csv,5ab615240164c9a70f348770357c4065e0712abb633550f5963c23240e8f5d6a,0.0,0.0,match
 no_transfer,2024-05-01,1643,fun,-36603.56945375187,-36603.56945375187,1e-06,rel,manifest_no_transfer__2024-05-01__seed1643.json,0098860143702560edfd18303ffb0c79a560af99035bd9e67e0d51595741823f,0.0,0.0,match
 no_transfer,2024-05-01,1643,x_l2,75.10680548364378,75.10680548364378,1e-06,rel,manifest_no_transfer__2024-05-01__seed1643.json,0098860143702560edfd18303ffb0c79a560af99035bd9e67e0d51595741823f,0.0,0.0,match
@@ -325,7 +325,7 @@ no_transfer,2024-05-01,1643,jac_l2,5827.904625705373,5827.904625705373,1e-06,rel
 no_transfer,2024-05-01,1643,median_rel_mae,2.607631641966613,2.607632,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.580333873820507e-07,9.924332287274608e-08,match
 no_transfer,2024-05-01,1643,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-05-01,1643,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-05-01,1643,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-05-01__seed1643.csv,ea37a9ea4eeb183baebadc44a33bc4a497e3414c4bbcb198d9399f902fa9007d,0.0,0.0,match
+no_transfer,2024-05-01,1643,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-05-01,1643,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-05-01__seed1643.csv,ea37a9ea4eeb183baebadc44a33bc4a497e3414c4bbcb198d9399f902fa9007d,0.0,0.0,match
 no_transfer,2024-06-01,1743,fun,-37659.91910699348,-37659.91910699348,1e-06,rel,manifest_no_transfer__2024-06-01__seed1743.json,7e8d38ee42a27db91b0a937655e0de0efa69c7e5f644b5e7cd501e73c46cfbb0,0.0,0.0,match
 no_transfer,2024-06-01,1743,x_l2,75.24699213984235,75.24699213984235,1e-06,rel,manifest_no_transfer__2024-06-01__seed1743.json,7e8d38ee42a27db91b0a937655e0de0efa69c7e5f644b5e7cd501e73c46cfbb0,0.0,0.0,match
@@ -333,7 +333,7 @@ no_transfer,2024-06-01,1743,jac_l2,3150.295787252978,3150.295787252978,1e-06,rel
 no_transfer,2024-06-01,1743,median_rel_mae,2.7620226606918723,2.762023,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.3930812781690634e-07,9.019299664486536e-08,match
 no_transfer,2024-06-01,1743,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-06-01,1743,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-06-01,1743,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-06-01__seed1743.csv,79621fb8dc17cf750f5a6190431b6adae3a1abf9757c661dbd68351f5d9c246d,0.0,0.0,match
+no_transfer,2024-06-01,1743,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-06-01,1743,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-06-01__seed1743.csv,79621fb8dc17cf750f5a6190431b6adae3a1abf9757c661dbd68351f5d9c246d,0.0,0.0,match
 no_transfer,2024-07-01,1843,fun,-38874.03438829622,-38874.03438829622,1e-06,rel,manifest_no_transfer__2024-07-01__seed1843.json,072f5be988f305d9c0e04507ad63f512afd4960c15575e3880b489c814b7d28c,0.0,0.0,match
 no_transfer,2024-07-01,1843,x_l2,75.93862260002028,75.93862260002028,1e-06,rel,manifest_no_transfer__2024-07-01__seed1843.json,072f5be988f305d9c0e04507ad63f512afd4960c15575e3880b489c814b7d28c,0.0,0.0,match
@@ -341,7 +341,7 @@ no_transfer,2024-07-01,1843,jac_l2,1231.3853563997272,1231.3853563997272,1e-06,r
 no_transfer,2024-07-01,1843,median_rel_mae,2.619641930101155,2.619642,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,6.989884493435738e-08,1.9310982946478517e-08,match
 no_transfer,2024-07-01,1843,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-07-01,1843,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-07-01,1843,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-07-01__seed1843.csv,e06ef20aff35e6cf52fe4287fd468e86322c8484dbe6a365d741b07b1c3c5899,0.0,0.0,match
+no_transfer,2024-07-01,1843,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-07-01,1843,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-07-01__seed1843.csv,e06ef20aff35e6cf52fe4287fd468e86322c8484dbe6a365d741b07b1c3c5899,0.0,0.0,match
 no_transfer,2024-08-01,1943,fun,-37362.910795772885,-37362.910795772885,1e-06,rel,manifest_no_transfer__2024-08-01__seed1943.json,bef804f90acd694641dc6956d50ecabfd781fff1ce5054ac3ff3b7e4b888c0f8,0.0,0.0,match
 no_transfer,2024-08-01,1943,x_l2,75.93148145295721,75.93148145295721,1e-06,rel,manifest_no_transfer__2024-08-01__seed1943.json,bef804f90acd694641dc6956d50ecabfd781fff1ce5054ac3ff3b7e4b888c0f8,0.0,0.0,match
@@ -349,7 +349,7 @@ no_transfer,2024-08-01,1943,jac_l2,6116.313078442037,6116.313078442037,1e-06,rel
 no_transfer,2024-08-01,1943,median_rel_mae,3.6212631114561322,3.621263,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.1145613232343976e-07,2.4118110638463935e-08,match
 no_transfer,2024-08-01,1943,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-08-01,1943,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-08-01,1943,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-08-01__seed1943.csv,c15dfd3ad1f6f6e2418906427e6fe17007a0b6d50ed0f3643961f374e574fc8f,0.0,0.0,match
+no_transfer,2024-08-01,1943,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-08-01,1943,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-08-01__seed1943.csv,c15dfd3ad1f6f6e2418906427e6fe17007a0b6d50ed0f3643961f374e574fc8f,0.0,0.0,match
 no_transfer,2024-09-01,2043,fun,-39089.535606294165,-39089.535606294165,1e-06,rel,manifest_no_transfer__2024-09-01__seed2043.json,36cbdcc7573dfab08aac029536c742347d68593c2886a38f54f0ba911bafe1bc,0.0,0.0,match
 no_transfer,2024-09-01,2043,x_l2,76.44020240254844,76.44020240254844,1e-06,rel,manifest_no_transfer__2024-09-01__seed2043.json,36cbdcc7573dfab08aac029536c742347d68593c2886a38f54f0ba911bafe1bc,0.0,0.0,match
@@ -357,7 +357,7 @@ no_transfer,2024-09-01,2043,jac_l2,6464.646796598844,6464.646796598844,1e-06,rel
 no_transfer,2024-09-01,2043,median_rel_mae,3.2966099342328907,3.29661,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,6.576710909200756e-08,1.530674394278456e-08,match
 no_transfer,2024-09-01,2043,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-09-01,2043,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-09-01,2043,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-09-01__seed2043.csv,7769a2d6ff5b05d52de57072e8ef939039f702a9d8ae89f20234cbf21a661e94,0.0,0.0,match
+no_transfer,2024-09-01,2043,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-09-01,2043,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-09-01__seed2043.csv,7769a2d6ff5b05d52de57072e8ef939039f702a9d8ae89f20234cbf21a661e94,0.0,0.0,match
 no_transfer,2024-10-01,2143,fun,-40455.242036623174,-40455.242036623174,1e-06,rel,manifest_no_transfer__2024-10-01__seed2143.json,1cc1cea05815173b3d6a0c79bb1f91c006a12388744c4c9eaad342c2b5b0c702,0.0,0.0,match
 no_transfer,2024-10-01,2143,x_l2,76.83505611229356,76.83505611229356,1e-06,rel,manifest_no_transfer__2024-10-01__seed2143.json,1cc1cea05815173b3d6a0c79bb1f91c006a12388744c4c9eaad342c2b5b0c702,0.0,0.0,match
@@ -365,7 +365,7 @@ no_transfer,2024-10-01,2143,jac_l2,700.0322637421638,700.0322637421638,1e-06,rel
 no_transfer,2024-10-01,2143,median_rel_mae,3.375202699375133,3.375203,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.006248667780653e-07,6.871106707004574e-08,match
 no_transfer,2024-10-01,2143,n_units,478.0,478.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-10-01,2143,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-10-01,2143,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-10-01__seed2143.csv,5dfe47486cf67ded25dd4011eaf7519ff7773d9e7312147f38536cb14c7db459,0.0,0.0,match
+no_transfer,2024-10-01,2143,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-10-01,2143,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-10-01__seed2143.csv,5dfe47486cf67ded25dd4011eaf7519ff7773d9e7312147f38536cb14c7db459,0.0,0.0,match
 no_transfer,2024-11-01,2243,fun,-40647.113911673456,-40647.113911673456,1e-06,rel,manifest_no_transfer__2024-11-01__seed2243.json,20ef6d23327f5f67b926152c44eeaa269c5f202736270d829afff3ac6bbb9f2a,0.0,0.0,match
 no_transfer,2024-11-01,2243,x_l2,75.02008398534585,75.02008398534585,1e-06,rel,manifest_no_transfer__2024-11-01__seed2243.json,20ef6d23327f5f67b926152c44eeaa269c5f202736270d829afff3ac6bbb9f2a,0.0,0.0,match
@@ -373,7 +373,7 @@ no_transfer,2024-11-01,2243,jac_l2,2523.5429734371523,2523.5429734371523,1e-06,r
 no_transfer,2024-11-01,2243,median_rel_mae,2.9327724407002025,2.932772,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.40700202553046e-07,1.1205841644342617e-07,match
 no_transfer,2024-11-01,2243,n_units,478.0,478.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-11-01,2243,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-11-01,2243,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-11-01__seed2243.csv,47f3a42720e3329631875ce064ce1fb7642721e3d5ab56fc73c00f8240b37edb,0.0,0.0,match
+no_transfer,2024-11-01,2243,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-11-01,2243,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-11-01__seed2243.csv,47f3a42720e3329631875ce064ce1fb7642721e3d5ab56fc73c00f8240b37edb,0.0,0.0,match
 no_transfer,2024-12-01,2343,fun,-36815.69267482499,-36815.69267482499,1e-06,rel,manifest_no_transfer__2024-12-01__seed2343.json,9ad0134e9135582205fb4655ad31410ba7dc603f55d016aee99668a9a0fbe7dd,0.0,0.0,match
 no_transfer,2024-12-01,2343,x_l2,72.9125691628904,72.9125691628904,1e-06,rel,manifest_no_transfer__2024-12-01__seed2343.json,9ad0134e9135582205fb4655ad31410ba7dc603f55d016aee99668a9a0fbe7dd,0.0,0.0,match
@@ -381,7 +381,7 @@ no_transfer,2024-12-01,2343,jac_l2,16173.060680227509,16173.060680227507,1e-06,r
 no_transfer,2024-12-01,2343,median_rel_mae,3.6853376445304935,3.685338,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.554695062746305e-07,7.586848724139656e-08,match
 no_transfer,2024-12-01,2343,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 no_transfer,2024-12-01,2343,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-no_transfer,2024-12-01,2343,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_no_transfer__2024-12-01__seed2343.csv,240a4637cb17eec4a7f28859dea938f7a865f52672911af653e96e0aca9da769,0.0,0.0,match
+no_transfer,2024-12-01,2343,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 no_transfer,2024-12-01,2343,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_no_transfer__2024-12-01__seed2343.csv,240a4637cb17eec4a7f28859dea938f7a865f52672911af653e96e0aca9da769,0.0,0.0,match
 transfer_only,2023-01-01,44,fun,-78917.52869943161,-78917.52869943161,1e-06,rel,manifest_transfer_only__2023-01-01__seed44.json,c8f5e56cecb2a5967a350155f1eae735fe3264d7fdda7cf2fd99800b02615697,0.0,0.0,match
 transfer_only,2023-01-01,44,x_l2,77.92907478935591,77.92907478935591,1e-06,rel,manifest_transfer_only__2023-01-01__seed44.json,c8f5e56cecb2a5967a350155f1eae735fe3264d7fdda7cf2fd99800b02615697,0.0,0.0,match
@@ -389,7 +389,7 @@ transfer_only,2023-01-01,44,jac_l2,2174.328369370926,2174.328369370926,1e-06,rel
 transfer_only,2023-01-01,44,median_rel_mae,2.19795312119809,2.197953,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.2119808978638957e-07,3.789864634858285e-08,match
 transfer_only,2023-01-01,44,n_units,472.0,472.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-01-01,44,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-01-01,44,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-01-01__seed44.csv,ea0e4c0b0f1a73b99fe6bdfad389035216b2a5c6d905e2462d6ab1b633ae3a7b,0.0,0.0,match
+transfer_only,2023-01-01,44,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-01-01,44,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-01-01__seed44.csv,ea0e4c0b0f1a73b99fe6bdfad389035216b2a5c6d905e2462d6ab1b633ae3a7b,0.0,0.0,match
 transfer_only,2023-02-01,144,fun,-76621.52672371885,-76621.52672371885,1e-06,rel,manifest_transfer_only__2023-02-01__seed144.json,5ea640921de1bc4ba3a666f115e1464ffb5aa56966e95a47aadf4ded3649f02a,0.0,0.0,match
 transfer_only,2023-02-01,144,x_l2,77.0419880297491,77.0419880297491,1e-06,rel,manifest_transfer_only__2023-02-01__seed144.json,5ea640921de1bc4ba3a666f115e1464ffb5aa56966e95a47aadf4ded3649f02a,0.0,0.0,match
@@ -397,7 +397,7 @@ transfer_only,2023-02-01,144,jac_l2,2173.0875245448474,2173.0875245448474,1e-06,
 transfer_only,2023-02-01,144,median_rel_mae,2.837152798791942,2.837153,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.012080577706854e-07,5.243680868880793e-08,match
 transfer_only,2023-02-01,144,n_units,471.0,471.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-02-01,144,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-02-01,144,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-02-01__seed144.csv,1818b3d988f00e60e0a5cebcceb91d504429cec7ebecbfc151d482299f5e9340,0.0,0.0,match
+transfer_only,2023-02-01,144,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-02-01,144,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-02-01__seed144.csv,1818b3d988f00e60e0a5cebcceb91d504429cec7ebecbfc151d482299f5e9340,0.0,0.0,match
 transfer_only,2023-03-01,244,fun,-75249.42456183619,-75249.42456183619,1e-06,rel,manifest_transfer_only__2023-03-01__seed244.json,168fa0b8e26300f967bd505a6a3e3512a397d926bad9d2b9bc2a03bde19dc705,0.0,0.0,match
 transfer_only,2023-03-01,244,x_l2,72.450255469953,72.450255469953,1e-06,rel,manifest_transfer_only__2023-03-01__seed244.json,168fa0b8e26300f967bd505a6a3e3512a397d926bad9d2b9bc2a03bde19dc705,0.0,0.0,match
@@ -405,7 +405,7 @@ transfer_only,2023-03-01,244,jac_l2,2174.974821670901,2174.974821670901,1e-06,re
 transfer_only,2023-03-01,244,median_rel_mae,2.489230119150638,2.48923,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.1915063780065793e-07,3.414811800903292e-08,match
 transfer_only,2023-03-01,244,n_units,472.0,472.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-03-01,244,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-03-01,244,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-03-01__seed244.csv,61ca81d7d82431410af958db66b8246c8d15ba5b3f5f627a5bbee46fc0504f47,0.0,0.0,match
+transfer_only,2023-03-01,244,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-03-01,244,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-03-01__seed244.csv,61ca81d7d82431410af958db66b8246c8d15ba5b3f5f627a5bbee46fc0504f47,0.0,0.0,match
 transfer_only,2023-04-01,344,fun,-78401.3844506039,-78401.3844506039,1e-06,rel,manifest_transfer_only__2023-04-01__seed344.json,cea864086234c7402928f44b3a00c4c2cd7e173adc85078d13998c244006a04b,0.0,0.0,match
 transfer_only,2023-04-01,344,x_l2,76.79571291741624,76.79571291741624,1e-06,rel,manifest_transfer_only__2023-04-01__seed344.json,cea864086234c7402928f44b3a00c4c2cd7e173adc85078d13998c244006a04b,0.0,0.0,match
@@ -413,7 +413,7 @@ transfer_only,2023-04-01,344,jac_l2,2178.724316348884,2178.724316348884,1e-06,re
 transfer_only,2023-04-01,344,median_rel_mae,2.2555010036196212,2.255501,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.619621047334931e-09,1.111847622634713e-09,match
 transfer_only,2023-04-01,344,n_units,474.0,474.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-04-01,344,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-04-01,344,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-04-01__seed344.csv,b9c6adc86f8bbde23beb3fc77a1e367ef8f36bdc0278a6cb9d9a005c1f20227d,0.0,0.0,match
+transfer_only,2023-04-01,344,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-04-01,344,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-04-01__seed344.csv,b9c6adc86f8bbde23beb3fc77a1e367ef8f36bdc0278a6cb9d9a005c1f20227d,0.0,0.0,match
 transfer_only,2023-05-01,444,fun,-79273.74837033868,-79273.74837033868,1e-06,rel,manifest_transfer_only__2023-05-01__seed444.json,0476158a032ec1fc7565acdefa34a4993a2adda93ff4f2be94e5b602ed4bf086,0.0,0.0,match
 transfer_only,2023-05-01,444,x_l2,82.2493180527245,82.2493180527245,1e-06,rel,manifest_transfer_only__2023-05-01__seed444.json,0476158a032ec1fc7565acdefa34a4993a2adda93ff4f2be94e5b602ed4bf086,0.0,0.0,match
@@ -421,7 +421,7 @@ transfer_only,2023-05-01,444,jac_l2,2178.672227370398,2178.672227370398,1e-06,re
 transfer_only,2023-05-01,444,median_rel_mae,4.035024139435558,4.035024,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.3943555821072096e-07,2.7693126827344013e-08,match
 transfer_only,2023-05-01,444,n_units,474.0,474.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-05-01,444,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-05-01,444,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-05-01__seed444.csv,02a4c32f37432600180e1b54bbf5a7546f45766db1c39ac5680a11ddd92d61a2,0.0,0.0,match
+transfer_only,2023-05-01,444,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-05-01,444,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-05-01__seed444.csv,02a4c32f37432600180e1b54bbf5a7546f45766db1c39ac5680a11ddd92d61a2,0.0,0.0,match
 transfer_only,2023-06-01,544,fun,-80039.62990910948,-80039.62990910948,1e-06,rel,manifest_transfer_only__2023-06-01__seed544.json,674e2a534cfd901225aa28b947c4d004dad25295335846e993e84e4e0eab78ca,0.0,0.0,match
 transfer_only,2023-06-01,544,x_l2,78.45385249725807,78.45385249725807,1e-06,rel,manifest_transfer_only__2023-06-01__seed544.json,674e2a534cfd901225aa28b947c4d004dad25295335846e993e84e4e0eab78ca,0.0,0.0,match
@@ -429,7 +429,7 @@ transfer_only,2023-06-01,544,jac_l2,2181.3139329094697,2181.3139329094697,1e-06,
 transfer_only,2023-06-01,544,median_rel_mae,1.6647444132798586,1.664744,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.1327985855765803e-07,1.5509176812393913e-07,match
 transfer_only,2023-06-01,544,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-06-01,544,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-06-01,544,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-06-01__seed544.csv,9e0ca516543a5af8bee8ccc131d2c2d8ceba6ad2d15cd45dd5206cfba9420b72,0.0,0.0,match
+transfer_only,2023-06-01,544,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-06-01,544,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-06-01__seed544.csv,9e0ca516543a5af8bee8ccc131d2c2d8ceba6ad2d15cd45dd5206cfba9420b72,0.0,0.0,match
 transfer_only,2023-07-01,644,fun,-77193.29411120847,-77193.29411120847,1e-06,rel,manifest_transfer_only__2023-07-01__seed644.json,f121640e4837e41b86ef90224e53dd1877cd4fd0e1817795e4c6eb6f7529c53d,0.0,0.0,match
 transfer_only,2023-07-01,644,x_l2,74.78320441873937,74.78320441873937,1e-06,rel,manifest_transfer_only__2023-07-01__seed644.json,f121640e4837e41b86ef90224e53dd1877cd4fd0e1817795e4c6eb6f7529c53d,0.0,0.0,match
@@ -437,7 +437,7 @@ transfer_only,2023-07-01,644,jac_l2,2184.98518949441,2184.98518949441,1e-06,rel,
 transfer_only,2023-07-01,644,median_rel_mae,2.5779569497353307,2.577957,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,5.026466931568052e-08,1.404842744495826e-08,match
 transfer_only,2023-07-01,644,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-07-01,644,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-07-01,644,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-07-01__seed644.csv,069707174416f5cc4de5410e4186f4a888c64cc74867645f6f0a5e58542846ae,0.0,0.0,match
+transfer_only,2023-07-01,644,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-07-01,644,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-07-01__seed644.csv,069707174416f5cc4de5410e4186f4a888c64cc74867645f6f0a5e58542846ae,0.0,0.0,match
 transfer_only,2023-08-01,744,fun,-79951.07202596003,-79951.07202596003,1e-06,rel,manifest_transfer_only__2023-08-01__seed744.json,9bfb3809c0429d41b71a7dbfce55e7341152fa3322de86c948787e65461bc5f5,0.0,0.0,match
 transfer_only,2023-08-01,744,x_l2,72.81890669731645,72.81890669731645,1e-06,rel,manifest_transfer_only__2023-08-01__seed744.json,9bfb3809c0429d41b71a7dbfce55e7341152fa3322de86c948787e65461bc5f5,0.0,0.0,match
@@ -445,7 +445,7 @@ transfer_only,2023-08-01,744,jac_l2,2186.1835446883315,2186.1835446883315,1e-06,
 transfer_only,2023-08-01,744,median_rel_mae,1.9926990971030238,1.992699,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,9.710302384391412e-08,3.244663891821868e-08,match
 transfer_only,2023-08-01,744,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-08-01,744,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-08-01,744,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-08-01__seed744.csv,26870360be7c7cf1b09031b515cda48248f89c378eded20d9b66b1a6d79bb068,0.0,0.0,match
+transfer_only,2023-08-01,744,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-08-01,744,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-08-01__seed744.csv,26870360be7c7cf1b09031b515cda48248f89c378eded20d9b66b1a6d79bb068,0.0,0.0,match
 transfer_only,2023-09-01,844,fun,-80687.96193251052,-80687.96193251052,1e-06,rel,manifest_transfer_only__2023-09-01__seed844.json,429fe77dbacd91956dcb9b9b2c697fba19a6eff2217cf7409ff1173224120d8f,0.0,0.0,match
 transfer_only,2023-09-01,844,x_l2,79.61338279947147,79.61338279947147,1e-06,rel,manifest_transfer_only__2023-09-01__seed844.json,429fe77dbacd91956dcb9b9b2c697fba19a6eff2217cf7409ff1173224120d8f,0.0,0.0,match
@@ -453,7 +453,7 @@ transfer_only,2023-09-01,844,jac_l2,2182.179178678385,2182.179178678385,1e-06,re
 transfer_only,2023-09-01,844,median_rel_mae,1.7405702480089675,1.74057,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.4800896758492286e-07,9.049539606174003e-08,match
 transfer_only,2023-09-01,844,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-09-01,844,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-09-01,844,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-09-01__seed844.csv,68d8250210bca32c4cf1a0fb84fcf14a6559549b8277ee2399bb4ecacd3d0013,0.0,0.0,match
+transfer_only,2023-09-01,844,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-09-01,844,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-09-01__seed844.csv,68d8250210bca32c4cf1a0fb84fcf14a6559549b8277ee2399bb4ecacd3d0013,0.0,0.0,match
 transfer_only,2023-10-01,944,fun,-80145.64309802724,-80145.64309802724,1e-06,rel,manifest_transfer_only__2023-10-01__seed944.json,646b3cea3552419b9f4b723c5d4efdad40711c2631c1be48961fd178e8cf54f3,0.0,0.0,match
 transfer_only,2023-10-01,944,x_l2,76.60883926470633,76.60883926470633,1e-06,rel,manifest_transfer_only__2023-10-01__seed944.json,646b3cea3552419b9f4b723c5d4efdad40711c2631c1be48961fd178e8cf54f3,0.0,0.0,match
@@ -461,7 +461,7 @@ transfer_only,2023-10-01,944,jac_l2,2183.315685642732,2183.315685642732,1e-06,re
 transfer_only,2023-10-01,944,median_rel_mae,1.7081875222117346,1.708188,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.777882653961285e-07,1.7642359592322563e-07,match
 transfer_only,2023-10-01,944,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-10-01,944,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-10-01,944,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-10-01__seed944.csv,a7cb47b93b0a6fe6e2366e3163b4874603b1fdae298d4ba50f43117f5fcfba50,0.0,0.0,match
+transfer_only,2023-10-01,944,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-10-01,944,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-10-01__seed944.csv,a7cb47b93b0a6fe6e2366e3163b4874603b1fdae298d4ba50f43117f5fcfba50,0.0,0.0,match
 transfer_only,2023-11-01,1044,fun,-80040.90296743605,-80040.90296743605,1e-06,rel,manifest_transfer_only__2023-11-01__seed1044.json,245131ab0b14df7fd830698c53fbedc297f099c5b6c92abfd99b808840054037,0.0,0.0,match
 transfer_only,2023-11-01,1044,x_l2,75.661453810863,75.661453810863,1e-06,rel,manifest_transfer_only__2023-11-01__seed1044.json,245131ab0b14df7fd830698c53fbedc297f099c5b6c92abfd99b808840054037,0.0,0.0,match
@@ -469,7 +469,7 @@ transfer_only,2023-11-01,1044,jac_l2,2183.0807802590684,2183.0807802590684,1e-06
 transfer_only,2023-11-01,1044,median_rel_mae,0.870896020446139,0.870896,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.044613900409331e-08,1.0928527830565306e-08,match
 transfer_only,2023-11-01,1044,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-11-01,1044,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-11-01,1044,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-11-01__seed1044.csv,a38b72328d33f593e3aaebb28a2ef5cefa1125dc95c32c1de589b87ddecf70f0,0.0,0.0,match
+transfer_only,2023-11-01,1044,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-11-01,1044,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-11-01__seed1044.csv,a38b72328d33f593e3aaebb28a2ef5cefa1125dc95c32c1de589b87ddecf70f0,0.0,0.0,match
 transfer_only,2023-12-01,1144,fun,-76736.87950669251,-76736.87950669251,1e-06,rel,manifest_transfer_only__2023-12-01__seed1144.json,b61ae3c1a06b03c1a82e9fb3de03fb9bbd9ba40665394850553faef752b1e18d,0.0,0.0,match
 transfer_only,2023-12-01,1144,x_l2,68.96660056598382,68.96660056598382,1e-06,rel,manifest_transfer_only__2023-12-01__seed1144.json,b61ae3c1a06b03c1a82e9fb3de03fb9bbd9ba40665394850553faef752b1e18d,0.0,0.0,match
@@ -477,7 +477,7 @@ transfer_only,2023-12-01,1144,jac_l2,2183.336757970736,2183.3367579707356,1e-06,
 transfer_only,2023-12-01,1144,median_rel_mae,1.1072624553845556,1.107262,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.5538455561988656e-07,2.1610248541466916e-07,match
 transfer_only,2023-12-01,1144,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2023-12-01,1144,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2023-12-01,1144,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2023-12-01__seed1144.csv,ca02008cdd0e8be8c3b784ff7ced421ae84f56bb4cc7a61b2f12ae0cd7c034a7,0.0,0.0,match
+transfer_only,2023-12-01,1144,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2023-12-01,1144,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2023-12-01__seed1144.csv,ca02008cdd0e8be8c3b784ff7ced421ae84f56bb4cc7a61b2f12ae0cd7c034a7,0.0,0.0,match
 transfer_only,2024-01-01,1244,fun,-86912.06061054842,-86912.06061054842,1e-06,rel,manifest_transfer_only__2024-01-01__seed1244.json,7214018b2e48da3e773b85ae185b144a995ca7fb13f3786b4d1e40c23ee6394e,0.0,0.0,match
 transfer_only,2024-01-01,1244,x_l2,99.283890126085,99.28389012608501,1e-06,rel,manifest_transfer_only__2024-01-01__seed1244.json,7214018b2e48da3e773b85ae185b144a995ca7fb13f3786b4d1e40c23ee6394e,1.4210854715202004e-14,1.417062570801249e-16,match
@@ -485,7 +485,7 @@ transfer_only,2024-01-01,1244,jac_l2,2186.7205712207992,2186.7205712207992,1e-06
 transfer_only,2024-01-01,1244,median_rel_mae,4.391664335724029,4.391664,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.357240290213781e-07,6.226723865236745e-08,match
 transfer_only,2024-01-01,1244,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-01-01,1244,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-01-01,1244,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-01-01__seed1244.csv,76abb6fa689dae954122c69923f8af9ba7489957584b69a085dc606d4aef5012,0.0,0.0,match
+transfer_only,2024-01-01,1244,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-01-01,1244,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-01-01__seed1244.csv,76abb6fa689dae954122c69923f8af9ba7489957584b69a085dc606d4aef5012,0.0,0.0,match
 transfer_only,2024-02-01,1344,fun,-81903.36710910626,-81903.36710910626,1e-06,rel,manifest_transfer_only__2024-02-01__seed1344.json,a99dc529d05424024ec5f402b058d913ad8ca79afb5cf56a01d02c7af5c841df,0.0,0.0,match
 transfer_only,2024-02-01,1344,x_l2,75.5251713261938,75.5251713261938,1e-06,rel,manifest_transfer_only__2024-02-01__seed1344.json,a99dc529d05424024ec5f402b058d913ad8ca79afb5cf56a01d02c7af5c841df,0.0,0.0,match
@@ -493,7 +493,7 @@ transfer_only,2024-02-01,1344,jac_l2,2186.232817242715,2186.232817242715,1e-06,r
 transfer_only,2024-02-01,1344,median_rel_mae,1.888744488943028,1.888744,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.889430280652363e-07,1.692579986545143e-07,match
 transfer_only,2024-02-01,1344,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-02-01,1344,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-02-01,1344,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-02-01__seed1344.csv,2c4745bbfdc5f0f052343b54dc9c3394a1ef95eb28e2ed8ab1b30020344c68d9,0.0,0.0,match
+transfer_only,2024-02-01,1344,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-02-01,1344,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-02-01__seed1344.csv,2c4745bbfdc5f0f052343b54dc9c3394a1ef95eb28e2ed8ab1b30020344c68d9,0.0,0.0,match
 transfer_only,2024-03-01,1444,fun,274.39709702374967,274.39709702374967,1e-06,rel,manifest_transfer_only__2024-03-01__seed1444.json,9e55677e01a6993ba1c97b1bc8b80f7b81daeee3863f265a8af5d8c4de3c8dcf,0.0,0.0,match
 transfer_only,2024-03-01,1444,x_l2,32.78856109013729,32.78856109013729,1e-06,rel,manifest_transfer_only__2024-03-01__seed1444.json,9e55677e01a6993ba1c97b1bc8b80f7b81daeee3863f265a8af5d8c4de3c8dcf,0.0,0.0,match
@@ -501,7 +501,7 @@ transfer_only,2024-03-01,1444,jac_l2,2872.196195360798,2872.196195360798,1e-06,r
 transfer_only,2024-03-01,1444,median_rel_mae,2.007450356607197,2.00745,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.566071971050633e-07,1.1857460543153279e-07,match
 transfer_only,2024-03-01,1444,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-03-01,1444,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-03-01,1444,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-03-01__seed1444.csv,c57ff03247bcd374263c870088a6b79b6b6ba924fde2a23df68fb20ff11aebcd,0.0,0.0,match
+transfer_only,2024-03-01,1444,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-03-01,1444,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-03-01__seed1444.csv,c57ff03247bcd374263c870088a6b79b6b6ba924fde2a23df68fb20ff11aebcd,0.0,0.0,match
 transfer_only,2024-04-01,1544,fun,-82490.55350140262,-82490.55350140262,1e-06,rel,manifest_transfer_only__2024-04-01__seed1544.json,93f5ac6328e1ee552fc57b8dd2819e0a50ecbc2e303c6ab4aa8dc7eb36f50d76,0.0,0.0,match
 transfer_only,2024-04-01,1544,x_l2,91.38161569898882,91.38161569898882,1e-06,rel,manifest_transfer_only__2024-04-01__seed1544.json,93f5ac6328e1ee552fc57b8dd2819e0a50ecbc2e303c6ab4aa8dc7eb36f50d76,0.0,0.0,match
@@ -509,7 +509,7 @@ transfer_only,2024-04-01,1544,jac_l2,2186.258351582178,2186.258351582178,1e-06,r
 transfer_only,2024-04-01,1544,median_rel_mae,3.6994583308016136,3.699458,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.308016136571723e-07,7.039143953561716e-08,match
 transfer_only,2024-04-01,1544,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-04-01,1544,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-04-01,1544,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-04-01__seed1544.csv,161dd998b714023b746a8cc94d49d3a8074a9ab44bc7304186dbdfc1f989e963,0.0,0.0,match
+transfer_only,2024-04-01,1544,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-04-01,1544,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-04-01__seed1544.csv,161dd998b714023b746a8cc94d49d3a8074a9ab44bc7304186dbdfc1f989e963,0.0,0.0,match
 transfer_only,2024-05-01,1644,fun,-86067.29043761968,-86067.29043761968,1e-06,rel,manifest_transfer_only__2024-05-01__seed1644.json,6f98eb2f9e801e878923dc7b806886b783c86c2f9b9db2b751b27d2863ab123b,0.0,0.0,match
 transfer_only,2024-05-01,1644,x_l2,88.39990356767116,88.39990356767116,1e-06,rel,manifest_transfer_only__2024-05-01__seed1644.json,6f98eb2f9e801e878923dc7b806886b783c86c2f9b9db2b751b27d2863ab123b,0.0,0.0,match
@@ -517,7 +517,7 @@ transfer_only,2024-05-01,1644,jac_l2,2182.942501222523,2182.942501222523,1e-06,r
 transfer_only,2024-05-01,1644,median_rel_mae,2.301266206007644,2.301266,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.060076438326064e-07,6.240261882338666e-08,match
 transfer_only,2024-05-01,1644,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-05-01,1644,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-05-01,1644,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-05-01__seed1644.csv,9e725132b0712a01075b818531e5bc0b721541bd66d5ae6489506e93ffc8f197,0.0,0.0,match
+transfer_only,2024-05-01,1644,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-05-01,1644,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-05-01__seed1644.csv,9e725132b0712a01075b818531e5bc0b721541bd66d5ae6489506e93ffc8f197,0.0,0.0,match
 transfer_only,2024-06-01,1744,fun,-87919.10889802697,-87919.10889802697,1e-06,rel,manifest_transfer_only__2024-06-01__seed1744.json,9b6c0188b1b40ea4200543b40906db65f4e1354c1bc3f350616b81378690e2d8,0.0,0.0,match
 transfer_only,2024-06-01,1744,x_l2,82.71287149668578,82.71287149668578,1e-06,rel,manifest_transfer_only__2024-06-01__seed1744.json,9b6c0188b1b40ea4200543b40906db65f4e1354c1bc3f350616b81378690e2d8,0.0,0.0,match
@@ -525,7 +525,7 @@ transfer_only,2024-06-01,1744,jac_l2,2183.471690230424,2183.471690230424,1e-06,r
 transfer_only,2024-06-01,1744,median_rel_mae,2.2119107311238495,2.211911,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.688761506774995e-07,8.371220456528823e-08,match
 transfer_only,2024-06-01,1744,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-06-01,1744,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-06-01,1744,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-06-01__seed1744.csv,db43900ca9ec8868840d9d174edafcff3271b5d119064d4a6d9118a4eed3e18b,0.0,0.0,match
+transfer_only,2024-06-01,1744,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-06-01,1744,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-06-01__seed1744.csv,db43900ca9ec8868840d9d174edafcff3271b5d119064d4a6d9118a4eed3e18b,0.0,0.0,match
 transfer_only,2024-07-01,1844,fun,-87649.941058425,-87649.941058425,1e-06,rel,manifest_transfer_only__2024-07-01__seed1844.json,c3db16c0d4e242464815e5ca83e3c548aa18eab703645af625d8f53d4ed7c381,0.0,0.0,match
 transfer_only,2024-07-01,1844,x_l2,80.18221803088679,80.18221803088679,1e-06,rel,manifest_transfer_only__2024-07-01__seed1844.json,c3db16c0d4e242464815e5ca83e3c548aa18eab703645af625d8f53d4ed7c381,0.0,0.0,match
@@ -533,7 +533,7 @@ transfer_only,2024-07-01,1844,jac_l2,2192.5374593564843,2192.5374593564843,1e-06
 transfer_only,2024-07-01,1844,median_rel_mae,1.3588072583313526,1.358807,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.5833135253172657e-07,1.0951779968930334e-07,match
 transfer_only,2024-07-01,1844,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-07-01,1844,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-07-01,1844,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-07-01__seed1844.csv,5095c976b7ba2774abedcc7bfa24ec03342ac47de1faaf5ffaad2405cf8ef4f3,0.0,0.0,match
+transfer_only,2024-07-01,1844,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-07-01,1844,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-07-01__seed1844.csv,5095c976b7ba2774abedcc7bfa24ec03342ac47de1faaf5ffaad2405cf8ef4f3,0.0,0.0,match
 transfer_only,2024-08-01,1944,fun,-86735.48711479614,-86735.48711479614,1e-06,rel,manifest_transfer_only__2024-08-01__seed1944.json,c701c2c2f1e08ae9d1d3fcd785c62298abc1a44ee656ff2c2fad45aae858c88b,0.0,0.0,match
 transfer_only,2024-08-01,1944,x_l2,84.51568547826427,84.51568547826427,1e-06,rel,manifest_transfer_only__2024-08-01__seed1944.json,c701c2c2f1e08ae9d1d3fcd785c62298abc1a44ee656ff2c2fad45aae858c88b,0.0,0.0,match
@@ -541,7 +541,7 @@ transfer_only,2024-08-01,1944,jac_l2,2190.447431597559,2190.447431597559,1e-06,r
 transfer_only,2024-08-01,1944,median_rel_mae,1.9176479135514797,1.917648,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,8.64485203422305e-08,2.9629523623902027e-08,match
 transfer_only,2024-08-01,1944,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-08-01,1944,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-08-01,1944,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-08-01__seed1944.csv,8cdaaa4d99428703a9426cde9441ec0de70836c97b107f40e5c402a4486d432b,0.0,0.0,match
+transfer_only,2024-08-01,1944,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-08-01,1944,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-08-01__seed1944.csv,8cdaaa4d99428703a9426cde9441ec0de70836c97b107f40e5c402a4486d432b,0.0,0.0,match
 transfer_only,2024-09-01,2044,fun,-86763.75682623615,-86763.75682623615,1e-06,rel,manifest_transfer_only__2024-09-01__seed2044.json,f7c30f154d860ce138b1aed180c84c1f81f82f595ab07d43f35755cf622042d2,0.0,0.0,match
 transfer_only,2024-09-01,2044,x_l2,79.54238393838327,79.54238393838327,1e-06,rel,manifest_transfer_only__2024-09-01__seed2044.json,f7c30f154d860ce138b1aed180c84c1f81f82f595ab07d43f35755cf622042d2,0.0,0.0,match
@@ -549,7 +549,7 @@ transfer_only,2024-09-01,2044,jac_l2,2193.947229767546,2193.947229767546,1e-06,r
 transfer_only,2024-09-01,2044,median_rel_mae,2.3885225784959165,2.388523,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.215040836363926e-07,1.243916844112885e-07,match
 transfer_only,2024-09-01,2044,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-09-01,2044,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-09-01,2044,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-09-01__seed2044.csv,b64fe186ecab5edd29aa75f6b25ccf7a6abfead7bc4f2aa7686004a5b8dc49cc,0.0,0.0,match
+transfer_only,2024-09-01,2044,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-09-01,2044,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-09-01__seed2044.csv,b64fe186ecab5edd29aa75f6b25ccf7a6abfead7bc4f2aa7686004a5b8dc49cc,0.0,0.0,match
 transfer_only,2024-10-01,2144,fun,-86381.34342229427,-86381.34342229427,1e-06,rel,manifest_transfer_only__2024-10-01__seed2144.json,fce8dc3c2b22100545e8b2e048a8faeb98fdde5eddfb34c903317944497eadc7,0.0,0.0,match
 transfer_only,2024-10-01,2144,x_l2,75.97426951068323,75.97426951068323,1e-06,rel,manifest_transfer_only__2024-10-01__seed2144.json,fce8dc3c2b22100545e8b2e048a8faeb98fdde5eddfb34c903317944497eadc7,0.0,0.0,match
@@ -557,7 +557,7 @@ transfer_only,2024-10-01,2144,jac_l2,2190.328978466823,2190.328978466823,1e-06,r
 transfer_only,2024-10-01,2144,median_rel_mae,2.411029202156742,2.411029,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.0215674201295997e-07,5.926561809147913e-08,match
 transfer_only,2024-10-01,2144,n_units,478.0,478.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-10-01,2144,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-10-01,2144,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-10-01__seed2144.csv,12e1253aceed23a91ef3ad306ac0af92f960e291afab30d324dfe54cac1d924c,0.0,0.0,match
+transfer_only,2024-10-01,2144,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-10-01,2144,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-10-01__seed2144.csv,12e1253aceed23a91ef3ad306ac0af92f960e291afab30d324dfe54cac1d924c,0.0,0.0,match
 transfer_only,2024-11-01,2244,fun,-88533.40799166473,-88533.40799166473,1e-06,rel,manifest_transfer_only__2024-11-01__seed2244.json,c65b1871fb5959abddbf47b2e54dc93137862a9968e9f5a819743cca6fb7fb34,0.0,0.0,match
 transfer_only,2024-11-01,2244,x_l2,78.55678323929958,78.55678323929958,1e-06,rel,manifest_transfer_only__2024-11-01__seed2244.json,c65b1871fb5959abddbf47b2e54dc93137862a9968e9f5a819743cca6fb7fb34,0.0,0.0,match
@@ -565,7 +565,7 @@ transfer_only,2024-11-01,2244,jac_l2,2189.700164523714,2189.7001645237146,1e-06,
 transfer_only,2024-11-01,2244,median_rel_mae,2.7846397644021073,2.78464,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.3559789275040544e-07,6.225107084171954e-08,match
 transfer_only,2024-11-01,2244,n_units,478.0,478.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-11-01,2244,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-11-01,2244,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-11-01__seed2244.csv,7a1b83a8a9d527513b8e971c892c60650e3387b8b821d56a5ca40602d5e8140b,0.0,0.0,match
+transfer_only,2024-11-01,2244,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-11-01,2244,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-11-01__seed2244.csv,7a1b83a8a9d527513b8e971c892c60650e3387b8b821d56a5ca40602d5e8140b,0.0,0.0,match
 transfer_only,2024-12-01,2344,fun,-88847.44590299798,-88847.44590299798,1e-06,rel,manifest_transfer_only__2024-12-01__seed2344.json,21c2d70150b3c46e2924435de31a58ff8d7e4440e21d04eb05a0ebfef1258aa2,0.0,0.0,match
 transfer_only,2024-12-01,2344,x_l2,80.86915082195824,80.86915082195824,1e-06,rel,manifest_transfer_only__2024-12-01__seed2344.json,21c2d70150b3c46e2924435de31a58ff8d7e4440e21d04eb05a0ebfef1258aa2,0.0,0.0,match
@@ -573,7 +573,7 @@ transfer_only,2024-12-01,2344,jac_l2,2191.594961912852,2191.594961912852,1e-06,r
 transfer_only,2024-12-01,2344,median_rel_mae,2.8666715348692517,2.866672,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.651307481395861e-07,1.202922689433151e-07,match
 transfer_only,2024-12-01,2344,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 transfer_only,2024-12-01,2344,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-transfer_only,2024-12-01,2344,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_transfer_only__2024-12-01__seed2344.csv,935e66da7a7a5b152365d104bd7a1cf5e2f3b4b8c879fa7ee73d4c583e8592f1,0.0,0.0,match
+transfer_only,2024-12-01,2344,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 transfer_only,2024-12-01,2344,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_transfer_only__2024-12-01__seed2344.csv,935e66da7a7a5b152365d104bd7a1cf5e2f3b4b8c879fa7ee73d4c583e8592f1,0.0,0.0,match
 target_only,2023-01-01,45,fun,-52529.09289045061,-52529.09289045061,1e-06,rel,manifest_target_only__2023-01-01__seed45.json,92f03dfd47d7dbafe4f4b3ab4db9aedb8494e9f8bf57b4913fbac93e428a86c8,0.0,0.0,match
 target_only,2023-01-01,45,x_l2,70.50956849206133,70.50956849206133,1e-06,rel,manifest_target_only__2023-01-01__seed45.json,92f03dfd47d7dbafe4f4b3ab4db9aedb8494e9f8bf57b4913fbac93e428a86c8,0.0,0.0,match
@@ -581,7 +581,7 @@ target_only,2023-01-01,45,jac_l2,2175.738939389797,2175.7389393897975,1e-06,rel,
 target_only,2023-01-01,45,median_rel_mae,1.5230882597253053,1.523088,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.5972530526274795e-07,1.0293945564433264e-07,match
 target_only,2023-01-01,45,n_units,472.0,472.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-01-01,45,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-01-01,45,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-01-01__seed45.csv,b6210057ae439326045eb278df6b85ae108adc3cc5fb3bd5379dc1d981d4789d,0.0,0.0,match
+target_only,2023-01-01,45,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-01-01,45,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-01-01__seed45.csv,b6210057ae439326045eb278df6b85ae108adc3cc5fb3bd5379dc1d981d4789d,0.0,0.0,match
 target_only,2023-02-01,145,fun,-48930.2719827698,-48930.2719827698,1e-06,rel,manifest_target_only__2023-02-01__seed145.json,7bbe99b23222cf332391f7e1e20596bbb56edee8004e2318cd4b383529d217f4,0.0,0.0,match
 target_only,2023-02-01,145,x_l2,68.09682931494356,68.09682931494356,1e-06,rel,manifest_target_only__2023-02-01__seed145.json,7bbe99b23222cf332391f7e1e20596bbb56edee8004e2318cd4b383529d217f4,0.0,0.0,match
@@ -589,7 +589,7 @@ target_only,2023-02-01,145,jac_l2,2171.790518748551,2171.790518748551,1e-06,rel,
 target_only,2023-02-01,145,median_rel_mae,1.3766067540340152,1.376607,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.4596598469095454e-07,1.0349459742016856e-07,match
 target_only,2023-02-01,145,n_units,471.0,471.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-02-01,145,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-02-01,145,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-02-01__seed145.csv,980b148e2e38318d45a9c975c62a860b66b12aa7d4145eb84924930c7de6ad06,0.0,0.0,match
+target_only,2023-02-01,145,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-02-01,145,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-02-01__seed145.csv,980b148e2e38318d45a9c975c62a860b66b12aa7d4145eb84924930c7de6ad06,0.0,0.0,match
 target_only,2023-03-01,245,fun,-47135.68446450296,-47135.68446450296,1e-06,rel,manifest_target_only__2023-03-01__seed245.json,0d8d66a09d3859d77ab9d3af50b0e8240fc89fed8f9c7dd6b177fbae60562889,0.0,0.0,match
 target_only,2023-03-01,245,x_l2,65.67910446965188,65.67910446965188,1e-06,rel,manifest_target_only__2023-03-01__seed245.json,0d8d66a09d3859d77ab9d3af50b0e8240fc89fed8f9c7dd6b177fbae60562889,0.0,0.0,match
@@ -597,7 +597,7 @@ target_only,2023-03-01,245,jac_l2,2176.504645071828,2176.5046450718273,1e-06,rel
 target_only,2023-03-01,245,median_rel_mae,1.1587376648037218,1.158738,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.351962782893736e-07,1.5527418254988496e-07,match
 target_only,2023-03-01,245,n_units,472.0,472.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-03-01,245,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-03-01,245,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-03-01__seed245.csv,037ed810319337a239aa52efce82088bc8ca28012dc22942fde6773cf59e110e,0.0,0.0,match
+target_only,2023-03-01,245,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-03-01,245,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-03-01__seed245.csv,037ed810319337a239aa52efce82088bc8ca28012dc22942fde6773cf59e110e,0.0,0.0,match
 target_only,2023-04-01,345,fun,-50313.147283443235,-50313.147283443235,1e-06,rel,manifest_target_only__2023-04-01__seed345.json,5770feccff7f3e74e57d180634a7e1c80a6e42071b2cfe241dd31f0e41d477ee,0.0,0.0,match
 target_only,2023-04-01,345,x_l2,68.40428494806852,68.40428494806852,1e-06,rel,manifest_target_only__2023-04-01__seed345.json,5770feccff7f3e74e57d180634a7e1c80a6e42071b2cfe241dd31f0e41d477ee,0.0,0.0,match
@@ -605,7 +605,7 @@ target_only,2023-04-01,345,jac_l2,2179.2919702615904,2179.2919702615904,1e-06,re
 target_only,2023-04-01,345,median_rel_mae,1.3704651687441154,1.370465,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.6874411534750777e-07,7.118608178037126e-08,match
 target_only,2023-04-01,345,n_units,474.0,474.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-04-01,345,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-04-01,345,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-04-01__seed345.csv,d5ca88594609e51c0b4541bfb7590f4458420df63476220dd8bcb88d3d8021a0,0.0,0.0,match
+target_only,2023-04-01,345,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-04-01,345,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-04-01__seed345.csv,d5ca88594609e51c0b4541bfb7590f4458420df63476220dd8bcb88d3d8021a0,0.0,0.0,match
 target_only,2023-05-01,445,fun,-51111.378048693725,-51111.378048693725,1e-06,rel,manifest_target_only__2023-05-01__seed445.json,fdb1c49fb65916839744832add6210011425fee8204a503375ade520757638c7,0.0,0.0,match
 target_only,2023-05-01,445,x_l2,69.12974729243695,69.12974729243695,1e-06,rel,manifest_target_only__2023-05-01__seed445.json,fdb1c49fb65916839744832add6210011425fee8204a503375ade520757638c7,0.0,0.0,match
@@ -613,7 +613,7 @@ target_only,2023-05-01,445,jac_l2,2179.6748679147004,2179.6748679147004,1e-06,re
 target_only,2023-05-01,445,median_rel_mae,1.4236304808726445,1.42363,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.808726445926226e-07,1.9841008924325187e-07,match
 target_only,2023-05-01,445,n_units,474.0,474.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-05-01,445,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-05-01,445,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-05-01__seed445.csv,cf5101a6c273f33bb0b00076f253ae473a8a78a9972a8336bf1c4568aaaab0de,0.0,0.0,match
+target_only,2023-05-01,445,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-05-01,445,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-05-01__seed445.csv,cf5101a6c273f33bb0b00076f253ae473a8a78a9972a8336bf1c4568aaaab0de,0.0,0.0,match
 target_only,2023-06-01,545,fun,-52784.57285634298,-52784.57285634298,1e-06,rel,manifest_target_only__2023-06-01__seed545.json,d0c6574559cfb3eff4f3fbedb19755a047df767cc6bc488cf136e8bfc992aa2e,0.0,0.0,match
 target_only,2023-06-01,545,x_l2,69.73505484767627,69.73505484767627,1e-06,rel,manifest_target_only__2023-06-01__seed545.json,d0c6574559cfb3eff4f3fbedb19755a047df767cc6bc488cf136e8bfc992aa2e,0.0,0.0,match
@@ -621,7 +621,7 @@ target_only,2023-06-01,545,jac_l2,2182.202557236802,2182.202557236802,1e-06,rel,
 target_only,2023-06-01,545,median_rel_mae,1.2338286876187718,1.233829,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.1238122821797276e-07,1.398411553516284e-07,match
 target_only,2023-06-01,545,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-06-01,545,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-06-01,545,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-06-01__seed545.csv,6e4e2b6ec5b41fa55583f7b3ea3fbac980688631bdf448fb6bdb122bf8c31e31,0.0,0.0,match
+target_only,2023-06-01,545,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-06-01,545,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-06-01__seed545.csv,6e4e2b6ec5b41fa55583f7b3ea3fbac980688631bdf448fb6bdb122bf8c31e31,0.0,0.0,match
 target_only,2023-07-01,645,fun,-49112.23967778192,-49112.23967778192,1e-06,rel,manifest_target_only__2023-07-01__seed645.json,56d223a79ef6ed4de256a837fb979247d62c5f52ff027dd2ae0a604fd70e2cca,0.0,0.0,match
 target_only,2023-07-01,645,x_l2,66.66469104666575,66.66469104666575,1e-06,rel,manifest_target_only__2023-07-01__seed645.json,56d223a79ef6ed4de256a837fb979247d62c5f52ff027dd2ae0a604fd70e2cca,0.0,0.0,match
@@ -629,7 +629,7 @@ target_only,2023-07-01,645,jac_l2,2188.102976684333,2188.1029766843335,1e-06,rel
 target_only,2023-07-01,645,median_rel_mae,1.1948748008565198,1.194875,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.991434801507097e-07,9.073112598699687e-08,match
 target_only,2023-07-01,645,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-07-01,645,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-07-01,645,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-07-01__seed645.csv,06c3c57ce6fd680798a69854066b2c9c40254b50e467e5babbb1f2f4d75ae8a8,0.0,0.0,match
+target_only,2023-07-01,645,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-07-01,645,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-07-01__seed645.csv,06c3c57ce6fd680798a69854066b2c9c40254b50e467e5babbb1f2f4d75ae8a8,0.0,0.0,match
 target_only,2023-08-01,745,fun,-53555.71755889484,-53555.71755889484,1e-06,rel,manifest_target_only__2023-08-01__seed745.json,45396c93cc4ce70ef251a0bfeeacd3c95082dea36e6070274e8dd56562fde98c,0.0,0.0,match
 target_only,2023-08-01,745,x_l2,72.55294201195413,72.55294201195413,1e-06,rel,manifest_target_only__2023-08-01__seed745.json,45396c93cc4ce70ef251a0bfeeacd3c95082dea36e6070274e8dd56562fde98c,0.0,0.0,match
@@ -637,7 +637,7 @@ target_only,2023-08-01,745,jac_l2,2184.9067847739952,2184.9067847739952,1e-06,re
 target_only,2023-08-01,745,median_rel_mae,1.5148533963788768,1.514853,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.96378876832415e-07,1.5761512773606052e-07,match
 target_only,2023-08-01,745,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-08-01,745,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-08-01,745,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-08-01__seed745.csv,ebf164436d1325fc81ea5ce24e487fd552a6ba96bb1ca9ae0841b0d75a005256,0.0,0.0,match
+target_only,2023-08-01,745,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-08-01,745,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-08-01__seed745.csv,ebf164436d1325fc81ea5ce24e487fd552a6ba96bb1ca9ae0841b0d75a005256,0.0,0.0,match
 target_only,2023-09-01,845,fun,-51493.69019630811,-51493.69019630811,1e-06,rel,manifest_target_only__2023-09-01__seed845.json,cc3937d94a4c2dacdeb0a2382bf3575509593e33cefac834a37aff4512a84177,0.0,0.0,match
 target_only,2023-09-01,845,x_l2,68.20905322179642,68.20905322179642,1e-06,rel,manifest_target_only__2023-09-01__seed845.json,cc3937d94a4c2dacdeb0a2382bf3575509593e33cefac834a37aff4512a84177,0.0,0.0,match
@@ -645,7 +645,7 @@ target_only,2023-09-01,845,jac_l2,2183.202581727128,2183.202581727128,1e-06,rel,
 target_only,2023-09-01,845,median_rel_mae,1.2021781166229626,1.202178,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.1662296262038296e-07,5.29580091256851e-08,match
 target_only,2023-09-01,845,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-09-01,845,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-09-01,845,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-09-01__seed845.csv,1d946150534070c5b3304ee1cb5ef5f3782970ad1ffc4a409026f9d432fee8c6,0.0,0.0,match
+target_only,2023-09-01,845,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-09-01,845,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-09-01__seed845.csv,1d946150534070c5b3304ee1cb5ef5f3782970ad1ffc4a409026f9d432fee8c6,0.0,0.0,match
 target_only,2023-10-01,945,fun,-52229.05901233531,-52229.05901233531,1e-06,rel,manifest_target_only__2023-10-01__seed945.json,a47822ffeed2e65db9c414e3769f455aa42d9db79e395798f016a6330c41668d,0.0,0.0,match
 target_only,2023-10-01,945,x_l2,69.15056745114313,69.15056745114313,1e-06,rel,manifest_target_only__2023-10-01__seed945.json,a47822ffeed2e65db9c414e3769f455aa42d9db79e395798f016a6330c41668d,0.0,0.0,match
@@ -653,7 +653,7 @@ target_only,2023-10-01,945,jac_l2,2183.181655964403,2183.181655964403,1e-06,rel,
 target_only,2023-10-01,945,median_rel_mae,1.0035314363354795,1.003531,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.363354795255958e-07,2.1778324344649316e-07,match
 target_only,2023-10-01,945,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-10-01,945,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-10-01,945,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-10-01__seed945.csv,d148a6628ffaba7f8267ecc7c6667f39074d048044c4cb77bffd4714eb3832de,0.0,0.0,match
+target_only,2023-10-01,945,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-10-01,945,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-10-01__seed945.csv,d148a6628ffaba7f8267ecc7c6667f39074d048044c4cb77bffd4714eb3832de,0.0,0.0,match
 target_only,2023-11-01,1045,fun,-52830.45754197254,-52830.45754197254,1e-06,rel,manifest_target_only__2023-11-01__seed1045.json,76053807c92a57a2c7622cec308c9e2d907e6bbb8d354d63cd289699b015b646,0.0,0.0,match
 target_only,2023-11-01,1045,x_l2,69.81059212554638,69.81059212554638,1e-06,rel,manifest_target_only__2023-11-01__seed1045.json,76053807c92a57a2c7622cec308c9e2d907e6bbb8d354d63cd289699b015b646,0.0,0.0,match
@@ -661,7 +661,7 @@ target_only,2023-11-01,1045,jac_l2,2182.362700660401,2182.3627006604015,1e-06,re
 target_only,2023-11-01,1045,median_rel_mae,0.9400394975593113,0.940039,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.975593113076826e-07,2.564687159936901e-07,match
 target_only,2023-11-01,1045,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-11-01,1045,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-11-01,1045,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-11-01__seed1045.csv,bd694ea8f657f5939064e10e1c712ff09672c3fa334935a3a68a342bccef843b,0.0,0.0,match
+target_only,2023-11-01,1045,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-11-01,1045,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-11-01__seed1045.csv,bd694ea8f657f5939064e10e1c712ff09672c3fa334935a3a68a342bccef843b,0.0,0.0,match
 target_only,2023-12-01,1145,fun,-49684.30392121767,-49684.30392121767,1e-06,rel,manifest_target_only__2023-12-01__seed1145.json,35710c8f3b758982ea52d956703eaab94e0b33bcbf4aa192fa9bba0b47621124,0.0,0.0,match
 target_only,2023-12-01,1145,x_l2,66.83157942092427,66.83157942092427,1e-06,rel,manifest_target_only__2023-12-01__seed1145.json,35710c8f3b758982ea52d956703eaab94e0b33bcbf4aa192fa9bba0b47621124,0.0,0.0,match
@@ -669,7 +669,7 @@ target_only,2023-12-01,1145,jac_l2,2182.1408730021058,2182.1408730021058,1e-06,r
 target_only,2023-12-01,1145,median_rel_mae,1.1874765556298563,1.187477,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.4437014357079363e-07,2.0314277296208996e-07,match
 target_only,2023-12-01,1145,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2023-12-01,1145,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2023-12-01,1145,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2023-12-01__seed1145.csv,dcd9ffcf6cbdb6c88801dad244260f11d14baffc143cc33d221db852770149ec,0.0,0.0,match
+target_only,2023-12-01,1145,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2023-12-01,1145,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2023-12-01__seed1145.csv,dcd9ffcf6cbdb6c88801dad244260f11d14baffc143cc33d221db852770149ec,0.0,0.0,match
 target_only,2024-01-01,1245,fun,-58107.22755322522,-58107.22755322522,1e-06,rel,manifest_target_only__2024-01-01__seed1245.json,0e4f597daf958977ea488b438dd2ab2429d46df9c62dbda7aabb40dfe66b27a4,0.0,0.0,match
 target_only,2024-01-01,1245,x_l2,80.55303513906145,80.55303513906145,1e-06,rel,manifest_target_only__2024-01-01__seed1245.json,0e4f597daf958977ea488b438dd2ab2429d46df9c62dbda7aabb40dfe66b27a4,0.0,0.0,match
@@ -677,7 +677,7 @@ target_only,2024-01-01,1245,jac_l2,2187.517648710205,2187.517648710205,1e-06,rel
 target_only,2024-01-01,1245,median_rel_mae,2.358147147123613,2.358147,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.4712361284807685e-07,4.381095075590105e-08,match
 target_only,2024-01-01,1245,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-01-01,1245,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-01-01,1245,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-01-01__seed1245.csv,89089cfc4125805c103c7e2a4db9840ad0e7cb0e463bbe2912f6106903f748a4,0.0,0.0,match
+target_only,2024-01-01,1245,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-01-01,1245,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-01-01__seed1245.csv,89089cfc4125805c103c7e2a4db9840ad0e7cb0e463bbe2912f6106903f748a4,0.0,0.0,match
 target_only,2024-02-01,1345,fun,-54122.77795616153,-54122.77795616153,1e-06,rel,manifest_target_only__2024-02-01__seed1345.json,ec7cd83a67b206afdd1a6fb1cf32e6521aa23f376a855730b95ba61b8f9293e0,0.0,0.0,match
 target_only,2024-02-01,1345,x_l2,73.25851399497508,73.25851399497508,1e-06,rel,manifest_target_only__2024-02-01__seed1345.json,ec7cd83a67b206afdd1a6fb1cf32e6521aa23f376a855730b95ba61b8f9293e0,0.0,0.0,match
@@ -685,7 +685,7 @@ target_only,2024-02-01,1345,jac_l2,2188.519261500103,2188.519261500103,1e-06,rel
 target_only,2024-02-01,1345,median_rel_mae,1.541191435917255,1.541191,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.3591725495950584e-07,1.7154053156945142e-07,match
 target_only,2024-02-01,1345,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-02-01,1345,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-02-01,1345,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-02-01__seed1345.csv,4d2ee0407cb7ad303ddf9d109448eec623bf9900efa7c450d838e1bcf344b9cb,0.0,0.0,match
+target_only,2024-02-01,1345,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-02-01,1345,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-02-01__seed1345.csv,4d2ee0407cb7ad303ddf9d109448eec623bf9900efa7c450d838e1bcf344b9cb,0.0,0.0,match
 target_only,2024-03-01,1445,fun,-49417.72852606982,-49417.72852606982,1e-06,rel,manifest_target_only__2024-03-01__seed1445.json,f882f21e6f3240f1d08c2b60196def1f52f242612c116b161bdf54ef9bffcf4b,0.0,0.0,match
 target_only,2024-03-01,1445,x_l2,69.38702491460181,69.38702491460181,1e-06,rel,manifest_target_only__2024-03-01__seed1445.json,f882f21e6f3240f1d08c2b60196def1f52f242612c116b161bdf54ef9bffcf4b,0.0,0.0,match
@@ -693,7 +693,7 @@ target_only,2024-03-01,1445,jac_l2,2185.6852255828967,2185.6852255828967,1e-06,r
 target_only,2024-03-01,1445,median_rel_mae,1.334428642713994,1.334429,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.572860061140659e-07,1.5305070581031418e-07,match
 target_only,2024-03-01,1445,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-03-01,1445,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-03-01,1445,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-03-01__seed1445.csv,bdc1435316fa8d38c76baa8873ea19cb9049a9214977dde2057fb8b9ae17abe0,0.0,0.0,match
+target_only,2024-03-01,1445,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-03-01,1445,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-03-01__seed1445.csv,bdc1435316fa8d38c76baa8873ea19cb9049a9214977dde2057fb8b9ae17abe0,0.0,0.0,match
 target_only,2024-04-01,1545,fun,-53470.924280758016,-53470.924280758016,1e-06,rel,manifest_target_only__2024-04-01__seed1545.json,47fe33593a28b8c842c8c5f774639d7547c39b217bf7bb70442577ae85f14796,0.0,0.0,match
 target_only,2024-04-01,1545,x_l2,70.99879122357801,70.99879122357801,1e-06,rel,manifest_target_only__2024-04-01__seed1545.json,47fe33593a28b8c842c8c5f774639d7547c39b217bf7bb70442577ae85f14796,0.0,0.0,match
@@ -701,7 +701,7 @@ target_only,2024-04-01,1545,jac_l2,2187.638283676169,2187.638283676169,1e-06,rel
 target_only,2024-04-01,1545,median_rel_mae,1.2819257856793036,1.281926,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.1432069630122896e-07,9.392096689429411e-08,match
 target_only,2024-04-01,1545,n_units,477.0,477.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-04-01,1545,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-04-01,1545,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-04-01__seed1545.csv,8250808492937a248a373d1188ebb14897b01c9893a55ad328f64219cb8c6c19,0.0,0.0,match
+target_only,2024-04-01,1545,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-04-01,1545,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-04-01__seed1545.csv,8250808492937a248a373d1188ebb14897b01c9893a55ad328f64219cb8c6c19,0.0,0.0,match
 target_only,2024-05-01,1645,fun,-55697.888015944074,-55697.888015944074,1e-06,rel,manifest_target_only__2024-05-01__seed1645.json,eedb7c7eb4de41d2f32f8cf5e412ebd7db7cf2a8e542d4a902eed0c56a66b92c,0.0,0.0,match
 target_only,2024-05-01,1645,x_l2,71.70276743378965,71.70276743378965,1e-06,rel,manifest_target_only__2024-05-01__seed1645.json,eedb7c7eb4de41d2f32f8cf5e412ebd7db7cf2a8e542d4a902eed0c56a66b92c,0.0,0.0,match
@@ -709,7 +709,7 @@ target_only,2024-05-01,1645,jac_l2,2182.8975850475304,2182.8975850475304,1e-06,r
 target_only,2024-05-01,1645,median_rel_mae,1.1906997044626004,1.1907,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,2.955373996638144e-07,1.3490546385347806e-07,match
 target_only,2024-05-01,1645,n_units,475.0,475.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-05-01,1645,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-05-01,1645,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-05-01__seed1645.csv,51002101882d1720ac7b696e8601246a9900a3f52ce3bfd11dc33a4237d152a2,0.0,0.0,match
+target_only,2024-05-01,1645,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-05-01,1645,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-05-01__seed1645.csv,51002101882d1720ac7b696e8601246a9900a3f52ce3bfd11dc33a4237d152a2,0.0,0.0,match
 target_only,2024-06-01,1745,fun,-58898.0654110113,-58898.0654110113,1e-06,rel,manifest_target_only__2024-06-01__seed1745.json,3bd0502532e40391eaaf9a224c45f838b8673c96f1fe24fcde4a89ed88c835c2,0.0,0.0,match
 target_only,2024-06-01,1745,x_l2,74.57493781809788,74.57493781809788,1e-06,rel,manifest_target_only__2024-06-01__seed1745.json,3bd0502532e40391eaaf9a224c45f838b8673c96f1fe24fcde4a89ed88c835c2,0.0,0.0,match
@@ -717,7 +717,7 @@ target_only,2024-06-01,1745,jac_l2,2183.5934465539576,2183.5934465539576,1e-06,r
 target_only,2024-06-01,1745,median_rel_mae,1.378057141803481,1.378057,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.4180348095749196e-07,5.962997563031161e-08,match
 target_only,2024-06-01,1745,n_units,476.0,476.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-06-01,1745,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-06-01,1745,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-06-01__seed1745.csv,6338aaf92164d546a1fef2dd9490c94edd6bb17bfddaf7cc4cbe633c929c91a4,0.0,0.0,match
+target_only,2024-06-01,1745,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-06-01,1745,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-06-01__seed1745.csv,6338aaf92164d546a1fef2dd9490c94edd6bb17bfddaf7cc4cbe633c929c91a4,0.0,0.0,match
 target_only,2024-07-01,1845,fun,-58936.98995701727,-58936.98995701727,1e-06,rel,manifest_target_only__2024-07-01__seed1845.json,d25eba5ec5f46164fa6eb814e61d1f4d1d2eefcbdf47c7f2180c64b61cf751db,0.0,0.0,match
 target_only,2024-07-01,1845,x_l2,75.78713633593935,75.78713633593935,1e-06,rel,manifest_target_only__2024-07-01__seed1845.json,d25eba5ec5f46164fa6eb814e61d1f4d1d2eefcbdf47c7f2180c64b61cf751db,0.0,0.0,match
@@ -725,7 +725,7 @@ target_only,2024-07-01,1845,jac_l2,2193.197749762566,2193.197749762566,1e-06,rel
 target_only,2024-07-01,1845,median_rel_mae,1.4788918440780554,1.478892,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.559219446889415e-07,6.289985392221262e-08,match
 target_only,2024-07-01,1845,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-07-01,1845,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-07-01,1845,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-07-01__seed1845.csv,03674febab40bc742afa887acbd9c7695251dc1d357e4d8b143d08b073c84d58,0.0,0.0,match
+target_only,2024-07-01,1845,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-07-01,1845,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-07-01__seed1845.csv,03674febab40bc742afa887acbd9c7695251dc1d357e4d8b143d08b073c84d58,0.0,0.0,match
 target_only,2024-08-01,1945,fun,-56366.55088690614,-56366.55088690614,1e-06,rel,manifest_target_only__2024-08-01__seed1945.json,10856281c75f9240afb7941282394c7e38f95d3f68c74875cd6a51c368012d09,0.0,0.0,match
 target_only,2024-08-01,1945,x_l2,71.94915926003908,71.94915926003908,1e-06,rel,manifest_target_only__2024-08-01__seed1945.json,10856281c75f9240afb7941282394c7e38f95d3f68c74875cd6a51c368012d09,0.0,0.0,match
@@ -733,7 +733,7 @@ target_only,2024-08-01,1945,jac_l2,2191.5350320589646,2191.5350320589646,1e-06,r
 target_only,2024-08-01,1945,median_rel_mae,1.2622538884125678,1.262254,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.1158743218331324e-07,4.932577517083106e-08,match
 target_only,2024-08-01,1945,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-08-01,1945,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-08-01,1945,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-08-01__seed1945.csv,9d579b38772b19fe2c75ca0223bab7c90db3afffcbc9703c5a0ff0d4fdd0062c,0.0,0.0,match
+target_only,2024-08-01,1945,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-08-01,1945,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-08-01__seed1945.csv,9d579b38772b19fe2c75ca0223bab7c90db3afffcbc9703c5a0ff0d4fdd0062c,0.0,0.0,match
 target_only,2024-09-01,2045,fun,-57224.492713369385,-57224.492713369385,1e-06,rel,manifest_target_only__2024-09-01__seed2045.json,068d22762b740d095eaedd5bae7f216e166b32ccd962fe67bea998b431be56e6,0.0,0.0,match
 target_only,2024-09-01,2045,x_l2,72.48404849861626,72.48404849861626,1e-06,rel,manifest_target_only__2024-09-01__seed2045.json,068d22762b740d095eaedd5bae7f216e166b32ccd962fe67bea998b431be56e6,0.0,0.0,match
@@ -741,7 +741,7 @@ target_only,2024-09-01,2045,jac_l2,2192.144699793947,2192.144699793947,1e-06,rel
 target_only,2024-09-01,2045,median_rel_mae,1.3571929817851276,1.357193,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,1.8214872499200396e-08,7.727357284363391e-09,match
 target_only,2024-09-01,2045,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-09-01,2045,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-09-01,2045,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-09-01__seed2045.csv,1edc5bd000f2cedc045e73566b2d8cd10d959ca71ac56bae4550ed8786123412,0.0,0.0,match
+target_only,2024-09-01,2045,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-09-01,2045,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-09-01__seed2045.csv,1edc5bd000f2cedc045e73566b2d8cd10d959ca71ac56bae4550ed8786123412,0.0,0.0,match
 target_only,2024-10-01,2145,fun,-58426.185335776776,-58426.185335776776,1e-06,rel,manifest_target_only__2024-10-01__seed2145.json,d06a4b3da884e7a54992f085a54ac5dbcb9a3492bb2729e5b646e8c25f02760f,0.0,0.0,match
 target_only,2024-10-01,2145,x_l2,73.81437861500267,73.81437861500267,1e-06,rel,manifest_target_only__2024-10-01__seed2145.json,d06a4b3da884e7a54992f085a54ac5dbcb9a3492bb2729e5b646e8c25f02760f,0.0,0.0,match
@@ -749,7 +749,7 @@ target_only,2024-10-01,2145,jac_l2,2189.427855020381,2189.4278550203812,1e-06,re
 target_only,2024-10-01,2145,median_rel_mae,1.5750865477042988,1.575087,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,4.522957011143802e-07,1.7564288162472968e-07,match
 target_only,2024-10-01,2145,n_units,478.0,478.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-10-01,2145,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-10-01,2145,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-10-01__seed2145.csv,43260a8e2efc2649471dc8f8db3bd618240b2d95c18721149a857c99d9361d6e,0.0,0.0,match
+target_only,2024-10-01,2145,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-10-01,2145,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-10-01__seed2145.csv,43260a8e2efc2649471dc8f8db3bd618240b2d95c18721149a857c99d9361d6e,0.0,0.0,match
 target_only,2024-11-01,2245,fun,-60484.52189905174,-60484.52189905174,1e-06,rel,manifest_target_only__2024-11-01__seed2245.json,ff2f8d0af07b3657c0095dba26ed1fe626d4c35807f7200b146bec9580ccf0ac,0.0,0.0,match
 target_only,2024-11-01,2245,x_l2,73.77062743669245,73.77062743669245,1e-06,rel,manifest_target_only__2024-11-01__seed2245.json,ff2f8d0af07b3657c0095dba26ed1fe626d4c35807f7200b146bec9580ccf0ac,0.0,0.0,match
@@ -757,7 +757,7 @@ target_only,2024-11-01,2245,jac_l2,2194.6694244353057,2194.6694244353057,1e-06,r
 target_only,2024-11-01,2245,median_rel_mae,1.3069746877306516,1.306975,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,3.12269348379246e-07,1.3535879165541284e-07,match
 target_only,2024-11-01,2245,n_units,478.0,478.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-11-01,2245,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-11-01,2245,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-11-01__seed2245.csv,4860e16dd229cd5b91fa40b8b84cbb302cdd11623f255e6a83e8136e80e23cac,0.0,0.0,match
+target_only,2024-11-01,2245,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-11-01,2245,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-11-01__seed2245.csv,4860e16dd229cd5b91fa40b8b84cbb302cdd11623f255e6a83e8136e80e23cac,0.0,0.0,match
 target_only,2024-12-01,2345,fun,-59551.36987059008,-59551.36987059008,1e-06,rel,manifest_target_only__2024-12-01__seed2345.json,e3d14dd700ddfb87c7f6885360da9d0cd31ef3b84073c8303354a74e1562beb8,0.0,0.0,match
 target_only,2024-12-01,2345,x_l2,74.22073791499275,74.22073791499275,1e-06,rel,manifest_target_only__2024-12-01__seed2345.json,e3d14dd700ddfb87c7f6885360da9d0cd31ef3b84073c8303354a74e1562beb8,0.0,0.0,match
@@ -765,5 +765,5 @@ target_only,2024-12-01,2345,jac_l2,2190.805143422628,2190.805143422628,1e-06,rel
 target_only,2024-12-01,2345,median_rel_mae,1.4729390961382165,1.472939,1e-06,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,9.613821649878673e-08,3.887609702414282e-08,match
 target_only,2024-12-01,2345,n_units,479.0,479.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
 target_only,2024-12-01,2345,n_units_excluded,0.0,0.0,0.0,abs,fixed_case_studies/confirmation/cells.csv,ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562,0.0,0.0,match
-target_only,2024-12-01,2345,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,units_target_only__2024-12-01__seed2345.csv,02251e4e2ee9c96da5bfcdae69ed0c8562f83e556b6d79faed8a5aba3a850709,0.0,0.0,match
+target_only,2024-12-01,2345,unit_rel_mae_max_abs,0.0,0.0,1e-06,abs,self-consistency (max |observed-frozen| must be 0),,0.0,0.0,match
 target_only,2024-12-01,2345,unit_rel_mae_exclusion_mismatches,0.0,0.0,0.0,abs,units_target_only__2024-12-01__seed2345.csv,02251e4e2ee9c96da5bfcdae69ed0c8562f83e556b6d79faed8a5aba3a850709,0.0,0.0,match

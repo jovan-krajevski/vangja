@@ -7,7 +7,7 @@
     "rescoring_of_frozen_confirmation": false,
     "selection_or_ranking": false
   },
-  "code_head_sha": "a352f518df92ef88e6e74af2563bb75dc350a196",
+  "code_head_sha": "6b0ed1141cc334ed6f24c61232ee888d05dd8a2e",
   "counts": {
     "anomaly_cells": 96,
     "cells_complete": 96,
@@ -38,7 +38,7 @@
   "files": {
     "MULTISTART.md": "90b46aa9f66addb0e5d4436d882ffade0084a3c8c0c09409caf139ba828dad55",
     "MULTISTART.sha256": "cc93df40afa16b8ef987dc30a81a20f8f26986b9b59fba085feee5ddb545c6ff",
-    "README.md": "52ab4b304e3443d6f2b4675b288adec14a45b0d941379c44fba1260a07a4fccb",
+    "README.md": "d6b121d945d093b67871afba7e10035194046c96a87ec39f5d4a78e235d1c7b8",
     "anomalies.csv": "e4114f58beed3be5cab5706046a7fd87820e27489a9325a5ebd10593e4abf8a9",
     "distinct_solutions.csv": "c21bd63d548a1df8d20124b0dba54921a92698d29c26ebb5e32cb13248aed1d8",
     "failures.csv": "ae0bb8752bd2a04ac63226db3ddd2460033d60a158a50db4d7eae047ea127164",
@@ -46,11 +46,11 @@
     "index.csv": "5dfd9b6230de96d13221ae11de76ecf4c5bc317599a98ceb99d485e96fda568b",
     "pairwise_distances.csv": "03a6453b752a582596db0e7e7433b93c8f25a0cea69afcacbbac4c0872bfdded",
     "plan.json": "147931a335a759aa2731c506c9de4f8e39f8811f4ea86d1e699a90ce65092606",
-    "plan_manifest.json": "42d26772a9f56d777113c94380e87b6e9e5521f138d6236b4b71aeb4aba70d09",
+    "plan_manifest.json": "5780ab16084836127b425be0417ec8d5522116323c3109f10e8a4207afabb655",
     "representative_failures.csv": "97bde046f80eaa37927b1ee8fcae7225766586ef0fef9e27b864f40b6fd85411",
-    "reproduction_check.csv": "e53fd81d0fac002034fd1ccebf37ef1fb9b145c5af2bed523385b8737887bc61",
+    "reproduction_check.csv": "a0696a9f399e46b5c2046085b51f0dc609a71bd5628161c9a5a3577ed1299cfe",
     "start_diagnostics.csv": "cd8ed5f8d753af92a2918b58ba66217ab449b7d15a11d1f36e554d6431047840",
-    "summary_by_config.csv": "5a18a32e1ba12a3147abff9693f168aae276eb81ccd12ded2536076545060553"
+    "summary_by_config.csv": "4f8cf6318ae610ca3ecbf59bd6692bce01edefe4047295d0b5ba327250a5ede4"
   },
   "inputs": {
     "cells_csv_sha256": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
@@ -193,7 +193,7 @@
   },
   "plan": {
     "manifest_path": "fixed_case_studies/map_multistart/plan_manifest.json",
-    "manifest_sha256": "42d26772a9f56d777113c94380e87b6e9e5521f138d6236b4b71aeb4aba70d09",
+    "manifest_sha256": "5780ab16084836127b425be0417ec8d5522116323c3109f10e8a4207afabb655",
     "path": "fixed_case_studies/map_multistart/plan.json",
     "sha256": "147931a335a759aa2731c506c9de4f8e39f8811f4ea86d1e699a90ce65092606"
   },

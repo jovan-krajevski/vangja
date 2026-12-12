@@ -16,7 +16,12 @@ of the CSV files in this directory; `MANIFEST.json` carries their sha256.
 
 - 96 cells = 4 frozen configs x 24 frozen confirmation origins, 5 MAP starts each = 480 target MAP fits.
 - Start 0 is the frozen single-start fit (analytic initvals + cell seed).
-- Starts 1-4 are the pre-declared seeded perturbation of the same initvals.
+- Starts 1-4 perturb start 0's *effective* initial point - the
+  `model.initial_point()` dict in the transformed space `pmx.find_MAP`
+  optimises in, because `freeze_dims_and_data` drops the analytic
+  RV-object-keyed dict for every start - with iid `Normal(0, 0.1)`; seeds
+  `(cell_seed + 1000003*k) mod (2**31-1)`. They are five points within
+  0.1 of one initialisation, not five dispersed initialisations.
 - Source posteriors are the cached frozen NUTS fits; no source was re-fitted
   and no data was fetched by this stage.
 - Design sha256: `90b46aa9f66addb0e5d4436d882ffade0084a3c8c0c09409caf139ba828dad55` (`MULTISTART.md`).
@@ -34,12 +39,19 @@ of the CSV files in this directory; `MANIFEST.json` carries their sha256.
 same solution iff d <= 0.0001 (transitive closure).
 The complete pairwise distances are in `pairwise_distances.csv`.
 
-| config | cells | usable starts | cells with all starts converged | cells with >1 solution | median n_distinct (converged) | max n_distinct | median objective gap (start0-best) | max objective gap |
-|---|---|---|---|---|---|---|---|---|
-| seasonal_reg_on | 24 | 108/120 | 22 | 22 | 5 | 5 | 24.505 | 9098.31 |
-| no_transfer | 24 | 1/120 | 0 | 0 | n/a | n/a | 3875 | 7094.68 |
-| transfer_only | 24 | 119/120 | 24 | 24 | 5 | 5 | 268.028 | 77099 |
-| target_only | 24 | 120/120 | 24 | 24 | 5 | 5 | 170.568 | 1093.33 |
+The tolerance is a numerical-identity floor, not a materiality
+threshold: start 0 reproduces the frozen fit exactly
+(768 matching comparisons, `rel_diff` 0 in
+`reproduction_check.csv`), so two starts at the same point differ by 0.
+In this panel the finite pairwise distances range from 0.0340 to 0.7948, and the smallest is 340x the tolerance, so the counts do not depend on that choice. `d` is dominated by the largest coordinates and does not check coordinate-wise agreement.
+The counts are counts of numerically distinct final parameter vectors, not of verified optima: there is no KKT check, and `jac_l2` of the converged starts is 54.5-3459.0. `n_distinct` cannot exceed the number of usable starts, so the count is a lower bound on the number of distinct solutions, not an estimate.
+
+| config | cells | usable starts | cells with all starts converged | cells with >=2 converged (distinct evidence) | cells with >1 solution | median n_distinct (converged) | max n_distinct | median objective gap (start0-best) | max objective gap |
+|---|---|---|---|---|---|---|---|---|---|
+| seasonal_reg_on | 24 | 108/120 | 21 | 22 | 22 | 5 | 5 | 24.505 | 9098.31 |
+| no_transfer | 24 | 1/120 | 0 | 0 | 0 | n/a | n/a | 3875 | 7094.68 |
+| transfer_only | 24 | 119/120 | 23 | 24 | 24 | 5 | 5 | 268.028 | 77099 |
+| target_only | 24 | 120/120 | 24 | 24 | 24 | 5 | 5 | 170.568 | 1093.33 |
 
 A cell with fewer than two converged starts (status 0, finite
 objective/vector) has no distinct-solution evidence: `n_distinct` is
@@ -49,6 +61,15 @@ starts keep their pairwise distances blank. Start 0 may terminate at the
 optimizer's iteration cap (status 1, `nfev` at the limit); that is
 recorded per start and such cells are representative failures under the
 pre-declared criteria, not a model diagnosis.
+
+## Delivered start vs start 0
+
+Selection is by the lowest finite final objective, independent of the
+termination status. The delivered start is not start 0 in
+78/96 cells, and it terminates with
+`status != 0` in 27/96 cells; the
+delivered point for those cells is therefore not optimizer-converged.
+Largest such gap: `seasonal_reg_on` / `2023-01-01` delivers start 3 (`status` 1, `fun` -29710.6) over start 0 (`fun` -20612.3), a training-objective gap of 9098.31; the cell-median Relative MAE is 12.2569 vs 1.31664 for start 0. Lower training objective is not a forecast criterion.
 
 The per-config cell with the highest `fun_best` is reported in
 `summary_by_config.csv` (`cell_with_highest_fun_best`). It is a
@@ -69,9 +90,12 @@ the frozen denominator rule (`REL_MAE_EPSILON = 1e-3`). Descriptive only.
 
 The start-0 vs selected-start median difference is best-of-5 by training
 objective and is optimistically biased; it is never an accuracy benefit.
-The per-unit forecast ranges are stored in each cell payload
-(`unit_forecast_ranges_scaled`), so these cell-level numbers are
-recomputable from the indexed payload.
+In this panel that delta is > 0 in 58/96 cells, < 0 in 20 and 0 in 18, so the lowest-objective fit has a worse-or-equal median Relative MAE in 76/96 cells; a lower training objective is not a forecast criterion.
+The per-unit range is computed on the frozen test horizon of
+already-scored origins and must not be used to choose or re-rank a
+configuration. The per-unit forecast ranges are stored in each cell
+payload (`unit_forecast_ranges_scaled`), so these cell-level numbers
+are recomputable from the indexed payload.
 
 ## Anomalies and representative failures
 
@@ -178,6 +202,25 @@ recomputable from the indexed payload.
 A representative failure requires a non-finite objective or parameter
 vector, or an abnormal termination status; it may be zero cells. All
 captured optimizer warnings are in `start_diagnostics.csv`.
+
+## Limitations
+
+- Five starts are five points within 0.1 (transformed space) of one
+  effective initial point, not five dispersed initialisations: the
+  counts are a local ruggedness probe and a lower bound, not an estimate
+  of the number of distinct solutions. No jitter-scale sensitivity run
+  exists.
+- `n_distinct <= n_usable_starts` by construction; four perturbed
+  points cannot bound the number of optima.
+- `jac_l2` is the optimizer's gradient norm at termination, not a KKT
+  or optimality certificate. Non-converged starts are retained and
+  reported, and the best-by-objective rule can deliver one.
+- No unit was excluded by the frozen epsilon rule in this panel, so the
+  excluded-unit branch of the variability endpoint is unexercised.
+- `failures.csv` covers this run directory only; a job-level failure
+  before any cell fit is recorded in the experiment ledger, not here.
+- Payloads stay in the gitignored results tree; `index.csv` records
+  their digests so the tables are recomputable where the payloads exist.
 
 ## Non-claims
 

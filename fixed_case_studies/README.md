@@ -340,11 +340,15 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   those in `confirmation/` (MANIFEST sha256 `84894411...`), and no optimality
   certificate, accuracy, covariance, calibration or significance claim is
   made. Every start 0 reproduces the frozen cell (768/768 recorded
-  comparisons match); the recorded finding is that the frozen MAP fit is one
-  of several distinct local solutions (5 distinct solutions in 21 of the 22
-  `seasonal_reg_on` cells with at least two converged starts) and that the
-  `no_transfer` MAP fits reach the 10,000-evaluation cap in all 5 starts of
-  all 24 cells, so they have no distinct-solution evidence. Numbers and the
+  comparisons match). In 78 of the 96 cells a perturbed start reaches a lower
+  final training objective than start 0, so the frozen delivered point is one
+  of several numerically distinct final parameter vectors, not a unique or
+  certified optimum (5 distinct of 5 starts in 21 of the 22 `seasonal_reg_on`
+  cells with at least two converged starts; `n_distinct` is a lower bound and
+  no KKT or optimality check is made). The `no_transfer` MAP reaches the
+  10,000-evaluation cap in 119 of its 120 starts (one start converged at 9,957
+  evaluations), so each of its 24 cells has fewer than two usable starts and
+  no distinct-solution evidence. Numbers and the
   full failure accounting: `map_multistart/summary_by_config.csv`,
   `distinct_solutions.csv`, `forecast_variability.csv`,
   `representative_failures.csv`, `reproduction_check.csv`.
