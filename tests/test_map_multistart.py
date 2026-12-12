@@ -524,9 +524,15 @@ class TestCheckpointContract:
         assert STAGE.cell_complete(tmp_path, tag, 5)
         assert not STAGE.cell_complete(tmp_path, tag, 4)
 
-    def test_collect_refuses_a_partial_run(self, tmp_path):
-        with pytest.raises(SystemExit, match="expected 96"):
+    def test_collect_requires_the_frozen_results_tree(self, tmp_path):
+        with pytest.raises(SystemExit, match="frozen-results"):
             STAGE.collect(tmp_path / "run", tmp_path / "bundle", None)
+
+    def test_collect_refuses_a_partial_run(self, tmp_path):
+        frozen = tmp_path / "frozen"
+        frozen.mkdir()
+        with pytest.raises(SystemExit, match="expected 96"):
+            STAGE.collect(tmp_path / "run", tmp_path / "bundle", frozen)
 
 
 class TestAnomalyClassification:
@@ -569,6 +575,98 @@ class TestAnomalyClassification:
         assert not any(reason in STAGE.FAILURE_REASONS for reason in reasons)
 
 
+class TestPreflightDataIntegrity:
+    def test_preflight_verifies_every_recorded_data_file(self, tmp_path, monkeypatch):
+        data_dir = tmp_path / "data"
+        (data_dir / "tickers").mkdir(parents=True)
+        (data_dir / "data_sha256.json").write_text(
+            json.dumps({"files": {"A.csv": "0" * 64, "B.csv": "1" * 64}})
+        )
+        monkeypatch.setattr(STAGE, "_data_dir", lambda: data_dir)
+        monkeypatch.setattr(
+            STAGE,
+            "data_digest",
+            lambda: {
+                "digest": STAGE.FROZEN_DATA_DIGEST,
+                "n_files": 2,
+                "sha256_sidecar": "x",
+            },
+        )
+        with pytest.raises(SystemExit, match="incomplete or modified"):
+            STAGE.preflight(tmp_path / "cache")
+
+
+class TestReadmeWriter:
+    def test_readme_states_no_evidence_and_non_claims(self, tmp_path):
+        reproduction = pd.DataFrame(
+            [
+                {
+                    "config": "seasonal_reg_on",
+                    "origin": "2023-01-01",
+                    "comparison": "fun",
+                    "observed": -100.0,
+                    "frozen": -100.0,
+                    "tolerance": 1e-6,
+                    "tolerance_mode": "rel",
+                    "status": "match",
+                    "frozen_source": "manifest_x.json",
+                    "frozen_source_sha256": "0" * 64,
+                },
+                {
+                    "config": "seasonal_reg_on",
+                    "origin": "2023-01-01",
+                    "comparison": "unit_rel_mae_max_abs",
+                    "observed": None,
+                    "frozen": None,
+                    "tolerance": 1e-6,
+                    "tolerance_mode": "abs",
+                    "status": "not_reachable",
+                    "frozen_source": None,
+                    "frozen_source_sha256": None,
+                },
+            ]
+        )
+        STAGE._write_readme(
+            tmp_path,
+            payloads=[
+                {
+                    "config": "seasonal_reg_on",
+                    "config_index": 0,
+                    "forecast_variability": {
+                        "n_units_scored": 10,
+                        "n_units_rel_mae_changed": 0,
+                        "forecast_abs_range_unit_median_scaled": 0.0,
+                    },
+                }
+            ],
+            summary_rows=[
+                {
+                    "config": "seasonal_reg_on",
+                    "n_cells": 1,
+                    "n_cells_all_starts_same_solution": 1,
+                    "median_n_distinct": 1.0,
+                    "max_n_distinct": 1,
+                    "median_objective_gap_start0_minus_best": 0.0,
+                    "max_objective_gap_start0_minus_best": 0.0,
+                    "median_rel_mae_range_unit_max": 0.0,
+                    "max_rel_mae_range_unit_max": 0.0,
+                }
+            ],
+            anomaly_rows=[],
+            failure_rows=[],
+            reproduction=reproduction,
+            frozen_dir=tmp_path / "frozen",
+        )
+        text = (tmp_path / "README.md").read_text()
+        assert "Diagnostics only" in text
+        assert "No evidence" in text
+        assert "not reachable (no evidence): 1" in text
+        assert "no anomalies recorded" in text
+        assert "Non-claims" in text
+        # No hand-typed timestamp: the README is generated from the rows.
+        assert "20" + "26-" not in text
+
+
 class TestReproductionCheck:
     def _payload(self):
         return {
@@ -581,6 +679,7 @@ class TestReproductionCheck:
             "start_summary": {"rel_mae_median_start0": 1.25},
             "forecast_variability": {
                 "n_units_total": 100,
+                "n_units_scored": 98,
                 "n_units_excluded": 2,
             },
             "files": {"units": "units_x.csv", "starts": "starts_x.csv"},
@@ -616,7 +715,7 @@ class TestReproductionCheck:
                     "config": "seasonal_reg_on",
                     "origin": "2023-01-01",
                     "median_rel_mae": 1.25,
-                    "n_units": 100,
+                    "n_units": 98,
                     "n_excluded": 2,
                 }
             ]
@@ -701,7 +800,7 @@ class TestReproductionCheck:
                     "config": "seasonal_reg_on",
                     "origin": "2023-01-01",
                     "median_rel_mae": 9.0,
-                    "n_units": 99,
+                    "n_units": 97,
                     "n_excluded": 2,
                 }
             ]

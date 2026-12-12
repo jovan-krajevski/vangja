@@ -310,11 +310,11 @@ def plan_manifest(plan: dict, source_cache: Path) -> dict:
         },
         "plan_digest": _digest_json(plan),
         "code": {
-            "commit_sha": common.commit_sha(ROOT),
             "plan_code_note": (
-                "commit_sha is the library commit the plan was generated "
-                "from; the runner is pinned by stage_sha256 and is committed "
-                "with this plan"
+                "the plan pins the runner, definition and registry by "
+                "sha256; it is generated from and committed with that exact "
+                "stage (no commit sha is recorded here because the plan "
+                "commit moves HEAD)"
             ),
             "definition_sha256": _sha256(DEFINITION_PATH),
             "stage_sha256": _sha256(Path(__file__).resolve()),
@@ -404,6 +404,28 @@ def preflight(source_cache: Path) -> dict:
             }
     if not CELLS_CSV.exists():
         missing.append(str(CELLS_CSV))
+    # The sidecar digest above only proves the *recorded* mapping; verify the
+    # files themselves so the loader can never silently re-download a missing
+    # ticker and fit different bytes under the frozen digest.
+    data_files = common.load_json(_data_dir() / "data_sha256.json")["files"]
+    missing_data: list[str] = []
+    mismatched_data: list[str] = []
+    for name, expected in data_files.items():
+        path = _data_dir() / "tickers" / name
+        if not path.exists():
+            missing_data.append(name)
+        elif _sha256(path) != expected:
+            mismatched_data.append(name)
+    if missing_data or mismatched_data:
+        raise SystemExit(
+            "Refusing to run: the frozen price panel is incomplete or "
+            f"modified ({len(missing_data)} missing, "
+            f"{len(mismatched_data)} mismatched of {len(data_files)}):\n"
+            "  missing: "
+            + ", ".join(missing_data[:10])
+            + "\n  mismatched: "
+            + ", ".join(mismatched_data[:10])
+        )
     if missing:
         raise SystemExit(
             "Refusing to run: missing frozen inputs (never fetched, never "
@@ -1033,10 +1055,16 @@ def _reproduction_rows(
     for payload in payloads:
         frozen = None
         frozen_units_path = None
+        manifest_sha = None
+        units_sha = None
         if frozen_dir is not None:
             tag = _frozen_tag(payload)
             manifest_path = frozen_dir / f"manifest_{tag}.json"
             frozen_units_path = frozen_dir / f"units_{tag}.csv"
+            if manifest_path.exists():
+                manifest_sha = _sha256(manifest_path)
+            if frozen_units_path is not None and frozen_units_path.exists():
+                units_sha = _sha256(frozen_units_path)
             if manifest_path.exists():
                 manifest = common.load_json(manifest_path)
                 diag = (manifest.get("fit_info") or {}).get("map_diagnostics") or {}
@@ -1110,7 +1138,7 @@ def _reproduction_rows(
             ),
             (
                 "n_units",
-                variability.get("n_units_total"),
+                variability.get("n_units_scored"),
                 None if cells_row is None else float(cells_row["n_units"]),
                 0.0,
                 "abs",
@@ -1139,17 +1167,18 @@ def _reproduction_rows(
         ]
         for name, seen, expected, tol, mode in comparisons:
             if name.startswith("unit_rel_mae"):
-                source = (
-                    frozen_units_path.name if frozen_units_path is not None else None
-                )
+                source = frozen_units_path.name if units_sha is not None else None
+                source_sha = units_sha
             elif name in ("fun", "x_l2", "jac_l2"):
-                source = None if frozen is None else frozen.get("manifest")
+                source = None if manifest_sha is None else manifest_path.name
+                source_sha = manifest_sha
             else:
                 source = (
                     "fixed_case_studies/confirmation/cells.csv"
                     if cells_row is not None
                     else None
                 )
+                source_sha = _sha256(CELLS_CSV) if cells_row is not None else None
             row = {
                 "config": payload["config"],
                 "origin": payload["origin"],
@@ -1160,6 +1189,7 @@ def _reproduction_rows(
                 "tolerance": tol,
                 "tolerance_mode": mode,
                 "frozen_source": source,
+                "frozen_source_sha256": source_sha,
             }
             if seen is None or expected is None:
                 row["status"] = "not_reachable"
@@ -1177,12 +1207,39 @@ def _reproduction_rows(
 
 
 def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
+    if frozen_dir is None or not frozen_dir.exists():
+        raise SystemExit(
+            "Refusing to collect: --frozen-results must point at the frozen "
+            "results tree with the 96 manifest/units files; the start-0 "
+            "reproduction check is required (pass --frozen-results)."
+        )
     payloads = _load_cell_payloads(run_dir)
     expected = len(CONFIRMATION_CONFIGS) * len(frozen_origins())
     if len(payloads) != expected:
         raise SystemExit(
             f"Refusing to collect: {len(payloads)} complete cells in {run_dir}, "
             f"expected {expected}. A partial run is not a bundle."
+        )
+    frozen_origins_list = frozen_origins()
+    frozen_cells_frame = pd.read_csv(CELLS_CSV)
+    missing_frozen = []
+    for config in CONFIRMATION_CONFIGS:
+        for origin in frozen_origins_list:
+            seed = int(
+                frozen_cells_frame[
+                    (frozen_cells_frame["config"] == config)
+                    & (frozen_cells_frame["origin"] == origin)
+                ].iloc[0]["seed"]
+            )
+            tag = f"{config}__{origin}__seed{seed}"
+            for name in (f"manifest_{tag}.json", f"units_{tag}.csv"):
+                if not (frozen_dir / name).exists():
+                    missing_frozen.append(name)
+    if missing_frozen:
+        raise SystemExit(
+            "Refusing to collect: the frozen results tree is incomplete for "
+            f"the reproduction check ({len(missing_frozen)} missing), e.g. "
+            + ", ".join(missing_frozen[:6])
         )
     payloads.sort(key=lambda p: (p["config_index"], p["origin_index"]))
     plan_by_tag = {cell["tag"]: cell for cell in build_plan(STARTS)["cells"]}
@@ -1210,6 +1267,11 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         [pd.read_csv(run_dir / "cells" / p["files"]["starts"]) for p in payloads],
         ignore_index=True,
     )
+    if len(start_rows) != expected * STARTS:
+        raise SystemExit(
+            f"Refusing to collect: {len(start_rows)} start rows, expected "
+            f"{expected * STARTS} ({expected} cells x {STARTS} starts)."
+        )
     distinct_rows = []
     pairwise_rows = []
     variability_rows = []
@@ -1440,6 +1502,11 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
                 PROTOCOL_DIR / "CONFIRMATION_ORIGINS.csv"
             ),
             "cells_csv_sha256": _sha256(CELLS_CSV),
+            "frozen_results": {
+                "path": str(frozen_dir),
+                "manifests": len(frozen_origins()) * len(CONFIRMATION_CONFIGS),
+                "units": len(frozen_origins()) * len(CONFIRMATION_CONFIGS),
+            },
             "data": data_digest(),
             "data_digest_expected": FROZEN_DATA_DIGEST,
             "source_cache": {
@@ -1473,9 +1540,207 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
             "covariance_or_calibration_claim": False,
         },
     }
+    _write_readme(
+        out_dir,
+        payloads,
+        summary_rows,
+        anomaly_rows,
+        failure_rows,
+        reproduction,
+        frozen_dir,
+    )
     _atomic_write_json(out_dir / "MANIFEST.json", manifest)
     _seal(out_dir, manifest)
     return manifest
+
+
+def _fmt(value, digits: int = 6) -> str:
+    if value is None:
+        return "n/a"
+    if isinstance(value, float) and not np.isfinite(value):
+        return "n/a"
+    return f"{value:.{digits}g}" if isinstance(value, float) else str(value)
+
+
+def _write_readme(
+    out_dir: Path,
+    payloads: list[dict],
+    summary_rows: list[dict],
+    anomaly_rows: list[dict],
+    failure_rows: list[dict],
+    reproduction: pd.DataFrame,
+    frozen_dir: Path,
+) -> None:
+    """Write the bundle README from the recorded rows (no hand-typed numbers)."""
+    counts = {
+        "match": int((reproduction["status"] == "match").sum()),
+        "mismatch": int((reproduction["status"] == "mismatch").sum()),
+        "not_reachable": int((reproduction["status"] == "not_reachable").sum()),
+    }
+    mismatches = reproduction[reproduction["status"] == "mismatch"]
+    not_reachable = reproduction[reproduction["status"] == "not_reachable"]
+    lines = [
+        "# Multi-start MAP diagnostics — stocks (T-024 / PLAN P1-2)",
+        "",
+        "**Diagnostics only.** This bundle characterises the MAP optimizer of the",
+        "frozen stocks confirmation panel. It does not select, rank or re-score a",
+        "configuration; `SELECTED_CONFIG` remains `seasonal_reg_on` and the scored",
+        "numbers remain those in `fixed_case_studies/confirmation/` (MANIFEST sha256",
+        "`8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5`). No",
+        "optimality certificate, accuracy, covariance, calibration or significance",
+        "claim is made.",
+        "",
+        "Generated by `fixed_case_studies/stocks/08_map_multistart.py --collect`",
+        "from the indexed payloads. Every number below is a count or a statistic",
+        "of the CSV files in this directory; `MANIFEST.json` carries their sha256.",
+        "",
+        "## Scope",
+        "",
+        (
+            f"- {len(payloads)} cells = {len(CONFIRMATION_CONFIGS)} frozen "
+            f"configs x {len(frozen_origins())} frozen confirmation origins, "
+            f"{STARTS} MAP starts each = {len(payloads) * STARTS} target MAP fits."
+        ),
+        "- Start 0 is the frozen single-start fit (analytic initvals + cell seed).",
+        "- Starts 1-4 are the pre-declared seeded perturbation of the same initvals.",
+        "- Source posteriors are the cached frozen NUTS fits; no source was re-fitted",
+        "  and no data was fetched by this stage.",
+        f"- Design sha256: `{design_digest()}` (`MULTISTART.md`).",
+        f"- Frozen results tree used for the start-0 comparison: `{frozen_dir}`.",
+        "",
+        "## Start-0 reproduction check",
+        "",
+        f"- matching comparisons: {counts['match']}",
+        f"- mismatches: {counts['mismatch']}",
+        f"- not reachable (no evidence): {counts['not_reachable']}",
+    ]
+    if not mismatches.empty:
+        lines += ["", "### Discrepancies (match/mismatch is per comparison)", ""]
+        for _, row in mismatches.iterrows():
+            lines.append(
+                f"- `{row['config']}` / `{row['origin']}` / `{row['comparison']}`: "
+                f"observed {_fmt(row['observed'])} vs frozen {_fmt(row['frozen'])} "
+                f"(tolerance {_fmt(row['tolerance'])}, {row['tolerance_mode']})."
+            )
+    if not not_reachable.empty:
+        lines += [
+            "",
+            "### No evidence (these rows are NOT matches)",
+            "",
+            "The comparison target was not reachable at collection time; the",
+            "observed value is recorded in `reproduction_check.csv` but carries no",
+            "reproduction evidence.",
+            "",
+        ]
+        unreachable = sorted(
+            set(
+                zip(
+                    not_reachable["comparison"],
+                    not_reachable["frozen_source"].fillna("no frozen source"),
+                )
+            )
+        )
+        for comparison, source in unreachable:
+            lines.append(f"- `{comparison}` (source: `{source}`)")
+    lines += [
+        "",
+        "## Distinct final solutions",
+        "",
+        "`d(a,b) = ||a-b||_2 / (1 + max(||a||_2, ||b||_2))`; two starts are the",
+        f"same solution iff d <= {DISTINCT_REL_TOL:g} (transitive closure).",
+        "The complete pairwise distances are in `pairwise_distances.csv`.",
+        "",
+        "| config | cells | cells with >1 solution | median n_distinct | max n_distinct | median objective gap (start0-best) | max objective gap |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for row in summary_rows:
+        lines.append(
+            f"| {row['config']} | {row['n_cells']} | "
+            f"{row['n_cells'] - row['n_cells_all_starts_same_solution']} | "
+            f"{_fmt(row['median_n_distinct'])} | {_fmt(row['max_n_distinct'])} | "
+            f"{_fmt(row['median_objective_gap_start0_minus_best'])} | "
+            f"{_fmt(row['max_objective_gap_start0_minus_best'])} |"
+        )
+    lines += [
+        "",
+        "The per-config cell with the highest `fun_best` is reported in",
+        "`summary_by_config.csv` (`cell_with_highest_fun_best`). It is a",
+        "descriptive worst-objective cell, **not** a failure; no cell is ranked by",
+        "forecast accuracy.",
+        "",
+        "## Across-start forecast variability",
+        "",
+        "Per-unit Relative MAE range (`max_k - min_k`) over the frozen units, with",
+        "the frozen denominator rule (`REL_MAE_EPSILON = 1e-3`). Descriptive only.",
+        "",
+        "| config | units scored | units changed | median per-unit range | max per-unit range | median scaled yhat range |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in summary_rows:
+        cells = [p for p in payloads if p["config"] == row["config"]]
+        scored = sum(p["forecast_variability"]["n_units_scored"] for p in cells)
+        changed = sum(
+            p["forecast_variability"]["n_units_rel_mae_changed"] for p in cells
+        )
+        lines.append(
+            f"| {row['config']} | {scored} | {changed} | "
+            f"{_fmt(row['median_rel_mae_range_unit_max'])} | "
+            f"{_fmt(row['max_rel_mae_range_unit_max'])} | "
+            f"{_fmt(np.median([p['forecast_variability']['forecast_abs_range_unit_median_scaled'] for p in cells if p['forecast_variability']['forecast_abs_range_unit_median_scaled'] is not None]) if cells else None)} |"
+        )
+    lines += [
+        "",
+        "The start-0 vs selected-start median difference is best-of-5 by training",
+        "objective and is optimistically biased; it is never an accuracy benefit.",
+        "The per-unit forecast ranges are stored in each cell payload",
+        "(`unit_forecast_ranges_scaled`), so these cell-level numbers are",
+        "recomputable from the indexed payload.",
+        "",
+        "## Anomalies and representative failures",
+        "",
+        (
+            f"- anomaly cells: {len(anomaly_rows)} (see `anomalies.csv`; reasons: "
+            "nonfinite_fun, nonfinite_x, abnormal_status, distinct_solutions, "
+            "transform_boundary)"
+        ),
+        (
+            f"- representative optimizer failures: {len(failure_rows)} "
+            "(`representative_failures.csv`; header-only when zero)"
+        ),
+        "",
+    ]
+    if anomaly_rows:
+        for row in anomaly_rows:
+            lines.append(
+                f"- `{row['config']}` / `{row['origin']}`: {row['reasons']} "
+                f"(n_distinct {row['n_distinct']}, fun_best {_fmt(row['fun_best'])})"
+            )
+    else:
+        lines.append("- no anomalies recorded.")
+    lines += [
+        "",
+        "A representative failure requires a non-finite objective or parameter",
+        "vector, or an abnormal termination status; it may be zero cells. All",
+        "captured optimizer warnings are in `start_diagnostics.csv`.",
+        "",
+        "## Non-claims",
+        "",
+        "This bundle does not claim: configuration selection or ranking; improved",
+        "accuracy; a global optimum or optimality certificate; posterior covariance",
+        "preservation; calibration, coverage, PIT, CRPS or sharpness; seed",
+        "stability or a variance estimate; significance of any difference; or a",
+        "replacement of the frozen confirmation numbers. `jac_l2` above any",
+        "threshold remains an optimizer limit, not a diagnosis.",
+        "",
+        "## Payloads",
+        "",
+        "`index.csv` maps every per-cell payload (cell JSON, per-start CSV, per-unit",
+        "CSV) to its path, sha256 and size. Payloads stay in the gitignored results",
+        "tree of the run; only this thin bundle (tables, manifest, digests, design",
+        "and plan) is committed.",
+        "",
+    ]
+    (out_dir / "README.md").write_text("\n".join(lines))
 
 
 def _seal(out_dir: Path, manifest: dict | None = None) -> None:
