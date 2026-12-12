@@ -94,9 +94,17 @@ class _FakeMapResult:
 
 
 def _fake_result(
-    fun: float, intercept: float = 0.0, sigma: float = 1.0, **kwargs
+    fun: float,
+    intercept: float = 0.0,
+    sigma: float = 1.0,
+    x_override=None,
+    **kwargs,
 ) -> _FakeMapResult:
-    x = np.asarray([intercept, sigma], dtype=float)
+    x = (
+        np.asarray(x_override, dtype=float)
+        if x_override is not None
+        else np.asarray([intercept, sigma], dtype=float)
+    )
     return _FakeMapResult(
         {"ft_0 - intercept": np.asarray(intercept), "sigma": np.asarray(sigma)},
         _optimizer_dataset(fun=fun, x=x, **kwargs),
@@ -334,22 +342,24 @@ class TestMultiStart:
             "optimizer grumbled" in model.fit_info["map_multistart"][0]["warnings"][0]
         )
 
-    def test_boundary_flag_counts_saturated_coordinates(self, monkeypatch):
+    def test_boundary_flag_counts_saturated_transformed_coordinates(self, monkeypatch):
         _install_fake_find_map(
             monkeypatch,
             [
-                _fake_result(1.0, intercept=0.0, sigma=1.0),
-                _fake_result(2.0, intercept=40.0, sigma=1e-20),
+                _fake_result(1.0, intercept=0.0, sigma=1.0, x_override=[0.5, 1.0]),
+                _fake_result(
+                    2.0, intercept=40.0, sigma=1e-20, x_override=[40.0, -31.0]
+                ),
             ],
         )
         model = FlatTrend()
         model.fit(
             _small_data(), method="mapx", random_seed=1, map_starts=2, progressbar=False
         )
+        # The flag is on the optimizer's transformed coordinates (|x| >= 30),
+        # never on the untransformed posterior point.
         assert model.fit_info["map_multistart"][0]["n_at_transform_boundary"] == 0
-        # 40 > 30 in the canonical vector; log(1e-20) is not stored here (the
-        # posterior point is 1e-20, whose |x| is small), so exactly one.
-        assert model.fit_info["map_multistart"][1]["n_at_transform_boundary"] == 1
+        assert model.fit_info["map_multistart"][1]["n_at_transform_boundary"] == 2
 
     def test_no_sampler_is_invoked(self, monkeypatch):
         def boom(*args, **kwargs):  # pragma: no cover - must never run
@@ -506,6 +516,46 @@ class TestCheckpointContract:
             STAGE.collect(tmp_path / "run", tmp_path / "bundle", None)
 
 
+class TestAnomalyClassification:
+    def _payload(self, **overrides):
+        payload = {
+            "n_nonfinite_fun": 0,
+            "n_at_transform_boundary_total": 0,
+            "distinct_solutions": {"n_distinct": 1},
+            "_start_rows": [
+                {"start_index": k, "status": 0.0, "x_has_nonfinite": False}
+                for k in range(5)
+            ],
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_no_reason_is_an_empty_list(self):
+        assert STAGE.cell_anomaly_reasons(self._payload()) == []
+
+    def test_failure_reasons_are_pre_declared(self):
+        reasons = STAGE.cell_anomaly_reasons(
+            self._payload(
+                n_nonfinite_fun=1,
+                _start_rows=[
+                    {"start_index": 0, "status": 0.0, "x_has_nonfinite": True},
+                    {"start_index": 1, "status": 1.0, "x_has_nonfinite": False},
+                ],
+            )
+        )
+        assert reasons == ["nonfinite_fun", "nonfinite_x", "abnormal_status"]
+
+    def test_distinct_and_boundary_are_anomalies_not_failures(self):
+        reasons = STAGE.cell_anomaly_reasons(
+            self._payload(
+                n_at_transform_boundary_total=2,
+                distinct_solutions={"n_distinct": 3},
+            )
+        )
+        assert reasons == ["distinct_solutions", "transform_boundary"]
+        assert not any(reason in STAGE.FAILURE_REASONS for reason in reasons)
+
+
 class TestReproductionCheck:
     def _payload(self):
         return {
@@ -516,6 +566,11 @@ class TestReproductionCheck:
             "tag": "seasonal_reg_on__2023-01-01__seed42__starts5",
             "fun_start0": -100.0,
             "start_summary": {"rel_mae_median_start0": 1.25},
+            "forecast_variability": {
+                "n_units_total": 100,
+                "n_units_excluded": 2,
+            },
+            "files": {"units": "units_x.csv", "starts": "starts_x.csv"},
             "_start_rows": [
                 {
                     "start_index": 0,
@@ -548,13 +603,67 @@ class TestReproductionCheck:
                     "config": "seasonal_reg_on",
                     "origin": "2023-01-01",
                     "median_rel_mae": 1.25,
+                    "n_units": 100,
+                    "n_excluded": 2,
                 }
             ]
         ).to_csv(cells_csv, index=False)
         monkeypatch.setattr(STAGE, "CELLS_CSV", cells_csv)
-        rows = STAGE._reproduction_rows([self._payload()], frozen_dir)
-        assert set(rows["status"]) == {"match"}
+        rows = STAGE._reproduction_rows([self._payload()], frozen_dir, tmp_path)
+        reachable = rows[~rows["comparison"].str.startswith("unit_rel_mae")]
+        assert set(reachable["status"]) == {"match"}
+        # The per-unit comparison needs the frozen units table; here it is
+        # explicitly reported as having no evidence, never silently dropped.
+        unit_rows = rows[rows["comparison"].str.startswith("unit_rel_mae")]
+        assert set(unit_rows["status"]) == {"not_reachable"}
         assert set(rows["tolerance_mode"]) == {"rel", "abs"}
+
+    def test_unit_rel_mae_compared_when_frozen_units_exist(self, tmp_path, monkeypatch):
+        frozen_dir = tmp_path / "frozen"
+        frozen_dir.mkdir()
+        (frozen_dir / "manifest_seasonal_reg_on__2023-01-01__seed42.json").write_text(
+            json.dumps(
+                {
+                    "fit_info": {
+                        "map_diagnostics": {
+                            "fun": -100.0,
+                            "x_l2": 10.0,
+                            "jac_l2": 0.5,
+                        }
+                    }
+                }
+            )
+        )
+        pd.DataFrame({"series": ["A", "B"], "rel_mae": [1.0, 2.0]}).to_csv(
+            frozen_dir / "units_seasonal_reg_on__2023-01-01__seed42.csv", index=False
+        )
+        run_dir = tmp_path / "run"
+        (run_dir / "cells").mkdir(parents=True)
+        pd.DataFrame(
+            {
+                "series": ["A", "B"],
+                "start_index": [0, 0],
+                "rel_mae": [1.0, 2.0 + 5e-7],
+            }
+        ).to_csv(run_dir / "cells" / "units_x.csv", index=False)
+        cells_csv = tmp_path / "cells.csv"
+        pd.DataFrame(
+            [
+                {
+                    "config": "seasonal_reg_on",
+                    "origin": "2023-01-01",
+                    "median_rel_mae": 1.25,
+                    "n_units": 100,
+                    "n_excluded": 2,
+                }
+            ]
+        ).to_csv(cells_csv, index=False)
+        monkeypatch.setattr(STAGE, "CELLS_CSV", cells_csv)
+        rows = STAGE._reproduction_rows([self._payload()], frozen_dir, run_dir)
+        by_name = rows.set_index("comparison")
+        assert by_name.loc["unit_rel_mae_max_abs", "status"] == "match"
+        assert by_name.loc["unit_rel_mae_max_abs", "observed"] == pytest.approx(5e-7)
+        assert by_name.loc["unit_rel_mae_exclusion_mismatches", "status"] == "match"
 
     def test_mismatch_is_reported_not_repaired(self, tmp_path, monkeypatch):
         frozen_dir = tmp_path / "frozen"
@@ -579,15 +688,18 @@ class TestReproductionCheck:
                     "config": "seasonal_reg_on",
                     "origin": "2023-01-01",
                     "median_rel_mae": 9.0,
+                    "n_units": 99,
+                    "n_excluded": 2,
                 }
             ]
         ).to_csv(cells_csv, index=False)
         monkeypatch.setattr(STAGE, "CELLS_CSV", cells_csv)
-        rows = STAGE._reproduction_rows([self._payload()], frozen_dir)
+        rows = STAGE._reproduction_rows([self._payload()], frozen_dir, tmp_path)
         mismatches = set(rows.loc[rows["status"] == "mismatch", "comparison"])
-        assert mismatches == {"fun", "median_rel_mae"}
+        assert mismatches == {"fun", "median_rel_mae", "n_units"}
         # The recorded tolerance is the pre-declared one.
         assert set(rows["tolerance"]) == {
+            0.0,  # exact count / exclusion-status comparisons
             STAGE.REPRO_FUN_REL_TOL,
             STAGE.REPRO_X_L2_REL_TOL,
             STAGE.REPRO_JAC_L2_REL_TOL,

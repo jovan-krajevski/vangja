@@ -1,11 +1,11 @@
 {
   "code": {
-    "commit_sha": "b567d9c8354213139736612eaa399d2033381d30",
+    "commit_sha": "5c88d5302a5589a22f7da3327a8b392a8bd4c6b2",
     "config_sha256": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
     "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
     "definition_sha256": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26",
     "plan_code_note": "commit_sha is the library commit the plan was generated from; the runner is pinned by stage_sha256 and is committed with this plan",
-    "stage_sha256": "c30535fc434befa4c2c0312b2af2d48c994831457f9b9015fd55437a728ebf8a",
+    "stage_sha256": "163301a3281ffeb733204822923e34ac76c103640422fc668399dd783274bab9",
     "vangja_version": "0.3.0"
   },
   "counts": {
@@ -17,7 +17,7 @@
   },
   "design": {
     "path": "fixed_case_studies/map_multistart/MULTISTART.md",
-    "sha256": "66cf25c08170a77bf5844395e9a680bb6918a7f7cdbddc5e48a41bb83d7cb067"
+    "sha256": "57503f7a16de52090f1b7e4dc248f8d2e107cbddb6465e3f1378d2e08fcfc8e5"
   },
   "environment": {
     "arviz": "1.3.0",

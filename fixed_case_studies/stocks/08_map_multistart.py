@@ -79,6 +79,7 @@ REPRO_FUN_REL_TOL = 1e-6
 REPRO_X_L2_REL_TOL = 1e-6
 REPRO_JAC_L2_REL_TOL = 1e-6
 REPRO_MEDIAN_ABS_TOL = 1e-6
+REPRO_UNIT_REL_TOL = 1e-6
 FORECAST_CHANGE_TOL = 1e-9
 
 _STOP_REQUESTED = {"value": False}
@@ -93,6 +94,23 @@ def _sha256(path: Path) -> str:
     return common.sha256_file(path)
 
 
+def thread_env() -> dict:
+    """Record the frozen single-thread BLAS/XLA environment of the run.
+
+    The frozen confirmation run used the env block recorded in
+    ``confirmation/README.md``.  Reproducing start 0 means matching it.
+    """
+    keys = (
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "XLA_FLAGS",
+        "JAX_PLATFORMS",
+    )
+    return {key: os.environ.get(key) for key in keys}
+
+
 def _digest_json(payload) -> str:
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -105,9 +123,7 @@ def _digest_data_files(files: dict) -> str:
     not a compact form) is what makes the expected ``9db3efec...`` check
     meaningful.
     """
-    return hashlib.sha256(
-        json.dumps(files, sort_keys=True).encode("utf-8")
-    ).hexdigest()
+    return hashlib.sha256(json.dumps(files, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:
@@ -499,15 +515,25 @@ def forecast_variability(
     model,
     test_df: pd.DataFrame,
 ) -> dict:
-    """Descriptive across-start variability on the frozen Relative MAE."""
+    """Descriptive across-start variability on the frozen Relative MAE.
+
+    Units excluded by the frozen denominator rule have ``rel_mae = NaN`` by
+    construction; they are counted as excluded, never as scored.  All
+    statistics are nan-aware and the per-unit forecast ranges are returned
+    separately so the cell payload can keep them.
+    """
     per_unit = [frame.set_index("series")["rel_mae"] for frame in unit_frames]
-    common_units = sorted(set.intersection(*[set(frame.index) for frame in per_unit]))
+    excluded = [frame.set_index("series")["excluded"] for frame in unit_frames]
+    all_units = sorted(set().union(*[set(frame.index) for frame in per_unit]))
+    complete_units = sorted(set.intersection(*[set(frame.index) for frame in per_unit]))
+    missing_units = sorted(set(all_units) - set(complete_units))
+    excluded_units = {name for name in complete_units if bool(excluded[0].loc[name])}
     unit_ranges = {}
     changed = 0
-    for name in common_units:
-        values = np.asarray([float(frame.loc[name]) for frame in per_unit], dtype=float)
-        if np.all(np.isnan(values)):
+    for name in complete_units:
+        if name in excluded_units:
             continue
+        values = np.asarray([float(frame.loc[name]) for frame in per_unit], dtype=float)
         finite = values[np.isfinite(values)]
         if finite.size == 0:
             continue
@@ -518,10 +544,13 @@ def forecast_variability(
     ranges = list(unit_ranges.values())
     forecast_ranges = _unit_forecast_ranges(model, forecasts, test_df)
     return {
-        "n_units": len(common_units),
+        "n_units_total": len(all_units),
+        "n_units_scored": len(unit_ranges),
+        "n_units_excluded": len(excluded_units),
+        "n_units_missing": len(missing_units),
         "n_units_rel_mae_changed": int(changed),
         "rel_mae_range_unit_median": float(np.median(ranges)) if ranges else None,
-        "rel_mae_range_unit_max": float(max(ranges)) if ranges else None,
+        "rel_mae_range_unit_max": float(np.max(ranges)) if ranges else None,
         "n_units_forecast_changed": int(
             sum(1 for value in forecast_ranges.values() if value > FORECAST_CHANGE_TOL)
         ),
@@ -531,9 +560,10 @@ def forecast_variability(
             else None
         ),
         "forecast_abs_range_unit_max_scaled": (
-            float(max(forecast_ranges.values())) if forecast_ranges else None
+            float(np.max(list(forecast_ranges.values()))) if forecast_ranges else None
         ),
         "forecast_change_tolerance": FORECAST_CHANGE_TOL,
+        "unit_forecast_ranges_scaled": forecast_ranges,
     }
 
 
@@ -587,6 +617,7 @@ def _finish_cell(
     funs = [rec.get("fun") for rec in records]
     finite_funs = [float(fun) for fun in funs if fun is not None and np.isfinite(fun)]
     variability = forecast_variability(unit_frames, forecasts, model, test_df)
+    unit_forecast_ranges = variability.pop("unit_forecast_ranges_scaled", {})
 
     start_rows = []
     for record, aggregate, median in zip(records, aggregates, medians):
@@ -663,11 +694,12 @@ def _finish_cell(
             sum(1 for rec in records if rec.get("status") not in (0.0, 0, None))
         ),
         "n_at_transform_boundary_total": int(
-            sum(rec["n_at_transform_boundary"] for rec in records)
+            sum((rec["n_at_transform_boundary"] or 0) for rec in records)
         ),
         "n_starts_with_warnings": int(sum(1 for rec in records if rec["warnings"])),
         "distinct_solutions": distinct,
         "forecast_variability": variability,
+        "unit_forecast_ranges_scaled": unit_forecast_ranges,
         "start_summary": {
             "rel_mae_median_start0": medians[0] if medians else None,
             "rel_mae_median_best": medians[selected] if medians else None,
@@ -676,12 +708,17 @@ def _finish_cell(
                 if medians and medians[0] is not None and medians[selected] is not None
                 else None
             ),
+            "delta_median_note": (
+                "best-of-5 by training objective, optimistically biased; a "
+                "descriptive diagnostic, never an accuracy benefit"
+            ),
         },
         "source": source_meta,
         "availability": availability,
         "fit": {
             "commit": common.commit_sha(ROOT),
             "environment": common.environment_info(),
+            "thread_env": thread_env(),
             "elapsed_seconds": float(elapsed),
             "map_starts": int(starts),
         },
@@ -938,6 +975,34 @@ def run(
 # ---------------------------------------------------------------------------
 
 
+FAILURE_REASONS = ("nonfinite_fun", "nonfinite_x", "abnormal_status")
+
+
+def cell_anomaly_reasons(payload: dict) -> list[str]:
+    """Pre-declared anomaly reasons for one cell (MULTISTART.md §6/§7).
+
+    ``nonfinite_fun``/``nonfinite_x``/``abnormal_status`` are representative
+    optimizer *failures*; ``distinct_solutions`` and ``transform_boundary``
+    are anomalies that are reported but not failures.  The list can be empty.
+    """
+    reasons = []
+    start_records = payload.get("_start_rows", [])
+    if int(payload.get("n_nonfinite_fun", 0)) > 0:
+        reasons.append("nonfinite_fun")
+    if any(bool(row.get("x_has_nonfinite")) for row in start_records):
+        reasons.append("nonfinite_x")
+    if any(
+        row.get("status") is not None and float(row["status"]) != 0.0
+        for row in start_records
+    ):
+        reasons.append("abnormal_status")
+    if int(payload.get("distinct_solutions", {}).get("n_distinct", 1)) > 1:
+        reasons.append("distinct_solutions")
+    if int(payload.get("n_at_transform_boundary_total", 0)) > 0:
+        reasons.append("transform_boundary")
+    return reasons
+
+
 def _load_cell_payloads(run_dir: Path) -> list[dict]:
     payloads = []
     for path in sorted((run_dir / "cells").glob("cell_*.json")):
@@ -947,50 +1012,44 @@ def _load_cell_payloads(run_dir: Path) -> list[dict]:
     return payloads
 
 
-def _reproduction_rows(payloads: list[dict], frozen_dir: Path | None) -> pd.DataFrame:
-    """Start-0 vs frozen cell records, with pre-declared tolerances."""
+def _frozen_tag(payload: dict) -> str:
+    return f"{payload['config']}__{payload['origin']}__seed{payload['seed']}"
+
+
+def _reproduction_rows(
+    payloads: list[dict], frozen_dir: Path | None, run_dir: Path
+) -> pd.DataFrame:
+    """Start-0 vs frozen cell records, with pre-declared tolerances.
+
+    ``n_units`` and the exclusion count come from the committed
+    ``confirmation/cells.csv``; ``fun``/``x_l2``/``jac_l2`` and the per-unit
+    Relative MAE come from the frozen cell manifests/units when the
+    machine-local frozen results tree is reachable.  An unreachable
+    comparison is reported as ``not_reachable`` -- never silently dropped and
+    never replaced by a different check.
+    """
     frozen_cells = pd.read_csv(CELLS_CSV) if CELLS_CSV.exists() else pd.DataFrame()
     rows = []
     for payload in payloads:
         frozen = None
+        frozen_units_path = None
         if frozen_dir is not None:
-            path = (
-                frozen_dir
-                / f"manifest_{payload['tag'].replace('__starts' + str(payload['starts']), '')}.json"
-            )
-            if not path.exists():
-                path = (
-                    frozen_dir
-                    / f"manifest_{payload['config']}__{payload['origin']}__seed{payload['seed']}.json"
-                )
-            if path.exists():
-                manifest = common.load_json(path)
+            tag = _frozen_tag(payload)
+            manifest_path = frozen_dir / f"manifest_{tag}.json"
+            frozen_units_path = frozen_dir / f"units_{tag}.csv"
+            if manifest_path.exists():
+                manifest = common.load_json(manifest_path)
                 diag = (manifest.get("fit_info") or {}).get("map_diagnostics") or {}
                 frozen = {
                     "fun": diag.get("fun"),
                     "x_l2": diag.get("x_l2"),
                     "jac_l2": diag.get("jac_l2"),
-                    "manifest": path.name,
+                    "manifest": manifest_path.name,
                 }
-        observed = {
-            "fun": payload.get("fun_start0"),
-            "x_l2": next(
-                (
-                    row["x_l2"]
-                    for row in payload.get("_start_rows", [])
-                    if row["start_index"] == 0
-                ),
-                None,
-            ),
-            "jac_l2": next(
-                (
-                    row["jac_l2"]
-                    for row in payload.get("_start_rows", [])
-                    if row["start_index"] == 0
-                ),
-                None,
-            ),
-        }
+        start_rows = payload.get("_start_rows", [])
+        start0 = next(
+            (row for row in start_rows if int(row.get("start_index", -1)) == 0), {}
+        )
         cells_row = None
         if not frozen_cells.empty:
             match = frozen_cells[
@@ -999,24 +1058,45 @@ def _reproduction_rows(payloads: list[dict], frozen_dir: Path | None) -> pd.Data
             ]
             if not match.empty:
                 cells_row = match.iloc[0]
+
+        unit_max_abs = None
+        exclusion_mismatches = None
+        if frozen_units_path is not None and frozen_units_path.exists():
+            observed_units = pd.read_csv(run_dir / "cells" / payload["files"]["units"])
+            observed_units = observed_units[observed_units["start_index"] == 0][
+                ["series", "rel_mae"]
+            ]
+            frozen_units = pd.read_csv(frozen_units_path)[["series", "rel_mae"]]
+            merged = observed_units.merge(
+                frozen_units, on="series", suffixes=("_obs", "_frozen")
+            )
+            obs = merged["rel_mae_obs"].to_numpy(dtype=float)
+            exp = merged["rel_mae_frozen"].to_numpy(dtype=float)
+            both = np.isfinite(obs) & np.isfinite(exp)
+            unit_max_abs = (
+                float(np.max(np.abs(obs[both] - exp[both]))) if both.any() else 0.0
+            )
+            exclusion_mismatches = int(np.sum(np.isnan(obs) ^ np.isnan(exp)))
+
+        variability = payload.get("forecast_variability", {})
         comparisons = [
             (
                 "fun",
-                observed["fun"],
+                payload.get("fun_start0"),
                 None if frozen is None else frozen.get("fun"),
                 REPRO_FUN_REL_TOL,
                 "rel",
             ),
             (
                 "x_l2",
-                observed["x_l2"],
+                start0.get("x_l2"),
                 None if frozen is None else frozen.get("x_l2"),
                 REPRO_X_L2_REL_TOL,
                 "rel",
             ),
             (
                 "jac_l2",
-                observed["jac_l2"],
+                start0.get("jac_l2"),
                 None if frozen is None else frozen.get("jac_l2"),
                 REPRO_JAC_L2_REL_TOL,
                 "rel",
@@ -1028,8 +1108,48 @@ def _reproduction_rows(payloads: list[dict], frozen_dir: Path | None) -> pd.Data
                 REPRO_MEDIAN_ABS_TOL,
                 "abs",
             ),
+            (
+                "n_units",
+                variability.get("n_units_total"),
+                None if cells_row is None else float(cells_row["n_units"]),
+                0.0,
+                "abs",
+            ),
+            (
+                "n_units_excluded",
+                variability.get("n_units_excluded"),
+                None if cells_row is None else float(cells_row["n_excluded"]),
+                0.0,
+                "abs",
+            ),
+            (
+                "unit_rel_mae_max_abs",
+                unit_max_abs,
+                0.0 if unit_max_abs is not None else None,
+                REPRO_UNIT_REL_TOL,
+                "abs",
+            ),
+            (
+                "unit_rel_mae_exclusion_mismatches",
+                exclusion_mismatches,
+                0.0 if exclusion_mismatches is not None else None,
+                0.0,
+                "abs",
+            ),
         ]
         for name, seen, expected, tol, mode in comparisons:
+            if name.startswith("unit_rel_mae"):
+                source = (
+                    frozen_units_path.name if frozen_units_path is not None else None
+                )
+            elif name in ("fun", "x_l2", "jac_l2"):
+                source = None if frozen is None else frozen.get("manifest")
+            else:
+                source = (
+                    "fixed_case_studies/confirmation/cells.csv"
+                    if cells_row is not None
+                    else None
+                )
             row = {
                 "config": payload["config"],
                 "origin": payload["origin"],
@@ -1039,15 +1159,7 @@ def _reproduction_rows(payloads: list[dict], frozen_dir: Path | None) -> pd.Data
                 "frozen": expected,
                 "tolerance": tol,
                 "tolerance_mode": mode,
-                "frozen_source": (
-                    frozen.get("manifest")
-                    if frozen is not None and name != "median_rel_mae"
-                    else (
-                        "fixed_case_studies/confirmation/cells.csv"
-                        if cells_row is not None
-                        else None
-                    )
-                ),
+                "frozen_source": source,
             }
             if seen is None or expected is None:
                 row["status"] = "not_reachable"
@@ -1073,7 +1185,24 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
             f"expected {expected}. A partial run is not a bundle."
         )
     payloads.sort(key=lambda p: (p["config_index"], p["origin_index"]))
+    plan_by_tag = {cell["tag"]: cell for cell in build_plan(STARTS)["cells"]}
     for payload in payloads:
+        planned = plan_by_tag.get(payload["tag"])
+        if planned is None:
+            raise SystemExit(
+                f"Refusing to collect: cell {payload['tag']} is not in the "
+                "pre-registered plan"
+            )
+        if (
+            int(payload["starts"]) != int(planned["starts"][-1]["start_index"]) + 1
+            or int(payload["seed"]) != int(planned["seed"])
+            or payload["config"] != planned["config"]
+            or payload["origin"] != planned["origin"]
+        ):
+            raise SystemExit(
+                f"Refusing to collect: cell {payload['tag']} does not match the "
+                "pre-registered plan (seed/starts/config/origin mismatch)"
+            )
         starts_csv = run_dir / "cells" / payload["files"]["starts"]
         payload["_start_rows"] = pd.read_csv(starts_csv).to_dict("records")
 
@@ -1082,10 +1211,51 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         ignore_index=True,
     )
     distinct_rows = []
+    pairwise_rows = []
     variability_rows = []
+    anomaly_rows = []
+    failure_rows = []
     summary_rows = []
     for payload in payloads:
         distinct = payload["distinct_solutions"]
+        matrix = distinct["pairwise_rel_dist"]
+        pair_columns = {}
+        for i in range(len(matrix)):
+            for j in range(i + 1, len(matrix)):
+                pair_columns[f"d_{i}_{j}"] = matrix[i][j]
+        pairwise_rows.append(
+            {
+                "config": payload["config"],
+                "origin": payload["origin"],
+                "seed": payload["seed"],
+                "tolerance": distinct["tolerance"],
+                **pair_columns,
+            }
+        )
+        reasons = cell_anomaly_reasons(payload)
+        payload["anomaly_reasons"] = reasons
+        anomaly = {
+            "config": payload["config"],
+            "origin": payload["origin"],
+            "seed": payload["seed"],
+            "n_distinct": distinct["n_distinct"],
+            "n_nonfinite_fun": payload["n_nonfinite_fun"],
+            "n_status_nonzero": payload["n_status_nonzero"],
+            "n_at_transform_boundary_total": payload["n_at_transform_boundary_total"],
+            "fun_best": payload["fun_best"],
+            "reasons": " ".join(reasons),
+        }
+        if reasons:
+            anomaly_rows.append(anomaly)
+        # A representative optimizer failure is a cell with a non-finite
+        # objective/vector or an abnormal termination status.  It may be zero
+        # cells; the highest-objective cell is reported separately and is not
+        # called a failure.
+        failure_reasons = [reason for reason in reasons if reason in FAILURE_REASONS]
+        if failure_reasons:
+            failure_rows.append(
+                {**anomaly, "failure_reasons": " ".join(failure_reasons)}
+            )
         distinct_rows.append(
             {
                 "config": payload["config"],
@@ -1136,11 +1306,29 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
             for p in rows
             if p["forecast_variability"]["rel_mae_range_unit_max"] is not None
         ]
+        highest = max(rows, key=lambda p: p["fun_best"]) if rows else None
+        failure_count = sum(
+            1
+            for payload in rows
+            if any(
+                reason in payload.get("anomaly_reasons", [])
+                for reason in FAILURE_REASONS
+            )
+        )
         summary_rows.append(
             {
                 "config": config,
                 "config_index": config_index,
                 "n_cells": len(rows),
+                "n_representative_failures": failure_count,
+                "cell_with_highest_fun_best": (
+                    f"{highest['origin']}__seed{highest['seed']}"
+                    if highest is not None
+                    else None
+                ),
+                "max_fun_best_descriptive_only": (
+                    float(highest["fun_best"]) if highest is not None else None
+                ),
                 "n_cells_all_starts_same_solution": int(
                     sum(1 for n in distinct_counts if n == 1)
                 ),
@@ -1163,7 +1351,7 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
             }
         )
 
-    reproduction = _reproduction_rows(payloads, frozen_dir)
+    reproduction = _reproduction_rows(payloads, frozen_dir, run_dir)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     failures = run_dir / "failures.csv"
@@ -1185,6 +1373,11 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         )
     _atomic_write_csv(out_dir / "start_diagnostics.csv", start_rows)
     _atomic_write_csv(out_dir / "distinct_solutions.csv", pd.DataFrame(distinct_rows))
+    _atomic_write_csv(out_dir / "pairwise_distances.csv", pd.DataFrame(pairwise_rows))
+    _atomic_write_csv(out_dir / "anomalies.csv", pd.DataFrame(anomaly_rows))
+    _atomic_write_csv(
+        out_dir / "representative_failures.csv", pd.DataFrame(failure_rows)
+    )
     _atomic_write_csv(out_dir / "summary_by_config.csv", pd.DataFrame(summary_rows))
     _atomic_write_csv(
         out_dir / "forecast_variability.csv", pd.DataFrame(variability_rows)
@@ -1237,6 +1430,7 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         "code_head_sha": common.commit_sha(ROOT),
         "run_commit_shas": code_heads,
         "environment": common.environment_info(),
+        "thread_env": thread_env(),
         "seed_policy": build_plan()["seed_policy"],
         "starts": STARTS,
         "inputs": {
