@@ -98,6 +98,18 @@ def _digest_json(payload) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _digest_data_files(files: dict) -> str:
+    """The frozen data-digest recipe: sha256(json.dumps(files, sort_keys=True)).
+
+    The frozen confirmation MANIFEST records this exact recipe; using it (and
+    not a compact form) is what makes the expected ``9db3efec...`` check
+    meaningful.
+    """
+    return hashlib.sha256(
+        json.dumps(files, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
 def _atomic_write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -156,7 +168,7 @@ def data_digest() -> dict:
     if not sidecar.exists():
         raise SystemExit(f"Refusing to run: missing data digest {sidecar}")
     payload = common.load_json(sidecar)
-    digest = _digest_json(payload["files"])
+    digest = _digest_data_files(payload["files"])
     return {
         "digest": digest,
         "n_files": len(payload["files"]),

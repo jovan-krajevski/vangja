@@ -1,11 +1,11 @@
 {
   "code": {
-    "commit_sha": "c0a1dc3d07ca048909a95ae68f9c28c4120d8a77",
+    "commit_sha": "b567d9c8354213139736612eaa399d2033381d30",
     "config_sha256": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
     "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
     "definition_sha256": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26",
     "plan_code_note": "commit_sha is the library commit the plan was generated from; the runner is pinned by stage_sha256 and is committed with this plan",
-    "stage_sha256": "493961ca4ecc98b7ec7d2336e5a395d6cf48a511026b7a8e8c7525ab33ef8b46",
+    "stage_sha256": "c30535fc434befa4c2c0312b2af2d48c994831457f9b9015fd55437a728ebf8a",
     "vangja_version": "0.3.0"
   },
   "counts": {
@@ -33,7 +33,7 @@
     "confirmation_origins_sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
     "confirmation_origins_sidecar_sha256": "3e447a982a614ddb37e4b9716f96bc7f9c651dbe06a3adf59c0a506ff636329d",
     "data": {
-      "digest": "1aab92307a1ebab04ebac74b2b1ec86ce9787f0ec03f048ff1e775355fc8287d",
+      "digest": "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f",
       "n_files": 562,
       "sha256_sidecar": "f20bedc01ef8ec6673927bf9ea8dc625898d228ba25c16e6a76534aa286f039a"
     },
