@@ -4,7 +4,7 @@
     "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
     "definition_sha256": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26",
     "plan_code_note": "the plan pins the runner, definition and registry by sha256; it is generated from and committed with that exact stage (no commit sha is recorded here because the plan commit moves HEAD)",
-    "stage_sha256": "f5295e829b7df7b66f6c48f58c29a03be7d21db4ded925e235dfe128a50afa35",
+    "stage_sha256": "93f98b2dc2ebbc105a2ec19703e8b4ccf6b10a11839c27e0305686549ddcc6f8",
     "vangja_version": "0.3.0"
   },
   "counts": {
@@ -16,7 +16,7 @@
   },
   "design": {
     "path": "fixed_case_studies/map_multistart/MULTISTART.md",
-    "sha256": "9cbbba98edfc2aff308ef2910a76d6966168725cb7ec3bed80f825b7ff11eff3"
+    "sha256": "90b46aa9f66addb0e5d4436d882ffade0084a3c8c0c09409caf139ba828dad55"
   },
   "environment": {
     "arviz": "1.3.0",
