@@ -879,6 +879,13 @@ def run(
     expected_cells = sum(
         len(cells_by_origin[o]) for o in selected_origins if o in cells_by_origin
     )
+    if progress_file is not None:
+        # The local runner passes the progress path in the experiment record
+        # but does not export VANGJA_PROGRESS_FILE into the child, so the
+        # stage sets it and writes the same marker the pipeline/watchdog uses.
+        os.environ["VANGJA_PROGRESS_FILE"] = str(progress_file)
+        os.environ["VANGJA_PROGRESS_TOTAL"] = str(expected_cells)
+        common.progress_start(STAGE, expected_cells)
     completed_before = sum(
         1
         for o in selected_origins

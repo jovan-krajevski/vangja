@@ -667,6 +667,23 @@ class TestReadmeWriter:
         assert "20" + "26-" not in text
 
 
+class TestProgressMarker:
+    def test_run_writes_the_watchdog_progress_marker(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(STAGE, "preflight", lambda cache: {})
+        monkeypatch.setattr(
+            STAGE,
+            "build_plan",
+            lambda starts=5: {"origins": [], "configs": [], "cells": []},
+        )
+        progress = tmp_path / "run" / "progress.json"
+        code = STAGE.run(tmp_path / "cache", tmp_path / "run", progress_file=progress)
+        assert code == 0
+        payload = json.loads(progress.read_text())
+        assert payload["total"] == 0
+        assert payload["status"] == "finished"
+        assert payload["stage"] == STAGE.STAGE
+
+
 class TestReproductionCheck:
     def _payload(self):
         return {
