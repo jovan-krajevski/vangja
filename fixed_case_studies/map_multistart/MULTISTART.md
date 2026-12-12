@@ -5,6 +5,22 @@ is committed in `MULTISTART.sha256`; the diagnostics stage refuses to run if
 the two differ. Nothing below may be moved, narrowed or widened after any
 result from the frozen panel is seen.
 
+**Amendment A3 (pre-run, pilot evidence).** The A2 scheme (perturb the
+name-keyed *analytic* values) was measured on the frozen cell
+`seasonal_reg_on`/`2023-01-01`: start 0 converged (fun -20612.29, status 0,
+674 iterations, 763 evaluations), while all four perturbed starts reached the
+10,000-evaluation cap (status 1, nfev 10001, fun -27137..-27525, jac_l2
+942..1868) and the cell cost 275 s instead of 50 s. The analytic values are
+far outside the optimizer's budget region, so that scheme would deliver
+non-converged points and could not complete the 96-cell panel inside the 6 h
+wall clock. Starts 1..4 are therefore a declared perturbation of start 0's
+**effective** initial point: `model.initial_point()` in the transformed value
+space that `pmx.find_MAP` optimizes in, plus iid `Normal(0, 0.1)`. Positive
+parameters stay in support because their transformed coordinate is perturbed
+(e.g. `sigma_log__`), not their constrained value. No tolerance, seed, metric,
+exclusion or selection rule changed; the pre-A3 pilot payloads are discarded
+and re-run after this text.
+
 **Amendment A2 (pre-run, methodologist + critic review).** Two defects were
 found in the pre-run code and fixed before the full run; no tolerance, seed,
 metric, exclusion or selection rule changed. (1) The perturbation of starts
@@ -108,17 +124,19 @@ Start 0 is exactly the frozen single-start fit:
   options={"maxiter": 10000})`, with the existing dense-inverse-Hessian drop
   (`time_series.py:_drop_dense_hess_inv`) unchanged.
 
-Starts 1..4 perturb that same dict deterministically, keyed by variable
-**name** so the start actually reaches the optimizer:
+Starts 1..4 perturb start 0's effective initial point deterministically,
+keyed by variable **name** so the start actually reaches the optimizer:
 
-- the analytic values are copied to a name-keyed dict (`_named_initvals`);
-  for `sigma` the name key is already a string and is unchanged;
+- the base point is `model.initial_point()` filtered to the model's
+  continuous value variables (`_default_initvals`), copied into a name-keyed
+  dict. This is the transformed value space that `pmx.find_MAP` optimizes in,
+  so positive parameters (e.g. `sigma_log__`) stay in support automatically;
 - seed for start `k`: `map_start_seed(cell_seed, k) = (cell_seed + 1_000_003*k) mod (2^31 - 1)`
   (so start seeds are `cell_seed + 1_000_003`, `+ 2_000_006`, `+ 3_000_009`,
   `+ 4_000_012`);
-- slope/intercept entries: `v + Normal(0, 0.5*|v| + 0.1)`;
-- positive scale entries (`sigma`): `v * exp(Normal(0, 0.5))`;
-- every other free variable keeps PyMC's default initial point.
+- every entry receives iid additive `Normal(0, 0.1)` jitter;
+- `initval_origin` is recorded per start: `frozen_analytic_dict` (start 0) or
+  `default_point_perturbed` (starts 1..4).
 
 If the name-keyed perturbation were dropped too, all starts would reproduce
 start 0; a regression test builds the exact frozen model + `_make_initial_point`
@@ -138,8 +156,8 @@ silently replaced by start 0).
 
 ### Recorded per start
 
-`start_index`, `seed`, `initval_digest` (SHA-256 of the canonical JSON of the
-initval dict), `initval_summary {n_params, mean, sd, min, max}`, `status`,
+`start_index`, `seed`, `initval_origin`, `initval_digest` (SHA-256 of the
+canonical JSON of the initval dict), `initval_summary {n_params, mean, sd, min, max}`, `status`,
 `success`, `fun`, `jac_l2`, `nit`, `nfev`, `njev`, `message`, `x_l2`,
 `x_shape`, `n_params`, `x_digest` (SHA-256 of the canonical float64 parameter
 vector: posterior variables sorted by name, C-order flattened),
