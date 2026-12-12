@@ -916,17 +916,24 @@ class TestSealGuard:
                 [{"config": "c", "start_index": 0}, {"config": "c", "start_index": 1}]
             ),
             "distinct_solutions.csv": pd.DataFrame([{"config": "c", "n_distinct": 1}]),
+            "summary_by_config.csv": pd.DataFrame(
+                [{"config": "c", "max_fun_best": -1.0}]
+            ),
             "forecast_variability.csv": pd.DataFrame(
                 [{"config": "c", "n_units_scored": 3}]
             ),
+            "anomalies.csv": pd.DataFrame(columns=["config", "reasons"]),
             "failures.csv": pd.DataFrame(columns=["config", "error"]),
             "representative_failures.csv": pd.DataFrame(columns=["config", "reasons"]),
+            "pairwise_distances.csv": pd.DataFrame(columns=["config", "d_0_1"]),
             "reproduction_check.csv": pd.DataFrame(
                 [{"comparison": "fun", "status": "match"}]
             ),
+            "index.csv": pd.DataFrame(columns=["path", "sha256"]),
         }
         for name, frame in tables.items():
             frame.to_csv(tmp_path / name, index=False)
+        (tmp_path / "README.md").write_text("# bundle\n")
         manifest = {
             "counts": {
                 "start_rows": 2,
@@ -935,11 +942,10 @@ class TestSealGuard:
                 "representative_failures": 0,
                 "failures": 0,
                 "reproduction_mismatches": 0,
-            }
+            },
+            "tables_digest": STAGE._tables_digest(tmp_path),
         }
         (tmp_path / "MANIFEST.json").write_text(json.dumps(manifest))
-        readme = tmp_path / "README.md"
-        readme.write_text("# bundle\n")
         return manifest
 
     def test_matching_tables_seal_and_record_the_manifest(self, tmp_path):
@@ -949,7 +955,7 @@ class TestSealGuard:
         assert sums[-1].endswith("  MANIFEST.json")
         assert (tmp_path / "MANIFEST.json").exists()
 
-    def test_edited_table_is_refused_instead_of_blessed(self, tmp_path):
+    def test_edited_row_count_is_refused_instead_of_blessed(self, tmp_path):
         self._bundle(tmp_path)
         with open(tmp_path / "start_diagnostics.csv", "a") as handle:
             handle.write("c,2\n")
@@ -957,4 +963,12 @@ class TestSealGuard:
             tmp_path, json.loads((tmp_path / "MANIFEST.json").read_text())
         )
         with pytest.raises(SystemExit, match="Refusing to seal"):
+            STAGE._seal(tmp_path)
+
+    def test_edited_table_value_is_refused_instead_of_blessed(self, tmp_path):
+        self._bundle(tmp_path)
+        pd.DataFrame([{"config": "c", "max_fun_best": 1e6}]).to_csv(
+            tmp_path / "summary_by_config.csv", index=False
+        )
+        with pytest.raises(SystemExit, match="generated table changed"):
             STAGE._seal(tmp_path)
