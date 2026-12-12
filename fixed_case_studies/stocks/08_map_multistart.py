@@ -683,6 +683,7 @@ def _finish_cell(
                 "tag": cell["tag"],
                 "start_index": record["start_index"],
                 "start_seed": record["seed"],
+                "initval_origin": record["initval_origin"],
                 "initval_digest": record["initval_digest"],
                 "initval_n_params": record["initval_summary"]["n_params"],
                 "initval_mean": record["initval_summary"]["mean"],

@@ -25,13 +25,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pymc as pm
 import pytest
 import xarray as xr
 
 from vangja.components import FlatTrend
 from vangja.time_series import (
-    MAP_MULTISTART_ADD_ABS,
-    MAP_MULTISTART_ADD_REL,
+    MAP_MULTISTART_ADD_SD,
+    _default_initvals,
     map_parameter_vector,
     map_start_seed,
 )
@@ -231,6 +232,8 @@ class TestMultiStart:
             "warnings",
         }
         assert required <= set(records[0])
+        assert records[0]["initval_origin"] == "frozen_analytic_dict"
+        assert records[1]["initval_origin"] == "default_point_perturbed"
 
     def test_selects_best_finite_objective_and_records_each_point(self, monkeypatch):
         _install_fake_find_map(
@@ -297,29 +300,39 @@ class TestMultiStart:
             )
 
     def test_perturbation_is_declared_and_reproducible(self, monkeypatch):
-        calls = _install_fake_find_map(
-            monkeypatch, [_fake_result(1.0), _fake_result(1.0)]
-        )
+        captured = []
+
+        def spy(**kwargs):
+            captured.append(
+                {
+                    "initvals": kwargs["initvals"],
+                    "default": _default_initvals(pm.modelcontext(None)),
+                }
+            )
+            return _fake_result(1.0)
+
+        monkeypatch.setattr("vangja.time_series.pmx.find_MAP", spy)
         FlatTrend().fit(
-            _small_data(), method="mapx", random_seed=8, map_starts=2, progressbar=False
+            _small_data(), method="mapx", random_seed=8, map_starts=3, progressbar=False
         )
-        first = calls[0]["initvals"]
-        perturbed = calls[1]["initvals"]
-        # Starts 1..N are name-keyed so the perturbation survives the
-        # freeze_dims_and_data clone inside find_MAP; start 0 keeps the frozen
-        # initval keys unchanged.
-        assert all(isinstance(key, str) for key in perturbed)
-        by_name = {
-            getattr(key, "name", str(key)): float(np.asarray(value))
-            for key, value in first.items()
-        }
-        for name, value in by_name.items():
-            if "sigma" in name:
-                assert perturbed[name] > 0
-            else:
-                bound = MAP_MULTISTART_ADD_REL * abs(value) + MAP_MULTISTART_ADD_ABS
-                # 6 sigma is far beyond any plausible draw; guards a broken rule.
-                assert abs(float(np.asarray(perturbed[name])) - value) < 6 * bound + 1e-9
+        assert len(captured) == 3
+        base = captured[0]["default"]
+        perturbed_1 = captured[1]["initvals"]
+        perturbed_2 = captured[2]["initvals"]
+        # Starts 1..N perturb the effective (default) start-0 point and are
+        # name-keyed so the perturbation survives freeze_dims_and_data.
+        assert set(perturbed_1) == set(base)
+        assert all(isinstance(key, str) for key in perturbed_1)
+        for name, value in base.items():
+            got = float(np.asarray(perturbed_1[name]))
+            # 6 sd is far beyond any plausible draw; guards a broken rule.
+            assert (
+                abs(got - float(np.asarray(value))) < 6 * MAP_MULTISTART_ADD_SD + 1e-9
+            )
+        assert not np.allclose(
+            [float(np.asarray(v)) for v in perturbed_1.values()],
+            [float(np.asarray(v)) for v in perturbed_2.values()],
+        )
 
     def test_starts_actually_reach_the_optimizer_initial_point(self, monkeypatch):
         """Regression: RV-keyed perturbed initvals used to be dropped.
@@ -346,7 +359,11 @@ class TestMultiStart:
 
         monkeypatch.setattr("vangja.time_series.pmx.find_MAP", spy)
         FlatTrend().fit(
-            _small_data(), method="mapx", random_seed=42, map_starts=3, progressbar=False
+            _small_data(),
+            method="mapx",
+            random_seed=42,
+            map_starts=3,
+            progressbar=False,
         )
         assert len(initial_points) == 3
         assert initial_points[0].shape == initial_points[1].shape
@@ -539,9 +556,7 @@ class TestDistinctness:
         a = np.zeros(10)
         b = np.zeros(10)
         b[0] = 0.1
-        stats = STAGE.cluster_solutions(
-            [a, b, a.copy()], usable=[True, True, False]
-        )
+        stats = STAGE.cluster_solutions([a, b, a.copy()], usable=[True, True, False])
         assert stats["n_distinct"] == 2
         assert stats["cluster_ids"] == [0, 1, None]
         assert stats["n_starts_usable"] == 2

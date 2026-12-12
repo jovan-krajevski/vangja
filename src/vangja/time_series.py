@@ -89,9 +89,7 @@ def _json_moment(value) -> float | list:
 
 MAP_MULTISTART_SEED_STRIDE = 1_000_003
 MAP_MULTISTART_SEED_MOD = 2**31 - 1
-MAP_MULTISTART_SIGMA_LOG_SD = 0.5
-MAP_MULTISTART_ADD_REL = 0.5
-MAP_MULTISTART_ADD_ABS = 0.1
+MAP_MULTISTART_ADD_SD = 0.1
 # A transformed coordinate this far from zero is numerically saturated
 # (exp(30) ~ 1e13, exp(-30) ~ 1e-13): a boundary/invalid-estimate indicator,
 # not a formal KKT boundary test.
@@ -131,29 +129,41 @@ def _named_initvals(initvals: dict) -> dict:
     return out
 
 
-def perturb_map_initvals(initvals: dict, seed: int) -> dict:
-    """Declared seeded perturbation of the analytic MAP initvals.
+def _default_initvals(model: pm.Model) -> dict:
+    """Name-keyed initial point of every free RV (transformed value space).
 
-    Only the keys present in the analytic initval dict (per-group slope and
-    intercept, plus ``sigma``) are perturbed; every other free variable keeps
-    PyMC's default initial point.  Slope/intercept receive additive
-    ``Normal(0, 0.5*|v| + 0.1)`` jitter; positive scale parameters (variable
-    names containing ``sigma``) receive multiplicative log-normal jitter with
-    log-sd 0.5, so the start always stays in the parameter's support.  The
-    dict keys are preserved (components key initvals by PyMC variable).
+    This is start 0's *effective* initial point for these models: the frozen
+    analytic dict is RV-object-keyed and is dropped by the freeze inside
+    ``pmx.find_MAP`` (see ``_named_initvals``).  Starts 1..N perturb this
+    point, so they start in the same region as the delivered MAP rather than
+    in the analytic-value region that the pilot showed to be far outside the
+    optimizer budget.
+    """
+    point = model.initial_point()
+    names = {var.name for var in model.continuous_value_vars}
+    out: dict = {}
+    for name, value in point.items():
+        if name not in names:
+            continue
+        array = np.asarray(value, dtype=float)
+        out[name] = float(array) if array.ndim == 0 else array
+    return out
+
+
+def perturb_map_initvals(initvals: dict, seed: int) -> dict:
+    """Declared seeded perturbation of the effective start-0 initial point.
+
+    Every entry receives additive ``Normal(0, 0.1)`` jitter in the transformed
+    value space that ``pmx.find_MAP`` optimizes in (``model.initial_point()``
+    returns transformed value variables, e.g. ``sigma_log__``), so positive
+    parameters stay in their support without a special case.  The dict keys
+    are preserved (starts 1..N are passed name-keyed).
     """
     rng = np.random.default_rng(int(seed))
     out: dict = {}
     for key, value in initvals.items():
-        name = _initval_key_name(key)
         arr = np.asarray(value, dtype=float)
-        if "sigma" in name.lower():
-            new = arr * np.exp(
-                rng.normal(0.0, MAP_MULTISTART_SIGMA_LOG_SD, size=arr.shape)
-            )
-        else:
-            sd = MAP_MULTISTART_ADD_REL * np.abs(arr) + MAP_MULTISTART_ADD_ABS
-            new = arr + rng.normal(0.0, 1.0, size=arr.shape) * sd
+        new = arr + rng.normal(0.0, MAP_MULTISTART_ADD_SD, size=arr.shape)
         out[key] = float(new) if arr.ndim == 0 else new
     return out
 
@@ -243,6 +253,7 @@ def _map_start_record(
     diag: dict | None,
     warnings_seen: list[str] | None = None,
     x_vector: np.ndarray | None = None,
+    initval_origin: str = "frozen_analytic_dict",
 ) -> dict:
     """One serialisable per-start record for ``fit_info['map_multistart']``.
 
@@ -261,6 +272,7 @@ def _map_start_record(
     return {
         "start_index": int(start_index),
         "seed": None if seed is None else int(seed),
+        "initval_origin": str(initval_origin),
         "initval_digest": _initval_digest(initvals),
         "initval_summary": _initval_summary(initvals),
         "status": diag.get("status"),
@@ -882,7 +894,9 @@ class TimeSeriesModel:
                 _pmx_find_map.minimize = _minimize_without_dense_hess_inv
                 try:
                     if map_starts == 1:
-                        start_specs = [(initval_dict, random_seed)]
+                        start_specs = [
+                            (initval_dict, random_seed, "frozen_analytic_dict")
+                        ]
                     else:
                         base_seed = self.fit_info["random_seed"]
                         if base_seed is None:
@@ -890,16 +904,21 @@ class TimeSeriesModel:
                                 "map_starts > 1 requires a non-None random_seed "
                                 "so every start is reproducible"
                             )
-                        start_specs = [(initval_dict, base_seed)]
-                        named_initvals = _named_initvals(initval_dict)
+                        start_specs = [
+                            (
+                                initval_dict,
+                                base_seed,
+                                "frozen_analytic_dict",
+                            )
+                        ]
+                        default_point = _default_initvals(self.model)
                         for start_index in range(1, map_starts):
                             start_seed = map_start_seed(base_seed, start_index)
                             start_specs.append(
                                 (
-                                    perturb_map_initvals(
-                                        named_initvals, start_seed
-                                    ),
+                                    perturb_map_initvals(default_point, start_seed),
                                     start_seed,
+                                    "default_point_perturbed",
                                 )
                             )
 
@@ -910,9 +929,11 @@ class TimeSeriesModel:
                     best_fun = None
                     best_approx = None
                     best_diag = None
-                    for start_index, (start_initvals, start_seed) in enumerate(
-                        start_specs
-                    ):
+                    for start_index, (
+                        start_initvals,
+                        start_seed,
+                        initval_origin,
+                    ) in enumerate(start_specs):
                         map_kwargs = {
                             "method": optimization_method,
                             "use_grad": True,
@@ -957,6 +978,7 @@ class TimeSeriesModel:
                                 diag,
                                 [f"{w.category.__name__}: {w.message}" for w in caught],
                                 x_vector=x_vector,
+                                initval_origin=initval_origin,
                             )
                         )
                         per_start_approx.append(approx)
@@ -1008,9 +1030,7 @@ class TimeSeriesModel:
                     random_seed=random_seed,
                     progressbar=progressbar,
                 )
-                self.trace = approx.sample(
-                    draws=self.samples, random_seed=random_seed
-                )
+                self.trace = approx.sample(draws=self.samples, random_seed=random_seed)
             elif self.method in ["nuts", "metropolis", "demetropolisz"]:
                 if self.method == "nuts":
                     # Use the backend NUTS sampler; never pass an explicit
@@ -2058,9 +2078,7 @@ class TimeSeriesModel:
                 continue
             values = np.asarray(idata["posterior"][var].values, dtype=np.float64)
             n_chain, n_draw = int(values.shape[0]), int(values.shape[1])
-            blocks.append(
-                np.ascontiguousarray(values).reshape(n_chain * n_draw, -1)
-            )
+            blocks.append(np.ascontiguousarray(values).reshape(n_chain * n_draw, -1))
         joint = np.concatenate(blocks, axis=1)
         return {
             **empty,
