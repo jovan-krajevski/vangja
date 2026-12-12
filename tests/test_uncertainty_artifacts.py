@@ -15,6 +15,7 @@ unit-tested for MAP, posterior and unknown models, and a forced
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import sys
 from pathlib import Path
@@ -864,3 +865,430 @@ def test_smart_home_run_cell_emits_the_block(map_cell, monkeypatch, tmp_path):
 def test_netcdf_engine_preflight():
     """The §11 writer's engine requirement is checkable before a long run."""
     assert common.require_netcdf_engine() in {"h5netcdf", "netCDF4"}
+
+
+# ---------------------------------------------------------------------------
+# T-023 / P0-17: truthful marginal (parametric mean/sd) transfer artifacts
+# ---------------------------------------------------------------------------
+
+
+def _marginal_source_idata(seed: int = 5, draws: int = 30):
+    """A fabricated source posterior with a slope, changepoint deltas and
+    Fourier coefficients (no sampling).  The slope and delta blocks exercise
+    the left-sided end-of-history sum the parametric branch applies."""
+    rng = np.random.default_rng(seed)
+    posterior = xr.Dataset(
+        {
+            "lt_0 - slope": (
+                ("chain", "draw"),
+                rng.normal(0.02, 0.01, (2, draws)),
+            ),
+            "lt_0 - delta": (
+                ("chain", "draw", "cp"),
+                rng.normal(0.0, 0.004, (2, draws, 3)),
+            ),
+            "fs_0 - beta": (
+                ("chain", "draw", "beta_dim"),
+                rng.normal(0.1, 0.02, (2, draws, 4)),
+            ),
+            # Present but undeclared: must never be transferred or hashed.
+            "unused - variable": (
+                ("chain", "draw"),
+                rng.normal(0.0, 1.0, (2, draws)),
+            ),
+        }
+    )
+    sample_stats = xr.Dataset(
+        {"lp": (("chain", "draw"), rng.normal(-10.0, 1.0, (2, draws)))}
+    )
+    return xr.DataTree(
+        dataset=xr.Dataset(),
+        children={
+            "posterior": xr.DataTree(posterior),
+            "sample_stats": xr.DataTree(sample_stats),
+        },
+    )
+
+
+def _marginal_target():
+    """Trend + yearly seasonality both on the marginal transfer path.
+
+    ``delta_side='left'`` and a parametric delta make the slope summary the
+    end-of-history quantity the definition actually uses.
+    """
+    from vangja import FourierSeasonality, LinearTrend
+
+    return LinearTrend(
+        n_changepoints=3,
+        slope_sd=5.0,
+        intercept_sd=5.0,
+        delta_side="left",
+        pool_type="individual",
+        delta_pool_type="complete",
+        tune_method="parametric",
+        delta_tune_method="parametric",
+        loss_factor_for_tune=1.0,
+        shrinkage_strength=100,
+    ) ** (
+        FourierSeasonality(
+            period=365.25,
+            series_order=2,
+            beta_sd=5.0,
+            pool_type="individual",
+            tune_method="parametric",
+            loss_factor_for_tune=0.0,
+            shrinkage_strength=100,
+        )
+        + FourierSeasonality(
+            period=7,
+            series_order=3,
+            beta_sd=5.0,
+            pool_type="individual",
+            tune_method=None,
+        )
+    )
+
+
+@pytest.fixture(scope="module")
+def marginal_cell():
+    """One toy two-series MAP fit whose transfer is marginal only."""
+    source = _marginal_source_idata()
+    train, test = _toy_frames()
+    model = _marginal_target()
+    model.fit(
+        train,
+        scaler="maxabs",
+        scale_mode="complete",
+        sigma_pool_type="individual",
+        method="map",
+        idata=source,
+        random_seed=42,
+        progressbar=False,
+    )
+    horizon = 14
+    yhat = model.predict(horizon=horizon)
+    return SimpleNamespace(
+        model=model,
+        source=source,
+        train=train,
+        test=test,
+        yhat=yhat,
+        horizon=horizon,
+    )
+
+
+def test_marginal_summary_matches_the_parametric_helpers(marginal_cell):
+    """The recorded marginal moments are the helpers' arrays, not a
+    re-derivation: slope (left-sided end-of-history sum), Laplace delta and
+    Fourier coefficients all compare element-wise."""
+    model = marginal_cell.model
+    source = marginal_cell.source
+    info = model.transfer_marginal_info
+
+    assert info is not None
+    assert info["mode"] == "marginal"
+    assert info["joint_covariance_used"] is False
+    assert info["structural_gaps"] == ["joint_covariance_not_used"]
+    assert info["declared"] == ["lt_0 - slope", "lt_0 - delta", "fs_0 - beta"]
+    assert info["dropped"] == []
+    assert info["n_draws"] == 60
+    assert len(info["source_draws_sha256"]) == 64
+    # A parametric-only fit records no joint mapping.
+    assert model.transfer_prior_info is None
+
+    trend = model.left
+    slope_mean, slope_sd = trend._get_slope_params_from_idata(source)
+    recorded_slope = info["variables"]["lt_0 - slope"]
+    assert recorded_slope["shape"] == []
+    assert np.array_equal(np.asarray(recorded_slope["mean"]), slope_mean)
+    assert np.array_equal(np.asarray(recorded_slope["sd"]), slope_sd)
+    assert "sum(delta)" in recorded_slope["transform"]
+    # The left-sided sum is really applied: the transferred slope mean differs
+    # from the raw slope posterior mean.
+    raw_slope = source["posterior"]["lt_0 - slope"].to_numpy()
+    assert not np.isclose(slope_mean, raw_slope.mean())
+
+    delta_loc, delta_scale = trend._get_delta_params_from_idata(source)
+    recorded_delta = info["variables"]["lt_0 - delta"]
+    assert recorded_delta["prior_family"] == "laplace"
+    assert recorded_delta["shape"] == [3]
+    assert np.array_equal(np.asarray(recorded_delta["mean"]), delta_loc)
+    assert np.array_equal(np.asarray(recorded_delta["sd"]), delta_scale)
+
+    season = model.right.left
+    beta_mean, beta_sd = season._get_beta_params_from_idata(source)
+    recorded_beta = info["variables"]["fs_0 - beta"]
+    assert recorded_beta["shape"] == [4]
+    assert np.array_equal(np.asarray(recorded_beta["mean"]), beta_mean)
+    assert np.array_equal(np.asarray(recorded_beta["sd"]), beta_sd)
+
+    # The weekly component has tune_method=None and must not be declared.
+    assert "fs_1 - beta" not in info["variables"]
+    assert "unused - variable" not in info["declared"]
+
+    blocks = []
+    for var in info["declared"]:
+        values = np.asarray(source["posterior"][var].values, dtype=float)
+        blocks.append(values.reshape(values.shape[0] * values.shape[1], -1))
+    expected = hashlib.sha256(
+        np.ascontiguousarray(np.concatenate(blocks, axis=1), dtype=np.float64).tobytes()
+    ).hexdigest()
+    assert info["source_draws_sha256"] == expected
+
+    # A fresh re-derivation through the same public method is identical.
+    rederived = model.marginal_transfer_prior(source)
+    assert rederived["source_draws_sha256"] == info["source_draws_sha256"]
+    assert rederived["variables"] == info["variables"]
+    assert common._marginal_summaries_match(info, rederived) == []
+
+
+def test_prior_from_idata_fit_records_no_marginal_summary(map_cell):
+    """The joint path is unchanged: no marginal summary is recorded and the
+    fit-time transfer_prior_info still carries the MVN mapping."""
+    assert map_cell.model.transfer_marginal_info is None
+    assert map_cell.model.transfer_prior_info["mapping"] == {
+        "ft_0 - intercept": "prior_ft_0 - intercept",
+        "fs_0 - beta": "prior_fs_0 - beta",
+    }
+
+
+def test_no_source_fit_records_no_marginal_summary():
+    """Without a source posterior no transfer happened, so nothing is
+    recorded and a later writer sees a structural gap, not a prior."""
+    train, _ = _toy_frames()
+    model = _marginal_target()
+    model.fit(
+        train,
+        scaler="maxabs",
+        scale_mode="complete",
+        sigma_pool_type="individual",
+        method="map",
+        random_seed=42,
+        progressbar=False,
+    )
+    assert model.transfer_marginal_info is None
+    assert model.transfer_prior_info is None
+
+
+def test_marginal_bundle_is_truthful_and_reverifies(marginal_cell, tmp_path):
+    """A parametric cell writes a marginal artifact: no joint covariance,
+    no joint label, an explicit structural gap and a source-draw digest."""
+    out = tmp_path / "marginal"
+    block = _write_bundle(
+        marginal_cell,
+        out,
+        config="seasonal_reg_on_marginal",
+        origin="2023-01-01",
+    )
+
+    entry = block["files"]["transferred_prior"]
+    assert entry["label"] == "parametric_mean_sd"
+    assert entry["transfer_mode"] == "marginal"
+    assert entry["joint_covariance_used"] is False
+    assert entry["variables"] == ["lt_0 - slope", "lt_0 - delta", "fs_0 - beta"]
+    assert entry["parameter_size"] == 8
+    assert block["transfer_mode"] == "marginal"
+    assert block["joint_covariance_used"] is False
+    assert block["source_covariance_used"] is False
+    assert any(
+        gap.get("reason", "").startswith("joint_covariance_not_used")
+        for gap in block["gaps"]
+    )
+
+    payload = common.load_json(out / entry["path"])
+    assert payload["label"] == "parametric_mean_sd"
+    assert payload["transfer_mode"] == "marginal"
+    assert payload["joint_covariance_used"] is False
+    assert payload["source_covariance_used"] is False
+    assert payload["source_covariance_capable"] is True
+    assert payload["structural_gaps"] == ["joint_covariance_not_used"]
+    assert "joint" not in payload
+    assert "covariance" not in payload
+    assert payload["fit_marginal_info_matches"] is True
+    assert payload["source_draws_sha256"] == marginal_cell.model.transfer_marginal_info[
+        "source_draws_sha256"
+    ]
+    for name, spec in payload["variables"].items():
+        assert set(spec) >= {"mean", "sd", "shape", "transform"}, name
+        assert len(np.asarray(spec["mean"]).ravel()) == (
+            int(np.prod(spec["shape"])) if spec["shape"] else 1
+        ), name
+    assert common.verify_uncertainty_block(block, out) is True
+
+
+def test_joint_bundle_artifact_is_unchanged(map_cell, tmp_path):
+    """The prior_from_idata artifact keeps its joint label, matrices and
+    covariance-capable flags; the marginal keys are not attached to it."""
+    out = tmp_path / "joint"
+    block = _write_bundle(map_cell, out)
+    entry = block["files"]["transferred_prior"]
+    assert entry["label"] == "prior_from_idata_mvn"
+    assert block["transfer_mode"] == "joint"
+    assert block["joint_covariance_used"] is True
+    assert block["source_covariance_used"] is True
+    payload = common.load_json(out / entry["path"])
+    assert payload["label"] == "prior_from_idata_mvn"
+    assert payload["source_covariance_capable"] is True
+    assert "joint_covariance_used" not in payload
+    assert "variables" in payload
+    assert "covariance" in payload["joint"]
+    assert "correlation" in payload["joint"]
+    assert common.verify_uncertainty_block(block, out) is True
+
+
+def test_marginal_source_draw_mismatch_is_refused(marginal_cell, tmp_path):
+    """Handing the writer a different source posterior with the same
+    variable names must fail, not relabel the moments."""
+    other = _marginal_source_idata(seed=99)
+    with pytest.raises(common.UncertaintyArtifactError) as excinfo:
+        _write_bundle(
+            marginal_cell,
+            tmp_path / "mismatch",
+            config="seasonal_reg_on_marginal",
+            source_idata=other,
+        )
+    assert "differs from what the fit recorded" in str(excinfo.value)
+    assert not list((tmp_path / "mismatch").glob("transferred_prior_*.json"))
+
+
+def test_no_transfer_cell_records_the_transfer_gap(tmp_path):
+    """A no-transfer fit with a source posterior still records a structural
+    transferred-prior gap and writes no prior file."""
+    from vangja import FlatTrend
+
+    train, test = _toy_frames()
+    source = _marginal_source_idata()
+    model = FlatTrend(pool_type="individual")
+    model.fit(
+        train,
+        scaler="minmax",
+        scale_mode="individual",
+        sigma_pool_type="individual",
+        method="map",
+        random_seed=42,
+        progressbar=False,
+    )
+    yhat = model.predict(horizon=14)
+    cell = SimpleNamespace(
+        model=model, source=source, train=train, test=test, yhat=yhat, horizon=14
+    )
+    out = tmp_path / "none"
+    block = _write_bundle(cell, out, config="target_only")
+    assert "transferred_prior" not in block["files"]
+    assert block["transfer_mode"] == "none"
+    assert block["joint_covariance_used"] is False
+    assert block["source_covariance_used"] is False
+    assert any(
+        gap.get("component") == "transferred_prior"
+        and "no prior_from_idata transfer variables" in gap.get("reason", "")
+        for gap in block["gaps"]
+    )
+    assert not list(out.glob("transferred_prior_*.json"))
+
+
+def test_mixed_transfer_modes_are_refused(tmp_path):
+    """A fit that used a joint MVN for one component and marginal mean/sd for
+    another cannot be labelled as either; the writer raises before writing."""
+    from vangja import FlatTrend, FourierSeasonality
+
+    train, test = _toy_frames()
+    source = _source_idata()
+    model = FlatTrend(
+        tune_method="prior_from_idata", pool_type="individual"
+    ) + FourierSeasonality(
+        period=7,
+        series_order=2,
+        tune_method="parametric",
+        pool_type="individual",
+    )
+    model.fit(
+        train,
+        scaler="minmax",
+        scale_mode="individual",
+        sigma_pool_type="individual",
+        method="map",
+        idata=source,
+        random_seed=42,
+        progressbar=False,
+    )
+    assert model.transfer_prior_info["mapping"] == {
+        "ft_0 - intercept": "prior_ft_0 - intercept"
+    }
+    assert list(model.transfer_marginal_info["variables"]) == ["fs_0 - beta"]
+    yhat = model.predict(horizon=14)
+    cell = SimpleNamespace(
+        model=model, source=source, train=train, test=test, yhat=yhat, horizon=14
+    )
+    out = tmp_path / "mixed"
+    with pytest.raises(common.UncertaintyArtifactError) as excinfo:
+        _write_bundle(cell, out)
+    message = str(excinfo.value)
+    assert "mixed transfer modes" in message
+    assert "fs_0 - beta" in message and "ft_0 - intercept" in message
+    # Raised before any §11 file was written: no half-labelled bundle.
+    assert not [path for path in out.glob("*") if path.is_file()]
+
+
+def test_verify_rejects_a_relabelled_marginal_artifact(marginal_cell, tmp_path):
+    """The verifier re-reads a marginal artifact and rejects one that claims
+    a joint covariance or flips the joint_covariance_used flag."""
+    out = tmp_path / "tamper"
+    block = _write_bundle(
+        marginal_cell, out, config="seasonal_reg_on_marginal"
+    )
+    path = out / block["files"]["transferred_prior"]["path"]
+    payload = common.load_json(path)
+    payload["joint"] = {"size": 1, "covariance": [[1.0]], "correlation": [[1.0]]}
+    common.save_json(path, payload)
+    entry = block["files"]["transferred_prior"]
+    entry["sha256"] = common.sha256_file(path)
+    entry["bytes"] = int(path.stat().st_size)
+    with pytest.raises(common.UncertaintyArtifactError) as excinfo:
+        common.verify_uncertainty_block(block, out)
+    assert "joint covariance/correlation block" in str(excinfo.value)
+
+    payload.pop("joint")
+    payload["joint_covariance_used"] = True
+    common.save_json(path, payload)
+    entry["sha256"] = common.sha256_file(path)
+    entry["bytes"] = int(path.stat().st_size)
+    with pytest.raises(common.UncertaintyArtifactError) as excinfo:
+        common.verify_uncertainty_block(block, out)
+    assert "claims a joint covariance" in str(excinfo.value)
+
+
+def test_marginal_broadcast_flags_follow_the_pooling_axes():
+    """Slope/beta geometry follows ``pool_type``; delta geometry follows
+    ``delta_pool_type``.  The shipped summary must not use the wrong axis
+    (critic R5): with partial pooling and a complete delta the delta prior is
+    per-changepoint, not per-group."""
+    from vangja import LinearTrend
+
+    source = _marginal_source_idata()
+
+    partial_complete = LinearTrend(
+        n_changepoints=3,
+        pool_type="partial",
+        delta_pool_type="complete",
+        tune_method="parametric",
+        delta_tune_method="parametric",
+    )
+    idxs: dict[str, int] = {}
+    partial_complete._assign_model_idx(idxs)
+    params = partial_complete._get_marginal_prior_params(source)
+    assert params["lt_0 - slope"]["broadcast_over_groups"] is True
+    assert params["lt_0 - delta"]["broadcast_over_groups"] is False
+    assert "target_prior_variable" not in params["lt_0 - slope"]
+
+    partial_partial = LinearTrend(
+        n_changepoints=3,
+        pool_type="partial",
+        delta_pool_type="partial",
+        tune_method="parametric",
+        delta_tune_method="parametric",
+    )
+    idxs = {}
+    partial_partial._assign_model_idx(idxs)
+    params = partial_partial._get_marginal_prior_params(source)
+    assert params["lt_0 - delta"]["broadcast_over_groups"] is True
+    assert len(np.asarray(params["lt_0 - delta"]["mean"])) == 3

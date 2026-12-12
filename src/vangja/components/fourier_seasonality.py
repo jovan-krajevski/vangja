@@ -219,6 +219,46 @@ class FourierSeasonality(TimeSeriesModel):
 
         return beta_mean, beta_sd
 
+    def _get_marginal_prior_vars(self) -> list[str]:
+        """Source-posterior variable the ``tune_method='parametric'`` path reads."""
+        if self.tune_method != "parametric":
+            return []
+        return [f"fs_{self.model_idx} - beta"]
+
+    def _get_marginal_prior_params(self, idata: az.InferenceData) -> dict[str, dict]:
+        """Marginal moments the parametric branch actually uses, per variable.
+
+        Calls the same helper the definition calls
+        (:meth:`_get_beta_params_from_idata`, including any
+        ``override_beta_*_for_tune`` field), so the recorded summary cannot
+        be a different formula from the fitted prior.
+        """
+        beta_key = f"fs_{self.model_idx} - beta"
+        if self.tune_method != "parametric" or beta_key not in idata["posterior"]:
+            return {}
+        beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
+        overrides = [
+            name
+            for name in (
+                "override_beta_mean_for_tune",
+                "override_beta_sd_for_tune",
+            )
+            if getattr(self, name) is not None
+        ]
+        return {
+            beta_key: {
+                "source_variable": beta_key,
+                "prior_family": "normal",
+                "mean": beta_mean,
+                "sd": beta_sd,
+                "transform": "normal(per-coefficient posterior mean, posterior std)",
+                "sd_convention": "posterior standard deviation (numpy std, ddof=0)",
+                "broadcast_over_groups": self.pool_type != "complete",
+                "override_applied": bool(overrides),
+                "override_fields": overrides,
+            }
+        }
+
     def _complete_definition(
         self,
         model: pm.Model,

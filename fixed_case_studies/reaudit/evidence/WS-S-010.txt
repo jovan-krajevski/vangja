@@ -2,24 +2,23 @@
 # title: MAP 'uncertainty' is a Prophet-style heuristic; no calibration reported
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-022-p015c-smart-home-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+# branch: work/T-023-p017-covariance-design
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && grep -n "n_train = len(self.data)\|MAP / MAPX: residual-calibrated" src/vangja/time_series.py docs/source/uncertainty.md; echo '---'; ls fixed_case_studies/stocks/06_covariance_transfer.py fixed_case_studies/stocks/07_calibration.py 2>&1; echo '---'; grep -n "07_calibration\|06_covariance" fixed_case_studies/README.md
 # exit_code: 0
 # --- output ---
-src/vangja/time_series.py:905:            # --- MAP / MAPX: residual-calibrated intervals ---
-src/vangja/time_series.py:919:            n_train = len(self.data)
+src/vangja/time_series.py:921:            # --- MAP / MAPX: residual-calibrated intervals ---
+src/vangja/time_series.py:935:            n_train = len(self.data)
 ---
 ls: cannot access 'fixed_case_studies/stocks/06_covariance_transfer.py': No such file or directory
 ls: cannot access 'fixed_case_studies/stocks/07_calibration.py': No such file or directory
 ---
-242:- A planned `stocks/06_covariance_transfer.py` (not yet implemented) will
-290:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
-541:the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
-542:`07_calibration.py` (§3.10, line 240), and the §5.5 table repeats those names
-632:| calibrated uncertainty (F-15) | §3.10 + planned `07_calibration.py` (not yet implemented) |
-634:| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + planned `06_covariance_transfer.py` (not yet implemented) |
+242:- The planned `stocks/06_covariance_transfer.py` was never implemented.
+328:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
+579:the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
+580:`07_calibration.py` (§3.10, line 240), and the §5.5 table repeats those names
+670:| calibrated uncertainty (F-15) | §3.10 + planned `07_calibration.py` (not yet implemented) |
 

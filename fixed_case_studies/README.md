@@ -239,11 +239,36 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `target_accept=0.9`, seeded), so the transferred `prior_from_idata`
   prior carries genuine covariance. ADVI is allowed for development
   screening only and is never used as covariance evidence.
-- A planned `stocks/06_covariance_transfer.py` (not yet implemented) will
-  compare **joint transfer** (`prior_from_idata`) with **marginal moment
-  matching** (`parametric`) on forecasting performance. The result determines
-  how the paper presents the claim: main contribution / secondary uncertainty
-  contribution / package capability only (PROTOCOL.md §8).
+- The planned `stocks/06_covariance_transfer.py` was never implemented.
+  Instead, P0-17 froze the §8 comparison design in
+  `covariance_comparison/DESIGN.md` (sha256 in `DESIGN.sha256` and in the
+  dry-run plan) and defined two marginal twins of the frozen finalists —
+  `seasonal_reg_on_marginal` and `transfer_only_marginal` — in the new
+  `fixed_case_studies/covariance_comparison/` module. Each twin copies every
+  `StockConfig` field of its joint comparator except name/description/
+  `tune_method` (`'parametric'`), and reuses the comparator's target seed
+  (`seed_for(oi, ci)`) and the same cached NUTS source per origin. The design
+  discloses that the component-level construction differs by pooling mode (the
+  individual-pooling joint arm places a Normal layer on the MVN location, so
+  its prior is wider than the marginal twin's), so the contrast is the full
+  transfer construction, not correlation alone; covariance-attributable
+  wording is scoped to `seasonal_reg_on` and `transfer_only` is descriptive. The twins live outside
+  `stocks/config.py`, every selection matrix and `CONFIRMATION_CONFIGS`;
+  `stocks/config.py`'s sha256 is unchanged and `SELECTED_CONFIG` stays
+  `seasonal_reg_on` whatever the comparison shows. `run.py --plan` enumerates
+  the 24 origins × 2 twins = 48 marginal cells with deterministic tags and
+  writes `plan.json` plus a gate-shaped manifest (DESIGN sha256, code head,
+  frozen input and source-cache digests). It fits nothing, reads no
+  dataset/market data (only the committed frozen metadata it hashes) and
+  cannot select or score. **P0-17 is pipeline plus design only**: the 48
+  marginal fits are the P1-3 experiment, and no marginal cell has been
+  fitted or inspected. The committed §11 source diagnostics already fail the
+  design's pre-declared usability gate on all 24 sources (max R-hat 1.074–1.459,
+  min ESS-bulk 4.35–37.7, 974–992/1000 max-tree-depth hits), so the covariance
+  leg is `no empirical covariance claim` before any marginal fit and the 48
+  fits buy only a descriptive forecast contrast. Because every target is MAP
+  and the individual-pooling twin carries a prior-width confound, "main" is
+  not reachable from this run.
 - What a stocks finalist cell **now writes** (code: `common.save_uncertainty_artifacts`,
   wired into `stocks/runner.py::run_cell(save_uncertainty=True)` and on by
   default for `03_run_confirmation.py`): `source_posterior_<tag>.nc` (the
@@ -258,6 +283,19 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   inference class and whether the source is covariance-capable (MCMC) or
   mean-field (ADVI), so a later joint-vs-marginal comparison cannot silently
   treat a diagonal variational covariance as evidence.
+- A parametric (`tune_method='parametric'`) cell, by contrast, writes a
+  **truthful marginal artifact**: `transferred_prior_<tag>.json` with
+  `label='parametric_mean_sd'`, `transfer_mode='marginal'`,
+  `joint_covariance_used=false`, per-variable mean/sd/shape/transform, the
+  source-draw sha256 and a structural gap `joint_covariance_not_used`; it
+  never carries a joint covariance/correlation claim and never uses the
+  `prior_from_idata_mvn` label. The moments are recorded at fit time through
+  the same component helpers the parametric branch calls
+  (`linear_trend._get_slope_params_from_idata`, including the left-sided
+  end-of-history sum; `fourier_seasonality._get_beta_params_from_idata`), and
+  the writer re-derives them and refuses a different source digest. A
+  mixed-mode fit (joint and marginal components in one model) raises
+  `UncertaintyArtifactError` instead of mislabelling one artifact.
 - That authorized run **has now happened**: the `G-009`/`D-012` reproduction
   of the frozen confirmation stage (`E-0012`, T-021) wrote the §11 set for all
   96 frozen cells and froze `fixed_case_studies/section11/` (index bundle;
@@ -267,9 +305,9 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   the transferred prior dimensions — 2 variables / 13 coefficients in every
   transfer cell); the 48 `no_transfer`/`target_only` cells have
   no transferred prior by frozen design and record the structural gap. It
-  remains emission only: **no joint-vs-marginal comparison exists yet** (the
-  parametric arm is P0-17 and would need a frozen config change), and no
-  covariance-preservation claim is made or supported. The 24 source fits are
+  remains emission plus design: **no joint-vs-marginal comparison has been
+  run** (the 48 marginal fits are P1-3), and no covariance-preservation,
+  calibration or accuracy claim is made or supported. The 24 source fits are
   badly under-mixed (min ESS-bulk 4.35; 41–44 of 46 parameters below ESS 400),
   so the saved joint covariance is the prior the target fit received, not
   a stable estimate of the source posterior.
@@ -631,7 +669,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | honest baselines (F-14) | §3.4, §3.5 — relabelled arms; no Prophet claim |
 | calibrated uncertainty (F-15) | §3.10 + planned `07_calibration.py` (not yet implemented) |
 | transfer vs hierarchy attribution (F-16) | §3.4 four-arm design |
-| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + planned `06_covariance_transfer.py` (not yet implemented) |
+| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + frozen `covariance_comparison/DESIGN.md` (design and planner only; the 48 marginal fits are P1-3) |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
 | dependence-aware inference (P0-18) | §3.8 + `common.two_way_block_bootstrap` |
 

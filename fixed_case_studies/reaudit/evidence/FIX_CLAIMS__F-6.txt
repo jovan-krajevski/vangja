@@ -1,7 +1,7 @@
 # fix_claim: F-6
 # claim: reads delta_tune_method (not tune_method) in all pooling modes
 # verdict: supported
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "delta_tune_method" src/vangja/components/linear_trend.py | head; echo '---'; uv run pytest tests/test_regularization.py::TestChangepointTransferDispatch -q
 # exit_code: 0
@@ -9,28 +9,29 @@
 73:    delta_tune_method : TuneMethod | None, default=None
 159:        delta_tune_method: TuneMethod | None = None,
 194:        self.delta_tune_method = delta_tune_method
-351:                if idata is not None and self.delta_tune_method == "parametric":
-357:                    priors is not None and self.delta_tune_method == "prior_from_idata"
-490:                if idata is not None and self.delta_tune_method == "parametric":
-500:                    priors is not None and self.delta_tune_method == "prior_from_idata"
-526:                if idata is not None and self.delta_tune_method == "parametric":
-535:                    priors is not None and self.delta_tune_method == "prior_from_idata"
-547:                if idata is not None and self.delta_tune_method == "parametric":
+284:        if self.n_changepoints > 0 and self.delta_tune_method == "parametric":
+333:            and self.delta_tune_method == "parametric"
+443:                if idata is not None and self.delta_tune_method == "parametric":
+449:                    priors is not None and self.delta_tune_method == "prior_from_idata"
+582:                if idata is not None and self.delta_tune_method == "parametric":
+592:                    priors is not None and self.delta_tune_method == "prior_from_idata"
+618:                if idata is not None and self.delta_tune_method == "parametric":
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 12 items
 
 tests/test_regularization.py ............                                [100%]
 
-============================== 12 passed in 1.91s ==============================
+============================== 12 passed in 1.94s ==============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'delta_tune_method' --oneline -- src/vangja/components/linear_trend.py
 # fix_commit: 6c8a5a7
+8356f7a feat(transfer): record and write the marginal parametric prior (P0-17)
 6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)
 7274b2d Stocks use case (#15)
 b2d936f Uncertainty and HPC (#13)

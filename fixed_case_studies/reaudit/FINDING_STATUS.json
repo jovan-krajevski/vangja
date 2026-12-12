@@ -3,8 +3,8 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "19cea22a5f6820168154230af765b374a14b656a",
-  "branch": "work/T-022-p015c-smart-home-retention",
+  "audited_sha": "97faf63bb8ed304565beff071669e4b765cbc5ca",
+  "branch": "work/T-023-p017-covariance-design",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
     ".pi/audit/calibration/historical-8028c51/ is a harness-calibration register with a different ID space and is not the findings list"

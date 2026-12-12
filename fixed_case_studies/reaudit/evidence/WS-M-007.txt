@@ -2,24 +2,24 @@
 # title: 'All experiments reproducible' claim not supported as stated (paper angle)
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-022-p015c-smart-home-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+# branch: work/T-023-p017-covariance-design
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_run_pipeline.py::test_executed_stage_is_evidence -q; echo '---'; grep -n "commit\|data_hash\|environment\|manifest" fixed_case_studies/run_pipeline.py | head -20; echo '---'; grep -n "commit\|data_hash" fixed_case_studies/common.py | head -10; echo '--- pre-fix historical snapshot ---'; git ls-tree 8028c51 fixed_case_studies/run_pipeline.py; echo '(empty above: run_pipeline.py did not exist at 8028c51)'
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_run_pipeline.py .                                             [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.64s ===============================
 ---
 9:* checkpoints at two levels — every study cell has its own manifest and is
 14:* hashes every produced output and writes a run manifest with the commit,
@@ -45,11 +45,11 @@ tests/test_run_pipeline.py .                                             [100%]
 13:- **Provenance.** Every artifact records the producing commit SHA, package
 258:def commit_sha(repo_root: Path | None = None) -> str:
 259:    """Return the producing commit SHA (or 'unknown' if not in a git repo)."""
-1258:        "commit": commit_sha(),
-1544:        "commit": base_attrs["commit"],
-1600:    (commit, versions, seeds, fit diagnostics, aggregate).  When the caller
-1627:        "commit": commit_sha(),
-1704:            "modified after being committed. Refusing to score confirmation."
+1333:        "commit": commit_sha(),
+1732:        "commit": base_attrs["commit"],
+1791:    (commit, versions, seeds, fit diagnostics, aggregate).  When the caller
+1818:        "commit": commit_sha(),
+1895:            "modified after being committed. Refusing to score confirmation."
 --- pre-fix historical snapshot ---
 (empty above: run_pipeline.py did not exist at 8028c51)
 

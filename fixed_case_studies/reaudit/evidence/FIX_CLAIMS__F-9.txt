@@ -1,7 +1,7 @@
 # fix_claim: F-9
 # claim: load_stock_data splits first and interpolates within each split only; default is trading-day data, no synthetic weekend rows at window edges
 # verdict: supported
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "def load_stock_data" -A 45 src/vangja/datasets/stocks.py | head -55; echo '---'; uv run pytest tests/test_stocks.py::TestLoadStockData -q
 # exit_code: 0
@@ -9,14 +9,14 @@
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 11 items
 
 tests/test_stocks.py ...........                                         [100%]
 
-============================== 11 passed in 1.93s ==============================
+============================== 11 passed in 1.97s ==============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'_interpolate_gaps_within_split' --oneline -- src/vangja/datasets/loaders.py

@@ -2,30 +2,30 @@
 # title: NUTS dispatch passes both step=pm.NUTS() and nuts_sampler; 3/4 backends unusable
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-022-p015c-smart-home-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+# branch: work/T-023-p017-covariance-design
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "nuts_sampler=nuts_sampler\|step=step\|nuts_sampler_kwargs\|blackjax" src/vangja/time_series.py | head -12
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 8 items
 
 tests/test_time_series.py ........                                       [100%]
 
-============================== 8 passed in 3.98s ===============================
+============================== 8 passed in 3.99s ===============================
 ---
-490:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
-528:                f"{supported_samplers}. The 'blackjax' backend is not supported: "
-529:                "PyMC 6.4's blackjax wrapper is incompatible with blackjax>=1.5 "
-694:                        nuts_sampler=nuts_sampler,
-711:                        step=step,
+499:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
+537:                f"{supported_samplers}. The 'blackjax' backend is not supported: "
+538:                "PyMC 6.4's blackjax wrapper is incompatible with blackjax>=1.5 "
+710:                        nuts_sampler=nuts_sampler,
+727:                        step=step,
 
 # --- discrimination transcript ---
 # discrimination demo: WS-I-002

@@ -891,12 +891,36 @@ def verify_uncertainty_block(block: dict | None, out_dir: Path) -> bool:
                     )
             elif role == "transferred_prior":
                 payload = load_json(path)
-                joint_size = int(payload["joint"]["size"])
-                if joint_size != int(entry.get("joint_size", -1)):
-                    errors.append(
-                        "transferred_prior joint size mismatch: file says "
-                        f"{joint_size}, manifest says {entry.get('joint_size')}"
-                    )
+                if payload.get("label") == "parametric_mean_sd":
+                    if payload.get("transfer_mode") != "marginal":
+                        errors.append(
+                            "transferred_prior marginal label with "
+                            f"transfer_mode {payload.get('transfer_mode')!r}"
+                        )
+                    if payload.get("joint_covariance_used") is not False:
+                        errors.append(
+                            "parametric_mean_sd artifact claims a joint "
+                            "covariance it did not use"
+                        )
+                    if "joint" in payload:
+                        errors.append(
+                            "parametric_mean_sd artifact carries a joint "
+                            "covariance/correlation block"
+                        )
+                    parameter_size = int(payload.get("parameter_size", -1))
+                    if parameter_size != int(entry.get("parameter_size", -1)):
+                        errors.append(
+                            "transferred_prior parameter size mismatch: file "
+                            f"says {parameter_size}, manifest says "
+                            f"{entry.get('parameter_size')}"
+                        )
+                else:
+                    joint_size = int(payload["joint"]["size"])
+                    if joint_size != int(entry.get("joint_size", -1)):
+                        errors.append(
+                            "transferred_prior joint size mismatch: file says "
+                            f"{joint_size}, manifest says {entry.get('joint_size')}"
+                        )
         except (OSError, ValueError, KeyError) as err:
             errors.append(
                 f"uncertainty file unreadable: {entry['path']} ({role}): {err}"
@@ -1171,6 +1195,57 @@ def per_horizon_errors(
     return pd.concat(frames, ignore_index=True)
 
 
+def _marginal_summaries_match(recorded: dict, rederived: dict) -> list[str]:
+    """Compare the fit-time marginal summary with a writer re-derivation.
+
+    The writer re-derives the moments from the source posterior it was handed
+    and requires equality with what ``fit()`` recorded.  That is what stops
+    "same variable names, different draws" from being saved as the prior the
+    fit was built with, exactly as ``source_draws_sha256`` does for the joint
+    ``prior_from_idata`` path.
+    """
+    errors: list[str] = []
+    if list(recorded.get("declared") or []) != list(rederived.get("declared") or []):
+        errors.append(
+            "declared transfer variables changed: "
+            f"{recorded.get('declared')} != {rederived.get('declared')}"
+        )
+    if list(recorded.get("dropped") or []) != list(rederived.get("dropped") or []):
+        errors.append(
+            "dropped transfer variables changed: "
+            f"{recorded.get('dropped')} != {rederived.get('dropped')}"
+        )
+    if recorded.get("source_draws_sha256") != rederived.get("source_draws_sha256"):
+        errors.append(
+            "marginal-transfer source draws differ from the draws the fit "
+            "used (sha256 mismatch)"
+        )
+    recorded_vars = recorded.get("variables") or {}
+    rederived_vars = rederived.get("variables") or {}
+    if sorted(recorded_vars) != sorted(rederived_vars):
+        errors.append(
+            "marginal transfer variables changed: "
+            f"{sorted(recorded_vars)} != {sorted(rederived_vars)}"
+        )
+    for name in sorted(set(recorded_vars) & set(rederived_vars)):
+        left, right = recorded_vars[name], rederived_vars[name]
+        if list(left.get("shape") or []) != list(right.get("shape") or []):
+            errors.append(
+                f"{name}: recorded shape {left.get('shape')} != "
+                f"re-derived shape {right.get('shape')}"
+            )
+        for key in ("mean", "sd"):
+            if not np.array_equal(
+                np.asarray(left.get(key), dtype=float),
+                np.asarray(right.get(key), dtype=float),
+            ):
+                errors.append(
+                    f"{name}: recorded {key} differs from the re-derived "
+                    "moment"
+                )
+    return errors
+
+
 def save_uncertainty_artifacts(
     out_dir: Path,
     *,
@@ -1261,6 +1336,41 @@ def save_uncertainty_artifacts(
         "environment_json": json.dumps(environment_info(), default=str),
     }
 
+    recorded_joint = getattr(model, "transfer_prior_info", None) or {}
+    recorded_joint_mapping = recorded_joint.get("mapping") or {}
+    recorded_marginal = getattr(model, "transfer_marginal_info", None) or {}
+    recorded_marginal_vars = recorded_marginal.get("variables") or {}
+    if recorded_joint_mapping and recorded_marginal_vars:
+        # A cell whose fit used both a joint MVN prior and independent
+        # per-variable mean/sd priors cannot be summarised by one label
+        # without mislabelling part of the transfer.  Refuse rather than
+        # write a half-truth; a future mixed configuration needs its own
+        # per-variable-mode artifact schema.
+        raise UncertaintyArtifactError(
+            "mixed transfer modes: the fit used marginal mean/sd priors for "
+            f"{sorted(recorded_marginal_vars)} and a joint prior_from_idata "
+            f"MVN for {sorted(recorded_joint_mapping)}; refusing to write one "
+            "artifact that would label either claim for the whole cell"
+        )
+
+    # Re-derive and validate the marginal transfer *before* writing the source
+    # posterior: a mismatch must not leave an orphan .nc that no manifest
+    # block references.
+    marginal_summary = None
+    if source_idata is not None and recorded_marginal_vars:
+        marginal_summary = model.marginal_transfer_prior(source_idata)
+        mismatch = _marginal_summaries_match(recorded_marginal, marginal_summary)
+        if mismatch:
+            raise UncertaintyArtifactError(
+                "marginal-transfer prior re-derived for the artifact differs "
+                "from what the fit recorded: " + "; ".join(mismatch)
+            )
+        if not marginal_summary.get("finite", True):
+            raise UncertaintyArtifactError(
+                "marginal transfer has non-finite mean/sd; refusing to write "
+                "a NaN marginal artifact"
+            )
+
     source_file = None
     source_hash = None
     if source_idata is None:
@@ -1295,7 +1405,80 @@ def save_uncertainty_artifacts(
             "source_inference_class": source_class,
         }
 
-    if source_idata is not None and callable(getattr(model, "transfer_prior", None)):
+    if source_idata is not None and recorded_marginal_vars:
+        summary = marginal_summary
+        if summary.get("dropped"):
+            gaps.append(
+                {
+                    "component": "transferred_prior",
+                    "reason": (
+                        "declared marginal-transfer variables absent from the "
+                        f"source posterior: {summary['dropped']}"
+                    ),
+                }
+            )
+        if not summary.get("finite", True):
+            raise UncertaintyArtifactError(
+                "marginal transfer has non-finite mean/sd; refusing to write "
+                "a NaN marginal artifact"
+            )
+        parameter_size = sum(
+            int(np.prod(spec.get("shape") or [])) if spec.get("shape") else 1
+            for spec in summary["variables"].values()
+        )
+        prior_path = out_dir / f"transferred_prior_{tag}.json"
+        payload = {
+            "artifact_schema": "vangja-transferred-prior-1.0",
+            "label": "parametric_mean_sd",
+            "mode": "marginal",
+            "transfer_mode": "marginal",
+            "joint_covariance_used": False,
+            "source_covariance_used": False,
+            "source_covariance_capable": source_class == "mcmc",
+            "source_mean_field": source_class == "vi_meanfield",
+            "structural_gaps": ["joint_covariance_not_used"],
+            **base_attrs,
+            "target_inference_class": target_class,
+            "source_inference_class": source_class,
+            "n_source_draws": summary["n_draws"],
+            "parameter_size": int(parameter_size),
+            "ddof": 0,
+            "source_posterior_file": source_file,
+            "source_posterior_sha256": source_hash,
+            "fit_marginal_info_matches": True,
+            "variables": summary["variables"],
+            "declared": summary["declared"],
+            "dropped": summary["dropped"],
+            "source_draws_sha256": summary["source_draws_sha256"],
+            "estimator": summary["estimator"],
+        }
+        save_json(prior_path, payload)
+        files["transferred_prior"] = {
+            **_file_entry(
+                prior_path,
+                role="transferred_prior",
+                label="parametric_mean_sd",
+                shape=[parameter_size],
+                draws=summary["n_draws"],
+            ),
+            "variables": list(summary["variables"]),
+            "parameter_size": int(parameter_size),
+            "transfer_mode": "marginal",
+            "joint_covariance_used": False,
+            "source_inference_class": source_class,
+            "source_covariance_capable": source_class == "mcmc",
+        }
+        gaps.append(
+            {
+                "component": "transferred_prior",
+                "reason": (
+                    "joint_covariance_not_used: the parametric transfer used "
+                    "independent per-variable mean/sd priors; no joint "
+                    "covariance exists for this cell"
+                ),
+            }
+        )
+    elif source_idata is not None and callable(getattr(model, "transfer_prior", None)):
         priors, summary = model.transfer_prior(source_idata)
         recorded = getattr(model, "transfer_prior_info", None) or {}
         recorded_mapping = recorded.get("mapping") or {}
@@ -1532,6 +1715,11 @@ def save_uncertainty_artifacts(
             "columns": list(errors.columns),
         }
 
+    if "transferred_prior" in files:
+        transfer_mode = files["transferred_prior"].get("transfer_mode") or "joint"
+    else:
+        transfer_mode = "none"
+
     block = {
         "artifact_schema": UNCERTAINTY_SCHEMA,
         "protocol": "PROTOCOL.md §11",
@@ -1548,6 +1736,9 @@ def save_uncertainty_artifacts(
         "source_inference_class": source_class,
         "source_covariance_capable": source_class == "mcmc",
         "source_mean_field": source_class == "vi_meanfield",
+        "transfer_mode": transfer_mode,
+        "joint_covariance_used": transfer_mode == "joint",
+        "source_covariance_used": transfer_mode == "joint",
         "source_fit_info": source_fit_info or {},
         "target_fit_info_location": "manifest.fit_info",
         "posterior_predictive_label": label,

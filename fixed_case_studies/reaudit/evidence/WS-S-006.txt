@@ -2,17 +2,17 @@
 # title: Headline numbers are MAP point estimates, not Bayesian posteriors
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 19cea22a5f6820168154230af765b374a14b656a
+# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-022-p015c-smart-home-retention
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+# branch: work/T-023-p017-covariance-design
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_s006_map_estimates_are_labelled -q; uv run pytest tests/test_fixed_case_studies.py::test_stocks_run_cell_does_not_materialize_dense_inverse_hessian -q; echo '---'; grep -n "MAP is a point estimate" fixed_case_studies/README.md; grep -n "method: str = .mapx." fixed_case_studies/stocks/runner.py; grep -n "fit_info" fixed_case_studies/common.py | head; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/stocks/run_vangja.py | grep -n "method=\"mapx\"" | head -3 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
@@ -22,24 +22,24 @@ tests/test_reaudit_findings.py .                                         [100%]
 ============================== 1 passed in 0.02s ===============================
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-022
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 9.31s ===============================
+============================== 1 passed in 9.01s ===============================
 ---
-290:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
+328:- MAP is a point estimate; a planned `stocks/07_calibration.py` (not yet implemented) will record multi-start
 278:    method: str = "mapx",
-1186:    source_fit_info: dict | None = None,
-1239:        # fit_info does not carry the VI loss/convergence trace; say so next
-1245:                    "the target is a variational fit; fit_info has no "
-1279:                "source_fit_info_json": json.dumps(source_fit_info or {}, default=str),
-1551:        "source_fit_info": source_fit_info or {},
-1552:        "target_fit_info_location": "manifest.fit_info",
-1630:        "fit_info": getattr(model, "fit_info", {}),
+1261:    source_fit_info: dict | None = None,
+1314:        # fit_info does not carry the VI loss/convergence trace; say so next
+1320:                    "the target is a variational fit; fit_info has no "
+1389:                "source_fit_info_json": json.dumps(source_fit_info or {}, default=str),
+1742:        "source_fit_info": source_fit_info or {},
+1743:        "target_fit_info_location": "manifest.fit_info",
+1821:        "fit_info": getattr(model, "fit_info", {}),
 --- pre-fix historical snapshot ---
 383:            method="mapx",
 
