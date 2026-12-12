@@ -4,7 +4,7 @@
     "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
     "definition_sha256": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26",
     "plan_code_note": "the plan pins the runner, definition and registry by sha256; it is generated from and committed with that exact stage (no commit sha is recorded here because the plan commit moves HEAD)",
-    "stage_sha256": "e1c1389ae7b5d5d439682dcbc4648de7577dacb47223f84d587af3677142451e",
+    "stage_sha256": "3557bcc208dc029782fc9caea91258a42654045d30a6ccc4be9ccdd332afa490",
     "vangja_version": "0.3.0"
   },
   "counts": {

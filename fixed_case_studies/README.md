@@ -330,7 +330,8 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   4 configs x 24 frozen confirmation origins x 5 seeded starts (480 target MAP
   fits) from the cached NUTS sources and writes the thin bundle
   `map_multistart/` (design sha256 `90b46aa9...`; MANIFEST sha256
-  `6b6a94cf...`). It records per start the seed, initval/parameter digests,
+  `2faf3eb7...`, fit head `a352f51` / collector head `90756e4`). It records
+  per start the seed, initval/parameter digests,
   status, objective, `jac_l2`, `nit`/`nfev`, message, warnings and
   boundary/non-finite flags, and per cell the distinct-solution count
   (`d <= 1e-4`), the start-0 vs best objective gap and the across-start
@@ -345,7 +346,12 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   of several numerically distinct final parameter vectors, not a unique or
   certified optimum (5 distinct of 5 starts in 21 of the 22 `seasonal_reg_on`
   cells with at least two converged starts; `n_distinct` is a lower bound and
-  no KKT or optimality check is made). The `no_transfer` MAP reaches the
+  no KKT or optimality check is made). Because selection is by lowest final
+  objective regardless of termination status, the delivered point is not
+  optimizer-converged in 27 of the 96 cells (the 24 `no_transfer` cells and 3
+  `seasonal_reg_on` cells; e.g. `seasonal_reg_on`/2023-01-01 delivers a
+  status-1 start whose cell-median Relative MAE is 12.26 vs 1.32 for start 0).
+  The `no_transfer` MAP reaches the
   10,000-evaluation cap in 119 of its 120 starts (one start converged at 9,957
   evaluations), so each of its 24 cells has fewer than two usable starts and
   no distinct-solution evidence. Numbers and the
