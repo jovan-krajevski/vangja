@@ -736,6 +736,160 @@ class TestReadmeWriter:
         # No hand-typed timestamp: the README is generated from the rows.
         assert "20" + "26-" not in text
 
+    def _payload(self):
+        return {
+            "config": "seasonal_reg_on",
+            "config_index": 0,
+            "forecast_variability": {
+                "n_units_scored": 10,
+                "n_units_rel_mae_changed": 0,
+                "forecast_abs_range_unit_median_scaled": 0.0,
+            },
+        }
+
+    def _write(self, tmp_path, reproduction, anomaly_rows=None, provenance=None):
+        STAGE._write_readme(
+            tmp_path,
+            payloads=[self._payload()],
+            summary_rows=[],
+            anomaly_rows=anomaly_rows or [],
+            failure_rows=[],
+            reproduction=reproduction,
+            frozen_dir=tmp_path / "frozen",
+            provenance=provenance,
+        )
+        return (tmp_path / "README.md").read_text()
+
+    def test_readme_reports_recorded_rel_diff_not_exactness(self, tmp_path):
+        """RV-042-F1: zero and non-zero rel_diff rows are both reported."""
+        reproduction = pd.DataFrame(
+            [
+                {
+                    "comparison": "fun",
+                    "status": "match",
+                    "rel_diff": 0.0,
+                    "abs_diff": 0.0,
+                },
+                {
+                    "comparison": "median_rel_mae",
+                    "status": "match",
+                    "rel_diff": 2.5e-7,
+                    "abs_diff": 4.9e-7,
+                },
+                {
+                    "comparison": "jac_l2",
+                    "status": "match",
+                    "rel_diff": 1.2e-16,
+                    "abs_diff": 1.0e-12,
+                },
+                {
+                    "comparison": "x_l2",
+                    "status": "match",
+                    "rel_diff": 0.0,
+                    "abs_diff": 0.0,
+                },
+            ]
+        )
+        text = self._write(tmp_path, reproduction)
+        # The old false claim ("rel_diff 0") must not be generated from rows
+        # whose recorded rel_diff is non-zero.
+        assert "`rel_diff` 0 in" not in text
+        assert "`rel_diff` = 0 in 2/4 reachable comparisons" in text
+        assert "the 2 non-zero rows are jac_l2 1, median_rel_mae 1" in text
+        assert "max 2.5e-07" in text
+        assert "`fun` is identical (abs_diff 0) in all 1 cells" in text
+        assert "far below the distinctness floor" in text
+
+    def test_readme_anomaly_reasons_are_counted_not_assumed(self, tmp_path):
+        """RV-042-F2: observed reasons are counted; absent ones are named."""
+        anomaly_rows = [
+            {
+                "config": "seasonal_reg_on",
+                "origin": "2023-01-01",
+                "reasons": "distinct_solutions abnormal_status",
+                "n_distinct": 5.0,
+                "fun_best": -1.0,
+            },
+            {
+                "config": "seasonal_reg_on",
+                "origin": "2023-02-01",
+                "reasons": "distinct_solutions",
+                "n_distinct": 5.0,
+                "fun_best": -1.0,
+            },
+            {
+                "config": "no_transfer",
+                "origin": "2023-01-01",
+                "reasons": "not_enough_converged_starts",
+                "n_distinct": None,
+                "fun_best": -1.0,
+            },
+        ]
+        reproduction = pd.DataFrame(
+            [{"comparison": "fun", "status": "match"}]
+        )
+        text = self._write(tmp_path, reproduction, anomaly_rows=anomaly_rows)
+        assert "abnormal_status 1" in text
+        assert "distinct_solutions 2" in text
+        assert "not_enough_converged_starts 1" in text
+        assert (
+            "declared but not observed: nonfinite_fun, nonfinite_x, "
+            "transform_boundary"
+        ) in text
+
+    def test_readme_states_reproduction_reference_provenance(self, tmp_path):
+        """RV-042-F3: the post-seal rewrite of the compared manifests is stated."""
+        reproduction = pd.DataFrame(
+            [{"comparison": "fun", "status": "match", "rel_diff": 0.0}]
+        )
+        provenance = {
+            "manifests_compared": 96,
+            "manifests_equal_sealed": 0,
+            "manifests_differ_sealed": 96,
+            "units_compared": 96,
+            "units_equal_sealed": 96,
+            "commits": {"a" * 40: 94, "b" * 40: 2},
+            "fit_started_at": [
+                "2026-12-11T03:44:49",
+                "2026-12-11T06:23:21",
+            ],
+            "sealed_created_at": "2026-12-08T03:12:12",
+            "example": {
+                "config": "seasonal_reg_on",
+                "origin": "2023-01-01",
+                "current": "c" * 64,
+                "sealed": "d" * 64,
+            },
+            "sealed_cells_comparisons": 288,
+        }
+        text = self._write(tmp_path, reproduction, provenance=provenance)
+        assert "### Provenance of the compared artifacts" in text
+        assert "96/96 current manifest digests differ" in text
+        assert "current `cccccccc...` vs sealed `dddddddd...`" in text
+        assert "94 at `aaaaaaaa...`, 2 at `bbbbbbbb...`" in text
+        assert "latest `created_at` 2026-12-08T03:12:12" in text
+        assert "96/96 cells" in text
+        assert "288 `median_rel_mae`/`n_units`/`n_units_excluded`" in text
+
+    def test_readme_omits_provenance_when_manifests_are_sealed(self, tmp_path):
+        reproduction = pd.DataFrame(
+            [{"comparison": "fun", "status": "match", "rel_diff": 0.0}]
+        )
+        provenance = {
+            "manifests_compared": 96,
+            "manifests_equal_sealed": 96,
+            "manifests_differ_sealed": 0,
+            "units_compared": 96,
+            "units_equal_sealed": 96,
+            "commits": {},
+            "fit_started_at": [],
+            "sealed_created_at": None,
+            "example": None,
+            "sealed_cells_comparisons": 288,
+        }
+        text = self._write(tmp_path, reproduction, provenance=provenance)
+        assert "Provenance of the compared artifacts" not in text
+
 
 class TestProgressMarker:
     def test_run_writes_the_watchdog_progress_marker(self, monkeypatch, tmp_path):
@@ -905,6 +1059,93 @@ class TestReproductionCheck:
             STAGE.REPRO_JAC_L2_REL_TOL,
             STAGE.REPRO_MEDIAN_ABS_TOL,
         }
+
+    def test_reference_records_a_post_seal_manifest_rewrite(
+        self, tmp_path, monkeypatch
+    ):
+        """RV-042-F3: a current manifest that differs from cells.csv is named."""
+        frozen_dir = tmp_path / "frozen"
+        frozen_dir.mkdir()
+        manifest_path = (
+            frozen_dir / "manifest_seasonal_reg_on__2023-01-01__seed42.json"
+        )
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    "commit": "5fe16387" + "0" * 32,
+                    "fit_info": {
+                        "fit_started_at": "2026-12-11T03:44:49",
+                        "map_diagnostics": {
+                            "fun": -100.0,
+                            "x_l2": 10.0,
+                            "jac_l2": 0.5,
+                        },
+                    },
+                }
+            )
+        )
+        units_path = (
+            frozen_dir / "units_seasonal_reg_on__2023-01-01__seed42.csv"
+        )
+        pd.DataFrame({"series": ["A"], "rel_mae": [1.0]}).to_csv(
+            units_path, index=False
+        )
+        cells_csv = tmp_path / "cells.csv"
+        pd.DataFrame(
+            [
+                {
+                    "config": "seasonal_reg_on",
+                    "origin": "2023-01-01",
+                    "seed": 42,
+                    "manifest_sha256": "e" * 64,
+                    "units_sha256": STAGE._sha256(units_path),
+                    "created_at": "2026-12-08T03:12:12",
+                }
+            ]
+        ).to_csv(cells_csv, index=False)
+        monkeypatch.setattr(STAGE, "CELLS_CSV", cells_csv)
+        reproduction = pd.DataFrame(
+            [
+                {"comparison": name}
+                for name in (
+                    "fun",
+                    "x_l2",
+                    "jac_l2",
+                    "median_rel_mae",
+                    "n_units",
+                    "n_units_excluded",
+                )
+            ]
+        )
+        reference = STAGE._reproduction_reference(
+            [self._payload()], reproduction, frozen_dir
+        )
+        assert reference["manifests_compared"] == 1
+        assert reference["manifests_equal_sealed"] == 0
+        assert reference["manifests_differ_sealed"] == 1
+        assert reference["units_compared"] == 1
+        assert reference["units_equal_sealed"] == 1
+        assert reference["commits"] == {"5fe16387" + "0" * 32: 1}
+        assert reference["example"]["current"] == STAGE._sha256(manifest_path)
+        assert reference["sealed_cells_comparisons"] == 3
+        note = STAGE._provenance_note(reference)
+        assert "1/1 differ from the sealed" in note
+        assert "1/1 cells" in note
+        assert "3 median_rel_mae/n_units/n_units_excluded" in note
+        # A sealed (unchanged) manifest produces the base note only.
+        sealed_reference = dict(
+            reference,
+            manifests_equal_sealed=1,
+            manifests_differ_sealed=0,
+            commits={},
+            example=None,
+        )
+        assert STAGE._provenance_note(sealed_reference) == (
+            "payloads were fitted at run_commit_shas; the committed tables were "
+            "regenerated by the collector at code_head_sha from those payloads "
+            "(the two commits differ by design). tables_digest pins every "
+            "generated table; --seal refuses a table that changed after collect."
+        )
 
 
 class TestSealGuard:

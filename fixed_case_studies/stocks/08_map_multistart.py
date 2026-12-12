@@ -1052,6 +1052,18 @@ def run(
 
 FAILURE_REASONS = ("nonfinite_fun", "nonfinite_x", "abnormal_status")
 
+# The declared anomaly vocabulary (``cell_anomaly_reasons``).  The README
+# renders the observed and the not-observed reasons from the recorded rows, so
+# a token that never occurs is never presented as an observation.
+ANOMALY_REASON_VOCAB = (
+    "nonfinite_fun",
+    "nonfinite_x",
+    "abnormal_status",
+    "distinct_solutions",
+    "not_enough_converged_starts",
+    "transform_boundary",
+)
+
 
 def cell_anomaly_reasons(payload: dict) -> list[str]:
     """Pre-declared anomaly reasons for one cell (MULTISTART.md §6/§7).
@@ -1079,6 +1091,15 @@ def cell_anomaly_reasons(payload: dict) -> list[str]:
     if int(payload.get("n_at_transform_boundary_total", 0)) > 0:
         reasons.append("transform_boundary")
     return reasons
+
+
+def _anomaly_reason_counts(anomaly_rows: list[dict]) -> dict[str, int]:
+    """Count the reason tokens actually recorded in ``anomalies.csv`` rows."""
+    counts: dict[str, int] = {}
+    for row in anomaly_rows:
+        for token in str(row.get("reasons") or "").split():
+            counts[token] = counts.get(token, 0) + 1
+    return counts
 
 
 def _load_cell_payloads(run_dir: Path) -> list[dict]:
@@ -1267,6 +1288,110 @@ def _reproduction_rows(
                 row["status"] = "match" if value <= tol else "mismatch"
             rows.append(row)
     return pd.DataFrame(rows)
+
+
+def _reproduction_reference(
+    payloads: list[dict], reproduction: pd.DataFrame, frozen_dir: Path
+) -> dict:
+    """Describe the bytes the start-0 comparison actually read.
+
+    The frozen results tree is machine-local and can be rewritten after the
+    confirmation bundle is sealed (the T-021 section-11 retention run did so).
+    A current manifest digest that differs from ``cells.csv`` is reported with
+    the commit and fit time that produced it, and the sealed ``units_sha256``
+    and ``cells.csv`` comparisons anchor the chain; nothing is repaired by
+    re-scoring or by moving a tolerance.
+    """
+    reference = {
+        "manifests_compared": 0,
+        "manifests_equal_sealed": 0,
+        "manifests_differ_sealed": 0,
+        "units_compared": 0,
+        "units_equal_sealed": 0,
+        "commits": {},
+        "fit_started_at": [],
+        "sealed_created_at": None,
+        "example": None,
+        "sealed_cells_comparisons": int(
+            reproduction["comparison"]
+            .isin(("median_rel_mae", "n_units", "n_units_excluded"))
+            .sum()
+        ),
+    }
+    if not CELLS_CSV.exists() or not frozen_dir.exists():
+        return reference
+    sealed = pd.read_csv(CELLS_CSV)
+    needed = {"config", "origin", "seed", "manifest_sha256", "units_sha256"}
+    if sealed.empty or not needed <= set(sealed.columns):
+        return reference
+    if "created_at" in sealed.columns:
+        reference["sealed_created_at"] = str(sealed["created_at"].max())
+    for payload in payloads:
+        tag = _frozen_tag(payload)
+        match = sealed[
+            (sealed["config"] == payload["config"])
+            & (sealed["origin"] == payload["origin"])
+        ]
+        if match.empty:
+            continue
+        sealed_row = match.iloc[0]
+        manifest_path = frozen_dir / f"manifest_{tag}.json"
+        if manifest_path.exists():
+            current = _sha256(manifest_path)
+            reference["manifests_compared"] += 1
+            if current == str(sealed_row["manifest_sha256"]):
+                reference["manifests_equal_sealed"] += 1
+            else:
+                reference["manifests_differ_sealed"] += 1
+                manifest = common.load_json(manifest_path)
+                commit = manifest.get("commit")
+                if commit:
+                    reference["commits"][str(commit)] = (
+                        reference["commits"].get(str(commit), 0) + 1
+                    )
+                started = (manifest.get("fit_info") or {}).get("fit_started_at")
+                if started and str(started) not in reference["fit_started_at"]:
+                    reference["fit_started_at"].append(str(started))
+                if reference["example"] is None:
+                    reference["example"] = {
+                        "config": payload["config"],
+                        "origin": payload["origin"],
+                        "current": current,
+                        "sealed": str(sealed_row["manifest_sha256"]),
+                    }
+        units_path = frozen_dir / f"units_{tag}.csv"
+        if units_path.exists():
+            reference["units_compared"] += 1
+            if _sha256(units_path) == str(sealed_row["units_sha256"]):
+                reference["units_equal_sealed"] += 1
+    reference["fit_started_at"].sort()
+    return reference
+
+
+def _provenance_note(reference: dict) -> str:
+    """MANIFEST provenance note, including the reproduction reference."""
+    note = (
+        "payloads were fitted at run_commit_shas; the committed tables were "
+        "regenerated by the collector at code_head_sha from those payloads "
+        "(the two commits differ by design). tables_digest pins every "
+        "generated table; --seal refuses a table that changed after collect."
+    )
+    if not reference.get("manifests_differ_sealed"):
+        return note
+    return note + (
+        " Start-0 fun/x_l2/jac_l2 comparisons read the results-tree cell "
+        "manifests as currently written: "
+        f"{reference['manifests_differ_sealed']}/"
+        f"{reference['manifests_compared']} differ from the sealed "
+        "confirmation/cells.csv manifest_sha256 (the T-021 section-11 "
+        "retention re-fit, not a fit by this stage). The current unit "
+        "tables equal the sealed units_sha256 in "
+        f"{reference['units_equal_sealed']}/{reference['units_compared']} "
+        "cells, and the "
+        f"{reference['sealed_cells_comparisons']} median_rel_mae/n_units/"
+        "n_units_excluded comparisons read the sealed cells.csv. See "
+        "README.md 'Provenance of the compared artifacts'."
+    )
 
 
 def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
@@ -1497,6 +1622,7 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         )
 
     reproduction = _reproduction_rows(payloads, frozen_dir, run_dir)
+    reference = _reproduction_reference(payloads, reproduction, frozen_dir)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     failures = run_dir / "failures.csv"
@@ -1613,12 +1739,7 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         },
         "code_head_sha": common.commit_sha(ROOT),
         "run_commit_shas": code_heads,
-        "provenance_note": (
-            "payloads were fitted at run_commit_shas; the committed tables were "
-            "regenerated by the collector at code_head_sha from those payloads "
-            "(the two commits differ by design). tables_digest pins every "
-            "generated table; --seal refuses a table that changed after collect."
-        ),
+        "provenance_note": _provenance_note(reference),
         "tables_digest": _tables_digest(out_dir),
         "environment": common.environment_info(),
         "thread_env": thread_env(),
@@ -1681,6 +1802,7 @@ def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
         failure_rows,
         reproduction,
         frozen_dir,
+        provenance=reference,
     )
     _atomic_write_json(out_dir / "MANIFEST.json", manifest)
     _seal(out_dir, manifest)
@@ -1695,6 +1817,143 @@ def _fmt(value, digits: int = 6) -> str:
     return f"{value:.{digits}g}" if isinstance(value, float) else str(value)
 
 
+def _reproduction_agreement(reproduction: pd.DataFrame) -> dict:
+    """Summarise the recorded ``rel_diff``/``abs_diff`` columns (no typing)."""
+
+    def numeric(column: str) -> pd.Series:
+        if column not in reproduction.columns:
+            return pd.Series(dtype=float)
+        return pd.to_numeric(reproduction[column], errors="coerce")
+
+    rel = numeric("rel_diff").dropna()
+    abs_diff = numeric("abs_diff")
+    fun = reproduction[reproduction["comparison"] == "fun"]
+    fun_abs = (
+        pd.to_numeric(fun["abs_diff"], errors="coerce").dropna()
+        if "abs_diff" in fun.columns
+        else pd.Series(dtype=float)
+    )
+    if "rel_diff" in reproduction.columns:
+        nonzero = reproduction[numeric("rel_diff").fillna(0.0) != 0]
+    else:
+        nonzero = reproduction.iloc[0:0]
+    breakdown = ", ".join(
+        f"{comparison} {int(count)}"
+        for comparison, count in (
+            nonzero.groupby("comparison").size().sort_values(ascending=False).items()
+        )
+    )
+    return {
+        "rel_total": len(rel),
+        "rel_zero": int((rel == 0).sum()),
+        "rel_nonzero": int((rel != 0).sum()),
+        "max_rel": float(rel.max()) if len(rel) else None,
+        "max_abs": float(abs_diff.max()) if abs_diff.notna().any() else None,
+        "nonzero_breakdown": breakdown,
+        "n_fun_cells": len(fun),
+        "max_fun_abs": float(fun_abs.max()) if len(fun_abs) else None,
+    }
+
+
+def _reproduction_agreement_lines(agreement: dict) -> list[str]:
+    """Render the recorded start-0 agreement, zero and non-zero alike."""
+    lines: list[str] = []
+    if agreement["rel_total"]:
+        line = (
+            f"- `rel_diff` = 0 in {agreement['rel_zero']}/"
+            f"{agreement['rel_total']} reachable comparisons"
+        )
+        if agreement["rel_nonzero"]:
+            line += (
+                f"; the {agreement['rel_nonzero']} non-zero rows are "
+                f"{agreement['nonzero_breakdown']} (max "
+                f"{agreement['max_rel']:.5g}, max absolute difference "
+                f"{agreement['max_abs']:.5g})"
+            )
+        lines.append(line + ".")
+    if agreement["n_fun_cells"]:
+        if agreement["max_fun_abs"] == 0:
+            lines.append(
+                f"- `fun` is identical (abs_diff 0) in all "
+                f"{agreement['n_fun_cells']} cells."
+            )
+        elif agreement["max_fun_abs"] is not None:
+            lines.append(
+                "- `fun` differs by at most abs_diff "
+                f"{agreement['max_fun_abs']:.4g} over "
+                f"{agreement['n_fun_cells']} cells."
+            )
+    return lines
+
+
+def _provenance_lines(provenance: dict) -> list[str]:
+    """Render the reproduction-reference provenance from the recorded bytes."""
+    example = provenance.get("example") or {}
+    example_text = (
+        f" (e.g. `{example['config']}`/`{example['origin']}`: current "
+        f"`{example['current'][:8]}...` vs sealed "
+        f"`{example['sealed'][:8]}...`)"
+        if example
+        else ""
+    )
+    lines = [
+        "",
+        "### Provenance of the compared artifacts",
+        "",
+        (
+            "`fun`/`x_l2`/`jac_l2` are compared with the cell manifests "
+            "currently in the frozen results tree, not with the manifest bytes "
+            "sealed in `confirmation/cells.csv`: "
+            f"{provenance['manifests_differ_sealed']}/"
+            f"{provenance['manifests_compared']} current manifest digests "
+            f"differ from the sealed `manifest_sha256`{example_text}."
+        ),
+    ]
+    commits = provenance.get("commits") or {}
+    if commits:
+        split = ", ".join(
+            f"{count} at `{commit[:8]}...`"
+            for commit, count in sorted(
+                commits.items(), key=lambda item: (-item[1], item[0])
+            )
+        )
+        started = provenance.get("fit_started_at") or []
+        when = ""
+        if started:
+            when = (
+                f" (`fit_started_at` {started[0]}"
+                + (f"..{started[-1]}" if len(started) > 1 else "")
+                + ")"
+            )
+        sealed = provenance.get("sealed_created_at")
+        sealed_text = (
+            ", after the sealed `cells.csv` rows were created (latest "
+            f"`created_at` {sealed})"
+            if sealed
+            else ""
+        )
+        lines.append(
+            f"The differing manifests record {split}{when}{sealed_text}; this "
+            "is the T-021 section-11 retention re-fit documented in "
+            "`fixed_case_studies/section11/README.md`, not a fit by this stage."
+        )
+    lines.append(
+        "The chain remains verifiable: the current unit tables equal the "
+        "sealed `cells.csv` `units_sha256` in "
+        f"{provenance['units_equal_sealed']}/{provenance['units_compared']} "
+        f"cells, and the {provenance['sealed_cells_comparisons']} "
+        "`median_rel_mae`/`n_units`/`n_units_excluded` comparisons read the "
+        "sealed `cells.csv` directly."
+    )
+    lines.append(
+        "The sealed T-012 manifest bytes are not reachable through the current "
+        "results tree; the reproduction evidence is the deterministic re-fit "
+        "plus the sealed unit digests and `cells.csv` rows. No refit was run by "
+        "this stage and no tolerance was moved."
+    )
+    return lines
+
+
 def _write_readme(
     out_dir: Path,
     payloads: list[dict],
@@ -1703,6 +1962,7 @@ def _write_readme(
     failure_rows: list[dict],
     reproduction: pd.DataFrame,
     frozen_dir: Path,
+    provenance: dict | None = None,
 ) -> None:
     """Write the bundle README from the recorded rows (no hand-typed numbers)."""
     counts = {
@@ -1710,6 +1970,9 @@ def _write_readme(
         "mismatch": int((reproduction["status"] == "mismatch").sum()),
         "not_reachable": int((reproduction["status"] == "not_reachable").sum()),
     }
+    agreement = _reproduction_agreement(reproduction)
+    reason_counts = _anomaly_reason_counts(anomaly_rows)
+    unknown_reasons = sorted(set(reason_counts) - set(ANOMALY_REASON_VOCAB))
     n_cells = len(payloads)
     start_rows = [
         row for payload in payloads for row in payload.get("_start_rows", [])
@@ -1805,7 +2068,10 @@ def _write_readme(
         f"- matching comparisons: {counts['match']}",
         f"- mismatches: {counts['mismatch']}",
         f"- not reachable (no evidence): {counts['not_reachable']}",
+        *_reproduction_agreement_lines(agreement),
     ]
+    if provenance and provenance.get("manifests_differ_sealed"):
+        lines += _provenance_lines(provenance)
     if not mismatches.empty:
         lines += ["", "### Discrepancies (match/mismatch is per comparison)", ""]
         for _, row in mismatches.iterrows():
@@ -1843,9 +2109,15 @@ def _write_readme(
         "The complete pairwise distances are in `pairwise_distances.csv`.",
         "",
         "The tolerance is a numerical-identity floor, not a materiality",
-        "threshold: start 0 reproduces the frozen fit exactly",
-        f"({counts['match']} matching comparisons, `rel_diff` 0 in",
-        "`reproduction_check.csv`), so two starts at the same point differ by 0.",
+        "threshold: start 0 matches the frozen records inside the pre-declared",
+        "tolerances"
+        + (
+            f" (largest recorded `rel_diff` {agreement['max_rel']:.5g})"
+            if agreement["max_rel"] is not None
+            else ""
+        )
+        + f", far below the distinctness floor {DISTINCT_REL_TOL:g}, so two"
+        " starts at the same point differ by far less than that floor.",
     ]
     if pair_distances:
         lines += [
@@ -1976,11 +2248,35 @@ def _write_readme(
         "",
         "## Anomalies and representative failures",
         "",
-        (
-            f"- anomaly cells: {len(anomaly_rows)} (see `anomalies.csv`; reasons: "
-            "nonfinite_fun, nonfinite_x, abnormal_status, distinct_solutions, "
-            "transform_boundary)"
-        ),
+    ]
+    if anomaly_rows:
+        observed = [
+            f"{reason} {reason_counts[reason]}"
+            for reason in ANOMALY_REASON_VOCAB
+            if reason_counts.get(reason)
+        ]
+        absent = [
+            reason
+            for reason in ANOMALY_REASON_VOCAB
+            if not reason_counts.get(reason)
+        ]
+        summary = f"- anomaly cells: {len(anomaly_rows)} (see `anomalies.csv`; "
+        summary += (
+            "observed reasons: " + ", ".join(observed)
+            if observed
+            else "no reason tokens recorded"
+        )
+        if absent:
+            summary += "; declared but not observed: " + ", ".join(absent)
+        lines.append(summary + ")")
+    else:
+        lines.append("- anomaly cells: 0 (`anomalies.csv` has a header and no rows).")
+    if unknown_reasons:
+        lines.append(
+            "- unexpected reason tokens (not in the declared vocabulary): "
+            + ", ".join(unknown_reasons)
+        )
+    lines += [
         (
             f"- representative optimizer failures: {len(failure_rows)} "
             "(`representative_failures.csv`; header-only when zero)"
