@@ -145,6 +145,19 @@ class TestSingleStartUnchanged:
         assert model.map_starts_approx is None
         assert model.fit_info["map_diagnostics"]["fun"] == pytest.approx(3.5)
 
+    def test_single_start_does_not_swallow_warnings(self, monkeypatch):
+        import warnings
+
+        def fake_find_map(**kwargs):
+            warnings.warn("caller must see this", UserWarning)
+            return _fake_result(1.0)
+
+        monkeypatch.setattr("vangja.time_series.pmx.find_MAP", fake_find_map)
+        with pytest.warns(UserWarning, match="caller must see this"):
+            FlatTrend().fit(
+                _small_data(), method="mapx", random_seed=1, progressbar=False
+            )
+
     def test_map_starts_one_matches_default_exactly(self, monkeypatch):
         _install_fake_find_map(monkeypatch, [_fake_result(1.25), _fake_result(1.25)])
         data = _small_data()
@@ -425,7 +438,7 @@ def _digest_of(approx: dict) -> str:
 
     vector = map_parameter_vector(approx)
     return hashlib.sha256(
-        np.ascontiguousarray(vector, dtype=np.float64).tobytes()
+        np.ascontiguousarray(vector, dtype="<f8").tobytes()
     ).hexdigest()
 
 

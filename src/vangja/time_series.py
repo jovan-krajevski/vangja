@@ -164,7 +164,7 @@ def map_parameter_vector(approx: dict) -> np.ndarray:
 def _sha256_vector(vector: np.ndarray) -> str:
     """SHA-256 of a float64 vector's little-endian bytes."""
     return hashlib.sha256(
-        np.ascontiguousarray(vector, dtype=np.float64).tobytes()
+        np.ascontiguousarray(vector, dtype="<f8").tobytes()
     ).hexdigest()
 
 
@@ -889,18 +889,26 @@ class TimeSeriesModel:
                     for start_index, (start_initvals, start_seed) in enumerate(
                         start_specs
                     ):
-                        with warnings.catch_warnings(record=True) as caught:
-                            warnings.simplefilter("always")
-                            map_result = pmx.find_MAP(
-                                method=optimization_method,
-                                use_grad=True,
-                                initvals=start_initvals,
-                                progressbar=progressbar,
-                                random_seed=start_seed,
-                                gradient_backend="jax",
-                                compile_kwargs={"mode": "JAX"},
-                                options={"maxiter": maxiter},
-                            )
+                        map_kwargs = {
+                            "method": optimization_method,
+                            "use_grad": True,
+                            "initvals": start_initvals,
+                            "progressbar": progressbar,
+                            "random_seed": start_seed,
+                            "gradient_backend": "jax",
+                            "compile_kwargs": {"mode": "JAX"},
+                            "options": {"maxiter": maxiter},
+                        }
+                        if map_starts == 1:
+                            # Exact historical path: no warning capture, so a
+                            # caller's warning filters / -W error still see
+                            # whatever find_MAP emits in a single-start fit.
+                            map_result = pmx.find_MAP(**map_kwargs)
+                            caught = []
+                        else:
+                            with warnings.catch_warnings(record=True) as caught:
+                                warnings.simplefilter("always")
+                                map_result = pmx.find_MAP(**map_kwargs)
                         # Convert InferenceData to dict format for consistent access
                         approx = {
                             var: map_result.posterior[var].values.squeeze()
