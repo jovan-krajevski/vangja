@@ -2,7 +2,7 @@
 # title: fit() exposes no target_accept; NUTS stuck at the default 0.8
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 63bd379801cfd7fb62c60200f46f7c52d47a0d0c
+# audited_sha: 512c0712b3e8666287f57f510a2eaf7831669732
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-024-p12-map-multistart
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-024
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_time_series.py .                                              [100%]
 
-============================== 1 passed in 1.85s ===============================
+============================== 1 passed in 1.84s ===============================
 ---
 656:        target_accept: float | None = None,
 733:        target_accept: float | None
