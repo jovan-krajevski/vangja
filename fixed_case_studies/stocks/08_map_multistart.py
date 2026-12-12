@@ -1,0 +1,1394 @@
+# ruff: noqa: N999
+"""Multi-start MAP diagnostics for the four frozen stocks finalists.
+
+    python fixed_case_studies/stocks/08_map_multistart.py --plan-only
+    python fixed_case_studies/stocks/08_map_multistart.py --run --resume
+    python fixed_case_studies/stocks/08_map_multistart.py --collect
+    python fixed_case_studies/stocks/08_map_multistart.py --seal
+
+This stage is **diagnostics only** (task T-024 / PLAN P1-2).  It re-fits the
+target MAP of the 4 x 24 frozen confirmation cells with ``map_starts=5`` and
+records what the optimizer did; it never selects, ranks or re-scores a
+configuration, never re-fits a source, and never fetches data.  The frozen
+confirmation numbers (``fixed_case_studies/confirmation/``) remain the scored
+numbers; ``SELECTED_CONFIG`` stays ``seasonal_reg_on``.
+
+Design (pre-registered before the first real fit):
+``fixed_case_studies/map_multistart/MULTISTART.md`` +
+``MULTISTART.sha256``.  The plan (cells, seeds, per-start seeds, frozen input
+digests) is written by ``--plan-only`` before any fit.
+
+Inputs are read-only and machine-local: the frozen price panel
+(``stocks/data/tickers``, digest ``9db3efec...``), the frozen per-origin
+universes, the frozen origins file and the 24 cached NUTS source posteriors
+(``stocks/results/confirmation/source_cache``).  A missing source, universe or
+data file aborts before the first fit — this stage has no refit path.
+
+Checkpoint contract: one atomically written ``cells/cell_<tag>.json`` +
+``cells/starts_<tag>.csv`` per completed (config, origin) cell; ``--resume``
+(the default) skips a completed cell.  ``SIGUSR1`` finishes the current cell,
+flushes progress and exits 99.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import pickle
+import signal
+import sys
+import time
+import traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+import numpy as np
+import pandas as pd
+
+import vangja
+from fixed_case_studies import common
+from fixed_case_studies.run_pipeline import CONFIRMATION_CONFIGS
+from fixed_case_studies.stocks import config as stock_config
+from fixed_case_studies.stocks import runner
+from vangja.time_series import map_parameter_vector, map_start_seed
+
+STAGE = "map_multistart"
+STUDY = "stocks"
+TASK_ID = "T-024"
+
+ROOT = Path(__file__).resolve().parents[2]
+PROTOCOL_DIR = Path(__file__).resolve().parents[1] / "protocol"
+BUNDLE_DIR = Path(__file__).resolve().parents[1] / "map_multistart"
+CONFIG_PATH = Path(__file__).resolve().parent / "config.py"
+DEFINITION_PATH = Path(__file__).resolve().parent / "runner.py"
+CELLS_CSV = Path(__file__).resolve().parents[1] / "confirmation" / "cells.csv"
+
+# Frozen registry digest (task brief / verified at base).
+FROZEN_CONFIG_SHA = "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52"
+# sha256 of json.dumps(data_sha256.json["files"], sort_keys=True); the same
+# digest the frozen confirmation MANIFEST records for the stocks data tree.
+FROZEN_DATA_DIGEST = "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f"
+
+STARTS = 5
+# Pre-registered diagnostic rules (MULTISTART.md); never moved after results.
+DISTINCT_REL_TOL = 1e-4
+REPRO_FUN_REL_TOL = 1e-6
+REPRO_X_L2_REL_TOL = 1e-6
+REPRO_JAC_L2_REL_TOL = 1e-6
+REPRO_MEDIAN_ABS_TOL = 1e-6
+FORECAST_CHANGE_TOL = 1e-9
+
+_STOP_REQUESTED = {"value": False}
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+
+
+def _sha256(path: Path) -> str:
+    return common.sha256_file(path)
+
+
+def _digest_json(payload) -> str:
+    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _atomic_write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w") as fh:
+        json.dump(payload, fh, indent=2, sort_keys=True, default=str)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+
+
+def _atomic_write_csv(path: Path, frame: pd.DataFrame) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    frame.to_csv(tmp, index=False)
+    with open(tmp, "rb") as fh:
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+
+
+def cell_tag(config: str, origin: str, seed: int, starts: int) -> str:
+    """Deterministic artifact tag for one (config, origin) cell."""
+    return f"{config}__{origin}__seed{int(seed)}__starts{int(starts)}".replace("/", "_")
+
+
+def design_digest() -> str:
+    """Verify and return the pre-registered design sha256."""
+    design = BUNDLE_DIR / "MULTISTART.md"
+    sidecar = BUNDLE_DIR / "MULTISTART.sha256"
+    if not design.exists() or not sidecar.exists():
+        raise SystemExit(
+            "Refusing to run: the pre-registered design is missing "
+            f"({design} / {sidecar}). Commit it before any real fit."
+        )
+    actual = _sha256(design)
+    stored = sidecar.read_text().split()[0] if sidecar.read_text().strip() else ""
+    if actual != stored:
+        raise SystemExit(
+            "Refusing to run: MULTISTART.md does not match MULTISTART.sha256 "
+            f"({actual} != {stored}). Re-registering a design after results "
+            "would be a protocol change."
+        )
+    return actual
+
+
+def frozen_origins() -> list[str]:
+    frozen = common.load_confirmation_origins(PROTOCOL_DIR)
+    return frozen["origin"].dt.strftime("%Y-%m-%d").tolist()
+
+
+def _data_dir() -> Path:
+    return Path(__file__).resolve().parent / "data"
+
+
+def data_digest() -> dict:
+    sidecar = _data_dir() / "data_sha256.json"
+    if not sidecar.exists():
+        raise SystemExit(f"Refusing to run: missing data digest {sidecar}")
+    payload = common.load_json(sidecar)
+    digest = _digest_json(payload["files"])
+    return {
+        "digest": digest,
+        "n_files": len(payload["files"]),
+        "sha256_sidecar": _sha256(sidecar),
+    }
+
+
+def source_paths(origin: str, cache_dir: Path) -> dict[str, Path]:
+    seed = runner.source_seed_for(origin)
+    tag = f"source__{origin}__nuts__seed{seed}".replace("/", "_")
+    return {
+        "tag": tag,
+        "pkl": cache_dir / f"{tag}.pkl",
+        "json": cache_dir / f"{tag}.json",
+        "fit_info": cache_dir / f"{tag}.fit_info.json",
+    }
+
+
+def load_cached_source(origin: str, cache_dir: Path) -> tuple[runner.SourceRef, dict]:
+    """Load the frozen cached NUTS source; never fit one here."""
+    paths = source_paths(origin, cache_dir)
+    for key in ("pkl", "json"):
+        if not paths[key].exists():
+            raise SystemExit(
+                f"Refusing to run: cached source missing for {origin}: "
+                f"{paths[key]}. This stage never re-fits a source."
+            )
+    with open(paths["pkl"], "rb") as fh:
+        trace = pickle.load(fh)
+    t_scale = runner._load_t_scale(paths["json"].read_text())
+    fit_info = common.load_json(paths["fit_info"]) if paths["fit_info"].exists() else {}
+    digests = {
+        key: _sha256(paths[key])
+        for key in ("pkl", "json", "fit_info")
+        if paths[key].exists()
+    }
+    return (
+        runner.SourceRef(trace=trace, t_scale_params=t_scale, fit_info=fit_info),
+        {"tag": paths["tag"], **digests},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Plan (written before any fit)
+# ---------------------------------------------------------------------------
+
+
+def build_plan(starts: int = STARTS) -> dict:
+    """Enumerate the frozen 96 cells and their 5 start seeds.
+
+    Config-major order fixes ``config_index`` (the index in the frozen
+    ``CONFIRMATION_CONFIGS`` tuple) and therefore ``seed_for(origin, config)``
+    exactly as the confirmation run used it.  No fitting happens here.
+    """
+    origins = frozen_origins()
+    cells: list[dict] = []
+    index = 0
+    for config_index, config in enumerate(CONFIRMATION_CONFIGS):
+        for origin_index, origin in enumerate(origins):
+            seed = int(runner.seed_for(origin_index, config_index))
+            start_specs = []
+            for start_index in range(starts):
+                start_seed = (
+                    seed if start_index == 0 else int(map_start_seed(seed, start_index))
+                )
+                start_specs.append({"start_index": start_index, "seed": start_seed})
+            cells.append(
+                {
+                    "cell_index": index,
+                    "config": config,
+                    "config_index": config_index,
+                    "origin": origin,
+                    "origin_index": origin_index,
+                    "seed": seed,
+                    "tag": cell_tag(config, origin, seed, starts),
+                    "starts": start_specs,
+                }
+            )
+            index += 1
+    return {
+        "schema": "vangja-map-multistart-plan-1.0",
+        "task_id": TASK_ID,
+        "study": STUDY,
+        "stage": STAGE,
+        "design_path": "fixed_case_studies/map_multistart/MULTISTART.md",
+        "n_cells": len(cells),
+        "n_configs": len(CONFIRMATION_CONFIGS),
+        "n_origins": len(origins),
+        "configs": list(CONFIRMATION_CONFIGS),
+        "origins": origins,
+        "starts": int(starts),
+        "seed_policy": {
+            "base_seed": common.BASE_SEED,
+            "cell_seed": "seed_for(origin_index, config_index)",
+            "source_seed": "source_seed_for(origin) (one cached NUTS source per origin)",
+            "start_seed_0": "cell seed (frozen single-start reproduction)",
+            "start_seed_k": "map_start_seed(cell_seed, k)",
+        },
+        "start_scheme": {
+            "start_0": "frozen analytic initvals + cell seed",
+            "starts_1_to_4": "declared seeded perturbation of the same initvals",
+        },
+        "cells": cells,
+    }
+
+
+def plan_manifest(plan: dict, source_cache: Path) -> dict:
+    """Deterministic gate-shaped manifest for the plan (no timestamps)."""
+    origins = plan["origins"]
+    unavailable_sources = {
+        origin: str(source_paths(origin, source_cache)["pkl"])
+        for origin in origins
+        if not source_paths(origin, source_cache)["pkl"].exists()
+    }
+    return {
+        "schema": "vangja-map-multistart-plan-manifest-1.0",
+        "task_id": TASK_ID,
+        "stage": STAGE,
+        "study": STUDY,
+        "design": {
+            "path": plan["design_path"],
+            "sha256": design_digest(),
+        },
+        "plan_digest": _digest_json(plan),
+        "code": {
+            "commit_sha": common.commit_sha(ROOT),
+            "plan_code_note": (
+                "commit_sha is the library commit the plan was generated "
+                "from; the runner is pinned by stage_sha256 and is committed "
+                "with this plan"
+            ),
+            "definition_sha256": _sha256(DEFINITION_PATH),
+            "stage_sha256": _sha256(Path(__file__).resolve()),
+            "config_sha256": _sha256(CONFIG_PATH),
+            "config_sha256_expected": FROZEN_CONFIG_SHA,
+            "vangja_version": vangja.__version__,
+        },
+        "environment": common.environment_info(),
+        "inputs": {
+            "confirmation_origins_sha256": _sha256(
+                PROTOCOL_DIR / "CONFIRMATION_ORIGINS.csv"
+            ),
+            "confirmation_origins_sidecar_sha256": _sha256(
+                PROTOCOL_DIR / "CONFIRMATION_ORIGINS.sha256"
+            ),
+            "cells_csv_sha256": _sha256(CELLS_CSV),
+            "data": data_digest(),
+            "data_digest_expected": FROZEN_DATA_DIGEST,
+            "source_cache": {
+                "n_missing": len(unavailable_sources),
+                "missing": unavailable_sources,
+            },
+        },
+        "counts": {
+            "cells": plan["n_cells"],
+            "configs": plan["n_configs"],
+            "origins": plan["n_origins"],
+            "starts": plan["starts"],
+            "start_rows": plan["n_cells"] * plan["starts"],
+        },
+    }
+
+
+def write_plan(out_dir: Path, source_cache: Path, starts: int = STARTS) -> dict:
+    plan = build_plan(starts)
+    manifest = plan_manifest(plan, source_cache)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    plan_path = out_dir / "plan.json"
+    manifest_path = out_dir / "plan_manifest.json"
+    _atomic_write_json(plan_path, plan)
+    _atomic_write_json(manifest_path, manifest)
+    print(f"[plan] {plan['n_cells']} cells x {plan['starts']} starts -> {plan_path}")
+    print(f"[plan] plan sha256          {_sha256(plan_path)}")
+    print(f"[plan] plan manifest sha256 {_sha256(manifest_path)}")
+    return {
+        "plan": plan,
+        "plan_sha256": _sha256(plan_path),
+        "manifest_sha256": _sha256(manifest_path),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Preflight (no fit until every frozen input is present)
+# ---------------------------------------------------------------------------
+
+
+def preflight(source_cache: Path) -> dict:
+    design_sha = design_digest()
+    config_sha = _sha256(CONFIG_PATH)
+    if config_sha != FROZEN_CONFIG_SHA:
+        raise SystemExit(
+            "Refusing to run: fixed_case_studies/stocks/config.py sha256 "
+            f"{config_sha} != frozen {FROZEN_CONFIG_SHA}"
+        )
+    origins = frozen_origins()  # verifies CONFIRMATION_ORIGINS.csv + sidecar
+    data = data_digest()
+    if data["digest"] != FROZEN_DATA_DIGEST:
+        raise SystemExit(
+            "Refusing to run: frozen stocks data digest "
+            f"{data['digest']} != {FROZEN_DATA_DIGEST}"
+        )
+    missing: list[str] = []
+    source_digests: dict[str, dict] = {}
+    for origin in origins:
+        universe = _data_dir() / "universe" / f"universe_{origin}.csv"
+        if not universe.exists():
+            missing.append(str(universe))
+        paths = source_paths(origin, source_cache)
+        for key in ("pkl", "json"):
+            if not paths[key].exists():
+                missing.append(str(paths[key]))
+        if paths["pkl"].exists() and paths["json"].exists():
+            source_digests[origin] = {
+                key: _sha256(paths[key])
+                for key in ("pkl", "json", "fit_info")
+                if paths[key].exists()
+            }
+    if not CELLS_CSV.exists():
+        missing.append(str(CELLS_CSV))
+    if missing:
+        raise SystemExit(
+            "Refusing to run: missing frozen inputs (never fetched, never "
+            "re-fit by this stage):\n  " + "\n  ".join(missing)
+        )
+    return {
+        "design_sha256": design_sha,
+        "config_sha256": config_sha,
+        "origins": origins,
+        "data": data,
+        "source_cache": source_digests,
+        "cells_csv_sha256": _sha256(CELLS_CSV),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Distinctness / variability (pre-registered in MULTISTART.md)
+# ---------------------------------------------------------------------------
+
+
+def relative_solution_distance(a: np.ndarray, b: np.ndarray) -> float:
+    """``||a-b||_2 / (1 + max(||a||_2, ||b||_2))``."""
+    denominator = 1.0 + max(float(np.linalg.norm(a)), float(np.linalg.norm(b)))
+    return float(np.linalg.norm(a - b) / denominator)
+
+
+def cluster_solutions(vectors: list[np.ndarray], tol: float = DISTINCT_REL_TOL) -> dict:
+    """Count distinct final solutions by transitive closure at ``tol``."""
+    n = len(vectors)
+    parent = list(range(n))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    distances = [[0.0] * n for _ in range(n)]
+    pairs = []
+    for i in range(n):
+        for j in range(i + 1, n):
+            d = relative_solution_distance(vectors[i], vectors[j])
+            distances[i][j] = distances[j][i] = d
+            pairs.append(d)
+            if d <= tol:
+                ri, rj = find(i), find(j)
+                if ri != rj:
+                    parent[rj] = ri
+    roots: dict[int, int] = {}
+    cluster_ids = []
+    for i in range(n):
+        root = find(i)
+        if root not in roots:
+            roots[root] = len(roots)
+        cluster_ids.append(roots[root])
+    return {
+        "tolerance": float(tol),
+        "n_distinct": len(roots),
+        "cluster_ids": cluster_ids,
+        "pairwise_rel_dist": distances,
+        "min_pairwise_rel_dist": min(pairs) if pairs else 0.0,
+        "max_pairwise_rel_dist": max(pairs) if pairs else 0.0,
+    }
+
+
+def _unit_forecast_ranges(
+    model, forecasts: list[pd.DataFrame], test_df: pd.DataFrame
+) -> dict[str, float]:
+    """Max across-horizon range of the forecasts per unit, in scaled units."""
+    scale = model.y_scale_params
+    if "y_min" in scale and "y_max" in scale:
+        span = float(scale["y_max"] - scale["y_min"])
+    else:  # individual scaling: per-unit span from the model's own params
+        span = None
+    ranges: dict[str, float] = {}
+    for code, name in model.groups_.items():
+        if name in common.CONTEXT_SERIES:
+            continue
+        columns = [f"yhat_{code}" for _ in forecasts]
+        dates = test_df[test_df["series"] == name][["ds"]].sort_values("ds")
+        matrix = []
+        for frame, column in zip(forecasts, columns):
+            if column not in frame.columns:
+                matrix = []
+                break
+            merged = dates.merge(frame[["ds", column]], on="ds", how="inner")
+            if merged.empty:
+                matrix = []
+                break
+            matrix.append(merged[column].to_numpy(dtype=float))
+        if not matrix:
+            continue
+        stacked = np.vstack(matrix)
+        unit_span = span
+        if unit_span is None:
+            y_min, y_max = common.per_series_scale_params(model)[name]
+            unit_span = float(y_max - y_min) or 1.0
+        if unit_span == 0:
+            unit_span = 1.0
+        ranges[name] = float(
+            np.max(stacked.max(axis=0) - stacked.min(axis=0)) / unit_span
+        )
+    return ranges
+
+
+def forecast_variability(
+    unit_frames: list[pd.DataFrame],
+    forecasts: list[pd.DataFrame],
+    model,
+    test_df: pd.DataFrame,
+) -> dict:
+    """Descriptive across-start variability on the frozen Relative MAE."""
+    per_unit = [frame.set_index("series")["rel_mae"] for frame in unit_frames]
+    common_units = sorted(set.intersection(*[set(frame.index) for frame in per_unit]))
+    unit_ranges = {}
+    changed = 0
+    for name in common_units:
+        values = np.asarray([float(frame.loc[name]) for frame in per_unit], dtype=float)
+        if np.all(np.isnan(values)):
+            continue
+        finite = values[np.isfinite(values)]
+        if finite.size == 0:
+            continue
+        spread = float(finite.max() - finite.min())
+        unit_ranges[name] = spread
+        if spread > FORECAST_CHANGE_TOL:
+            changed += 1
+    ranges = list(unit_ranges.values())
+    forecast_ranges = _unit_forecast_ranges(model, forecasts, test_df)
+    return {
+        "n_units": len(common_units),
+        "n_units_rel_mae_changed": int(changed),
+        "rel_mae_range_unit_median": float(np.median(ranges)) if ranges else None,
+        "rel_mae_range_unit_max": float(max(ranges)) if ranges else None,
+        "n_units_forecast_changed": int(
+            sum(1 for value in forecast_ranges.values() if value > FORECAST_CHANGE_TOL)
+        ),
+        "forecast_abs_range_unit_median_scaled": (
+            float(np.median(list(forecast_ranges.values())))
+            if forecast_ranges
+            else None
+        ),
+        "forecast_abs_range_unit_max_scaled": (
+            float(max(forecast_ranges.values())) if forecast_ranges else None
+        ),
+        "forecast_change_tolerance": FORECAST_CHANGE_TOL,
+    }
+
+
+# ---------------------------------------------------------------------------
+# One cell
+# ---------------------------------------------------------------------------
+
+
+def cell_paths(run_dir: Path, tag: str) -> dict[str, Path]:
+    return {
+        "json": run_dir / "cells" / f"cell_{tag}.json",
+        "starts": run_dir / "cells" / f"starts_{tag}.csv",
+        "units": run_dir / "cells" / f"units_{tag}.csv",
+    }
+
+
+def cell_complete(run_dir: Path, tag: str, starts: int = STARTS) -> bool:
+    paths = cell_paths(run_dir, tag)
+    if not paths["json"].exists() or not paths["starts"].exists():
+        return False
+    try:
+        payload = common.load_json(paths["json"])
+    except (OSError, ValueError):
+        return False
+    return (
+        payload.get("status") == "ok"
+        and int(payload.get("n_starts", -1)) == int(starts)
+        and paths["units"].exists()
+    )
+
+
+def _finish_cell(
+    cell: dict,
+    model,
+    cell_cfg,
+    unit_frames: list[pd.DataFrame],
+    forecasts: list[pd.DataFrame],
+    test_df: pd.DataFrame,
+    source_meta: dict,
+    availability: dict,
+    starts: int,
+    elapsed: float,
+    run_dir: Path,
+) -> dict:
+    records = model.fit_info["map_multistart"]
+    selected = int(model.fit_info["map_selected_start"])
+    vectors = [map_parameter_vector(point) for point in model.map_starts_approx]
+    distinct = cluster_solutions(vectors)
+    aggregates = [common.aggregate_rel_mae(frame) for frame in unit_frames]
+    medians = [agg["median"] for agg in aggregates]
+    funs = [rec.get("fun") for rec in records]
+    finite_funs = [float(fun) for fun in funs if fun is not None and np.isfinite(fun)]
+    variability = forecast_variability(unit_frames, forecasts, model, test_df)
+
+    start_rows = []
+    for record, aggregate, median in zip(records, aggregates, medians):
+        start_rows.append(
+            {
+                "config": cell["config"],
+                "config_index": cell["config_index"],
+                "origin": cell["origin"],
+                "origin_index": cell["origin_index"],
+                "seed": cell["seed"],
+                "tag": cell["tag"],
+                "start_index": record["start_index"],
+                "start_seed": record["seed"],
+                "initval_digest": record["initval_digest"],
+                "initval_n_params": record["initval_summary"]["n_params"],
+                "initval_mean": record["initval_summary"]["mean"],
+                "initval_min": record["initval_summary"]["min"],
+                "initval_max": record["initval_summary"]["max"],
+                "status": record["status"],
+                "success": record["success"],
+                "fun": record["fun"],
+                "jac_l2": record["jac_l2"],
+                "nit": record["nit"],
+                "nfev": record["nfev"],
+                "njev": record["njev"],
+                "message": record["message"],
+                "x_l2": record["x_l2"],
+                "n_params": record["n_params"],
+                "x_digest": record["x_digest"],
+                "x_abs_max": record["x_abs_max"],
+                "n_at_transform_boundary": record["n_at_transform_boundary"],
+                "x_has_nonfinite": record["x_has_nonfinite"],
+                "n_warnings": len(record["warnings"]),
+                "warnings": " | ".join(record["warnings"])[:500],
+                "selected": record["start_index"] == selected,
+                "rel_mae_median": median,
+                "n_units": aggregate["n_units"],
+                "n_units_excluded": aggregate["n_excluded"],
+            }
+        )
+    starts_frame = pd.DataFrame(start_rows)
+    units_frame = pd.concat(unit_frames, ignore_index=True)
+    units_frame["start_index"] = np.repeat(
+        np.arange(starts), [len(frame) for frame in unit_frames]
+    )
+
+    payload = {
+        "schema": "vangja-map-multistart-cell-1.0",
+        "status": "ok",
+        "study": STUDY,
+        "stage": STAGE,
+        "task_id": TASK_ID,
+        "config": cell["config"],
+        "config_index": cell["config_index"],
+        "origin": cell["origin"],
+        "origin_index": cell["origin_index"],
+        "seed": cell["seed"],
+        "tag": cell["tag"],
+        "starts": int(starts),
+        "n_starts": len(records),
+        "selected_start": selected,
+        "fun_start0": funs[0] if funs else None,
+        "fun_best": float(min(finite_funs)) if finite_funs else None,
+        "objective_gap_start0_minus_best": (
+            float(funs[0] - min(finite_funs))
+            if funs and funs[0] is not None and finite_funs
+            else None
+        ),
+        "fun_range": (
+            float(max(finite_funs) - min(finite_funs)) if finite_funs else None
+        ),
+        "n_nonfinite_fun": int(len(funs) - len(finite_funs)),
+        "n_status_nonzero": int(
+            sum(1 for rec in records if rec.get("status") not in (0.0, 0, None))
+        ),
+        "n_at_transform_boundary_total": int(
+            sum(rec["n_at_transform_boundary"] for rec in records)
+        ),
+        "n_starts_with_warnings": int(sum(1 for rec in records if rec["warnings"])),
+        "distinct_solutions": distinct,
+        "forecast_variability": variability,
+        "start_summary": {
+            "rel_mae_median_start0": medians[0] if medians else None,
+            "rel_mae_median_best": medians[selected] if medians else None,
+            "delta_median_best_minus_start0": (
+                float(medians[selected] - medians[0])
+                if medians and medians[0] is not None and medians[selected] is not None
+                else None
+            ),
+        },
+        "source": source_meta,
+        "availability": availability,
+        "fit": {
+            "commit": common.commit_sha(ROOT),
+            "environment": common.environment_info(),
+            "elapsed_seconds": float(elapsed),
+            "map_starts": int(starts),
+        },
+        "files": {
+            "starts": cell_paths(run_dir, cell["tag"])["starts"].name,
+            "units": cell_paths(run_dir, cell["tag"])["units"].name,
+        },
+    }
+    paths = cell_paths(run_dir, cell["tag"])
+    _atomic_write_csv(paths["units"], units_frame)
+    _atomic_write_csv(paths["starts"], starts_frame)
+    _atomic_write_json(paths["json"], payload)
+    return payload
+
+
+def run_cell(
+    cell: dict,
+    *,
+    smp_train: pd.DataFrame,
+    stocks_train: pd.DataFrame,
+    stocks_test: pd.DataFrame,
+    availability: dict,
+    source: runner.SourceRef,
+    source_meta: dict,
+    run_dir: Path,
+    starts: int,
+    horizon: int,
+    progressbar: bool = False,
+) -> dict:
+    """Fit one cell with ``map_starts`` and record per-start diagnostics."""
+    cell_cfg = stock_config.CONFIGS[cell["config"]]
+    model = runner.build_target_model(cell_cfg)
+    kwargs = {
+        "scaler": "maxabs",
+        "method": "mapx",
+        "scale_mode": "complete",
+        "sigma_pool_type": "individual",
+        "t_scale_params": source.t_scale_params,
+        "random_seed": cell["seed"],
+        "progressbar": progressbar,
+        "map_starts": int(starts),
+    }
+    if cell_cfg.tune_method is not None:
+        kwargs["idata"] = source.trace
+    if cell_cfg.include_context_group:
+        kwargs["include_source_in_target"] = True
+        kwargs["source_data"] = smp_train
+    start_time = time.time()
+    model.fit(stocks_train, **kwargs)
+    elapsed = time.time() - start_time
+
+    if model.map_starts_approx is None or len(model.map_starts_approx) != starts:
+        raise RuntimeError(
+            f"multi-start record missing: expected {starts} starts, got "
+            f"{None if model.map_starts_approx is None else len(model.map_starts_approx)}"
+        )
+
+    unit_frames: list[pd.DataFrame] = []
+    forecasts: list[pd.DataFrame] = []
+    for start_index in range(starts):
+        model.map_approx = model.map_starts_approx[start_index]
+        forecast = model.predict(horizon=horizon)
+        unit = common.unit_metrics(
+            model,
+            stocks_test,
+            forecast,
+            origin=cell["origin"],
+            config=cell["config"],
+            stage=STAGE,
+        )
+        unit_frames.append(unit)
+        forecasts.append(forecast)
+
+    return _finish_cell(
+        cell,
+        model,
+        cell_cfg,
+        unit_frames,
+        forecasts,
+        stocks_test,
+        source_meta,
+        availability,
+        starts,
+        elapsed,
+        run_dir,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Run (resumable, one checkpoint per cell)
+# ---------------------------------------------------------------------------
+
+
+def _on_sigusr1(signum, frame):  # pragma: no cover - exercised by the smoke test
+    _STOP_REQUESTED["value"] = True
+    print(
+        "[map_multistart] SIGUSR1 received: finishing the current cell, "
+        "flushing checkpoints and exiting 99",
+        flush=True,
+    )
+
+
+def run(
+    source_cache: Path,
+    run_dir: Path,
+    *,
+    starts: int = STARTS,
+    horizon: int = stock_config.HORIZON_DAYS,
+    origins: list[str] | None = None,
+    configs: list[str] | None = None,
+    max_new_cells: int | None = None,
+    progressbar: bool = False,
+) -> int:
+    preflight(source_cache)
+    plan = build_plan(starts)
+    selected_origins = origins or plan["origins"]
+    selected_configs = configs or plan["configs"]
+    unknown = set(selected_origins) - set(plan["origins"])
+    if unknown:
+        raise SystemExit(
+            f"origins not in the frozen confirmation file: {sorted(unknown)}"
+        )
+    unknown_configs = set(selected_configs) - set(plan["configs"])
+    if unknown_configs:
+        raise SystemExit(
+            f"configs not in the frozen confirmation panel: {sorted(unknown_configs)}"
+        )
+
+    cells_by_origin: dict[str, list[dict]] = {}
+    for cell in plan["cells"]:
+        if cell["config"] not in selected_configs:
+            continue
+        cells_by_origin.setdefault(cell["origin"], []).append(cell)
+
+    expected_cells = sum(
+        len(cells_by_origin[o]) for o in selected_origins if o in cells_by_origin
+    )
+    completed_before = sum(
+        1
+        for o in selected_origins
+        for cell in cells_by_origin.get(o, [])
+        if cell_complete(run_dir, cell["tag"], starts)
+    )
+    print(
+        f"[map_multistart] run dir {run_dir} | {expected_cells} cells selected "
+        f"({len(selected_configs)} configs x {len(selected_origins)} origins) x "
+        f"{starts} starts | {completed_before} already complete",
+        flush=True,
+    )
+
+    new_cells = 0
+    failed = 0
+    signal.signal(signal.SIGUSR1, _on_sigusr1)
+    for origin in selected_origins:
+        cells = cells_by_origin.get(origin, [])
+        pending = [
+            cell for cell in cells if not cell_complete(run_dir, cell["tag"], starts)
+        ]
+        if not pending:
+            continue
+        if max_new_cells is not None and new_cells >= max_new_cells:
+            break
+        universe = runner.get_universe_for_origin(origin, require_frozen=True)
+        source, source_meta = load_cached_source(origin, source_cache)
+        smp_train, _smp_test, stocks_train, stocks_test, availability = (
+            runner.load_origin_data(origin, universe, horizon_days=horizon)
+        )
+        stocks_train, stocks_test = runner.rescale_dataset(
+            smp_train, stocks_train, stocks_test
+        )
+        for cell in pending:
+            if max_new_cells is not None and new_cells >= max_new_cells:
+                break
+            cell_started = time.time()
+            try:
+                payload = run_cell(
+                    cell,
+                    smp_train=smp_train,
+                    stocks_train=stocks_train,
+                    stocks_test=stocks_test,
+                    availability=availability,
+                    source=source,
+                    source_meta=source_meta,
+                    run_dir=run_dir,
+                    starts=starts,
+                    horizon=horizon,
+                    progressbar=progressbar,
+                )
+                new_cells += 1
+                print(
+                    f"[map_multistart] {cell['config']} :: {origin} :: "
+                    f"seed {cell['seed']} | {payload['n_starts']} starts | "
+                    f"distinct {payload['distinct_solutions']['n_distinct']} | "
+                    f"{time.time() - cell_started:.1f}s",
+                    flush=True,
+                )
+            except Exception as err:  # noqa: BLE001 - record every failure
+                failed += 1
+                common.record_failure(
+                    run_dir,
+                    study=STUDY,
+                    stage=STAGE,
+                    origin=origin,
+                    config=cell["config"],
+                    seed=cell["seed"],
+                    error=err,
+                    traceback_text=traceback.format_exc(),
+                )
+                print(
+                    f"[map_multistart] FAILED {cell['config']} :: {origin}: "
+                    f"{type(err).__name__}: {err}",
+                    flush=True,
+                )
+            finally:
+                common.release_fit_memory()
+            common.progress_tick(cell["tag"])
+            if _STOP_REQUESTED["value"]:
+                common.progress_finish("interrupted", exit_code=99)
+                print(
+                    "[map_multistart] interrupted after a checkpointed cell", flush=True
+                )
+                return 99
+
+    if max_new_cells is not None and new_cells >= max_new_cells:
+        print(
+            f"[map_multistart] stopped after {new_cells} new cell(s) "
+            "(--max-new-cells); checkpointed cells are reused by --resume",
+            flush=True,
+        )
+        return 0
+    missing = [
+        cell["tag"]
+        for origin in selected_origins
+        for cell in cells_by_origin.get(origin, [])
+        if not cell_complete(run_dir, cell["tag"], starts)
+    ]
+    if missing:
+        common.progress_finish("failed", missing=len(missing))
+        print(f"[map_multistart] {len(missing)} cell(s) not complete:", flush=True)
+        for tag in missing[:20]:
+            print(f"  - {tag}", flush=True)
+        return 1
+    common.progress_finish("finished")
+    print(
+        f"[map_multistart] all {expected_cells} selected cells complete "
+        f"({new_cells} fit in this invocation, {failed} failed)",
+        flush=True,
+    )
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Collect / seal (committed thin bundle; payloads stay in the results tree)
+# ---------------------------------------------------------------------------
+
+
+def _load_cell_payloads(run_dir: Path) -> list[dict]:
+    payloads = []
+    for path in sorted((run_dir / "cells").glob("cell_*.json")):
+        payload = common.load_json(path)
+        if payload.get("status") == "ok":
+            payloads.append(payload)
+    return payloads
+
+
+def _reproduction_rows(payloads: list[dict], frozen_dir: Path | None) -> pd.DataFrame:
+    """Start-0 vs frozen cell records, with pre-declared tolerances."""
+    frozen_cells = pd.read_csv(CELLS_CSV) if CELLS_CSV.exists() else pd.DataFrame()
+    rows = []
+    for payload in payloads:
+        frozen = None
+        if frozen_dir is not None:
+            path = (
+                frozen_dir
+                / f"manifest_{payload['tag'].replace('__starts' + str(payload['starts']), '')}.json"
+            )
+            if not path.exists():
+                path = (
+                    frozen_dir
+                    / f"manifest_{payload['config']}__{payload['origin']}__seed{payload['seed']}.json"
+                )
+            if path.exists():
+                manifest = common.load_json(path)
+                diag = (manifest.get("fit_info") or {}).get("map_diagnostics") or {}
+                frozen = {
+                    "fun": diag.get("fun"),
+                    "x_l2": diag.get("x_l2"),
+                    "jac_l2": diag.get("jac_l2"),
+                    "manifest": path.name,
+                }
+        observed = {
+            "fun": payload.get("fun_start0"),
+            "x_l2": next(
+                (
+                    row["x_l2"]
+                    for row in payload.get("_start_rows", [])
+                    if row["start_index"] == 0
+                ),
+                None,
+            ),
+            "jac_l2": next(
+                (
+                    row["jac_l2"]
+                    for row in payload.get("_start_rows", [])
+                    if row["start_index"] == 0
+                ),
+                None,
+            ),
+        }
+        cells_row = None
+        if not frozen_cells.empty:
+            match = frozen_cells[
+                (frozen_cells["config"] == payload["config"])
+                & (frozen_cells["origin"] == payload["origin"])
+            ]
+            if not match.empty:
+                cells_row = match.iloc[0]
+        comparisons = [
+            (
+                "fun",
+                observed["fun"],
+                None if frozen is None else frozen.get("fun"),
+                REPRO_FUN_REL_TOL,
+                "rel",
+            ),
+            (
+                "x_l2",
+                observed["x_l2"],
+                None if frozen is None else frozen.get("x_l2"),
+                REPRO_X_L2_REL_TOL,
+                "rel",
+            ),
+            (
+                "jac_l2",
+                observed["jac_l2"],
+                None if frozen is None else frozen.get("jac_l2"),
+                REPRO_JAC_L2_REL_TOL,
+                "rel",
+            ),
+            (
+                "median_rel_mae",
+                payload.get("start_summary", {}).get("rel_mae_median_start0"),
+                None if cells_row is None else float(cells_row["median_rel_mae"]),
+                REPRO_MEDIAN_ABS_TOL,
+                "abs",
+            ),
+        ]
+        for name, seen, expected, tol, mode in comparisons:
+            row = {
+                "config": payload["config"],
+                "origin": payload["origin"],
+                "seed": payload["seed"],
+                "comparison": name,
+                "observed": seen,
+                "frozen": expected,
+                "tolerance": tol,
+                "tolerance_mode": mode,
+                "frozen_source": (
+                    frozen.get("manifest")
+                    if frozen is not None and name != "median_rel_mae"
+                    else (
+                        "fixed_case_studies/confirmation/cells.csv"
+                        if cells_row is not None
+                        else None
+                    )
+                ),
+            }
+            if seen is None or expected is None:
+                row["status"] = "not_reachable"
+                row["abs_diff"] = None
+                row["rel_diff"] = None
+            else:
+                abs_diff = abs(float(seen) - float(expected))
+                rel_diff = abs_diff / (1.0 + abs(float(expected)))
+                row["abs_diff"] = abs_diff
+                row["rel_diff"] = rel_diff
+                value = rel_diff if mode == "rel" else abs_diff
+                row["status"] = "match" if value <= tol else "mismatch"
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def collect(run_dir: Path, out_dir: Path, frozen_dir: Path | None) -> dict:
+    payloads = _load_cell_payloads(run_dir)
+    expected = len(CONFIRMATION_CONFIGS) * len(frozen_origins())
+    if len(payloads) != expected:
+        raise SystemExit(
+            f"Refusing to collect: {len(payloads)} complete cells in {run_dir}, "
+            f"expected {expected}. A partial run is not a bundle."
+        )
+    payloads.sort(key=lambda p: (p["config_index"], p["origin_index"]))
+    for payload in payloads:
+        starts_csv = run_dir / "cells" / payload["files"]["starts"]
+        payload["_start_rows"] = pd.read_csv(starts_csv).to_dict("records")
+
+    start_rows = pd.concat(
+        [pd.read_csv(run_dir / "cells" / p["files"]["starts"]) for p in payloads],
+        ignore_index=True,
+    )
+    distinct_rows = []
+    variability_rows = []
+    summary_rows = []
+    for payload in payloads:
+        distinct = payload["distinct_solutions"]
+        distinct_rows.append(
+            {
+                "config": payload["config"],
+                "config_index": payload["config_index"],
+                "origin": payload["origin"],
+                "origin_index": payload["origin_index"],
+                "seed": payload["seed"],
+                "starts": payload["starts"],
+                "n_distinct": distinct["n_distinct"],
+                "distinct_tolerance": distinct["tolerance"],
+                "cluster_ids": " ".join(str(c) for c in distinct["cluster_ids"]),
+                "min_pairwise_rel_dist": distinct["min_pairwise_rel_dist"],
+                "max_pairwise_rel_dist": distinct["max_pairwise_rel_dist"],
+                "fun_start0": payload["fun_start0"],
+                "fun_best": payload["fun_best"],
+                "objective_gap_start0_minus_best": payload[
+                    "objective_gap_start0_minus_best"
+                ],
+                "selected_start": payload["selected_start"],
+                "n_status_nonzero": payload["n_status_nonzero"],
+                "n_nonfinite_fun": payload["n_nonfinite_fun"],
+                "n_at_transform_boundary_total": payload[
+                    "n_at_transform_boundary_total"
+                ],
+                "n_starts_with_warnings": payload["n_starts_with_warnings"],
+            }
+        )
+        var = payload["forecast_variability"]
+        variability_rows.append(
+            {
+                "config": payload["config"],
+                "origin": payload["origin"],
+                "seed": payload["seed"],
+                **{k: v for k, v in var.items()},
+                **payload["start_summary"],
+            }
+        )
+    for config_index, config in enumerate(CONFIRMATION_CONFIGS):
+        rows = [p for p in payloads if p["config"] == config]
+        distinct_counts = [p["distinct_solutions"]["n_distinct"] for p in rows]
+        gaps = [
+            p["objective_gap_start0_minus_best"]
+            for p in rows
+            if p["objective_gap_start0_minus_best"] is not None
+        ]
+        ranges = [
+            p["forecast_variability"]["rel_mae_range_unit_max"]
+            for p in rows
+            if p["forecast_variability"]["rel_mae_range_unit_max"] is not None
+        ]
+        summary_rows.append(
+            {
+                "config": config,
+                "config_index": config_index,
+                "n_cells": len(rows),
+                "n_cells_all_starts_same_solution": int(
+                    sum(1 for n in distinct_counts if n == 1)
+                ),
+                "median_n_distinct": float(np.median(distinct_counts))
+                if distinct_counts
+                else None,
+                "max_n_distinct": int(max(distinct_counts))
+                if distinct_counts
+                else None,
+                "median_objective_gap_start0_minus_best": (
+                    float(np.median(gaps)) if gaps else None
+                ),
+                "max_objective_gap_start0_minus_best": float(max(gaps))
+                if gaps
+                else None,
+                "median_rel_mae_range_unit_max": (
+                    float(np.median(ranges)) if ranges else None
+                ),
+                "max_rel_mae_range_unit_max": float(max(ranges)) if ranges else None,
+            }
+        )
+
+    reproduction = _reproduction_rows(payloads, frozen_dir)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    failures = run_dir / "failures.csv"
+    if failures.exists():
+        failures_frame = pd.read_csv(failures)
+    else:
+        failures_frame = pd.DataFrame(
+            columns=[
+                "study",
+                "stage",
+                "origin",
+                "config",
+                "seed",
+                "error",
+                "message",
+                "traceback",
+                "at",
+            ]
+        )
+    _atomic_write_csv(out_dir / "start_diagnostics.csv", start_rows)
+    _atomic_write_csv(out_dir / "distinct_solutions.csv", pd.DataFrame(distinct_rows))
+    _atomic_write_csv(out_dir / "summary_by_config.csv", pd.DataFrame(summary_rows))
+    _atomic_write_csv(
+        out_dir / "forecast_variability.csv", pd.DataFrame(variability_rows)
+    )
+    _atomic_write_csv(out_dir / "failures.csv", failures_frame)
+    _atomic_write_csv(out_dir / "reproduction_check.csv", reproduction)
+
+    index_rows = []
+    for payload in payloads:
+        for key in ("starts", "units", "json"):
+            if key == "json":
+                path = run_dir / "cells" / f"cell_{payload['tag']}.json"
+            else:
+                path = run_dir / "cells" / payload["files"][key]
+            index_rows.append(
+                {
+                    "config": payload["config"],
+                    "origin": payload["origin"],
+                    "seed": payload["seed"],
+                    "kind": key,
+                    "path": str(path.relative_to(run_dir.parent)),
+                    "sha256": _sha256(path),
+                    "bytes": path.stat().st_size,
+                }
+            )
+    index_frame = pd.DataFrame(index_rows)
+    _atomic_write_csv(out_dir / "index.csv", index_frame)
+
+    code_heads = sorted({p["fit"]["commit"] for p in payloads})
+    plan_path = BUNDLE_DIR / "plan.json"
+    plan_manifest_path = BUNDLE_DIR / "plan_manifest.json"
+    manifest = {
+        "schema": "vangja-map-multistart-bundle-1.0",
+        "task_id": TASK_ID,
+        "study": STUDY,
+        "stage": STAGE,
+        "diagnostics_only": True,
+        "design": {
+            "path": "fixed_case_studies/map_multistart/MULTISTART.md",
+            "sha256": design_digest(),
+        },
+        "plan": {
+            "path": "fixed_case_studies/map_multistart/plan.json",
+            "sha256": _sha256(plan_path) if plan_path.exists() else None,
+            "manifest_path": "fixed_case_studies/map_multistart/plan_manifest.json",
+            "manifest_sha256": _sha256(plan_manifest_path)
+            if plan_manifest_path.exists()
+            else None,
+        },
+        "code_head_sha": common.commit_sha(ROOT),
+        "run_commit_shas": code_heads,
+        "environment": common.environment_info(),
+        "seed_policy": build_plan()["seed_policy"],
+        "starts": STARTS,
+        "inputs": {
+            "config_sha256": _sha256(CONFIG_PATH),
+            "config_sha256_expected": FROZEN_CONFIG_SHA,
+            "confirmation_origins_sha256": _sha256(
+                PROTOCOL_DIR / "CONFIRMATION_ORIGINS.csv"
+            ),
+            "cells_csv_sha256": _sha256(CELLS_CSV),
+            "data": data_digest(),
+            "data_digest_expected": FROZEN_DATA_DIGEST,
+            "source_cache": {
+                p["source"]["tag"]: {
+                    key: value for key, value in p["source"].items() if key != "tag"
+                }
+                for p in payloads
+                if p["config_index"] == 0
+            },
+        },
+        "counts": {
+            "cells_expected": expected,
+            "cells_complete": len(payloads),
+            "start_rows": len(start_rows),
+            "distinct_solution_rows": len(distinct_rows),
+            "forecast_variability_rows": len(variability_rows),
+            "failures": len(failures_frame),
+            "reproduction_mismatches": int(
+                (reproduction["status"] == "mismatch").sum()
+            ),
+            "reproduction_not_reachable": int(
+                (reproduction["status"] == "not_reachable").sum()
+            ),
+        },
+        "claims": {
+            "diagnostics_only": True,
+            "selection_or_ranking": False,
+            "rescoring_of_frozen_confirmation": False,
+            "optimality_certificate": False,
+            "accuracy_or_significance_claim": False,
+            "covariance_or_calibration_claim": False,
+        },
+    }
+    _atomic_write_json(out_dir / "MANIFEST.json", manifest)
+    _seal(out_dir, manifest)
+    return manifest
+
+
+def _seal(out_dir: Path, manifest: dict | None = None) -> None:
+    """Recompute MANIFEST file digests + SHA256SUMS over the committed bundle."""
+    skip = {"SHA256SUMS", "MANIFEST.json"}
+    files = sorted(
+        path for path in out_dir.iterdir() if path.is_file() and path.name not in skip
+    )
+    digests = {path.name: _sha256(path) for path in files}
+    if manifest is None:
+        manifest = common.load_json(out_dir / "MANIFEST.json")
+    manifest["files"] = digests
+    _atomic_write_json(out_dir / "MANIFEST.json", manifest)
+    lines = [f"{digest}  {name}" for name, digest in digests.items()]
+    lines.append(f"{_sha256(out_dir / 'MANIFEST.json')}  MANIFEST.json")
+    (out_dir / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+
+def parse_args() -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=__doc__)
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "--plan-only", action="store_true", help="write plan.json + plan_manifest.json"
+    )
+    mode.add_argument(
+        "--run", action="store_true", help="fit the selected cells (resumable)"
+    )
+    mode.add_argument(
+        "--collect", action="store_true", help="build the thin committed bundle"
+    )
+    mode.add_argument(
+        "--seal", action="store_true", help="recompute MANIFEST.json + SHA256SUMS"
+    )
+    ap.add_argument(
+        "--resume",
+        action="store_true",
+        help="skip cells with a complete checkpoint (default)",
+    )
+    ap.add_argument("--starts", type=int, default=STARTS)
+    ap.add_argument(
+        "--source-cache",
+        type=Path,
+        default=runner.RESULTS_ROOT / "confirmation" / "source_cache",
+        help="read-only cache of the 24 frozen NUTS source fits",
+    )
+    ap.add_argument(
+        "--frozen-results",
+        type=Path,
+        default=runner.RESULTS_ROOT / "confirmation",
+        help="read-only directory with the frozen cell manifests (start-0 comparison)",
+    )
+    ap.add_argument(
+        "--run-dir",
+        type=Path,
+        default=runner.RESULTS_ROOT / "map_multistart" / "run",
+    )
+    ap.add_argument("--bundle-dir", type=Path, default=BUNDLE_DIR)
+    ap.add_argument("--origins", nargs="*", default=None)
+    ap.add_argument(
+        "--configs",
+        nargs="*",
+        default=None,
+        help="plan/run subset for smoke tests only",
+    )
+    ap.add_argument(
+        "--max-new-cells",
+        type=int,
+        default=None,
+        help="fit at most N new cells (tests only)",
+    )
+    ap.add_argument("--progressbar", action="store_true")
+    return ap.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    if args.starts < 2:
+        raise SystemExit(
+            "--starts must be >= 2 for this diagnostics stage (single-start "
+            "behaviour is covered by the library tests)"
+        )
+    if args.plan_only:
+        write_plan(args.bundle_dir, args.source_cache, args.starts)
+        return
+    if args.run:
+        raise SystemExit(
+            run(
+                args.source_cache,
+                args.run_dir,
+                starts=args.starts,
+                origins=args.origins,
+                configs=args.configs,
+                max_new_cells=args.max_new_cells,
+                progressbar=args.progressbar,
+            )
+        )
+    if args.collect:
+        frozen_dir = args.frozen_results if args.frozen_results.exists() else None
+        manifest = collect(args.run_dir, args.bundle_dir, frozen_dir)
+        print(
+            f"[collect] {manifest['counts']['cells_complete']} cells, "
+            f"{manifest['counts']['start_rows']} start rows, "
+            f"{manifest['counts']['failures']} failures, "
+            f"{manifest['counts']['reproduction_mismatches']} reproduction mismatches -> "
+            f"{args.bundle_dir}",
+            flush=True,
+        )
+        return
+    if args.seal:
+        _seal(args.bundle_dir)
+        print(f"[seal] MANIFEST.json + SHA256SUMS regenerated in {args.bundle_dir}")
+        return
+    raise SystemExit("no mode selected")
+
+
+if __name__ == "__main__":
+    main()

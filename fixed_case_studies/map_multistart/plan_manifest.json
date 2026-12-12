@@ -1,0 +1,51 @@
+{
+  "code": {
+    "commit_sha": "c0a1dc3d07ca048909a95ae68f9c28c4120d8a77",
+    "config_sha256": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
+    "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
+    "definition_sha256": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26",
+    "plan_code_note": "commit_sha is the library commit the plan was generated from; the runner is pinned by stage_sha256 and is committed with this plan",
+    "stage_sha256": "493961ca4ecc98b7ec7d2336e5a395d6cf48a511026b7a8e8c7525ab33ef8b46",
+    "vangja_version": "0.3.0"
+  },
+  "counts": {
+    "cells": 96,
+    "configs": 4,
+    "origins": 24,
+    "start_rows": 480,
+    "starts": 5
+  },
+  "design": {
+    "path": "fixed_case_studies/map_multistart/MULTISTART.md",
+    "sha256": "66cf25c08170a77bf5844395e9a680bb6918a7f7cdbddc5e48a41bb83d7cb067"
+  },
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "inputs": {
+    "cells_csv_sha256": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
+    "confirmation_origins_sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "confirmation_origins_sidecar_sha256": "3e447a982a614ddb37e4b9716f96bc7f9c651dbe06a3adf59c0a506ff636329d",
+    "data": {
+      "digest": "1aab92307a1ebab04ebac74b2b1ec86ce9787f0ec03f048ff1e775355fc8287d",
+      "n_files": 562,
+      "sha256_sidecar": "f20bedc01ef8ec6673927bf9ea8dc625898d228ba25c16e6a76534aa286f039a"
+    },
+    "data_digest_expected": "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f",
+    "source_cache": {
+      "missing": {},
+      "n_missing": 0
+    }
+  },
+  "plan_digest": "6f6ac1344ea9790c56a5fca79ed30cadf894e4941df44ed848bef2d0e92ba479",
+  "schema": "vangja-map-multistart-plan-manifest-1.0",
+  "stage": "map_multistart",
+  "study": "stocks",
+  "task_id": "T-024"
+}

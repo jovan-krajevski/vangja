@@ -1,0 +1,3032 @@
+{
+  "cells": [
+    {
+      "cell_index": 0,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-01-01",
+      "origin_index": 0,
+      "seed": 42,
+      "starts": [
+        {
+          "seed": 42,
+          "start_index": 0
+        },
+        {
+          "seed": 1000045,
+          "start_index": 1
+        },
+        {
+          "seed": 2000048,
+          "start_index": 2
+        },
+        {
+          "seed": 3000051,
+          "start_index": 3
+        },
+        {
+          "seed": 4000054,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-01-01__seed42__starts5"
+    },
+    {
+      "cell_index": 1,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-02-01",
+      "origin_index": 1,
+      "seed": 142,
+      "starts": [
+        {
+          "seed": 142,
+          "start_index": 0
+        },
+        {
+          "seed": 1000145,
+          "start_index": 1
+        },
+        {
+          "seed": 2000148,
+          "start_index": 2
+        },
+        {
+          "seed": 3000151,
+          "start_index": 3
+        },
+        {
+          "seed": 4000154,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-02-01__seed142__starts5"
+    },
+    {
+      "cell_index": 2,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-03-01",
+      "origin_index": 2,
+      "seed": 242,
+      "starts": [
+        {
+          "seed": 242,
+          "start_index": 0
+        },
+        {
+          "seed": 1000245,
+          "start_index": 1
+        },
+        {
+          "seed": 2000248,
+          "start_index": 2
+        },
+        {
+          "seed": 3000251,
+          "start_index": 3
+        },
+        {
+          "seed": 4000254,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-03-01__seed242__starts5"
+    },
+    {
+      "cell_index": 3,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-04-01",
+      "origin_index": 3,
+      "seed": 342,
+      "starts": [
+        {
+          "seed": 342,
+          "start_index": 0
+        },
+        {
+          "seed": 1000345,
+          "start_index": 1
+        },
+        {
+          "seed": 2000348,
+          "start_index": 2
+        },
+        {
+          "seed": 3000351,
+          "start_index": 3
+        },
+        {
+          "seed": 4000354,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-04-01__seed342__starts5"
+    },
+    {
+      "cell_index": 4,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-05-01",
+      "origin_index": 4,
+      "seed": 442,
+      "starts": [
+        {
+          "seed": 442,
+          "start_index": 0
+        },
+        {
+          "seed": 1000445,
+          "start_index": 1
+        },
+        {
+          "seed": 2000448,
+          "start_index": 2
+        },
+        {
+          "seed": 3000451,
+          "start_index": 3
+        },
+        {
+          "seed": 4000454,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-05-01__seed442__starts5"
+    },
+    {
+      "cell_index": 5,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-06-01",
+      "origin_index": 5,
+      "seed": 542,
+      "starts": [
+        {
+          "seed": 542,
+          "start_index": 0
+        },
+        {
+          "seed": 1000545,
+          "start_index": 1
+        },
+        {
+          "seed": 2000548,
+          "start_index": 2
+        },
+        {
+          "seed": 3000551,
+          "start_index": 3
+        },
+        {
+          "seed": 4000554,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-06-01__seed542__starts5"
+    },
+    {
+      "cell_index": 6,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-07-01",
+      "origin_index": 6,
+      "seed": 642,
+      "starts": [
+        {
+          "seed": 642,
+          "start_index": 0
+        },
+        {
+          "seed": 1000645,
+          "start_index": 1
+        },
+        {
+          "seed": 2000648,
+          "start_index": 2
+        },
+        {
+          "seed": 3000651,
+          "start_index": 3
+        },
+        {
+          "seed": 4000654,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-07-01__seed642__starts5"
+    },
+    {
+      "cell_index": 7,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-08-01",
+      "origin_index": 7,
+      "seed": 742,
+      "starts": [
+        {
+          "seed": 742,
+          "start_index": 0
+        },
+        {
+          "seed": 1000745,
+          "start_index": 1
+        },
+        {
+          "seed": 2000748,
+          "start_index": 2
+        },
+        {
+          "seed": 3000751,
+          "start_index": 3
+        },
+        {
+          "seed": 4000754,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-08-01__seed742__starts5"
+    },
+    {
+      "cell_index": 8,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-09-01",
+      "origin_index": 8,
+      "seed": 842,
+      "starts": [
+        {
+          "seed": 842,
+          "start_index": 0
+        },
+        {
+          "seed": 1000845,
+          "start_index": 1
+        },
+        {
+          "seed": 2000848,
+          "start_index": 2
+        },
+        {
+          "seed": 3000851,
+          "start_index": 3
+        },
+        {
+          "seed": 4000854,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-09-01__seed842__starts5"
+    },
+    {
+      "cell_index": 9,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-10-01",
+      "origin_index": 9,
+      "seed": 942,
+      "starts": [
+        {
+          "seed": 942,
+          "start_index": 0
+        },
+        {
+          "seed": 1000945,
+          "start_index": 1
+        },
+        {
+          "seed": 2000948,
+          "start_index": 2
+        },
+        {
+          "seed": 3000951,
+          "start_index": 3
+        },
+        {
+          "seed": 4000954,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-10-01__seed942__starts5"
+    },
+    {
+      "cell_index": 10,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-11-01",
+      "origin_index": 10,
+      "seed": 1042,
+      "starts": [
+        {
+          "seed": 1042,
+          "start_index": 0
+        },
+        {
+          "seed": 1001045,
+          "start_index": 1
+        },
+        {
+          "seed": 2001048,
+          "start_index": 2
+        },
+        {
+          "seed": 3001051,
+          "start_index": 3
+        },
+        {
+          "seed": 4001054,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-11-01__seed1042__starts5"
+    },
+    {
+      "cell_index": 11,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2023-12-01",
+      "origin_index": 11,
+      "seed": 1142,
+      "starts": [
+        {
+          "seed": 1142,
+          "start_index": 0
+        },
+        {
+          "seed": 1001145,
+          "start_index": 1
+        },
+        {
+          "seed": 2001148,
+          "start_index": 2
+        },
+        {
+          "seed": 3001151,
+          "start_index": 3
+        },
+        {
+          "seed": 4001154,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2023-12-01__seed1142__starts5"
+    },
+    {
+      "cell_index": 12,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-01-01",
+      "origin_index": 12,
+      "seed": 1242,
+      "starts": [
+        {
+          "seed": 1242,
+          "start_index": 0
+        },
+        {
+          "seed": 1001245,
+          "start_index": 1
+        },
+        {
+          "seed": 2001248,
+          "start_index": 2
+        },
+        {
+          "seed": 3001251,
+          "start_index": 3
+        },
+        {
+          "seed": 4001254,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-01-01__seed1242__starts5"
+    },
+    {
+      "cell_index": 13,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-02-01",
+      "origin_index": 13,
+      "seed": 1342,
+      "starts": [
+        {
+          "seed": 1342,
+          "start_index": 0
+        },
+        {
+          "seed": 1001345,
+          "start_index": 1
+        },
+        {
+          "seed": 2001348,
+          "start_index": 2
+        },
+        {
+          "seed": 3001351,
+          "start_index": 3
+        },
+        {
+          "seed": 4001354,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-02-01__seed1342__starts5"
+    },
+    {
+      "cell_index": 14,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-03-01",
+      "origin_index": 14,
+      "seed": 1442,
+      "starts": [
+        {
+          "seed": 1442,
+          "start_index": 0
+        },
+        {
+          "seed": 1001445,
+          "start_index": 1
+        },
+        {
+          "seed": 2001448,
+          "start_index": 2
+        },
+        {
+          "seed": 3001451,
+          "start_index": 3
+        },
+        {
+          "seed": 4001454,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-03-01__seed1442__starts5"
+    },
+    {
+      "cell_index": 15,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-04-01",
+      "origin_index": 15,
+      "seed": 1542,
+      "starts": [
+        {
+          "seed": 1542,
+          "start_index": 0
+        },
+        {
+          "seed": 1001545,
+          "start_index": 1
+        },
+        {
+          "seed": 2001548,
+          "start_index": 2
+        },
+        {
+          "seed": 3001551,
+          "start_index": 3
+        },
+        {
+          "seed": 4001554,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-04-01__seed1542__starts5"
+    },
+    {
+      "cell_index": 16,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-05-01",
+      "origin_index": 16,
+      "seed": 1642,
+      "starts": [
+        {
+          "seed": 1642,
+          "start_index": 0
+        },
+        {
+          "seed": 1001645,
+          "start_index": 1
+        },
+        {
+          "seed": 2001648,
+          "start_index": 2
+        },
+        {
+          "seed": 3001651,
+          "start_index": 3
+        },
+        {
+          "seed": 4001654,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-05-01__seed1642__starts5"
+    },
+    {
+      "cell_index": 17,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-06-01",
+      "origin_index": 17,
+      "seed": 1742,
+      "starts": [
+        {
+          "seed": 1742,
+          "start_index": 0
+        },
+        {
+          "seed": 1001745,
+          "start_index": 1
+        },
+        {
+          "seed": 2001748,
+          "start_index": 2
+        },
+        {
+          "seed": 3001751,
+          "start_index": 3
+        },
+        {
+          "seed": 4001754,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-06-01__seed1742__starts5"
+    },
+    {
+      "cell_index": 18,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-07-01",
+      "origin_index": 18,
+      "seed": 1842,
+      "starts": [
+        {
+          "seed": 1842,
+          "start_index": 0
+        },
+        {
+          "seed": 1001845,
+          "start_index": 1
+        },
+        {
+          "seed": 2001848,
+          "start_index": 2
+        },
+        {
+          "seed": 3001851,
+          "start_index": 3
+        },
+        {
+          "seed": 4001854,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-07-01__seed1842__starts5"
+    },
+    {
+      "cell_index": 19,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-08-01",
+      "origin_index": 19,
+      "seed": 1942,
+      "starts": [
+        {
+          "seed": 1942,
+          "start_index": 0
+        },
+        {
+          "seed": 1001945,
+          "start_index": 1
+        },
+        {
+          "seed": 2001948,
+          "start_index": 2
+        },
+        {
+          "seed": 3001951,
+          "start_index": 3
+        },
+        {
+          "seed": 4001954,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-08-01__seed1942__starts5"
+    },
+    {
+      "cell_index": 20,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-09-01",
+      "origin_index": 20,
+      "seed": 2042,
+      "starts": [
+        {
+          "seed": 2042,
+          "start_index": 0
+        },
+        {
+          "seed": 1002045,
+          "start_index": 1
+        },
+        {
+          "seed": 2002048,
+          "start_index": 2
+        },
+        {
+          "seed": 3002051,
+          "start_index": 3
+        },
+        {
+          "seed": 4002054,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-09-01__seed2042__starts5"
+    },
+    {
+      "cell_index": 21,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-10-01",
+      "origin_index": 21,
+      "seed": 2142,
+      "starts": [
+        {
+          "seed": 2142,
+          "start_index": 0
+        },
+        {
+          "seed": 1002145,
+          "start_index": 1
+        },
+        {
+          "seed": 2002148,
+          "start_index": 2
+        },
+        {
+          "seed": 3002151,
+          "start_index": 3
+        },
+        {
+          "seed": 4002154,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-10-01__seed2142__starts5"
+    },
+    {
+      "cell_index": 22,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-11-01",
+      "origin_index": 22,
+      "seed": 2242,
+      "starts": [
+        {
+          "seed": 2242,
+          "start_index": 0
+        },
+        {
+          "seed": 1002245,
+          "start_index": 1
+        },
+        {
+          "seed": 2002248,
+          "start_index": 2
+        },
+        {
+          "seed": 3002251,
+          "start_index": 3
+        },
+        {
+          "seed": 4002254,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-11-01__seed2242__starts5"
+    },
+    {
+      "cell_index": 23,
+      "config": "seasonal_reg_on",
+      "config_index": 0,
+      "origin": "2024-12-01",
+      "origin_index": 23,
+      "seed": 2342,
+      "starts": [
+        {
+          "seed": 2342,
+          "start_index": 0
+        },
+        {
+          "seed": 1002345,
+          "start_index": 1
+        },
+        {
+          "seed": 2002348,
+          "start_index": 2
+        },
+        {
+          "seed": 3002351,
+          "start_index": 3
+        },
+        {
+          "seed": 4002354,
+          "start_index": 4
+        }
+      ],
+      "tag": "seasonal_reg_on__2024-12-01__seed2342__starts5"
+    },
+    {
+      "cell_index": 24,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-01-01",
+      "origin_index": 0,
+      "seed": 43,
+      "starts": [
+        {
+          "seed": 43,
+          "start_index": 0
+        },
+        {
+          "seed": 1000046,
+          "start_index": 1
+        },
+        {
+          "seed": 2000049,
+          "start_index": 2
+        },
+        {
+          "seed": 3000052,
+          "start_index": 3
+        },
+        {
+          "seed": 4000055,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-01-01__seed43__starts5"
+    },
+    {
+      "cell_index": 25,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-02-01",
+      "origin_index": 1,
+      "seed": 143,
+      "starts": [
+        {
+          "seed": 143,
+          "start_index": 0
+        },
+        {
+          "seed": 1000146,
+          "start_index": 1
+        },
+        {
+          "seed": 2000149,
+          "start_index": 2
+        },
+        {
+          "seed": 3000152,
+          "start_index": 3
+        },
+        {
+          "seed": 4000155,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-02-01__seed143__starts5"
+    },
+    {
+      "cell_index": 26,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-03-01",
+      "origin_index": 2,
+      "seed": 243,
+      "starts": [
+        {
+          "seed": 243,
+          "start_index": 0
+        },
+        {
+          "seed": 1000246,
+          "start_index": 1
+        },
+        {
+          "seed": 2000249,
+          "start_index": 2
+        },
+        {
+          "seed": 3000252,
+          "start_index": 3
+        },
+        {
+          "seed": 4000255,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-03-01__seed243__starts5"
+    },
+    {
+      "cell_index": 27,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-04-01",
+      "origin_index": 3,
+      "seed": 343,
+      "starts": [
+        {
+          "seed": 343,
+          "start_index": 0
+        },
+        {
+          "seed": 1000346,
+          "start_index": 1
+        },
+        {
+          "seed": 2000349,
+          "start_index": 2
+        },
+        {
+          "seed": 3000352,
+          "start_index": 3
+        },
+        {
+          "seed": 4000355,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-04-01__seed343__starts5"
+    },
+    {
+      "cell_index": 28,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-05-01",
+      "origin_index": 4,
+      "seed": 443,
+      "starts": [
+        {
+          "seed": 443,
+          "start_index": 0
+        },
+        {
+          "seed": 1000446,
+          "start_index": 1
+        },
+        {
+          "seed": 2000449,
+          "start_index": 2
+        },
+        {
+          "seed": 3000452,
+          "start_index": 3
+        },
+        {
+          "seed": 4000455,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-05-01__seed443__starts5"
+    },
+    {
+      "cell_index": 29,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-06-01",
+      "origin_index": 5,
+      "seed": 543,
+      "starts": [
+        {
+          "seed": 543,
+          "start_index": 0
+        },
+        {
+          "seed": 1000546,
+          "start_index": 1
+        },
+        {
+          "seed": 2000549,
+          "start_index": 2
+        },
+        {
+          "seed": 3000552,
+          "start_index": 3
+        },
+        {
+          "seed": 4000555,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-06-01__seed543__starts5"
+    },
+    {
+      "cell_index": 30,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-07-01",
+      "origin_index": 6,
+      "seed": 643,
+      "starts": [
+        {
+          "seed": 643,
+          "start_index": 0
+        },
+        {
+          "seed": 1000646,
+          "start_index": 1
+        },
+        {
+          "seed": 2000649,
+          "start_index": 2
+        },
+        {
+          "seed": 3000652,
+          "start_index": 3
+        },
+        {
+          "seed": 4000655,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-07-01__seed643__starts5"
+    },
+    {
+      "cell_index": 31,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-08-01",
+      "origin_index": 7,
+      "seed": 743,
+      "starts": [
+        {
+          "seed": 743,
+          "start_index": 0
+        },
+        {
+          "seed": 1000746,
+          "start_index": 1
+        },
+        {
+          "seed": 2000749,
+          "start_index": 2
+        },
+        {
+          "seed": 3000752,
+          "start_index": 3
+        },
+        {
+          "seed": 4000755,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-08-01__seed743__starts5"
+    },
+    {
+      "cell_index": 32,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-09-01",
+      "origin_index": 8,
+      "seed": 843,
+      "starts": [
+        {
+          "seed": 843,
+          "start_index": 0
+        },
+        {
+          "seed": 1000846,
+          "start_index": 1
+        },
+        {
+          "seed": 2000849,
+          "start_index": 2
+        },
+        {
+          "seed": 3000852,
+          "start_index": 3
+        },
+        {
+          "seed": 4000855,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-09-01__seed843__starts5"
+    },
+    {
+      "cell_index": 33,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-10-01",
+      "origin_index": 9,
+      "seed": 943,
+      "starts": [
+        {
+          "seed": 943,
+          "start_index": 0
+        },
+        {
+          "seed": 1000946,
+          "start_index": 1
+        },
+        {
+          "seed": 2000949,
+          "start_index": 2
+        },
+        {
+          "seed": 3000952,
+          "start_index": 3
+        },
+        {
+          "seed": 4000955,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-10-01__seed943__starts5"
+    },
+    {
+      "cell_index": 34,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-11-01",
+      "origin_index": 10,
+      "seed": 1043,
+      "starts": [
+        {
+          "seed": 1043,
+          "start_index": 0
+        },
+        {
+          "seed": 1001046,
+          "start_index": 1
+        },
+        {
+          "seed": 2001049,
+          "start_index": 2
+        },
+        {
+          "seed": 3001052,
+          "start_index": 3
+        },
+        {
+          "seed": 4001055,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-11-01__seed1043__starts5"
+    },
+    {
+      "cell_index": 35,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2023-12-01",
+      "origin_index": 11,
+      "seed": 1143,
+      "starts": [
+        {
+          "seed": 1143,
+          "start_index": 0
+        },
+        {
+          "seed": 1001146,
+          "start_index": 1
+        },
+        {
+          "seed": 2001149,
+          "start_index": 2
+        },
+        {
+          "seed": 3001152,
+          "start_index": 3
+        },
+        {
+          "seed": 4001155,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2023-12-01__seed1143__starts5"
+    },
+    {
+      "cell_index": 36,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-01-01",
+      "origin_index": 12,
+      "seed": 1243,
+      "starts": [
+        {
+          "seed": 1243,
+          "start_index": 0
+        },
+        {
+          "seed": 1001246,
+          "start_index": 1
+        },
+        {
+          "seed": 2001249,
+          "start_index": 2
+        },
+        {
+          "seed": 3001252,
+          "start_index": 3
+        },
+        {
+          "seed": 4001255,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-01-01__seed1243__starts5"
+    },
+    {
+      "cell_index": 37,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-02-01",
+      "origin_index": 13,
+      "seed": 1343,
+      "starts": [
+        {
+          "seed": 1343,
+          "start_index": 0
+        },
+        {
+          "seed": 1001346,
+          "start_index": 1
+        },
+        {
+          "seed": 2001349,
+          "start_index": 2
+        },
+        {
+          "seed": 3001352,
+          "start_index": 3
+        },
+        {
+          "seed": 4001355,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-02-01__seed1343__starts5"
+    },
+    {
+      "cell_index": 38,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-03-01",
+      "origin_index": 14,
+      "seed": 1443,
+      "starts": [
+        {
+          "seed": 1443,
+          "start_index": 0
+        },
+        {
+          "seed": 1001446,
+          "start_index": 1
+        },
+        {
+          "seed": 2001449,
+          "start_index": 2
+        },
+        {
+          "seed": 3001452,
+          "start_index": 3
+        },
+        {
+          "seed": 4001455,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-03-01__seed1443__starts5"
+    },
+    {
+      "cell_index": 39,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-04-01",
+      "origin_index": 15,
+      "seed": 1543,
+      "starts": [
+        {
+          "seed": 1543,
+          "start_index": 0
+        },
+        {
+          "seed": 1001546,
+          "start_index": 1
+        },
+        {
+          "seed": 2001549,
+          "start_index": 2
+        },
+        {
+          "seed": 3001552,
+          "start_index": 3
+        },
+        {
+          "seed": 4001555,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-04-01__seed1543__starts5"
+    },
+    {
+      "cell_index": 40,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-05-01",
+      "origin_index": 16,
+      "seed": 1643,
+      "starts": [
+        {
+          "seed": 1643,
+          "start_index": 0
+        },
+        {
+          "seed": 1001646,
+          "start_index": 1
+        },
+        {
+          "seed": 2001649,
+          "start_index": 2
+        },
+        {
+          "seed": 3001652,
+          "start_index": 3
+        },
+        {
+          "seed": 4001655,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-05-01__seed1643__starts5"
+    },
+    {
+      "cell_index": 41,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-06-01",
+      "origin_index": 17,
+      "seed": 1743,
+      "starts": [
+        {
+          "seed": 1743,
+          "start_index": 0
+        },
+        {
+          "seed": 1001746,
+          "start_index": 1
+        },
+        {
+          "seed": 2001749,
+          "start_index": 2
+        },
+        {
+          "seed": 3001752,
+          "start_index": 3
+        },
+        {
+          "seed": 4001755,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-06-01__seed1743__starts5"
+    },
+    {
+      "cell_index": 42,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-07-01",
+      "origin_index": 18,
+      "seed": 1843,
+      "starts": [
+        {
+          "seed": 1843,
+          "start_index": 0
+        },
+        {
+          "seed": 1001846,
+          "start_index": 1
+        },
+        {
+          "seed": 2001849,
+          "start_index": 2
+        },
+        {
+          "seed": 3001852,
+          "start_index": 3
+        },
+        {
+          "seed": 4001855,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-07-01__seed1843__starts5"
+    },
+    {
+      "cell_index": 43,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-08-01",
+      "origin_index": 19,
+      "seed": 1943,
+      "starts": [
+        {
+          "seed": 1943,
+          "start_index": 0
+        },
+        {
+          "seed": 1001946,
+          "start_index": 1
+        },
+        {
+          "seed": 2001949,
+          "start_index": 2
+        },
+        {
+          "seed": 3001952,
+          "start_index": 3
+        },
+        {
+          "seed": 4001955,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-08-01__seed1943__starts5"
+    },
+    {
+      "cell_index": 44,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-09-01",
+      "origin_index": 20,
+      "seed": 2043,
+      "starts": [
+        {
+          "seed": 2043,
+          "start_index": 0
+        },
+        {
+          "seed": 1002046,
+          "start_index": 1
+        },
+        {
+          "seed": 2002049,
+          "start_index": 2
+        },
+        {
+          "seed": 3002052,
+          "start_index": 3
+        },
+        {
+          "seed": 4002055,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-09-01__seed2043__starts5"
+    },
+    {
+      "cell_index": 45,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-10-01",
+      "origin_index": 21,
+      "seed": 2143,
+      "starts": [
+        {
+          "seed": 2143,
+          "start_index": 0
+        },
+        {
+          "seed": 1002146,
+          "start_index": 1
+        },
+        {
+          "seed": 2002149,
+          "start_index": 2
+        },
+        {
+          "seed": 3002152,
+          "start_index": 3
+        },
+        {
+          "seed": 4002155,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-10-01__seed2143__starts5"
+    },
+    {
+      "cell_index": 46,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-11-01",
+      "origin_index": 22,
+      "seed": 2243,
+      "starts": [
+        {
+          "seed": 2243,
+          "start_index": 0
+        },
+        {
+          "seed": 1002246,
+          "start_index": 1
+        },
+        {
+          "seed": 2002249,
+          "start_index": 2
+        },
+        {
+          "seed": 3002252,
+          "start_index": 3
+        },
+        {
+          "seed": 4002255,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-11-01__seed2243__starts5"
+    },
+    {
+      "cell_index": 47,
+      "config": "no_transfer",
+      "config_index": 1,
+      "origin": "2024-12-01",
+      "origin_index": 23,
+      "seed": 2343,
+      "starts": [
+        {
+          "seed": 2343,
+          "start_index": 0
+        },
+        {
+          "seed": 1002346,
+          "start_index": 1
+        },
+        {
+          "seed": 2002349,
+          "start_index": 2
+        },
+        {
+          "seed": 3002352,
+          "start_index": 3
+        },
+        {
+          "seed": 4002355,
+          "start_index": 4
+        }
+      ],
+      "tag": "no_transfer__2024-12-01__seed2343__starts5"
+    },
+    {
+      "cell_index": 48,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-01-01",
+      "origin_index": 0,
+      "seed": 44,
+      "starts": [
+        {
+          "seed": 44,
+          "start_index": 0
+        },
+        {
+          "seed": 1000047,
+          "start_index": 1
+        },
+        {
+          "seed": 2000050,
+          "start_index": 2
+        },
+        {
+          "seed": 3000053,
+          "start_index": 3
+        },
+        {
+          "seed": 4000056,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-01-01__seed44__starts5"
+    },
+    {
+      "cell_index": 49,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-02-01",
+      "origin_index": 1,
+      "seed": 144,
+      "starts": [
+        {
+          "seed": 144,
+          "start_index": 0
+        },
+        {
+          "seed": 1000147,
+          "start_index": 1
+        },
+        {
+          "seed": 2000150,
+          "start_index": 2
+        },
+        {
+          "seed": 3000153,
+          "start_index": 3
+        },
+        {
+          "seed": 4000156,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-02-01__seed144__starts5"
+    },
+    {
+      "cell_index": 50,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-03-01",
+      "origin_index": 2,
+      "seed": 244,
+      "starts": [
+        {
+          "seed": 244,
+          "start_index": 0
+        },
+        {
+          "seed": 1000247,
+          "start_index": 1
+        },
+        {
+          "seed": 2000250,
+          "start_index": 2
+        },
+        {
+          "seed": 3000253,
+          "start_index": 3
+        },
+        {
+          "seed": 4000256,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-03-01__seed244__starts5"
+    },
+    {
+      "cell_index": 51,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-04-01",
+      "origin_index": 3,
+      "seed": 344,
+      "starts": [
+        {
+          "seed": 344,
+          "start_index": 0
+        },
+        {
+          "seed": 1000347,
+          "start_index": 1
+        },
+        {
+          "seed": 2000350,
+          "start_index": 2
+        },
+        {
+          "seed": 3000353,
+          "start_index": 3
+        },
+        {
+          "seed": 4000356,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-04-01__seed344__starts5"
+    },
+    {
+      "cell_index": 52,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-05-01",
+      "origin_index": 4,
+      "seed": 444,
+      "starts": [
+        {
+          "seed": 444,
+          "start_index": 0
+        },
+        {
+          "seed": 1000447,
+          "start_index": 1
+        },
+        {
+          "seed": 2000450,
+          "start_index": 2
+        },
+        {
+          "seed": 3000453,
+          "start_index": 3
+        },
+        {
+          "seed": 4000456,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-05-01__seed444__starts5"
+    },
+    {
+      "cell_index": 53,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-06-01",
+      "origin_index": 5,
+      "seed": 544,
+      "starts": [
+        {
+          "seed": 544,
+          "start_index": 0
+        },
+        {
+          "seed": 1000547,
+          "start_index": 1
+        },
+        {
+          "seed": 2000550,
+          "start_index": 2
+        },
+        {
+          "seed": 3000553,
+          "start_index": 3
+        },
+        {
+          "seed": 4000556,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-06-01__seed544__starts5"
+    },
+    {
+      "cell_index": 54,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-07-01",
+      "origin_index": 6,
+      "seed": 644,
+      "starts": [
+        {
+          "seed": 644,
+          "start_index": 0
+        },
+        {
+          "seed": 1000647,
+          "start_index": 1
+        },
+        {
+          "seed": 2000650,
+          "start_index": 2
+        },
+        {
+          "seed": 3000653,
+          "start_index": 3
+        },
+        {
+          "seed": 4000656,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-07-01__seed644__starts5"
+    },
+    {
+      "cell_index": 55,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-08-01",
+      "origin_index": 7,
+      "seed": 744,
+      "starts": [
+        {
+          "seed": 744,
+          "start_index": 0
+        },
+        {
+          "seed": 1000747,
+          "start_index": 1
+        },
+        {
+          "seed": 2000750,
+          "start_index": 2
+        },
+        {
+          "seed": 3000753,
+          "start_index": 3
+        },
+        {
+          "seed": 4000756,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-08-01__seed744__starts5"
+    },
+    {
+      "cell_index": 56,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-09-01",
+      "origin_index": 8,
+      "seed": 844,
+      "starts": [
+        {
+          "seed": 844,
+          "start_index": 0
+        },
+        {
+          "seed": 1000847,
+          "start_index": 1
+        },
+        {
+          "seed": 2000850,
+          "start_index": 2
+        },
+        {
+          "seed": 3000853,
+          "start_index": 3
+        },
+        {
+          "seed": 4000856,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-09-01__seed844__starts5"
+    },
+    {
+      "cell_index": 57,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-10-01",
+      "origin_index": 9,
+      "seed": 944,
+      "starts": [
+        {
+          "seed": 944,
+          "start_index": 0
+        },
+        {
+          "seed": 1000947,
+          "start_index": 1
+        },
+        {
+          "seed": 2000950,
+          "start_index": 2
+        },
+        {
+          "seed": 3000953,
+          "start_index": 3
+        },
+        {
+          "seed": 4000956,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-10-01__seed944__starts5"
+    },
+    {
+      "cell_index": 58,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-11-01",
+      "origin_index": 10,
+      "seed": 1044,
+      "starts": [
+        {
+          "seed": 1044,
+          "start_index": 0
+        },
+        {
+          "seed": 1001047,
+          "start_index": 1
+        },
+        {
+          "seed": 2001050,
+          "start_index": 2
+        },
+        {
+          "seed": 3001053,
+          "start_index": 3
+        },
+        {
+          "seed": 4001056,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-11-01__seed1044__starts5"
+    },
+    {
+      "cell_index": 59,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2023-12-01",
+      "origin_index": 11,
+      "seed": 1144,
+      "starts": [
+        {
+          "seed": 1144,
+          "start_index": 0
+        },
+        {
+          "seed": 1001147,
+          "start_index": 1
+        },
+        {
+          "seed": 2001150,
+          "start_index": 2
+        },
+        {
+          "seed": 3001153,
+          "start_index": 3
+        },
+        {
+          "seed": 4001156,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2023-12-01__seed1144__starts5"
+    },
+    {
+      "cell_index": 60,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-01-01",
+      "origin_index": 12,
+      "seed": 1244,
+      "starts": [
+        {
+          "seed": 1244,
+          "start_index": 0
+        },
+        {
+          "seed": 1001247,
+          "start_index": 1
+        },
+        {
+          "seed": 2001250,
+          "start_index": 2
+        },
+        {
+          "seed": 3001253,
+          "start_index": 3
+        },
+        {
+          "seed": 4001256,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-01-01__seed1244__starts5"
+    },
+    {
+      "cell_index": 61,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-02-01",
+      "origin_index": 13,
+      "seed": 1344,
+      "starts": [
+        {
+          "seed": 1344,
+          "start_index": 0
+        },
+        {
+          "seed": 1001347,
+          "start_index": 1
+        },
+        {
+          "seed": 2001350,
+          "start_index": 2
+        },
+        {
+          "seed": 3001353,
+          "start_index": 3
+        },
+        {
+          "seed": 4001356,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-02-01__seed1344__starts5"
+    },
+    {
+      "cell_index": 62,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-03-01",
+      "origin_index": 14,
+      "seed": 1444,
+      "starts": [
+        {
+          "seed": 1444,
+          "start_index": 0
+        },
+        {
+          "seed": 1001447,
+          "start_index": 1
+        },
+        {
+          "seed": 2001450,
+          "start_index": 2
+        },
+        {
+          "seed": 3001453,
+          "start_index": 3
+        },
+        {
+          "seed": 4001456,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-03-01__seed1444__starts5"
+    },
+    {
+      "cell_index": 63,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-04-01",
+      "origin_index": 15,
+      "seed": 1544,
+      "starts": [
+        {
+          "seed": 1544,
+          "start_index": 0
+        },
+        {
+          "seed": 1001547,
+          "start_index": 1
+        },
+        {
+          "seed": 2001550,
+          "start_index": 2
+        },
+        {
+          "seed": 3001553,
+          "start_index": 3
+        },
+        {
+          "seed": 4001556,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-04-01__seed1544__starts5"
+    },
+    {
+      "cell_index": 64,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-05-01",
+      "origin_index": 16,
+      "seed": 1644,
+      "starts": [
+        {
+          "seed": 1644,
+          "start_index": 0
+        },
+        {
+          "seed": 1001647,
+          "start_index": 1
+        },
+        {
+          "seed": 2001650,
+          "start_index": 2
+        },
+        {
+          "seed": 3001653,
+          "start_index": 3
+        },
+        {
+          "seed": 4001656,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-05-01__seed1644__starts5"
+    },
+    {
+      "cell_index": 65,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-06-01",
+      "origin_index": 17,
+      "seed": 1744,
+      "starts": [
+        {
+          "seed": 1744,
+          "start_index": 0
+        },
+        {
+          "seed": 1001747,
+          "start_index": 1
+        },
+        {
+          "seed": 2001750,
+          "start_index": 2
+        },
+        {
+          "seed": 3001753,
+          "start_index": 3
+        },
+        {
+          "seed": 4001756,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-06-01__seed1744__starts5"
+    },
+    {
+      "cell_index": 66,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-07-01",
+      "origin_index": 18,
+      "seed": 1844,
+      "starts": [
+        {
+          "seed": 1844,
+          "start_index": 0
+        },
+        {
+          "seed": 1001847,
+          "start_index": 1
+        },
+        {
+          "seed": 2001850,
+          "start_index": 2
+        },
+        {
+          "seed": 3001853,
+          "start_index": 3
+        },
+        {
+          "seed": 4001856,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-07-01__seed1844__starts5"
+    },
+    {
+      "cell_index": 67,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-08-01",
+      "origin_index": 19,
+      "seed": 1944,
+      "starts": [
+        {
+          "seed": 1944,
+          "start_index": 0
+        },
+        {
+          "seed": 1001947,
+          "start_index": 1
+        },
+        {
+          "seed": 2001950,
+          "start_index": 2
+        },
+        {
+          "seed": 3001953,
+          "start_index": 3
+        },
+        {
+          "seed": 4001956,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-08-01__seed1944__starts5"
+    },
+    {
+      "cell_index": 68,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-09-01",
+      "origin_index": 20,
+      "seed": 2044,
+      "starts": [
+        {
+          "seed": 2044,
+          "start_index": 0
+        },
+        {
+          "seed": 1002047,
+          "start_index": 1
+        },
+        {
+          "seed": 2002050,
+          "start_index": 2
+        },
+        {
+          "seed": 3002053,
+          "start_index": 3
+        },
+        {
+          "seed": 4002056,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-09-01__seed2044__starts5"
+    },
+    {
+      "cell_index": 69,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-10-01",
+      "origin_index": 21,
+      "seed": 2144,
+      "starts": [
+        {
+          "seed": 2144,
+          "start_index": 0
+        },
+        {
+          "seed": 1002147,
+          "start_index": 1
+        },
+        {
+          "seed": 2002150,
+          "start_index": 2
+        },
+        {
+          "seed": 3002153,
+          "start_index": 3
+        },
+        {
+          "seed": 4002156,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-10-01__seed2144__starts5"
+    },
+    {
+      "cell_index": 70,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-11-01",
+      "origin_index": 22,
+      "seed": 2244,
+      "starts": [
+        {
+          "seed": 2244,
+          "start_index": 0
+        },
+        {
+          "seed": 1002247,
+          "start_index": 1
+        },
+        {
+          "seed": 2002250,
+          "start_index": 2
+        },
+        {
+          "seed": 3002253,
+          "start_index": 3
+        },
+        {
+          "seed": 4002256,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-11-01__seed2244__starts5"
+    },
+    {
+      "cell_index": 71,
+      "config": "transfer_only",
+      "config_index": 2,
+      "origin": "2024-12-01",
+      "origin_index": 23,
+      "seed": 2344,
+      "starts": [
+        {
+          "seed": 2344,
+          "start_index": 0
+        },
+        {
+          "seed": 1002347,
+          "start_index": 1
+        },
+        {
+          "seed": 2002350,
+          "start_index": 2
+        },
+        {
+          "seed": 3002353,
+          "start_index": 3
+        },
+        {
+          "seed": 4002356,
+          "start_index": 4
+        }
+      ],
+      "tag": "transfer_only__2024-12-01__seed2344__starts5"
+    },
+    {
+      "cell_index": 72,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-01-01",
+      "origin_index": 0,
+      "seed": 45,
+      "starts": [
+        {
+          "seed": 45,
+          "start_index": 0
+        },
+        {
+          "seed": 1000048,
+          "start_index": 1
+        },
+        {
+          "seed": 2000051,
+          "start_index": 2
+        },
+        {
+          "seed": 3000054,
+          "start_index": 3
+        },
+        {
+          "seed": 4000057,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-01-01__seed45__starts5"
+    },
+    {
+      "cell_index": 73,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-02-01",
+      "origin_index": 1,
+      "seed": 145,
+      "starts": [
+        {
+          "seed": 145,
+          "start_index": 0
+        },
+        {
+          "seed": 1000148,
+          "start_index": 1
+        },
+        {
+          "seed": 2000151,
+          "start_index": 2
+        },
+        {
+          "seed": 3000154,
+          "start_index": 3
+        },
+        {
+          "seed": 4000157,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-02-01__seed145__starts5"
+    },
+    {
+      "cell_index": 74,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-03-01",
+      "origin_index": 2,
+      "seed": 245,
+      "starts": [
+        {
+          "seed": 245,
+          "start_index": 0
+        },
+        {
+          "seed": 1000248,
+          "start_index": 1
+        },
+        {
+          "seed": 2000251,
+          "start_index": 2
+        },
+        {
+          "seed": 3000254,
+          "start_index": 3
+        },
+        {
+          "seed": 4000257,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-03-01__seed245__starts5"
+    },
+    {
+      "cell_index": 75,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-04-01",
+      "origin_index": 3,
+      "seed": 345,
+      "starts": [
+        {
+          "seed": 345,
+          "start_index": 0
+        },
+        {
+          "seed": 1000348,
+          "start_index": 1
+        },
+        {
+          "seed": 2000351,
+          "start_index": 2
+        },
+        {
+          "seed": 3000354,
+          "start_index": 3
+        },
+        {
+          "seed": 4000357,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-04-01__seed345__starts5"
+    },
+    {
+      "cell_index": 76,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-05-01",
+      "origin_index": 4,
+      "seed": 445,
+      "starts": [
+        {
+          "seed": 445,
+          "start_index": 0
+        },
+        {
+          "seed": 1000448,
+          "start_index": 1
+        },
+        {
+          "seed": 2000451,
+          "start_index": 2
+        },
+        {
+          "seed": 3000454,
+          "start_index": 3
+        },
+        {
+          "seed": 4000457,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-05-01__seed445__starts5"
+    },
+    {
+      "cell_index": 77,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-06-01",
+      "origin_index": 5,
+      "seed": 545,
+      "starts": [
+        {
+          "seed": 545,
+          "start_index": 0
+        },
+        {
+          "seed": 1000548,
+          "start_index": 1
+        },
+        {
+          "seed": 2000551,
+          "start_index": 2
+        },
+        {
+          "seed": 3000554,
+          "start_index": 3
+        },
+        {
+          "seed": 4000557,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-06-01__seed545__starts5"
+    },
+    {
+      "cell_index": 78,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-07-01",
+      "origin_index": 6,
+      "seed": 645,
+      "starts": [
+        {
+          "seed": 645,
+          "start_index": 0
+        },
+        {
+          "seed": 1000648,
+          "start_index": 1
+        },
+        {
+          "seed": 2000651,
+          "start_index": 2
+        },
+        {
+          "seed": 3000654,
+          "start_index": 3
+        },
+        {
+          "seed": 4000657,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-07-01__seed645__starts5"
+    },
+    {
+      "cell_index": 79,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-08-01",
+      "origin_index": 7,
+      "seed": 745,
+      "starts": [
+        {
+          "seed": 745,
+          "start_index": 0
+        },
+        {
+          "seed": 1000748,
+          "start_index": 1
+        },
+        {
+          "seed": 2000751,
+          "start_index": 2
+        },
+        {
+          "seed": 3000754,
+          "start_index": 3
+        },
+        {
+          "seed": 4000757,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-08-01__seed745__starts5"
+    },
+    {
+      "cell_index": 80,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-09-01",
+      "origin_index": 8,
+      "seed": 845,
+      "starts": [
+        {
+          "seed": 845,
+          "start_index": 0
+        },
+        {
+          "seed": 1000848,
+          "start_index": 1
+        },
+        {
+          "seed": 2000851,
+          "start_index": 2
+        },
+        {
+          "seed": 3000854,
+          "start_index": 3
+        },
+        {
+          "seed": 4000857,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-09-01__seed845__starts5"
+    },
+    {
+      "cell_index": 81,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-10-01",
+      "origin_index": 9,
+      "seed": 945,
+      "starts": [
+        {
+          "seed": 945,
+          "start_index": 0
+        },
+        {
+          "seed": 1000948,
+          "start_index": 1
+        },
+        {
+          "seed": 2000951,
+          "start_index": 2
+        },
+        {
+          "seed": 3000954,
+          "start_index": 3
+        },
+        {
+          "seed": 4000957,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-10-01__seed945__starts5"
+    },
+    {
+      "cell_index": 82,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-11-01",
+      "origin_index": 10,
+      "seed": 1045,
+      "starts": [
+        {
+          "seed": 1045,
+          "start_index": 0
+        },
+        {
+          "seed": 1001048,
+          "start_index": 1
+        },
+        {
+          "seed": 2001051,
+          "start_index": 2
+        },
+        {
+          "seed": 3001054,
+          "start_index": 3
+        },
+        {
+          "seed": 4001057,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-11-01__seed1045__starts5"
+    },
+    {
+      "cell_index": 83,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2023-12-01",
+      "origin_index": 11,
+      "seed": 1145,
+      "starts": [
+        {
+          "seed": 1145,
+          "start_index": 0
+        },
+        {
+          "seed": 1001148,
+          "start_index": 1
+        },
+        {
+          "seed": 2001151,
+          "start_index": 2
+        },
+        {
+          "seed": 3001154,
+          "start_index": 3
+        },
+        {
+          "seed": 4001157,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2023-12-01__seed1145__starts5"
+    },
+    {
+      "cell_index": 84,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-01-01",
+      "origin_index": 12,
+      "seed": 1245,
+      "starts": [
+        {
+          "seed": 1245,
+          "start_index": 0
+        },
+        {
+          "seed": 1001248,
+          "start_index": 1
+        },
+        {
+          "seed": 2001251,
+          "start_index": 2
+        },
+        {
+          "seed": 3001254,
+          "start_index": 3
+        },
+        {
+          "seed": 4001257,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-01-01__seed1245__starts5"
+    },
+    {
+      "cell_index": 85,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-02-01",
+      "origin_index": 13,
+      "seed": 1345,
+      "starts": [
+        {
+          "seed": 1345,
+          "start_index": 0
+        },
+        {
+          "seed": 1001348,
+          "start_index": 1
+        },
+        {
+          "seed": 2001351,
+          "start_index": 2
+        },
+        {
+          "seed": 3001354,
+          "start_index": 3
+        },
+        {
+          "seed": 4001357,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-02-01__seed1345__starts5"
+    },
+    {
+      "cell_index": 86,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-03-01",
+      "origin_index": 14,
+      "seed": 1445,
+      "starts": [
+        {
+          "seed": 1445,
+          "start_index": 0
+        },
+        {
+          "seed": 1001448,
+          "start_index": 1
+        },
+        {
+          "seed": 2001451,
+          "start_index": 2
+        },
+        {
+          "seed": 3001454,
+          "start_index": 3
+        },
+        {
+          "seed": 4001457,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-03-01__seed1445__starts5"
+    },
+    {
+      "cell_index": 87,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-04-01",
+      "origin_index": 15,
+      "seed": 1545,
+      "starts": [
+        {
+          "seed": 1545,
+          "start_index": 0
+        },
+        {
+          "seed": 1001548,
+          "start_index": 1
+        },
+        {
+          "seed": 2001551,
+          "start_index": 2
+        },
+        {
+          "seed": 3001554,
+          "start_index": 3
+        },
+        {
+          "seed": 4001557,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-04-01__seed1545__starts5"
+    },
+    {
+      "cell_index": 88,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-05-01",
+      "origin_index": 16,
+      "seed": 1645,
+      "starts": [
+        {
+          "seed": 1645,
+          "start_index": 0
+        },
+        {
+          "seed": 1001648,
+          "start_index": 1
+        },
+        {
+          "seed": 2001651,
+          "start_index": 2
+        },
+        {
+          "seed": 3001654,
+          "start_index": 3
+        },
+        {
+          "seed": 4001657,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-05-01__seed1645__starts5"
+    },
+    {
+      "cell_index": 89,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-06-01",
+      "origin_index": 17,
+      "seed": 1745,
+      "starts": [
+        {
+          "seed": 1745,
+          "start_index": 0
+        },
+        {
+          "seed": 1001748,
+          "start_index": 1
+        },
+        {
+          "seed": 2001751,
+          "start_index": 2
+        },
+        {
+          "seed": 3001754,
+          "start_index": 3
+        },
+        {
+          "seed": 4001757,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-06-01__seed1745__starts5"
+    },
+    {
+      "cell_index": 90,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-07-01",
+      "origin_index": 18,
+      "seed": 1845,
+      "starts": [
+        {
+          "seed": 1845,
+          "start_index": 0
+        },
+        {
+          "seed": 1001848,
+          "start_index": 1
+        },
+        {
+          "seed": 2001851,
+          "start_index": 2
+        },
+        {
+          "seed": 3001854,
+          "start_index": 3
+        },
+        {
+          "seed": 4001857,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-07-01__seed1845__starts5"
+    },
+    {
+      "cell_index": 91,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-08-01",
+      "origin_index": 19,
+      "seed": 1945,
+      "starts": [
+        {
+          "seed": 1945,
+          "start_index": 0
+        },
+        {
+          "seed": 1001948,
+          "start_index": 1
+        },
+        {
+          "seed": 2001951,
+          "start_index": 2
+        },
+        {
+          "seed": 3001954,
+          "start_index": 3
+        },
+        {
+          "seed": 4001957,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-08-01__seed1945__starts5"
+    },
+    {
+      "cell_index": 92,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-09-01",
+      "origin_index": 20,
+      "seed": 2045,
+      "starts": [
+        {
+          "seed": 2045,
+          "start_index": 0
+        },
+        {
+          "seed": 1002048,
+          "start_index": 1
+        },
+        {
+          "seed": 2002051,
+          "start_index": 2
+        },
+        {
+          "seed": 3002054,
+          "start_index": 3
+        },
+        {
+          "seed": 4002057,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-09-01__seed2045__starts5"
+    },
+    {
+      "cell_index": 93,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-10-01",
+      "origin_index": 21,
+      "seed": 2145,
+      "starts": [
+        {
+          "seed": 2145,
+          "start_index": 0
+        },
+        {
+          "seed": 1002148,
+          "start_index": 1
+        },
+        {
+          "seed": 2002151,
+          "start_index": 2
+        },
+        {
+          "seed": 3002154,
+          "start_index": 3
+        },
+        {
+          "seed": 4002157,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-10-01__seed2145__starts5"
+    },
+    {
+      "cell_index": 94,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-11-01",
+      "origin_index": 22,
+      "seed": 2245,
+      "starts": [
+        {
+          "seed": 2245,
+          "start_index": 0
+        },
+        {
+          "seed": 1002248,
+          "start_index": 1
+        },
+        {
+          "seed": 2002251,
+          "start_index": 2
+        },
+        {
+          "seed": 3002254,
+          "start_index": 3
+        },
+        {
+          "seed": 4002257,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-11-01__seed2245__starts5"
+    },
+    {
+      "cell_index": 95,
+      "config": "target_only",
+      "config_index": 3,
+      "origin": "2024-12-01",
+      "origin_index": 23,
+      "seed": 2345,
+      "starts": [
+        {
+          "seed": 2345,
+          "start_index": 0
+        },
+        {
+          "seed": 1002348,
+          "start_index": 1
+        },
+        {
+          "seed": 2002351,
+          "start_index": 2
+        },
+        {
+          "seed": 3002354,
+          "start_index": 3
+        },
+        {
+          "seed": 4002357,
+          "start_index": 4
+        }
+      ],
+      "tag": "target_only__2024-12-01__seed2345__starts5"
+    }
+  ],
+  "configs": [
+    "seasonal_reg_on",
+    "no_transfer",
+    "transfer_only",
+    "target_only"
+  ],
+  "design_path": "fixed_case_studies/map_multistart/MULTISTART.md",
+  "n_cells": 96,
+  "n_configs": 4,
+  "n_origins": 24,
+  "origins": [
+    "2023-01-01",
+    "2023-02-01",
+    "2023-03-01",
+    "2023-04-01",
+    "2023-05-01",
+    "2023-06-01",
+    "2023-07-01",
+    "2023-08-01",
+    "2023-09-01",
+    "2023-10-01",
+    "2023-11-01",
+    "2023-12-01",
+    "2024-01-01",
+    "2024-02-01",
+    "2024-03-01",
+    "2024-04-01",
+    "2024-05-01",
+    "2024-06-01",
+    "2024-07-01",
+    "2024-08-01",
+    "2024-09-01",
+    "2024-10-01",
+    "2024-11-01",
+    "2024-12-01"
+  ],
+  "schema": "vangja-map-multistart-plan-1.0",
+  "seed_policy": {
+    "base_seed": 42,
+    "cell_seed": "seed_for(origin_index, config_index)",
+    "source_seed": "source_seed_for(origin) (one cached NUTS source per origin)",
+    "start_seed_0": "cell seed (frozen single-start reproduction)",
+    "start_seed_k": "map_start_seed(cell_seed, k)"
+  },
+  "stage": "map_multistart",
+  "start_scheme": {
+    "start_0": "frozen analytic initvals + cell seed",
+    "starts_1_to_4": "declared seeded perturbation of the same initvals"
+  },
+  "starts": 5,
+  "study": "stocks",
+  "task_id": "T-024"
+}
