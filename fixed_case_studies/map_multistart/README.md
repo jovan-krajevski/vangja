@@ -35,6 +35,15 @@ the fit commit and the collector commit differ by design.
 - matching comparisons: 768
 - mismatches: 0
 - not reachable (no evidence): 0
+- `rel_diff` = 0 in 654/768 reachable comparisons; the 114 non-zero rows are median_rel_mae 96, jac_l2 16, x_l2 2 (max 2.5647e-07, max absolute difference 4.9756e-07).
+- `fun` is identical (abs_diff 0) in all 96 cells.
+
+### Provenance of the compared artifacts
+
+`fun`/`x_l2`/`jac_l2` are compared with the cell manifests currently in the frozen results tree, not with the manifest bytes sealed in `confirmation/cells.csv`: 96/96 current manifest digests differ from the sealed `manifest_sha256` (e.g. `seasonal_reg_on`/`2023-01-01`: current `68e4ca6b...` vs sealed `e650a140...`).
+The differing manifests record 94 at `00603204...`, 2 at `5fe16387...` (`fit_started_at` 2026-12-11T03:44:49.194343..2026-12-11T06:23:21.643258), after the sealed `cells.csv` rows were created (latest `created_at` 2026-12-08T04:39:17.462131); this is the T-021 section-11 retention re-fit documented in `fixed_case_studies/section11/README.md`, not a fit by this stage.
+The chain remains verifiable: the current unit tables equal the sealed `cells.csv` `units_sha256` in 96/96 cells, and the 288 `median_rel_mae`/`n_units`/`n_units_excluded` comparisons read the sealed `cells.csv` directly.
+The sealed T-012 manifest bytes are not reachable through the current results tree; the reproduction evidence is the deterministic re-fit plus the sealed unit digests and `cells.csv` rows. No refit was run by this stage and no tolerance was moved.
 
 ## Distinct final solutions
 
@@ -43,9 +52,8 @@ same solution iff d <= 0.0001 (transitive closure).
 The complete pairwise distances are in `pairwise_distances.csv`.
 
 The tolerance is a numerical-identity floor, not a materiality
-threshold: start 0 reproduces the frozen fit exactly
-(768 matching comparisons, `rel_diff` 0 in
-`reproduction_check.csv`), so two starts at the same point differ by 0.
+threshold: start 0 matches the frozen records inside the pre-declared
+tolerances (largest recorded `rel_diff` 2.5647e-07), far below the distinctness floor 0.0001, so two starts at the same point differ by far less than that floor.
 In this panel the finite pairwise distances range from 0.0340 to 0.7948, and the smallest is 340x the tolerance, so the counts do not depend on that choice. `d` is dominated by the largest coordinates and does not check coordinate-wise agreement.
 The counts are counts of numerically distinct final parameter vectors, not of verified optima: there is no KKT check, and `jac_l2` of the converged starts is 54.5-3459.0. `n_distinct` cannot exceed the number of usable starts, so the count is a lower bound on the number of distinct solutions, not an estimate.
 
@@ -104,7 +112,7 @@ are recomputable from the indexed payload.
 
 ## Anomalies and representative failures
 
-- anomaly cells: 96 (see `anomalies.csv`; reasons: nonfinite_fun, nonfinite_x, abnormal_status, distinct_solutions, transform_boundary)
+- anomaly cells: 96 (see `anomalies.csv`; observed reasons: abnormal_status 28, distinct_solutions 70, not_enough_converged_starts 26; declared but not observed: nonfinite_fun, nonfinite_x, transform_boundary)
 - representative optimizer failures: 28 (`representative_failures.csv`; header-only when zero)
 
 - `seasonal_reg_on` / `2023-01-01`: abnormal_status distinct_solutions (n_distinct 3, fun_best -29710.6)
