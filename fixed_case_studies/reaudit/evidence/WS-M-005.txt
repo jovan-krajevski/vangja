@@ -2,7 +2,7 @@
 # title: No CIs, SDs, paired tests, or multiplicity correction anywhere
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 9d51c51e5938d0cbbaaf2d49e6be9eef3d52a6a0
+# audited_sha: 7957575706050553a67ae3d0415327d6b5491397
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-024-p12-map-multistart
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-024
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 2.39s ===============================
+============================== 1 passed in 2.41s ===============================
 ---
 633:def paired_transfer_comparison(
 634-    unit_df: pd.DataFrame,

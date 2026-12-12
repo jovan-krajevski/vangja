@@ -219,6 +219,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-9d51c51e5938d0cbbaaf2d49e6be9eef3d52a6a0
+7957575706050553a67ae3d0415327d6b5491397
 work/T-024-p12-map-multistart
 
