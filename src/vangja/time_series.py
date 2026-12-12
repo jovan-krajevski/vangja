@@ -223,10 +223,22 @@ def _map_start_record(
     approx: dict,
     diag: dict | None,
     warnings_seen: list[str] | None = None,
+    x_vector: np.ndarray | None = None,
 ) -> dict:
-    """One serialisable per-start record for ``fit_info['map_multistart']``."""
+    """One serialisable per-start record for ``fit_info['map_multistart']``.
+
+    ``x_digest`` is taken over the canonical (untransformed) posterior vector;
+    ``n_at_transform_boundary`` is taken over the optimizer's transformed
+    coordinates when available (``|x| >= 30``), because that is where the
+    log/logit transforms saturate.
+    """
     vector = map_parameter_vector(approx)
     diag = diag or {}
+    if x_vector is None:
+        n_at_boundary = None
+    else:
+        x_flat = np.asarray(x_vector, dtype=float).ravel(order="C")
+        n_at_boundary = int(np.sum(np.abs(x_flat) >= MAP_MULTISTART_BOUNDARY_ABS))
     return {
         "start_index": int(start_index),
         "seed": None if seed is None else int(seed),
@@ -245,9 +257,7 @@ def _map_start_record(
         "n_params": int(vector.size),
         "x_digest": _sha256_vector(vector),
         "x_abs_max": float(np.max(np.abs(vector))) if vector.size else 0.0,
-        "n_at_transform_boundary": int(
-            np.sum(np.abs(vector) >= MAP_MULTISTART_BOUNDARY_ABS)
-        ),
+        "n_at_transform_boundary": n_at_boundary,
         "x_has_nonfinite": bool(not np.all(np.isfinite(vector))),
         "warnings": list(warnings_seen or [])[:20],
     }
@@ -899,6 +909,13 @@ class TimeSeriesModel:
                         # Keep the raw optimizer result for MAP diagnostics
                         # (termination status, objective, gradient norm, ...).
                         diag = _map_diagnostics_from_result(map_result)
+                        try:
+                            x_vector = np.asarray(
+                                map_result["optimizer_result"]["x"].values,
+                                dtype=float,
+                            ).ravel(order="C")
+                        except (KeyError, TypeError, ValueError, AttributeError):
+                            x_vector = None
                         start_records.append(
                             _map_start_record(
                                 start_index,
@@ -907,6 +924,7 @@ class TimeSeriesModel:
                                 approx,
                                 diag,
                                 [f"{w.category.__name__}: {w.message}" for w in caught],
+                                x_vector=x_vector,
                             )
                         )
                         per_start_approx.append(approx)
