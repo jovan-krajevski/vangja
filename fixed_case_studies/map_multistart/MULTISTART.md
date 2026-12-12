@@ -5,6 +5,24 @@ is committed in `MULTISTART.sha256`; the diagnostics stage refuses to run if
 the two differ. Nothing below may be moved, narrowed or widened after any
 result from the frozen panel is seen.
 
+**Amendment A1 (pre-run, methodologist review).** Before the full run was
+queued, the methodologist reviewed the design and required: (i) the
+boundary/saturation flag must count the optimizer's *transformed* coordinates,
+not the untransformed posterior point; (ii) representative failures must use
+pre-declared criteria and may be zero, with the highest-objective cell
+reported separately; (iii) the bundle must emit `pairwise_distances.csv`,
+`anomalies.csv` and `representative_failures.csv`; (iv) the 1e-4 rationale must
+rest on recorded reproduction evidence rather than a duplicate start-0 rerun,
+and the sizing must use the whole panel and pilot the slowest config; (v)
+variability must report scored/excluded/missing units, be nan-aware, store the
+per-unit forecast ranges, and label the best-vs-start-0 delta as
+optimistically biased; (vi) the reproduction check must also compare unit
+counts and per-unit Relative MAE, and the README must say "no evidence" for
+unreachable rows. All six are incorporated below. **No tolerance, seed,
+metric, exclusion or selection rule was changed.** The one-cell pilot that had
+run before this amendment was discarded and re-run after it, so every
+committed result post-dates this text.
+
 Origin: `Vangja-project/REVIEW/PLAN.md` P1-2 ("Diagnostics exist for all
 finalists and the representative failures; distinct-local-solution rates are
 reported"), restated as residual risk in RV-038 (2), RV-039 (2) and RV-041
@@ -42,11 +60,16 @@ confirmation run and not a model-selection exercise.
 | Data | the frozen price panel (`stocks/data/tickers`, digest `9db3efec…`) and frozen per-origin universes |
 | Model | `build_target_model(cfg)`; `mapx`, `sigma_pool_type="individual"`, `scale_mode="complete"`, frozen horizon 365 |
 
-Sizing (from committed evidence, not a guess): `confirmation/cells.csv:2`
-records 70.061 s elapsed and 14.002 s fit for `seasonal_reg_on`/`2023-01-01`;
-a 5-start cell is roughly 70 s + 4 x 14 s, so the 96-cell panel is roughly
-3.4 h on CPU. The experiment record carries the measured one-cell pilot before
-the full job is queued; the job has a 6 h wall clock.
+Sizing (from the committed evidence, not a guess): the 96 frozen cells in
+`confirmation/cells.csv` record `sum(fit_seconds) = 3547.2 s` (0.99 h) for one
+start and `sum(elapsed_seconds) = 5295.3 s`; the largest single cell is
+`no_transfer`/`2023-01-01` at 73.1 s fit / 123.3 s elapsed. Five starts are
+therefore about `5 x 3547 s + 1748 s of per-cell overhead = 5.4 h` as an upper
+bound (the first start pays the JAX compile per process, later starts in the
+same process reuse it). The job has a 6 h wall clock and a per-cell checkpoint,
+so an overrun loses at most the in-flight cell. The experiment record carries
+the measured pilot on the **slowest** config (`no_transfer`) before the full
+job is queued.
 
 ## 3. Start scheme (declared)
 
@@ -110,12 +133,19 @@ Distinct-solution count per cell = number of connected components of the
 "same solution" graph (edges where `d <= 1e-4`, transitive closure). All ten
 pairwise distances are recorded per cell.
 
-Rationale for 1e-4 (fixed now, not tuned later): a repeated L-BFGS-B run from
-the *same* initvals reproduces the parameter vector to roughly 1e-8 relative
-to its norm on this model class, so 1e-4 sits four orders above the numerical
-noise floor and far below any materially different parameterisation. The
-pilot additionally measures that noise floor by re-running start 0 twice; the
-measurement is reported as evidence and is **not** used to change 1e-4.
+Rationale for 1e-4 (fixed now, not tuned later): the committed start-0
+reproduction evidence for this panel shows that the same initvals and seed
+reproduce the frozen fitting objective to the recorded tolerance (1e-6
+relative; observed 0 at the pilot cell), so repeated converged L-BFGS-B runs
+sit far below 1e-4. 1e-4 is therefore orders of magnitude above the numerical
+reproduction floor and still far below a materially different
+parameterisation. The pilot's recorded start-0 comparison is the evidence;
+1e-4 is **not** changed after seeing any result. The distance has a max-norm
+denominator, so it does not satisfy the triangle inequality; the transitive
+closure is therefore a declared lower-bound summary, and the cell-level
+forecast variability (§5) is the forecast-relevance check. Non-finite or
+failed starts are reported separately and never counted as extra "distinct
+solutions" in the summary (they are excluded from the vector comparison).
 
 ## 5. Across-start forecast variability (declared endpoint)
 
@@ -123,18 +153,37 @@ For every frozen unit (target x origin) included by the frozen rule
 (`common.REL_MAE_EPSILON = 1e-3` on the scaled persistence MAE), compute the
 frozen Relative MAE for each of the 5 starts. Per cell report:
 
-- `n_units`, `n_units_rel_mae_changed` (per-unit range `max_k - min_k > 1e-9`),
-  median and maximum per-unit range across starts;
-- the start-0 and selected-start cell medians and their difference (descriptive);
+- `n_units_total`, `n_units_scored`, `n_units_excluded`, `n_units_missing`
+  (a unit is scored only when its frozen Relative MAE is finite; an excluded
+  unit has `rel_mae = NaN` by the frozen rule and is never counted as scored);
+- `n_units_rel_mae_changed` (per-unit range `max_k - min_k > 1e-9`), median
+  and maximum per-unit range across starts, computed nan-aware;
+- the start-0 and selected-start cell medians and their difference. The
+  difference is **best-of-5 by training objective and therefore optimistically
+  biased**; it is a diagnostic, never an accuracy benefit;
 - forecast-magnitude variability on the same units: the maximum over the
   horizon of `max_k(yhat) - min_k(yhat)`, divided by the fit's y-scale span
-  (scaled units), reported as median and maximum per unit; count of units with
-  a non-zero range (> 1e-9 scaled).
+  (scaled units), reported as median and maximum per unit, plus the count of
+  units with a non-zero range (> 1e-9 scaled). The per-unit ranges are kept in
+  the cell payload (`unit_forecast_ranges_scaled`), so the committed cell-level
+  numbers are recomputable from the indexed payload, not only from this file.
 
 No interval, test or significance statement is attached. These are
 descriptive ranges, not a variance estimate.
 
 ## 6. Failure accounting (declared)
+
+A cell is a **representative optimizer failure** if at least one of these
+pre-declared criteria holds: a non-finite final objective on any start, a
+non-finite parameter vector on any start, or an abnormal termination status
+(`status != 0`) on any start. The count may be zero; `representative_failures.csv`
+is then header-only. Separately, the cell with the highest `fun_best` in each
+configuration is reported as a descriptive "highest-objective cell" in
+`summary_by_config.csv`; it is **not** called a failure and no criterion is
+derived from where it lands. `anomalies.csv` lists every cell with any reason
+(failure criteria plus `n_distinct > 1` and `transform_boundary`) and its
+reasons.
+
 
 - A missing source-cache file, universe file, data file, plan/design mismatch
   or frozen registry digest mismatch aborts **before any fit**; the stage
@@ -150,13 +199,14 @@ descriptive ranges, not a variance estimate.
 
 ## 7. Representative failures (declared definition)
 
-"Representative failure" is defined on the **objective**, never on forecast
-accuracy: for each configuration, the cell with the highest `fun_best` among
-cells with at least one finite start is that configuration's representative
-optimizer failure. In addition, every cell with `n_distinct > 1`, any
-non-finite start, any non-zero optimizer status or any `n_at_transform_boundary
-> 0` is listed as an anomaly in the bundle README. No cell is ranked by
-Relative MAE.
+"Representative failure" is defined by the criteria in §6, never on forecast
+accuracy: non-finite objective/vector or abnormal termination status. It may
+be empty. The per-config highest-`fun_best` cell is reported separately as a
+descriptive worst-objective cell, not as a failure. Every failure cell and
+every anomaly (`n_distinct > 1`, any `n_at_transform_boundary > 0`) is listed
+with its reasons in `anomalies.csv`; the bundle README (written at seal time)
+summarises those rows, including "no evidence" wherever a comparison is
+unreachable. No cell is ranked by Relative MAE.
 
 ## 8. Reproduction check (declared tolerances)
 
@@ -168,10 +218,17 @@ Start 0 for every cell is compared with:
 - the committed `fixed_case_studies/confirmation/cells.csv` cell median
   Relative MAE with `|observed - frozen| <= 1e-6` (the CSV rounds to 6 dp).
 
-Each comparison is recorded as `match`, `mismatch` or `not_reachable` in
-`reproduction_check.csv`. A mismatch is reported in the bundle README and the
-PR as a discrepancy; it is never repaired by re-scoring or by moving a
-tolerance after the fact.
+In addition, the start-0 unit count and exclusion count are compared exactly
+with `confirmation/cells.csv` (`n_units`, `n_excluded`), and -- when the frozen
+cell's units table is reachable -- the per-unit Relative MAE is compared with
+`|observed - frozen| <= 1e-6` on every unit, with an exact exclusion-status
+match. Each comparison is recorded as `match`, `mismatch` or `not_reachable`
+in `reproduction_check.csv`. The bundle README states "no evidence" for every
+`not_reachable` row and lists every mismatch as a discrepancy. A mismatch is
+never repaired by re-scoring or by moving a tolerance after the fact. The run
+records the frozen single-thread environment block
+(`OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS`, `XLA_FLAGS`, `JAX_PLATFORMS`) that the
+confirmation bundle used.
 
 ## 9. Non-claims
 
@@ -188,6 +245,6 @@ The design commit (`MULTISTART.md` + `MULTISTART.sha256`) precedes the plan
 commit (`plan.json` + `plan_manifest.json`), which precedes the run commit and
 the collection commit. Payloads stay in the gitignored results tree of the
 task worktree; the committed bundle is
-`fixed_case_studies/map_multistart/{README.md,MANIFEST.json,SHA256SUMS,plan.json,plan_manifest.json,index.csv,start_diagnostics.csv,distinct_solutions.csv,summary_by_config.csv,forecast_variability.csv,failures.csv,reproduction_check.csv}`
+`fixed_case_studies/map_multistart/{README.md,MANIFEST.json,SHA256SUMS,plan.json,plan_manifest.json,index.csv,start_diagnostics.csv,distinct_solutions.csv,pairwise_distances.csv,summary_by_config.csv,forecast_variability.csv,anomalies.csv,representative_failures.csv,failures.csv,reproduction_check.csv}`
 plus the design files. `index.csv` carries a digest per payload file. Every
 reported number names the bundle file and the `MANIFEST.json` digest.
