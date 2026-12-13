@@ -316,7 +316,9 @@ def test_comparison_is_definitionally_honest(comparison, manifest):
     assert verdicts["exact_match"] == 0
     assert verdicts["definitional_mismatch"] == 7
     assert verdicts["not_comparable"] == 2
-    assert manifest["counts"]["comparison_verdicts"] == dict(verdicts)
+    assert manifest["counts"]["comparison_verdicts"] == {
+        verdict: verdicts.get(verdict, 0) for verdict in VERDICTS
+    }
     kinds = {row["kind"] for row in comparison}
     assert kinds == {"metric_definition", "evaluation_stratum", "hyperparameter_match"}
     nearest = [
