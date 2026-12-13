@@ -192,9 +192,10 @@ targets, no context series, 2016 origins and a 260-day horizon
 
 Adding this bundle's harness under `fixed_case_studies/` grows the WS-I-011
 negative search space: `tests/test_reaudit_findings.py:383-423` requires the
-`WS-I-011` citation set to equal every `*.py` file under
-`fixed_case_studies/` and `case_studies/`, so the pre-existing pin reds until
-the re-audit bundle cites the new file. T-028 therefore performs the
+`WS-I-011` citation set to equal every `*.py` file under the two study roots
+declared at `fixed_case_studies/reaudit/run_audit.py:75-77`, so the pre-existing
+pin reds until the re-audit bundle cites the new file. T-028 therefore
+performs the
 established, test-forced reseal (D-038 for T-026, D-039 for T-027): the path
 is added to the `CITATIONS` tuple in `fixed_case_studies/reaudit/run_audit.py`
 and to `fixed_case_studies/reaudit/CITATIONS.json`, the reseal note names
