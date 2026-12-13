@@ -166,6 +166,17 @@ contains unrelated rounding constants. This package cannot edit `paper/**`.
   aggregate and is printed at 3 dp; the table claims exactly that precision and
   the claim text says so. The `share < 1` column for smart home is therefore an
   integer percentage, not a decimal token.
+- **Pooled-units aggregate.** Every median is taken over target x origin units
+  pooled across origins, not as a median of per-origin medians. The table notes
+  say "median over units"; do not recompute the other functional.
+- **3 dp cannot support a tie.** `arima_111` 0.9994, `arima_best` 0.9996 and
+  `persistence` 1.000 print as 0.999/1.000/1.000 in the confirmation table; the
+  table does not support a "ties persistence" reading, only the full-precision
+  claims behind it.
+- **Two share columns, not one.** `share < 1` is 4 dp in tables (a)/(b) because
+  the committed aggregate carries full precision, and an integer percent in (c)
+  because only the percent is committed. Do not merge or compare those columns
+  across the two tables.
 - **Mechanism H3.** The table carries the headline verdict (`supported`) and a
   second note that the both-histories sensitivity is `inconclusive`, because
   `mechanism/summary/REPORT.md` discloses the disagreement and the sensitivity
