@@ -178,6 +178,7 @@ def test_anchor_schema_and_resolution(anchors_doc):
             "commit_metadata",
             "containment",
             "tree_inventory",
+            "network_loaders",
             "produced",
             "outputs_today",
             "note",
@@ -236,6 +237,22 @@ def test_anchor_schema_and_resolution(anchors_doc):
             f"recorded_classification={containment['classification']}"
             in anchor_log
         ), anchor["id"]
+        if anchor["id"] in {"smart_home-main", "stocks-stocks_use_case"}:
+            loaders = anchor["network_loaders"]
+            assert loaders["path"] == "src/vangja/datasets/loaders.py", anchor["id"]
+            assert loaders["network_only"] is True, anchor["id"]
+            calls = loaders["dataset_download_calls"]
+            assert calls, anchor["id"]
+            assert {call["function"] for call in calls} == {
+                "load_kaggle_temperature",
+                "load_smart_home_readings",
+            }, anchor["id"]
+            assert all(
+                call["call"] == "kagglehub.dataset_download" for call in calls
+            ), anchor["id"]
+            assert sha256_bytes(
+                blob(anchor["resolved_commit"], loaders["path"])
+            ) == loaders["blob_sha256"], anchor["id"]
 
 
 def test_anchors_match_provenance_rows(anchors_doc, provenance_sections):

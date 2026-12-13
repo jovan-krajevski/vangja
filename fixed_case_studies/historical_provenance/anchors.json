@@ -23,6 +23,23 @@
       "entry_point": "case_studies/smart_home/run.py",
       "id": "smart_home-main",
       "kind": "branch",
+      "network_loaders": {
+        "blob_sha256": "e711a33118b21ccf4832d3edbcd4bfcadd5e369c0f07798a7eaff73440117859",
+        "dataset_download_calls": [
+          {
+            "call": "kagglehub.dataset_download",
+            "function": "load_kaggle_temperature",
+            "line": 482
+          },
+          {
+            "call": "kagglehub.dataset_download",
+            "function": "load_smart_home_readings",
+            "line": 611
+          }
+        ],
+        "network_only": true,
+        "path": "src/vangja/datasets/loaders.py"
+      },
       "note": "the pre-audit-fix main snapshot used as the historical baseline in fixed_case_studies/reaudit/README.md:99-110; reachable from local main as well as update_pymc and vangja_loop_20261018",
       "object_command": "git cat-file -e 8028c5108d926c58ec4e9b29f72842f2b9d8d095",
       "object_type": "commit",
@@ -74,7 +91,16 @@
       "resolve_command": "git rev-parse '8028c51^{commit}'",
       "resolved_commit": "8028c5108d926c58ec4e9b29f72842f2b9d8d095",
       "tree": "smart-home-main-8028c51",
-      "tree_inventory": []
+      "tree_inventory": [
+        {
+          "entries": 1,
+          "path": "case_studies/smart_home/run.py"
+        },
+        {
+          "entries": 0,
+          "path": "case_studies/smart_home/run_vangja.py"
+        }
+      ]
     },
     {
       "commit_metadata": {
@@ -98,6 +124,23 @@
       "entry_point": "case_studies/smart_home/run_vangja.py",
       "id": "stocks-stocks_use_case",
       "kind": "branch",
+      "network_loaders": {
+        "blob_sha256": "9debd08292df427a49ab18be2dbb3858850ce505f0704f925b37c3fa12670c4e",
+        "dataset_download_calls": [
+          {
+            "call": "kagglehub.dataset_download",
+            "function": "load_kaggle_temperature",
+            "line": 487
+          },
+          {
+            "call": "kagglehub.dataset_download",
+            "function": "load_smart_home_readings",
+            "line": 616
+          }
+        ],
+        "network_only": true,
+        "path": "src/vangja/datasets/loaders.py"
+      },
       "note": "reachable only from refs/remotes/origin/stocks_use_case; no result payload for the stocks study is committed at this commit (git ls-tree finds only scripts), so the stocks numbers are not recoverable from git",
       "object_command": "git cat-file -e 74962f7dde52e403770cb25a6d4f7101c539b288",
       "object_type": "commit",
@@ -145,6 +188,14 @@
         {
           "entries": 0,
           "path": "case_studies/stocks/results"
+        },
+        {
+          "entries": 0,
+          "path": "case_studies/smart_home/run.py"
+        },
+        {
+          "entries": 1,
+          "path": "case_studies/smart_home/run_vangja.py"
         }
       ]
     },
@@ -171,6 +222,7 @@
       "entry_point": null,
       "id": "release-0.2.4",
       "kind": "release",
+      "network_loaders": null,
       "note": "the tag resolves to a commit; the sdist/wheel published on PyPI is a separate build that is not in git and was NOT fetched. Offline verification is impossible; the human command that would verify it is: python -m pip download --no-deps --no-binary :all: vangja==0.2.4 -d <DIR> and compare the sha256 of the downloaded file with urls[].digests.sha256 from https://pypi.org/pypi/vangja/0.2.4/json (network required)",
       "object_command": "git cat-file -e ae258329ace5a4d5fb8295961587ca6bfc56a5e5",
       "object_type": "commit",
@@ -210,6 +262,7 @@
       "entry_point": null,
       "id": "smart_home-evidence-d7937e1",
       "kind": "commit",
+      "network_loaders": null,
       "note": "the selection evidence itself (results_hyperparams/*) is not committed at this commit; d7937e1 is the code/environment anchor, not the commit that froze the selected values (its config.py still carries the a-priori values that the later selection changed)",
       "object_command": "git cat-file -e d7937e1c393808ecc219bab8eddbf593c4747c8b",
       "object_type": "commit",

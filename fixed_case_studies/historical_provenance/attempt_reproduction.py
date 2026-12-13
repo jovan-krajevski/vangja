@@ -140,6 +140,11 @@ ANCHORS = [
             "fixed_case_studies/reaudit/README.md:99-110; reachable from local "
             "main as well as update_pymc and vangja_loop_20261018"
         ),
+        "inventory": [
+            "case_studies/smart_home/run.py",
+            "case_studies/smart_home/run_vangja.py",
+        ],
+        "loader_source": "src/vangja/datasets/loaders.py",
     },
     {
         "id": "stocks-stocks_use_case",
@@ -163,7 +168,12 @@ ANCHORS = [
             "local_ref": None,
             "remote_ref": "refs/remotes/origin/stocks_use_case",
         },
-        "inventory": ["case_studies/stocks/results"],
+        "inventory": [
+            "case_studies/stocks/results",
+            "case_studies/smart_home/run.py",
+            "case_studies/smart_home/run_vangja.py",
+        ],
+        "loader_source": "src/vangja/datasets/loaders.py",
         "note": (
             "reachable only from refs/remotes/origin/stocks_use_case; no result "
             "payload for the stocks study is committed at this commit "
@@ -616,6 +626,11 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
                 "tree_inventory": [
                     _inventory(commit, path) for path in spec.get("inventory", [])
                 ],
+                "network_loaders": (
+                    loader_facts(commit, spec["loader_source"])
+                    if spec.get("loader_source")
+                    else None
+                ),
                 "produced": spec["produced"],
                 "outputs_today": [
                     describe_output(commit, path, kind)
@@ -648,6 +663,31 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
             ),
         )
     return resolved
+
+
+def loader_facts(commit: str, path: str) -> dict:
+    """Record the committed loader calls that make a historical tree network-only."""
+    payload = blob(commit, path)
+    calls = []
+    function = None
+    for number, line in enumerate(payload.decode("utf-8").splitlines(), 1):
+        match = re.match(r"def ([A-Za-z_][A-Za-z0-9_]*)", line)
+        if match:
+            function = match.group(1)
+        if "kagglehub.dataset_download" in line:
+            calls.append(
+                {
+                    "function": function,
+                    "line": number,
+                    "call": "kagglehub.dataset_download",
+                }
+            )
+    return {
+        "path": path,
+        "blob_sha256": sha256_bytes(payload),
+        "dataset_download_calls": calls,
+        "network_only": bool(calls),
+    }
 
 
 def data_manifest_facts(anchors: list[dict]) -> dict:
@@ -1448,13 +1488,16 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
             "category": "data",
             "expected": "the historical entry point can load data offline",
             "observed": (
-                "load_smart_home_readings and load_kaggle_temperature call "
-                "kagglehub.dataset_download; with the unroutable proxy the "
-                "entry point dies before any model is built: "
-                "requests.exceptions.ProxyError on api.kaggle.com (the local "
-                "kagglehub cache still requires the version API)"
+                "the H1 loaders are network-only: src/vangja/datasets/loaders.py at "
+                "8028c51 calls kagglehub.dataset_download in "
+                "load_kaggle_temperature and load_smart_home_readings "
+                "(anchors.json network_loaders, with the blob sha256). The "
+                "timeboxed entry-point probe dies before any model is built; the "
+                "transcript attempt/05 records the authoring environment's "
+                "requests.exceptions.ProxyError on api.kaggle.com, and its exact "
+                "failure depends on which extras the interpreter has installed"
             ),
-            "evidence_path": logs["entry_main"],
+            "evidence_path": "anchors.json",
             "consequence": (
                 "no historical cell can be recomputed offline through the "
                 "historical loaders; no data was fetched"
@@ -1468,10 +1511,13 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
             "expected": "the smart-home entry point path is stable across the snapshots",
             "observed": (
                 "the H1 smart-home entry point is run.py; H2 renames it (git "
-                "diff R098) to run_vangja.py and adds the stocks runners; the H2 "
-                "run still dies at kaggle data access"
+                "diff R098) to run_vangja.py and adds the stocks runners. "
+                "anchors.json tree_inventory records run.py 1 entry at H1 and 0 "
+                "at H2, and run_vangja.py 0 at H1 and 1 at H2; the H2 "
+                "entry-point transcript (attempt/09) again dies before any model "
+                "is built"
             ),
-            "evidence_path": logs["entry_stocks"],
+            "evidence_path": "anchors.json",
             "consequence": (
                 "a reproduction command must name the entry point per snapshot; "
                 "the scripts are not drop-in interchangeable"

@@ -44,7 +44,7 @@ below).
 | historical environment | parse each tree's `pyproject.toml` and compare with the frozen one | 8028c51: `requires-python >=3.12,<3.14` and `pymc-extras==0.7.0`, `blackjax==1.3`; d7937e1: `requires-python >=3.12`, `pymc[nutpie]~=6.2`, `pymc-extras~=0.14.0`, `blackjax~=1.6.2` | `attempt/02_env_*.log`, `attempt/06_env_*.log`, `attempt/10_env_*.log` |
 | offline install | `uv venv --offline` + `uv pip install --offline --no-index [--no-deps] <tree>` | **fails** both ways: runtime pins are not in any offline location; `--no-deps` fails on `setuptools>=80.10` | `attempt/03_install_*.log`, `attempt/07_install_*.log`, `attempt/11_install_*.log` |
 | import | `PYTHONPATH=<tree>/src python -c '<public API>'` | **succeeds** for every tree: the historical package imports under the frozen interpreter; no model is constructed | `attempt/04_import_*.log`, `attempt/08_import_*.log`, `attempt/12_import_*.log` |
-| entry point | `PYTHONPATH=<tree>/src python case_studies/smart_home/run.py` (timeout 120 s) | **fails at data access**: `requests.exceptions.ProxyError` on `api.kaggle.com` inside `kagglehub.dataset_download`; the warm kagglehub cache is not sufficient because the resolver still calls the version API. 74962f7's renamed `run_vangja.py` fails the same way | `attempt/05_entrypoint_*.log`, `attempt/09_entrypoint_*.log` |
+| entry point | `PYTHONPATH=<tree>/src python case_studies/smart_home/run.py` (timeout 120 s) | **fails at data access**: `requests.exceptions.ProxyError` on `api.kaggle.com` inside `kagglehub.dataset_download` in the authoring environment; the warm kagglehub cache is not sufficient because the resolver still calls the version API. 74962f7's renamed `run_vangja.py` fails the same way. The exact failure depends on the interpreter's installed extras, so the stable evidence for "the loaders are network-only" is the committed loader source (`network_loaders` in `anchors.json`), not this transcript | `attempt/05_entrypoint_*.log`, `attempt/09_entrypoint_*.log` |
 | comparison | parse the committed CSVs from `git cat-file blob` | 12,960 × 15 metrics rows (5 series incl. the Boston context, 3 context starts), 17 classical rows; 15 rows match the frozen main configuration apart from `beta_sd`; 7 `definitional_mismatch`, 2 `not_comparable`, 0 `exact_match` | `attempt/14_comparison_parse.log` + `comparison.csv` |
 | local data | compare the tracked `data_sha256.json` at HEAD and at d7937e1 with the machine-local payloads | the two manifests record identical sha256 values for the three derived data files (object-based, also in `anchors.json` `data_manifest`); the worktree has no payload, a machine-local copy in the main worktree matches the recorded hashes. Machine-local by design: log only | `attempt/13_local_data_availability.log` |
 
@@ -122,20 +122,23 @@ checkout that has the four anchor objects — including a fresh `git clone` of
 this branch on another machine. Nothing in a stable file records a wall-clock,
 a duration, a host path or the live ref graph.
 
-Two observations are environment-dependent and therefore live in the logs
+Three observations are environment-dependent and therefore live in the logs
 only, never in a stable output:
 
 | observation | why it is not portable | where it is recorded |
 |---|---|---|
 | `git for-each-ref --contains` per anchor | a clone has no `refs/heads/main` and re-creates `origin/*` from the source's local branches, so the same commit shows different refs | `attempt/01_anchor_resolution.log` |
 | the data payloads of a sibling worktree | the payloads are gitignored; a clone has none | `attempt/13_local_data_availability.log` |
+| the entry-point probes' exact failure | it depends on which extras the interpreter has installed (the authoring environment reached the HTTP call, a leaner one dies at import) | `attempt/05`, `attempt/09` |
 
-The committed sha256 of those two logs describes the machine they were produced
+The committed sha256 of those logs describes the machine they were produced
 on; re-running the harness elsewhere may change them, and `--check` does not
 compare a log. The stable record of the same facts is object-based: the
-containment classification plus `reproduce_requires` in `anchors.json`, and the
+containment classification plus `reproduce_requires` in `anchors.json`; the
 `data_manifest`/`tree_inventory` blocks (built with `git cat-file blob` and
-`git ls-tree` at HEAD and at the evidence commit).
+`git ls-tree` at HEAD and at the evidence commit); and `network_loaders`
+(the blob sha256 of `src/vangja/datasets/loaders.py` at each snapshot plus its
+`kagglehub.dataset_download` call sites).
 
 ### Prerequisites
 
