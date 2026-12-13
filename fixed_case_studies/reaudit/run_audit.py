@@ -999,6 +999,8 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/mechanism/probe_timing.py",
         "fixed_case_studies/mechanism/report.py",
         "fixed_case_studies/mechanism/runner.py",
+        "fixed_case_studies/paper_tables/__init__.py",
+        "fixed_case_studies/paper_tables/build.py",
         "fixed_case_studies/prior_selection/__init__.py",
         "fixed_case_studies/prior_selection/finalize.py",
         "fixed_case_studies/prior_selection/grids.py",

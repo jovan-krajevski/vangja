@@ -97,6 +97,8 @@
       "fixed_case_studies/mechanism/probe_timing.py": "b2b5cc2f0b5fc34a189de7ab88d1c4b1e04de96341085432ab96bfcbb8b0c71c",
       "fixed_case_studies/mechanism/report.py": "4199df3f919369f0c3d0ee1d39dc8203d957cd2e0192202e7b445f6cca7fab7b",
       "fixed_case_studies/mechanism/runner.py": "bbf049266e5a5327ab6d1b3cdcd6bfd0ecaa13f3a5cdeb4f3a5470d7657cbd89",
+      "fixed_case_studies/paper_tables/__init__.py": "c80a9c9016dade2fb80871d26a2a21c929e23e8273cf633f25089fb0c3d609fc",
+      "fixed_case_studies/paper_tables/build.py": "918119a1e8b8e6a1ac9e83a2a69df4c5a50ea03a58f5e4add8cda3d02b8998b9",
       "fixed_case_studies/prior_selection/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "fixed_case_studies/prior_selection/finalize.py": "593fcbd909a2f8a3b00cf70affa45de396fe25d1096087767df5f28d21129809",
       "fixed_case_studies/prior_selection/grids.py": "6e610274c8c4ce8f58623b77f4069b677a206c1c2a3c99e7ce099782e98d5a19",

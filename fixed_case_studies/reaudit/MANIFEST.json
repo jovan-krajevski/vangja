@@ -8,8 +8,8 @@
   "head_sha_semantics": "the code commit the row commands ran at; the bundle is committed as its child, so the file hashes describe the PR-head tree, not this commit",
   "verify_hashes_at": "the PR head commit that adds fixed_case_studies/reaudit/",
   "fixed_point": "MANIFEST.json cannot contain its own sha256, so `files` covers every bundle file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file including MANIFEST.json. The commit that adds MANIFEST.json and SHA256SUMS is the fixed point: at that tip and on the same branch a regeneration moves only this manifest and its SHA256SUMS line. A detached HEAD or a differently named branch also changes `branch` and `generated_at`, so re-derive the seal there instead of editing it. This follows the mechanism summary bundle's `fixed_point` and the confirmation bundle's `git.note`.",
-  "branch": "work/T-024-p12-map-multistart",
-  "generated_at": "2026-12-12T19:45:20.889061+00:00",
+  "branch": "work/T-026-paper-tables",
+  "generated_at": "2026-12-13T11:36:10.707199+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -68,8 +68,8 @@
   "files": [
     {
       "path": "fixed_case_studies/reaudit/CITATIONS.json",
-      "sha256": "8e9bbe9c7e703a76028cbdba72f6fa4282173348c52052eb3bc172533a78cd10",
-      "bytes": 24369
+      "sha256": "0deaae646c4e018321e5c964e2b8bc70119e45fcfa4c0e1bf11bf0d49099e91b",
+      "bytes": 24608
     },
     {
       "path": "fixed_case_studies/reaudit/FINDING_STATUS.json",
@@ -283,13 +283,13 @@
     },
     {
       "path": "fixed_case_studies/reaudit/manifest.json",
-      "sha256": "a818c86131072e768a90b97a6ee450c59f79b1a399d872864cfbbd27aafc2474",
-      "bytes": 1543
+      "sha256": "fc8ddcc58df3973c61002c79a1b25c953cc26d89e66fc40e03821277b619fdb9",
+      "bytes": 1537
     },
     {
       "path": "fixed_case_studies/reaudit/run_audit.py",
-      "sha256": "98b17499df97566bebadb231dfc4eeeb9e437f81e9fe06ef348eeefdc0e1e289",
-      "bytes": 99826
+      "sha256": "bdedcd6d274318de186cdbace4dcaed61b577906191bb1f3f27778e04df571dc",
+      "bytes": 99933
     }
   ],
   "n_files": 45,
@@ -516,7 +516,7 @@
     }
   ],
   "n_logs": 44,
-  "bundle_sha256": "a96fb1f8cc0d295b0c8ab96810d63910533122aae77645f2e117b52ede1170a4",
+  "bundle_sha256": "2daefb7e92e07e8621b458684231c170a4e6a8bfc350b351d079c3c31dc358ed",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
     "Raw long logs (pytest tails, mutation/revert transcripts) stay under .pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",
