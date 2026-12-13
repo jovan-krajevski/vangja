@@ -2,7 +2,7 @@
   "schema": "vangja-paper-tables-manifest/1",
   "task_id": "T-026",
   "origin": "PLAN:B-05 (WORK half; B-05 is NOT complete until PAPER merges the claims and builds the paper)",
-  "code_head": "71cef1233b0e15348002abb5c0a5bcbf232cb5b3",
+  "code_head": "851144f3455657cc441e0eae6d8e235e8eae24ff",
   "command": "uv run python fixed_case_studies/paper_tables/build.py",
   "check_command": "uv run python fixed_case_studies/paper_tables/build.py --check",
   "freeze_command": "uv run python fixed_case_studies/paper_tables/build.py --freeze-manifest",
