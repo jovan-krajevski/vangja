@@ -20,8 +20,35 @@ from fixed_case_studies.run_pipeline import CONFIRMATION_CONFIGS
 from fixed_case_studies.stocks import config as stocks
 from fixed_case_studies.stocks import runner
 
-TASK_BASE = "0a47824c8ccffa3367248c1151e3ed22e2f649bc"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+INTEGRATION_BRANCH = "vangja_loop_20261018"
 CHANGED_TWIN_FIELDS = {"name", "description", "tune_method"}
+
+
+def _resolved_base_sha() -> str:
+    """``git merge-base HEAD vangja_loop_20261018``, as run.py:347 resolves it.
+
+    Deliberately an independent call rather than ``run._git``: the test must
+    red if the planner records any base other than the live merge-base, so the
+    expectation follows the repository state instead of a frozen sha (T-025).
+    """
+    import subprocess
+
+    completed = subprocess.run(
+        ["git", "merge-base", "HEAD", INTEGRATION_BRANCH],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return completed.stdout.strip()
+
+
+def _assert_planner_base(manifest: dict) -> None:
+    resolved = _resolved_base_sha()
+    assert manifest["base_sha"] == resolved, (
+        f"planner base_sha {manifest['base_sha']!r} != merge-base {resolved!r}"
+    )
 
 
 @pytest.fixture(scope="module")
@@ -207,7 +234,7 @@ def test_planner_writes_only_under_out_dir_and_never_fits(tmp_path):
     assert manifest["task_id"] == "T-023"
     assert manifest["status"] == "planned_not_run"
     assert len(manifest["code_head_sha"]) == 40
-    assert manifest["base_sha"] == TASK_BASE
+    _assert_planner_base(manifest)
     assert manifest["inputs"]["design"]["sha256"] == config.design_sha256()
     assert (
         manifest["inputs"]["stocks_config"]["sha256"]
@@ -218,6 +245,28 @@ def test_planner_writes_only_under_out_dir_and_never_fits(tmp_path):
     # Nothing in the manifest claims a result.
     assert "classification" not in manifest
     assert "results" not in manifest
+
+
+def test_base_sha_assertion_reds_on_a_stale_planner_value(tmp_path, monkeypatch):
+    """The derived expectation still bites: a stale recorded base is rejected.
+
+    The stale sha is the pre-PR-041 pin T-025 removed; here it is a mutation
+    input, never an expectation.
+    """
+    stale = "0a47824c8ccffa3367248c1151e3ed22e2f649bc"
+    real_git = run._git
+
+    def stale_base(*args: str) -> str:
+        if args[:2] == ("merge-base", "HEAD"):
+            return stale
+        return real_git(*args)
+
+    monkeypatch.setattr(run, "_git", stale_base)
+    assert run.main(["--plan", "--out", str(tmp_path)]) == 0
+    manifest = json.loads((tmp_path / "plan_manifest.json").read_text())
+    assert manifest["base_sha"] == stale
+    with pytest.raises(AssertionError, match="planner base_sha"):
+        _assert_planner_base(manifest)
 
 
 def test_planner_has_no_fitting_mode():
