@@ -8,8 +8,8 @@
   "head_sha_semantics": "the code commit the row commands ran at; the bundle is committed as its child, so the file hashes describe the PR-head tree, not this commit",
   "verify_hashes_at": "the PR head commit that adds fixed_case_studies/reaudit/",
   "fixed_point": "MANIFEST.json cannot contain its own sha256, so `files` covers every bundle file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file including MANIFEST.json. The commit that adds MANIFEST.json and SHA256SUMS is the fixed point: at that tip and on the same branch a regeneration moves only this manifest and its SHA256SUMS line. A detached HEAD or a differently named branch also changes `branch` and `generated_at`, so re-derive the seal there instead of editing it. This follows the mechanism summary bundle's `fixed_point` and the confirmation bundle's `git.note`.",
-  "branch": "work/T-024-p12-map-multistart",
-  "generated_at": "2026-12-12T19:45:20.889061+00:00",
+  "branch": "work/T-026-paper-tables",
+  "generated_at": "2026-12-13T13:32:52.583494+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -68,8 +68,8 @@
   "files": [
     {
       "path": "fixed_case_studies/reaudit/CITATIONS.json",
-      "sha256": "8e9bbe9c7e703a76028cbdba72f6fa4282173348c52052eb3bc172533a78cd10",
-      "bytes": 24369
+      "sha256": "40fdcaac2b1cbdbaa30cc2fe0dbc406f431f763b54e53ce0222e60eec0370ba6",
+      "bytes": 24608
     },
     {
       "path": "fixed_case_studies/reaudit/FINDING_STATUS.json",
@@ -283,13 +283,13 @@
     },
     {
       "path": "fixed_case_studies/reaudit/manifest.json",
-      "sha256": "a818c86131072e768a90b97a6ee450c59f79b1a399d872864cfbbd27aafc2474",
-      "bytes": 1543
+      "sha256": "fc8ddcc58df3973c61002c79a1b25c953cc26d89e66fc40e03821277b619fdb9",
+      "bytes": 1537
     },
     {
       "path": "fixed_case_studies/reaudit/run_audit.py",
-      "sha256": "98b17499df97566bebadb231dfc4eeeb9e437f81e9fe06ef348eeefdc0e1e289",
-      "bytes": 99826
+      "sha256": "2341d372bee395ab35041d7b2aa2d4cc374f7ad7ef6a22e1b84609687ae42f7f",
+      "bytes": 100506
     }
   ],
   "n_files": 45,
@@ -516,13 +516,14 @@
     }
   ],
   "n_logs": 44,
-  "bundle_sha256": "a96fb1f8cc0d295b0c8ab96810d63910533122aae77645f2e117b52ede1170a4",
+  "bundle_sha256": "2d40fa3371c45430b31663f3155cb885c42a4ad65e26ded549e9d37e9c3d7c23",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
     "Raw long logs (pytest tails, mutation/revert transcripts) stay under .pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",
     "The historical snapshots 8028c51 and 74962f7 are local git objects; no network fetch was used.",
     "head_sha is the code commit the commands ran at; the bundle is committed as its child. CITATIONS.json records the sha256 of every repository path each row and fix claim cites; tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation compares those digests with the current tree without running a command, and test_audited_code_is_unchanged_since_generation is the named F-013 pin retirement (per-row content, not a global file touch). run_audit.py --check re-runs every command at the PR head and compares it with the committed evidence after normalizing only the documented volatile tokens.",
     "Every cited path is pinned by content in CITATIONS.json (all 36 ids). Paths no row cites are deliberately not pinned; every row command is still replayed by run_audit.py --check, which compares the recorded output window (truncated commands pin their full search space). See ADR D-019/D-020/D-026.",
-    "manifest.json (lowercase) is the provenance manifest the pre-merge gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest."
+    "manifest.json (lowercase) is the provenance manifest the pre-merge gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
+    "Reseal provenance: `branch` and `generated_at` name the commit that resealed this manifest (work/T-026-paper-tables, 2026-12-13), not the T-010 run. The only reseal change is the two fixed_case_studies/paper_tables/*.py paths added to CITATIONS.json and to WS-I-011's search-space tuple in run_audit.py, forced by tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space; no finding status, audited_sha (fd66d72) or evidence output changed."
   ]
 }
