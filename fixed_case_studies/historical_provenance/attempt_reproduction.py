@@ -130,6 +130,11 @@ ANCHORS = [
             ("case_studies/smart_home/results_classical/classical_summary.csv", "csv"),
             ("case_studies/smart_home/run.py", "text"),
         ],
+        "containment": {
+            "classification": "local_branch",
+            "local_ref": "refs/heads/main",
+            "remote_ref": "refs/remotes/origin/main",
+        },
         "note": (
             "the pre-audit-fix main snapshot used as the historical baseline in "
             "fixed_case_studies/reaudit/README.md:99-110; reachable from local "
@@ -153,6 +158,12 @@ ANCHORS = [
             ("case_studies/smart_home/run_vangja.py", "text"),
             ("case_studies/smart_home/metrics.csv", "csv"),
         ],
+        "containment": {
+            "classification": "remote_tracking_only",
+            "local_ref": None,
+            "remote_ref": "refs/remotes/origin/stocks_use_case",
+        },
+        "inventory": ["case_studies/stocks/results"],
         "note": (
             "reachable only from refs/remotes/origin/stocks_use_case; no result "
             "payload for the stocks study is committed at this commit "
@@ -172,6 +183,11 @@ ANCHORS = [
         "outputs": [
             ("pyproject.toml", "text"),
         ],
+        "containment": {
+            "classification": "local_branch",
+            "local_ref": "refs/heads/main",
+            "remote_ref": "refs/remotes/origin/main",
+        },
         "note": (
             "the tag resolves to a commit; the sdist/wheel published on PyPI is "
             "a separate build that is not in git and was NOT fetched. Offline "
@@ -199,6 +215,12 @@ ANCHORS = [
             ("fixed_case_studies/smart_home/config.py", "text"),
             ("fixed_case_studies/smart_home/data_sha256.json", "json"),
         ],
+        "containment": {
+            "classification": "remote_tracking_only",
+            "local_ref": None,
+            "remote_ref": "refs/remotes/origin/update_pymc",
+        },
+        "inventory": ["fixed_case_studies/smart_home/results_hyperparams"],
         "note": (
             "the selection evidence itself (results_hyperparams/*) is not "
             "committed at this commit; d7937e1 is the code/environment anchor, "
@@ -277,25 +299,46 @@ def read_csv_bytes(payload: bytes) -> list[dict]:
     return list(csv.DictReader(io.StringIO(text)))
 
 
+RUNTIME_NOTES: list[str] = []
+
+
 def repo_roots() -> list[Path]:
-    """Return the repository roots to normalise, longest first."""
+    """Return the repository roots to normalise, longest first.
+
+    A failing ``git rev-parse --git-common-dir`` is the one documented
+    fallback: the failure is recorded in ``RUNTIME_NOTES`` (and therefore in
+    every log header) instead of being swallowed.
+    """
     roots = {REPO_ROOT.resolve()}
     try:
         common = run_git("rev-parse", "--git-common-dir").strip()
-        common_path = (REPO_ROOT / common).resolve()
-        if common_path.name == ".git":
-            roots.add(common_path.parent)
-        else:
-            roots.add(common_path)
-    except RuntimeError:
-        pass
+    except RuntimeError as exc:
+        note = (
+            "repo_roots: 'git rev-parse --git-common-dir' failed "
+            f"({exc}); normalising the worktree root only"
+        )
+        if note not in RUNTIME_NOTES:
+            RUNTIME_NOTES.append(note)
+        return sorted(roots, key=lambda p: len(str(p)), reverse=True)
+    common_path = (REPO_ROOT / common).resolve()
+    if common_path.name == ".git":
+        roots.add(common_path.parent)
+    else:
+        roots.add(common_path)
     return sorted(roots, key=lambda p: len(str(p)), reverse=True)
 
 
 def normalise(text: str, out_dir: Path) -> str:
+    # Replace the out dir first: it may share a prefix with the repository root
+    # (e.g. a sibling directory), and replacing the root first would mangle it
+    # into '<REPO>_out'.
+    out = str(out_dir.resolve())
+    text = text.replace(out, "<OUT>")
     for root in repo_roots():
-        text = text.replace(str(root), "<REPO>")
-    text = text.replace(str(out_dir.resolve()), "<OUT>")
+        root_text = str(root)
+        if out == root_text or out.startswith(root_text + os.sep):
+            continue
+        text = text.replace(root_text, "<REPO>")
     text = text.replace(str(Path.home()), "<HOME>")
     return text
 
@@ -319,7 +362,6 @@ def run_git(*args: str, timeout: int = 120) -> str:
     if proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
     return proc.stdout
-
 
 @dataclass
 class Step:
@@ -351,6 +393,8 @@ class ProbeLog:
             "<REPO>), <HOME> = the home directory; no other token is normalised"),
             "clock: no wall-clock or duration is recorded in this log",
         ]
+        for note in RUNTIME_NOTES:
+            lines.append(f"runtime: {normalise(note, out_dir)}")
         for step in self.steps:
             lines.append("")
             lines.append(f"$ {normalise(step.command, out_dir)}")
@@ -428,11 +472,35 @@ def _canonical_ref(refs: list[str], preferred: str) -> str | None:
     return refs[0] if refs else None
 
 
+def _ref_exists(ref: str) -> bool:
+    try:
+        run_git("rev-parse", "--verify", "--quiet", ref)
+    except RuntimeError:
+        return False
+    return True
+
+
+def _inventory(commit: str, path: str) -> dict:
+    """How many committed entries live at ``path`` in ``commit`` (0 = absent)."""
+    listing = run_git("ls-tree", "-r", "--name-only", commit, "--", path)
+    entries = [line for line in listing.splitlines() if line]
+    return {"path": path, "entries": len(entries)}
+
+
 def resolve_anchors(log: ProbeLog) -> list[dict]:
     resolved = []
     for spec in ANCHORS:
         resolve_cmd = f"git rev-parse '{spec['ref']}^{{commit}}'"
-        commit = run_git("rev-parse", f"{spec['ref']}^{{commit}}").strip()
+        try:
+            commit = run_git("rev-parse", f"{spec['ref']}^{{commit}}").strip()
+        except RuntimeError as exc:
+            raise SystemExit(
+                f"anchor {spec['id']}: cannot resolve {spec['ref']!r}: {exc}\n"
+                "prerequisite: the anchor object must be present in this "
+                "repository. A reduced clone can lack it; fetch the ref(s) "
+                f"{[r for r in (spec['containment']['local_ref'], spec['containment']['remote_ref']) if r]} "
+                "(README.md 'Prerequisites')."
+            ) from None
         log.add(resolve_cmd, 0, commit)
         object_type = run_git("cat-file", "-t", commit).strip()
         log.add(f"git cat-file -t {commit}", 0, object_type)
@@ -452,14 +520,43 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
             0,
             "\n".join(refs),
         )
-        # The full ref list is volatile (a new work branch changes it), so the
-        # stable document records only the booleans and one canonical ref per
-        # kind; the canonical choice prefers main and never a symbolic ref.
-        local_ref = _canonical_ref(local_branches, "refs/heads/main")
-        remote_ref = _canonical_ref(
+        # The live ref list is environment-dependent (a clone has no
+        # refs/heads/main and may not carry refs/remotes/origin/*), so it is
+        # recorded in this log only. The stable document records the frozen
+        # classification from the authoring checkout and the statement that
+        # must hold whenever the named ref exists.
+        live_local_ref = _canonical_ref(local_branches, "refs/heads/main")
+        live_remote_ref = _canonical_ref(
             [r for r in remote_refs if not r.endswith("/HEAD")],
             "refs/remotes/origin/main",
         )
+        recorded = spec["containment"]
+        checks = []
+        for key in ("local_ref", "remote_ref"):
+            ref = recorded[key]
+            if ref is None:
+                continue
+            if not _ref_exists(ref):
+                checks.append(
+                    f"{key}={ref}: absent in this checkout (documented fallback; "
+                    "the live enumeration above is the authoring snapshot)"
+                )
+                continue
+            try:
+                run_git("merge-base", "--is-ancestor", commit, ref)
+            except RuntimeError:
+                # A clone re-creates refs from the source's local branches, so
+                # a same-named ref can carry a different value here. The
+                # classification is the authoring-checkout fact; record the
+                # mismatch with its cause instead of reding the run.
+                checks.append(
+                    f"{key}={ref}: present at "
+                    f"{run_git('rev-parse', ref).strip()} but does not contain "
+                    f"{commit} (ref re-created by a clone or moved since the "
+                    "record; the recorded classification stands)"
+                )
+                continue
+            checks.append(f"{key}={ref}: present and contains {commit}")
         if spec["tree"]:
             tree_dir = OUT / "trees" / spec["tree"]
             tree_dir.mkdir(parents=True, exist_ok=True)
@@ -496,15 +593,29 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
                     "subject": subject,
                 },
                 "containment": {
-                    "local_branch_contains": bool(local_branches),
-                    "remote_tracking_only": bool(remote_refs)
-                    and not local_branches,
-                    "local_ref": local_ref,
-                    "remote_ref": remote_ref,
                     "checked_with": (
                         "git for-each-ref --contains <sha> --format=%(refname)"
                     ),
+                    "classification": recorded["classification"],
+                    "remote_tracking_only": (
+                        recorded["classification"] == "remote_tracking_only"
+                    ),
+                    "local_ref": recorded["local_ref"],
+                    "remote_ref": recorded["remote_ref"],
+                    "recorded_in": (
+                        "the authoring checkout; the live per-ref enumeration is "
+                        "environment-dependent and is recorded in live_refs_log"
+                    ),
+                    "live_refs_log": "attempt/01_anchor_resolution.log",
+                    "reproduce_requires": [
+                        ref
+                        for ref in (recorded["local_ref"], recorded["remote_ref"])
+                        if ref
+                    ],
                 },
+                "tree_inventory": [
+                    _inventory(commit, path) for path in spec.get("inventory", [])
+                ],
                 "produced": spec["produced"],
                 "outputs_today": [
                     describe_output(commit, path, kind)
@@ -518,18 +629,64 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
         log.add(
             "containment",
             0,
-            f"local_branch_contains={bool(local_branches)} "
-            f"canonical_local_ref={local_ref} "
-            f"canonical_remote_ref={remote_ref} "
-            f"local_branch_count={len(local_branches)} "
-            f"remote_ref_count={len(remote_refs)}",
+            "\n".join(
+                [
+                    f"recorded_classification={recorded['classification']}",
+                    f"live_local_branch_contains={bool(local_branches)}",
+                    f"live_canonical_local_ref={live_local_ref}",
+                    f"live_canonical_remote_ref={live_remote_ref}",
+                    f"live_local_branch_count={len(local_branches)}",
+                    f"live_remote_ref_count={len(remote_refs)}",
+                    *checks,
+                ]
+            ),
             note=(
-                "the full ref lists above are an attempt snapshot; the stable "
-                "anchors.json records the booleans and one canonical ref per "
-                "kind so that a later work branch cannot change it"
+                "the full ref lists above are an attempt snapshot, not part of "
+                "the stable record: a clone has no refs/heads/main and need not "
+                "carry origin/stocks_use_case, so anchors.json records the "
+                "frozen classification and the refs that would reproduce it"
             ),
         )
     return resolved
+
+
+def data_manifest_facts(anchors: list[dict]) -> dict:
+    """The tracked smart-home data manifest at HEAD and at the evidence commit.
+
+    Object-based (``git cat-file blob <commit>:<path>``), so this record is
+    identical in any checkout that has the two commits. The payloads are not
+    in git; that machine-local observation is recorded in
+    ``attempt/13_local_data_availability.log`` only.
+    """
+    relpath = "fixed_case_studies/smart_home/data_sha256.json"
+    head = run_git("rev-parse", "HEAD").strip()
+    evidence = next(a for a in anchors if a["id"] == "smart_home-evidence-d7937e1")
+    facts = {}
+    for key, commit in (
+        ("head", head),
+        ("evidence", evidence["resolved_commit"]),
+    ):
+        payload = blob(commit, relpath)
+        document = json.loads(payload.decode("utf-8"))
+        facts[key] = {
+            "commit": commit,
+            "blob_sha256": sha256_bytes(payload),
+            "file_sha256": dict(sorted(document["files"].items())),
+        }
+    return {
+        "path": relpath,
+        "head": facts["head"],
+        "evidence": facts["evidence"],
+        "identical_file_shas": (
+            facts["head"]["file_sha256"] == facts["evidence"]["file_sha256"]
+        ),
+        "payloads_in_git": False,
+        "note": (
+            "the derived payloads are not committed; the manifest is the only "
+            "committed record of their hashes, and it is byte-identical at HEAD "
+            "and at the evidence commit only if identical_file_shas is true"
+        ),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1363,14 +1520,20 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
             "category": "branch",
             "expected": "every anchor is reachable from a local branch",
             "observed": (
-                "74962f7 is contained only by refs/remotes/origin/stocks_use_case "
-                "and d7937e1 only by refs/remotes/origin/update_pymc; 8028c51 is "
-                "contained by local refs/heads/main"
+                "in the authoring checkout 74962f7 is contained only by "
+                "refs/remotes/origin/stocks_use_case and d7937e1 only by "
+                "refs/remotes/origin/update_pymc; 8028c51 is contained by local "
+                "refs/heads/main. The live enumeration is "
+                "attempt/01_anchor_resolution.log; anchors.json records the "
+                "frozen classification and the refs that reproduce it"
             ),
             "evidence_path": "anchors.json",
             "consequence": (
-                "a clone without those remote-tracking refs may lack the objects; "
-                "the anchors hold only while the refs exist"
+                "a clone has no refs/heads/main and need not carry "
+                "origin/stocks_use_case, so the live containment is not "
+                "re-derivable in every checkout; the anchor objects and commit "
+                "ids are, and the recorded classification is the "
+                "authoring-checkout fact"
             ),
         },
         {
@@ -1400,13 +1563,15 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
             "category": "data",
             "expected": "the historical selection evidence and stocks results are in git",
             "observed": (
-                "the d7937e1 tree contains no results_hyperparams path and the "
-                "74962f7 tree contains no stocks result payload; only scripts and "
+                "the d7937e1 tree contains no results_hyperparams entry and the "
+                "74962f7 tree contains no stocks results entry (anchors.json "
+                "tree_inventory records 0 entries for both); only scripts and "
                 "the tracked data_sha256.json are committed. The tracked data "
-                "manifest at HEAD and at d7937e1 record identical sha256 values for "
-                "the three derived data files, whose payloads are not in git"
+                "manifest at HEAD and at d7937e1 record identical sha256 values "
+                "for the three derived data files (anchors.json data_manifest), "
+                "whose payloads are not in git"
             ),
-            "evidence_path": logs["data"],
+            "evidence_path": "anchors.json",
             "consequence": (
                 "the historical numbers cannot be recomputed from committed "
                 "payloads; only the committed smart-home CSVs are quotable"
@@ -1430,7 +1595,7 @@ def attach_evidence_shas(rows: list[dict], out_dir: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def build_anchors_document(anchors: list[dict], current: dict) -> dict:
+def build_anchors_document(anchors: list[dict], current: dict, data_manifest: dict) -> dict:
     return {
         "schema": "vangja-historical-anchors/1",
         "task_id": "T-028",
@@ -1439,9 +1604,13 @@ def build_anchors_document(anchors: list[dict], current: dict) -> dict:
             "Machine-readable anchor set rendered by PROVENANCE.md. Every "
             "resolved_commit is reproduced by 'git rev-parse <ref>^{commit}' and "
             "checked with 'git cat-file -e' by tests/test_historical_provenance.py; "
-            "no commit id in this file was copied by hand."
+            "no commit id in this file was copied by hand. The containment "
+            "classification is the authoring-checkout fact; the live per-ref "
+            "enumeration is environment-dependent and is recorded in "
+            "attempt/01_anchor_resolution.log only."
         ),
         "anchors": anchors,
+        "data_manifest": data_manifest,
         "current_artifacts": current,
         "non_claims": list(NON_CLAIMS),
     }
@@ -1544,7 +1713,9 @@ def derive(out_dir: Path) -> dict:
         (logs_dir / filename).write_text(log.render(out_dir), encoding="utf-8")
         log_paths[log.name] = f"{LOG_SUBDIR}/{filename}"
 
-    anchors_doc = build_anchors_document(anchors, CURRENT_SHA)
+    anchors_doc = build_anchors_document(
+        anchors, CURRENT_SHA, data_manifest_facts(anchors)
+    )
     write_json(out_dir / "anchors.json", anchors_doc)
 
     comparison_fields = [

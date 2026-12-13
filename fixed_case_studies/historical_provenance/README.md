@@ -27,23 +27,26 @@ actually ran, and a discrepancy table — not a reproduced number.
 `anchors.json` is the machine-readable version; `attempt/01_anchor_resolution.log`
 is the transcript. Each row records the exact `git rev-parse '<ref>^{commit}'`
 command, the resolved commit, the `git cat-file -t` type, the commit metadata,
-and whether a local branch contains the commit or only a remote-tracking ref.
-The full ref lists are in the log only: the stable document records booleans and
-one canonical ref per kind so that a later work branch cannot invalidate the
-bundle.
+and the containment **classification** observed in the authoring checkout
+(`local_branch` or `remote_tracking_only`) together with the canonical ref(s)
+that reproduce it. The live per-ref enumeration is environment-dependent — a
+clone has no `refs/heads/main` and need not carry
+`refs/remotes/origin/stocks_use_case` — so it is recorded in the log only and
+is never a stable output (see *Prerequisites and what is environment-dependent*
+below).
 
 ## What was attempted (and what happened)
 
 | probe | command (abridged) | observed | log |
 |---|---|---|---|
-| anchor resolution | `git rev-parse`, `git cat-file`, `git log -1`, `git for-each-ref --contains`, `git archive \| tar -x` | 4/4 anchors resolve; 74962f7 and d7937e1 are remote-tracking only; every tree materialises | `attempt/01_anchor_resolution.log` |
+| anchor resolution | `git rev-parse`, `git cat-file`, `git log -1`, `git for-each-ref --contains`, `git archive \| tar -x` | 4/4 anchors resolve; the authoring checkout classified 74962f7 and d7937e1 as remote-tracking only; every tree materialises | `attempt/01_anchor_resolution.log` |
 | frozen environment | `python -VV`, `uv --version`, `importlib.metadata.version` | CPython 3.14.7, uv 0.12.12, pymc 6.4.0, pymc-extras 0.17.0, blackjax absent; `uv.lock` sha256 5b314d92… | `attempt/00_frozen_environment.log` |
 | historical environment | parse each tree's `pyproject.toml` and compare with the frozen one | 8028c51: `requires-python >=3.12,<3.14` and `pymc-extras==0.7.0`, `blackjax==1.3`; d7937e1: `requires-python >=3.12`, `pymc[nutpie]~=6.2`, `pymc-extras~=0.14.0`, `blackjax~=1.6.2` | `attempt/02_env_*.log`, `attempt/06_env_*.log`, `attempt/10_env_*.log` |
 | offline install | `uv venv --offline` + `uv pip install --offline --no-index [--no-deps] <tree>` | **fails** both ways: runtime pins are not in any offline location; `--no-deps` fails on `setuptools>=80.10` | `attempt/03_install_*.log`, `attempt/07_install_*.log`, `attempt/11_install_*.log` |
 | import | `PYTHONPATH=<tree>/src python -c '<public API>'` | **succeeds** for every tree: the historical package imports under the frozen interpreter; no model is constructed | `attempt/04_import_*.log`, `attempt/08_import_*.log`, `attempt/12_import_*.log` |
 | entry point | `PYTHONPATH=<tree>/src python case_studies/smart_home/run.py` (timeout 120 s) | **fails at data access**: `requests.exceptions.ProxyError` on `api.kaggle.com` inside `kagglehub.dataset_download`; the warm kagglehub cache is not sufficient because the resolver still calls the version API. 74962f7's renamed `run_vangja.py` fails the same way | `attempt/05_entrypoint_*.log`, `attempt/09_entrypoint_*.log` |
 | comparison | parse the committed CSVs from `git cat-file blob` | 12,960 × 15 metrics rows (5 series incl. the Boston context, 3 context starts), 17 classical rows; 15 rows match the frozen main configuration apart from `beta_sd`; 7 `definitional_mismatch`, 2 `not_comparable`, 0 `exact_match` | `attempt/14_comparison_parse.log` + `comparison.csv` |
-| local data | compare the tracked `data_sha256.json` at HEAD and at d7937e1 with the machine-local payloads | the two manifests record identical sha256 values for the three derived data files; the worktree has no payload, a machine-local copy in the main worktree matches the recorded hashes | `attempt/13_local_data_availability.log` |
+| local data | compare the tracked `data_sha256.json` at HEAD and at d7937e1 with the machine-local payloads | the two manifests record identical sha256 values for the three derived data files (object-based, also in `anchors.json` `data_manifest`); the worktree has no payload, a machine-local copy in the main worktree matches the recorded hashes. Machine-local by design: log only | `attempt/13_local_data_availability.log` |
 
 **Deviation from the brief's expectation, recorded not forced.** The import
 probe was expected to fail with an API-drift exception; it succeeds. The frozen
@@ -59,7 +62,7 @@ their commit and their blob sha256, and **no delta**.
 
 ## Discrepancies
 
-`discrepancies.csv` has ten rows covering all eight categories
+`discrepancies.csv` has ten rows covering all seven categories
 (`environment`, `dependency` ×2, `data` ×3, `api`, `metric`, `branch`,
 `release-artifact`). Every row names an evidence path inside this bundle and the
 sha256 of that file; the sha256 is also recorded in `MANIFEST.json` and
@@ -107,10 +110,46 @@ cases). The logs state the same environment in their header.
 
 `MANIFEST.json` cannot contain its own hash; `SHA256SUMS` covers every bundle
 file including `MANIFEST.json` and excluding `SHA256SUMS` itself (the same
-convention as the sibling bundles). Determinism: two runs into separate
-temporary directories are byte-identical for `anchors.json`, `comparison.csv`
-and `discrepancies.csv`; no wall-clock, host path or duration enters a stable
-file.
+convention as the sibling bundles).
+
+## Determinism and what is environment-dependent
+
+Two runs into separate temporary directories are byte-identical for
+`anchors.json`, `comparison.csv` and `discrepancies.csv`, and equal to the
+committed bytes. The three stable outputs are derived from git objects (the
+anchor commits and the committed files at HEAD), so `--check` is green in any
+checkout that has the four anchor objects — including a fresh `git clone` of
+this branch on another machine. Nothing in a stable file records a wall-clock,
+a duration, a host path or the live ref graph.
+
+Two observations are environment-dependent and therefore live in the logs
+only, never in a stable output:
+
+| observation | why it is not portable | where it is recorded |
+|---|---|---|
+| `git for-each-ref --contains` per anchor | a clone has no `refs/heads/main` and re-creates `origin/*` from the source's local branches, so the same commit shows different refs | `attempt/01_anchor_resolution.log` |
+| the data payloads of a sibling worktree | the payloads are gitignored; a clone has none | `attempt/13_local_data_availability.log` |
+
+The committed sha256 of those two logs describes the machine they were produced
+on; re-running the harness elsewhere may change them, and `--check` does not
+compare a log. The stable record of the same facts is object-based: the
+containment classification plus `reproduce_requires` in `anchors.json`, and the
+`data_manifest`/`tree_inventory` blocks (built with `git cat-file blob` and
+`git ls-tree` at the two commits).
+
+### Prerequisites
+
+To reproduce the attempt you need: this repository with the four anchor
+objects present (`git cat-file -e` for each commit in `anchors.json`; a clone
+of this branch has them, a single-branch fetch may not), `uv` and a Python
+interpreter, and no network. The live containment lines of
+`attempt/01_anchor_resolution.log` additionally require `refs/heads/main`
+containing `8028c51`/`ae25832`, `refs/remotes/origin/update_pymc` containing
+`d7937e1` and `refs/remotes/origin/stocks_use_case` containing `74962f7`; where
+a recorded ref is absent (or re-created with a different value, as a clone
+does), the harness says so in that log line instead of changing the stable
+record. If an anchor object itself is missing the harness stops with a message
+naming the ref rather than writing a partial bundle.
 
 ## Re-audit reseal (test-forced, one citation path)
 
@@ -126,7 +165,10 @@ and `SHA256SUMS` are recomputed. Nothing else moved: `audited_sha` stays
 byte-identical, and `run_audit.py --check` replays 0 differences at this head.
 The citation is the only textual reference to this bundle outside the tests; it
 is not an import. This bundle's own manifest is frozen at the content commit,
-so the reseal commit changes no file recorded here.
+so the reseal commit changes no file recorded here. The reseal is authorized by
+**D-040** (recorded 2026-12-13T23:29:58Z), which names exactly this one-path
+change; at the PR head it adds 1 citation path and changes 0 of the 212
+pre-existing cited digests.
 
 ## Non-claims
 

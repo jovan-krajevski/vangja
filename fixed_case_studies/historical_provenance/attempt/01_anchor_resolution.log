@@ -100,10 +100,17 @@ exit_code: 0
 materialised 36341760 tar bytes into <OUT>/trees/smart-home-main-8028c51
 
 $ containment
-note: the full ref lists above are an attempt snapshot; the stable anchors.json records the booleans and one canonical ref per kind so that a later work branch cannot change it
+note: the full ref lists above are an attempt snapshot, not part of the stable record: a clone has no refs/heads/main and need not carry origin/stocks_use_case, so anchors.json records the frozen classification and the refs that would reproduce it
 exit_code: 0
 --- output tail ---
-local_branch_contains=True canonical_local_ref=refs/heads/main canonical_remote_ref=refs/remotes/origin/main local_branch_count=37 remote_ref_count=5
+recorded_classification=local_branch
+live_local_branch_contains=True
+live_canonical_local_ref=refs/heads/main
+live_canonical_remote_ref=refs/remotes/origin/main
+live_local_branch_count=37
+live_remote_ref_count=5
+local_ref=refs/heads/main: present and contains 8028c5108d926c58ec4e9b29f72842f2b9d8d095
+remote_ref=refs/remotes/origin/main: present and contains 8028c5108d926c58ec4e9b29f72842f2b9d8d095
 
 $ git rev-parse '74962f7^{commit}'
 exit_code: 0
@@ -134,10 +141,16 @@ exit_code: 0
 materialised 52316160 tar bytes into <OUT>/trees/stocks-74962f7
 
 $ containment
-note: the full ref lists above are an attempt snapshot; the stable anchors.json records the booleans and one canonical ref per kind so that a later work branch cannot change it
+note: the full ref lists above are an attempt snapshot, not part of the stable record: a clone has no refs/heads/main and need not carry origin/stocks_use_case, so anchors.json records the frozen classification and the refs that would reproduce it
 exit_code: 0
 --- output tail ---
-local_branch_contains=False canonical_local_ref=None canonical_remote_ref=refs/remotes/origin/stocks_use_case local_branch_count=0 remote_ref_count=1
+recorded_classification=remote_tracking_only
+live_local_branch_contains=False
+live_canonical_local_ref=None
+live_canonical_remote_ref=refs/remotes/origin/stocks_use_case
+live_local_branch_count=0
+live_remote_ref_count=1
+remote_ref=refs/remotes/origin/stocks_use_case: present and contains 74962f7dde52e403770cb25a6d4f7101c539b288
 
 $ git rev-parse '0.2.4^{commit}'
 exit_code: 0
@@ -229,10 +242,17 @@ refs/tags/run/run-20261205005223-19d8fc9f/merge/8
 refs/tags/run/run-20261205005223-19d8fc9f/merge/9
 
 $ containment
-note: the full ref lists above are an attempt snapshot; the stable anchors.json records the booleans and one canonical ref per kind so that a later work branch cannot change it
+note: the full ref lists above are an attempt snapshot, not part of the stable record: a clone has no refs/heads/main and need not carry origin/stocks_use_case, so anchors.json records the frozen classification and the refs that would reproduce it
 exit_code: 0
 --- output tail ---
-local_branch_contains=True canonical_local_ref=refs/heads/main canonical_remote_ref=refs/remotes/origin/main local_branch_count=37 remote_ref_count=5
+recorded_classification=local_branch
+live_local_branch_contains=True
+live_canonical_local_ref=refs/heads/main
+live_canonical_remote_ref=refs/remotes/origin/main
+live_local_branch_count=37
+live_remote_ref_count=5
+local_ref=refs/heads/main: present and contains ae258329ace5a4d5fb8295961587ca6bfc56a5e5
+remote_ref=refs/remotes/origin/main: present and contains ae258329ace5a4d5fb8295961587ca6bfc56a5e5
 
 $ git rev-parse 'd7937e1^{commit}'
 exit_code: 0
@@ -263,7 +283,13 @@ exit_code: 0
 materialised 49766400 tar bytes into <OUT>/trees/smart-home-evidence-d7937e1
 
 $ containment
-note: the full ref lists above are an attempt snapshot; the stable anchors.json records the booleans and one canonical ref per kind so that a later work branch cannot change it
+note: the full ref lists above are an attempt snapshot, not part of the stable record: a clone has no refs/heads/main and need not carry origin/stocks_use_case, so anchors.json records the frozen classification and the refs that would reproduce it
 exit_code: 0
 --- output tail ---
-local_branch_contains=False canonical_local_ref=None canonical_remote_ref=refs/remotes/origin/update_pymc local_branch_count=0 remote_ref_count=1
+recorded_classification=remote_tracking_only
+live_local_branch_contains=False
+live_canonical_local_ref=None
+live_canonical_remote_ref=refs/remotes/origin/update_pymc
+live_local_branch_count=0
+live_remote_ref_count=1
+remote_ref=refs/remotes/origin/update_pymc: present and contains d7937e1c393808ecc219bab8eddbf593c4747c8b

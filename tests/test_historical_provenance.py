@@ -162,6 +162,9 @@ def test_anchor_schema_and_resolution(anchors_doc):
     assert len(anchors) == 4
     refs = {anchor["ref"] for anchor in anchors}
     assert refs == {"8028c51", "74962f7", "0.2.4", "d7937e1"}
+    anchor_log = (BUNDLE / "attempt" / "01_anchor_resolution.log").read_text(
+        encoding="utf-8"
+    )
     for anchor in anchors:
         for key in (
             "id",
@@ -174,6 +177,7 @@ def test_anchor_schema_and_resolution(anchors_doc):
             "object_command",
             "commit_metadata",
             "containment",
+            "tree_inventory",
             "produced",
             "outputs_today",
             "note",
@@ -184,20 +188,54 @@ def test_anchor_schema_and_resolution(anchors_doc):
         assert resolved == anchor["resolved_commit"], anchor["id"]
         git("cat-file", "-e", anchor["resolved_commit"])
         containment = anchor["containment"]
-        refs_containing = git(
-            "for-each-ref", "--contains", anchor["resolved_commit"],
-            "--format=%(refname)",
-        ).splitlines()
-        local = [r for r in refs_containing if r.startswith("refs/heads/")]
-        remote = [r for r in refs_containing if r.startswith("refs/remotes/")]
-        assert containment["local_branch_contains"] == bool(local)
+        # The containment record is deliberately clone-independent: the live
+        # per-ref enumeration depends on which refs exist in the checkout (a
+        # clone has no refs/heads/main and need not carry
+        # origin/stocks_use_case), so only the frozen classification and the
+        # live transcript are stable. See README.md 'Prerequisites'.
+        assert set(containment) == {
+            "checked_with",
+            "classification",
+            "remote_tracking_only",
+            "local_ref",
+            "remote_ref",
+            "recorded_in",
+            "live_refs_log",
+            "reproduce_requires",
+        }, anchor["id"]
+        assert containment["classification"] in {
+            "local_branch",
+            "remote_tracking_only",
+        }, anchor["id"]
         assert containment["remote_tracking_only"] == (
-            bool(remote) and not local
-        )
-        if containment["local_ref"] is not None:
-            assert containment["local_ref"] in local
-        if containment["remote_ref"] is not None:
-            assert containment["remote_ref"] in remote
+            containment["classification"] == "remote_tracking_only"
+        ), anchor["id"]
+        assert containment["live_refs_log"] == (
+            "attempt/01_anchor_resolution.log"
+        ), anchor["id"]
+        assert containment["reproduce_requires"] == [
+            ref
+            for ref in (containment["local_ref"], containment["remote_ref"])
+            if ref
+        ], anchor["id"]
+        for key in ("local_ref", "remote_ref"):
+            ref = containment[key]
+            if ref is None:
+                continue
+            assert ref.startswith(("refs/heads/", "refs/remotes/")), ref
+            # The committed transcript records one live observation per
+            # recorded ref: present-and-contains, absent-in-this-checkout, or
+            # present-with-a-different-value. That line is the documented
+            # fallback when a clone does not carry the ref.
+            assert f"{key}={ref}:" in anchor_log, (anchor["id"], key, ref)
+        assert (
+            f"git for-each-ref --contains {anchor['resolved_commit']}"
+            in anchor_log
+        ), anchor["id"]
+        assert (
+            f"recorded_classification={containment['classification']}"
+            in anchor_log
+        ), anchor["id"]
 
 
 def test_anchors_match_provenance_rows(anchors_doc, provenance_sections):
@@ -491,6 +529,10 @@ def test_historical_sweep_is_not_a_selection_input():
             if any(needle in text for needle in needles):
                 readers.append(path.relative_to(REPO_ROOT).as_posix())
     assert readers == ["fixed_case_studies/reaudit/run_audit.py"], readers
+    for name in ("config.py", "runner.py"):
+        path = REPO_ROOT / "fixed_case_studies" / "smart_home" / name
+        text = path.read_text(encoding="utf-8")
+        assert "case_studies/smart_home" not in text, name
 
 
 def test_reaudit_reseal_is_evidence_preserving():

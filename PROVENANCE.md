@@ -22,7 +22,13 @@ Each anchor is resolved with `git rev-parse '<ref>^{commit}'`, checked with
 `git cat-file -e`, and dated with `git log -1`; `tests/test_historical_provenance.py`
 repeats the resolution so a moved tag or a missing object reds. The full
 `git for-each-ref --contains` lists are in `attempt/01_anchor_resolution.log`;
-this table records the containment verdict and one canonical ref per kind.
+this table records the classification observed in the authoring checkout and
+one canonical ref per kind. That classification is a **frozen record**, not a
+value re-derived on every run: a clone has no `refs/heads/main` and need not
+carry `refs/remotes/origin/stocks_use_case`, so the live enumeration is
+environment-dependent and lives only in the log. The refs that would reproduce
+it are named per anchor in `anchors.json` (`reproduce_requires`), and the test
+pins the log line that recorded the live observation.
 
 | anchor | dataset | ref used | resolved commit | resolve command | containment | what it produced |
 |---|---|---|---|---|---|---|
@@ -103,7 +109,7 @@ no HPC job was run; the harness refuses `--out` inside the repository.
 | probe | command (abridged) | exit | observed | log | log sha256 |
 |---|---|---|---|---|---|
 | frozen environment | `python -VV`, `importlib.metadata.version` | 0 | CPython 3.14.7; uv 0.12.12; pymc 6.4.0; pymc-extras 0.17.0; blackjax absent | `attempt/00_frozen_environment.log` | `a28b69a9da2827ee01a463614c35b0ec63c211d2ea69846117192800bc1c9c94` |
-| anchor resolution | `git rev-parse`, `git cat-file`, `git for-each-ref --contains`, `git archive \| tar -x` | 0 | 4/4 anchors resolve; 74962f7 and d7937e1 are remote-tracking only; all trees materialise | `attempt/01_anchor_resolution.log` | `b8f009850ede22f4782f5d0b7113dc808fde1dc2537c3cba7b68836323e2e52a` |
+| anchor resolution | `git rev-parse`, `git cat-file`, `git for-each-ref --contains`, `git archive \| tar -x` | 0 | 4/4 anchors resolve; in the authoring checkout 74962f7 and d7937e1 are remote-tracking only (the recorded classification); all trees materialise | `attempt/01_anchor_resolution.log` | `1d9361e279d6f1bd2951a92f35d06f71c3cc8d25588eabd22e45be3e60aea6fa` |
 | smart-home environment | parse `pyproject.toml`, compare with the frozen environment | 0 | `requires-python >=3.12,<3.14` excludes CPython 3.14.7; pins `pymc-extras==0.7.0`, `blackjax==1.3` | `attempt/02_env_smart-home-main-8028c51.log` | `8c8190b0f8d088dc9bbc7ac0fe95baa85e7f0b57eb58d05aef97bcd87f6787a1` |
 | smart-home install | `uv venv --offline`; `uv pip install --offline --no-index [--no-deps]` | 0/1/1 | venv created; both installs fail (no offline package; `setuptools>=80.10` unavailable) | `attempt/03_install_smart-home-main-8028c51.log` | `ec17416f543fe8550222e6a2d309a10c7a2ceeff485ab0bec21d32b60cbb71a7` |
 | smart-home import | `PYTHONPATH=<tree>/src python -c '<public API>'` | 0 | succeeds: the historical public API imports under the frozen interpreter; no model is constructed | `attempt/04_import_smart-home-main-8028c51.log` | `04706c39ff22da130d3e121e0367d244ccdfe0bc2f3aac7932929d29043611ca` |
@@ -115,7 +121,7 @@ no HPC job was run; the harness refuses `--out` inside the repository.
 | evidence environment | parse `pyproject.toml`, compare with the frozen environment | 0 | `requires-python >=3.12`; `pymc[nutpie]~=6.2`, `pymc-extras~=0.14.0`, `blackjax~=1.6.2` | `attempt/10_env_smart-home-evidence-d7937e1.log` | `083b150a0f15425875ad25367a1e3dd6b476facee9b10e273412000641271618` |
 | evidence install | `uv venv --offline`; `uv pip install --offline --no-index [--no-deps]` | 0/1/1 | venv created; both installs fail | `attempt/11_install_smart-home-evidence-d7937e1.log` | `a7a21e7ac1a240b19d22def7d62983e322e4e187a6c4379e79181f06ca9c5984` |
 | evidence import | `PYTHONPATH=<tree>/src python -c '<public API>'` | 0 | succeeds; no model is constructed | `attempt/12_import_smart-home-evidence-d7937e1.log` | `09a37032439373a0af08514d84185c3e76587ee115621c8d7bfdc29474682e9f` |
-| local data | compare the tracked data manifests with the machine-local payloads | 0 | HEAD and H4 record identical sha256 for the three derived data files; the payloads are not in git; a machine-local copy matches | `attempt/13_local_data_availability.log` | `d8f7882e586ed9dc3fd1c4bc56f0b133bfe4b910101f8b2d7d64eb98ca5a8c83` |
+| local data | compare the tracked data manifests with the machine-local payloads | 0 | HEAD and H4 record identical sha256 for the three derived data files; the payloads are not in git; a machine-local copy matches. Machine-local by design: this log is not part of the re-derived stable set, and the object-based facts are in `anchors.json` (`data_manifest`, `tree_inventory`) | `attempt/13_local_data_availability.log` | `d8f7882e586ed9dc3fd1c4bc56f0b133bfe4b910101f8b2d7d64eb98ca5a8c83` |
 | comparison | parse the H1 committed CSVs from `git cat-file blob` | 0 | columns, strata, the match set and the nearest row are recorded; no historical value is copied | `attempt/14_comparison_parse.log` | `ae9d120cb0a52163153816f75e70592b1cbc735ee8b53f00bbc714520476ef67` |
 
 **Observed deviation from the brief's expectation, recorded not forced.** The
@@ -129,6 +135,23 @@ Two runs into separate temporary directories produced byte-identical
 clock and are normalised (`<OUT>`, `<REPO>`, `<HOME>`). `--check` is green at
 this head and exits non-zero naming the file when one committed byte of a
 stable output is tampered with.
+
+**Stability, stated precisely.** The three stable outputs are derived from git
+objects (the anchor commits and the committed files at HEAD), not from the
+live ref graph or from machine-local data, so `--check` is green in any
+checkout that has the four anchor objects — including a fresh clone of this
+branch. What is *not* portable, and is therefore not in a stable file:
+
+- the live `git for-each-ref --contains` enumeration (a clone has no
+  `refs/heads/main` and re-creates `origin/*` from the source's local
+  branches), recorded in `attempt/01_anchor_resolution.log` only;
+- the machine-local data payload observation (`other_worktree=...`), recorded
+  in `attempt/13_local_data_availability.log` only.
+
+Those two logs are the attempt's transcript, not re-derived outputs; their
+committed sha256 describes the machine they were produced on. Re-deriving them
+elsewhere is expected to change them, and `--check` deliberately does not
+compare a log.
 
 ## 4. Discrepancies
 
@@ -145,9 +168,9 @@ sha256 of the named file and is also recorded in `MANIFEST.json` and
 | D05 | api | the smart-home entry point path is stable across the snapshots | the H1 smart-home entry point is run.py; H2 renames it (git diff R098) to run_vangja.py and adds the stocks runners; the H2 run still dies at kaggle data access | `attempt/09_entrypoint_stocks-74962f7.log` sha256 `1141734540db53faaf95227dce5ddfdf18a03c6509d20d8b68e23d5e4fcc6d8a` | a reproduction command must name the entry point per snapshot; the scripts are not drop-in interchangeable |
 | D06 | metric | the historical numbers share the current primary metric | historical columns mse, rmse, mae, mape are per-series sklearn errors (src/vangja/utils.py at 8028c51); the current primary metric is Relative MAE vs persistence, a ratio aggregated by median across target x origin units with REL_MAE_EPSILON=1e-3 | `comparison.csv` sha256 `146bd5697a37211b9d4640c1fa0082da236577b69c497eaf383e3d93df291056` | no delta, ratio, ranking or 'improvement' between the two definitions can be computed from these artifacts (that would need both refitted on a common unit set); historical values are frozen quotes only |
 | D07 | data | the historical units match the frozen smart-home units | historical rows cover 5 series including the Boston temperature context as a target, labelled by the 2013/2014/2015 context start with predict(horizon=365); the frozen study has 4 appliance targets, no context series, 2016 origins and horizon 260 | `comparison.csv` sha256 `146bd5697a37211b9d4640c1fa0082da236577b69c497eaf383e3d93df291056` | even under a common metric the units differ; no historical row is a frozen-study unit |
-| D08 | branch | every anchor is reachable from a local branch | 74962f7 is contained only by refs/remotes/origin/stocks_use_case and d7937e1 only by refs/remotes/origin/update_pymc; 8028c51 is contained by local refs/heads/main | `anchors.json` sha256 `5cd59fea4817702a3e89b535b21506d509517ccab71139e687b713ea6eb04a3f` | a clone without those remote-tracking refs may lack the objects; the anchors hold only while the refs exist |
-| D09 | release-artifact | the released 0.2.4 artifact is identifiable offline | tag 0.2.4 resolves to ae25832 (a source tree); the sdist/wheel published on PyPI is a separate build that is not in git and was not fetched. Human verification command: python -m pip download --no-deps --no-binary :all: vangja==0.2.4 -d <DIR>, then compare its sha256 with urls[].digests.sha256 from https://pypi.org/pypi/vangja/0.2.4/json (network required) | `anchors.json` sha256 `5cd59fea4817702a3e89b535b21506d509517ccab71139e687b713ea6eb04a3f` | PyPI provenance is recorded as unverifiable offline; do not claim the published artifact matches the tag |
-| D10 | data | the historical selection evidence and stocks results are in git | the d7937e1 tree contains no results_hyperparams path and the 74962f7 tree contains no stocks result payload; only scripts and the tracked data_sha256.json are committed. The tracked data manifest at HEAD and at d7937e1 record identical sha256 values for the three derived data files, whose payloads are not in git | `attempt/13_local_data_availability.log` sha256 `d8f7882e586ed9dc3fd1c4bc56f0b133bfe4b910101f8b2d7d64eb98ca5a8c83` | the historical numbers cannot be recomputed from committed payloads; only the committed smart-home CSVs are quotable |
+| D08 | branch | every anchor is reachable from a local branch | in the authoring checkout 74962f7 is contained only by refs/remotes/origin/stocks_use_case and d7937e1 only by refs/remotes/origin/update_pymc; 8028c51 is contained by local refs/heads/main. The live enumeration is attempt/01_anchor_resolution.log; anchors.json records the frozen classification and the refs that reproduce it | `anchors.json` sha256 `7c3fc985b0a01ca73d86f1256e35f5d83450251153491691e83f75d75e75dedf` | a clone has no refs/heads/main and need not carry origin/stocks_use_case, so the live containment is not re-derivable in every checkout; the anchor objects and commit ids are, and the recorded classification is the authoring-checkout fact |
+| D09 | release-artifact | the released 0.2.4 artifact is identifiable offline | tag 0.2.4 resolves to ae25832 (a source tree); the sdist/wheel published on PyPI is a separate build that is not in git and was not fetched. Human verification command: python -m pip download --no-deps --no-binary :all: vangja==0.2.4 -d <DIR>, then compare its sha256 with urls[].digests.sha256 from https://pypi.org/pypi/vangja/0.2.4/json (network required) | `anchors.json` sha256 `7c3fc985b0a01ca73d86f1256e35f5d83450251153491691e83f75d75e75dedf` | PyPI provenance is recorded as unverifiable offline; do not claim the published artifact matches the tag |
+| D10 | data | the historical selection evidence and stocks results are in git | the d7937e1 tree contains no results_hyperparams entry and the 74962f7 tree contains no stocks results entry (anchors.json tree_inventory records 0 entries for both); only scripts and the tracked data_sha256.json are committed. The tracked data manifest at HEAD and at d7937e1 record identical sha256 values for the three derived data files (anchors.json data_manifest), whose payloads are not in git | `anchors.json` sha256 `7c3fc985b0a01ca73d86f1256e35f5d83450251153491691e83f75d75e75dedf` | the historical numbers cannot be recomputed from committed payloads; only the committed smart-home CSVs are quotable |
 
 Category counts: environment=1, dependency=2, data=3, api=1, metric=1, branch=1, release-artifact=1.
 
@@ -214,18 +237,34 @@ T-028, and `uv run python fixed_case_studies/reaudit/run_audit.py
 `0f4694ad77a16cb523817170ab9a44448a72e53fbbc31c08399496223875c006`),
 `run_audit.py --check` replays 0 differences at this head, and the harness
 contains none of the row's grep tokens (`perf_counter`, `timeit`, `elapsed`,
-`import prophet`), so the recorded grep window cannot move. The reseal is
-disclosed, not silent: this task may not sign its own deviation, so the PR
-asks the supervisor for the signed decision that D-038 and D-039 gave their
-reseals.
+`import prophet`), so the recorded grep window cannot move. The reseal is the one already-authorized deviation: **D-040** (recorded
+2026-12-13T23:29:58Z, `agent:human`) authorises exactly this one-path change —
+adding the harness to the WS-I-011 citation set, running
+`run_audit.py --write`/`--manifest-only`, refreshing
+`CITATIONS.json`/`MANIFEST.json`/`SHA256SUMS`, and documenting the reseal. The
+scope verified at the PR head is 1 added citation path and 0 changed digests
+among the 212 pre-existing cited paths; `FINDING_STATUS.json` is byte-identical
+and `run_audit.py --check` replays 0 differences. No further decision is
+requested for this reseal.
 
 ## 8. Re-run
+
+Prerequisites: the four anchor objects must be present in the repository
+(`git cat-file -e` for each resolved commit; a clone of this branch has them,
+a reduced single-branch fetch may not — the harness stops with a message
+naming the missing ref). No network, no data payload and no fit are needed.
 
 ```bash
 uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out "$(mktemp -d)"
 uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check
 uv run pytest tests/test_historical_provenance.py -q
 ```
+
+`--check` re-derives the three stable outputs into a temporary directory and
+compares them byte-for-byte with the committed ones; it is green in a fresh
+clone at this head. The two environment-dependent log lines (live ref
+enumeration, machine-local payload observation) are recorded, not compared —
+see section 3.
 
 ## 9. Fixed point
 
