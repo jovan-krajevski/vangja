@@ -36,7 +36,7 @@ import sys
 sys.dont_write_bytecode = True
 
 SEED = 42
-HORIZON_DAYS = 90
+FORECAST_DAYS = 90
 FAST_STORES = ("store_north", "store_south")
 FAST_START = "2018-01-01"
 
@@ -63,7 +63,7 @@ def run(fast: bool) -> dict:
     )
     model.fit(data, method="mapx", random_seed=SEED)
 
-    future = model.predict(horizon=HORIZON_DAYS)
+    future = model.predict(horizon=FORECAST_DAYS)
     out_of_sample = future[future["ds"] > data["ds"].max()]
 
     return {
@@ -72,7 +72,7 @@ def run(fast: bool) -> dict:
         "seed": SEED,
         "n_obs": len(data),
         "n_groups": len(model.groups_),
-        "horizon": HORIZON_DAYS,
+        "horizon": FORECAST_DAYS,
         "horizon_unit": "days",
         "n_stores_generated": len(store_params),
         "n_out_of_sample_rows": len(out_of_sample),

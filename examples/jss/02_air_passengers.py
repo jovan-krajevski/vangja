@@ -40,7 +40,7 @@ sys.dont_write_bytecode = True
 SEED = 42
 YEARLY_PERIOD_DAYS = 365.25
 HORIZON_MONTHS = 24
-HORIZON_DAYS = 731  # covers 24 monthly first-of-month points
+FORECAST_DAYS = 731  # covers 24 monthly first-of-month points
 
 
 def run(fast: bool) -> dict:
@@ -58,7 +58,7 @@ def run(fast: bool) -> dict:
     )
     model.fit(train, method="mapx", random_seed=SEED)
 
-    future = model.predict(horizon=HORIZON_DAYS, freq="D")
+    future = model.predict(horizon=FORECAST_DAYS, freq="D")
     out_of_sample = future[future["ds"] > train["ds"].max()]
     monthly = out_of_sample[out_of_sample["ds"].dt.day == 1].head(HORIZON_MONTHS)
 

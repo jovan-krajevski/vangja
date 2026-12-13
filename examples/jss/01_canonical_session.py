@@ -40,7 +40,7 @@ sys.dont_write_bytecode = True
 
 SEED = 42
 # 366 daily steps cover twelve monthly points from the first of the month.
-HORIZON_DAYS = 366
+FORECAST_DAYS = 366
 
 
 def run(fast: bool) -> dict:
@@ -55,7 +55,7 @@ def run(fast: bool) -> dict:
     model = LinearTrend() ** FourierSeasonality(period=365.25, series_order=10)
     model.fit(train, method="mapx", random_seed=SEED)
 
-    future = model.predict(horizon=HORIZON_DAYS, freq="D")
+    future = model.predict(horizon=FORECAST_DAYS, freq="D")
     out_of_sample = future[future["ds"] > train["ds"].max()]
     monthly = out_of_sample[out_of_sample["ds"].dt.day == 1].head(12)
 

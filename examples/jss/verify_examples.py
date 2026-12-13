@@ -480,10 +480,7 @@ def run_fast_scripts(timeout: float) -> list[dict]:
             summary = None
             lines = [line for line in completed.stdout.splitlines() if line.strip()]
             if lines and lines[-1].startswith("{"):
-                try:
-                    summary = json.loads(lines[-1])
-                except json.JSONDecodeError:
-                    summary = None
+                summary = json.loads(lines[-1])
             results.append(
                 {
                     "script": relpath,
