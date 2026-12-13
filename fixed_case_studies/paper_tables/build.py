@@ -200,8 +200,22 @@ def run_git(args: list[str], root: Path) -> subprocess.CompletedProcess:
 
 
 def is_git_worktree(root: Path) -> bool:
-    probe = run_git(["rev-parse", "--is-inside-work-tree"], root)
-    return probe.returncode == 0 and probe.stdout.strip() == "true"
+    """True only when ``root`` is itself a git worktree root.
+
+    A committed-only ``git archive`` extract is often placed inside some other
+    repository (for example ``.pi/artifacts/...`` in this one). ``git
+    rev-parse`` would then resolve that enclosing repository and the
+    tracked/ignored assertions would fail on paths that are tracked in the
+    enclosing repo, not in the extract. Requiring the toplevel to equal
+    ``root`` keeps an extract on the "no .git" path.
+    """
+    probe = run_git(["rev-parse", "--show-toplevel"], root)
+    if probe.returncode != 0:
+        return False
+    try:
+        return Path(probe.stdout.strip()).resolve() == root.resolve()
+    except OSError:  # pragma: no cover - defensive
+        return False
 
 
 def code_head(root: Path) -> str | None:

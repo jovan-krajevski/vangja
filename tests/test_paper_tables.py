@@ -163,6 +163,16 @@ def test_input_registry_is_tracked_and_not_ignored():
             assert recorded == pt.sha256_file(path), relpath
 
 
+def test_an_extract_inside_an_enclosing_repo_is_not_treated_as_tracked(tmp_path):
+    outer = tmp_path / "outer"
+    outer.mkdir()
+    subprocess.run(["git", "init", "-q", str(outer)], check=True, capture_output=True)
+    extract = outer / "extract"
+    extract.mkdir()
+    assert pt.is_git_worktree(extract) is False
+    assert pt.is_git_worktree(REPO_ROOT) is True
+
+
 def test_registry_covers_the_brief_named_bundles():
     bundles = set(pt.INPUTS.values())
     assert bundles == set(pt.EXPECTED_MANIFEST_SHA)
