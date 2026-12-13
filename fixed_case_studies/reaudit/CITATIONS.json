@@ -91,6 +91,7 @@
       "fixed_case_studies/hyperparams/scoring.py": "8c34f34ea370fac1cb6e94aac4d048406a3e1796380a943082d83f94e7225ebe",
       "fixed_case_studies/hyperparams/stacking.py": "e70bf13f848b9268ef0d11c6cea2b88fbdb971a22558f113c0e5a2e6b27223b5",
       "fixed_case_studies/hyperparams/ts_cv.py": "4c89eec93e4d166fbacffe42369cc509a81a8b3670bcdf12abb0a2d539799a15",
+      "fixed_case_studies/jss_paper/build.py": "f4d38d04ace61560b8846e15eee1affeade8d79edf07143927a0dcd52f0c830a",
       "fixed_case_studies/leaderboard.py": "d58540e954187818844e4939cb4ff743aae4679e7794d1a2f250938952d08442",
       "fixed_case_studies/mechanism/__init__.py": "eb4141aa8d349bd9ef69a930a0e1227092fbdeaec5b7f5a6b1dcc90979443b0c",
       "fixed_case_studies/mechanism/generate.py": "b8121892afa463423adb59bd059dc0713ad7f3141bf93da554cb6815c9324650",
