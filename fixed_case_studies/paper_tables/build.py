@@ -1526,6 +1526,14 @@ def check(out_dir: str | Path | None = None) -> tuple[bool, list[str], dict]:
 
     result = build_in_memory(root, strict_inputs=False)
     errors.extend(result.problems)
+    # A tampered bundle manifest makes every claim bound to that bundle disagree
+    # on manifest_sha; report the root cause once instead of once per claim.
+    recomputed_manifests = {f.bundle_manifest: f.bundle_manifest_sha256 for f in result.inputs}
+    bad_bundles = {
+        bundle
+        for bundle, sha in recomputed_manifests.items()
+        if sha != EXPECTED_MANIFEST_SHA.get(bundle)
+    }
 
     committed_claims_path = target / "claims_draft.json"
     if not committed_claims_path.is_file():
@@ -1545,7 +1553,10 @@ def check(out_dir: str | Path | None = None) -> tuple[bool, list[str], dict]:
     for cid in sorted(set(by_id) & set(rebuilt_by_id)):
         committed = by_id[cid]
         rebuilt = rebuilt_by_id[cid]
-        for key in ("value", "artifact", "manifest_sha", "config", "seed", "text", "paper"):
+        keys = ["value", "artifact", "config", "seed", "text", "paper"]
+        if INPUTS.get(rebuilt["artifact"]) not in bad_bundles:
+            keys.append("manifest_sha")
+        for key in keys:
             if committed.get(key) != rebuilt.get(key):
                 errors.append(
                     f"claim {cid} ({rebuilt['text']}): committed {key}={committed.get(key)!r} "
@@ -1570,9 +1581,15 @@ def check(out_dir: str | Path | None = None) -> tuple[bool, list[str], dict]:
             errors.append(f"{rel}: committed table differs from the rebuilt table ({_diff_line(committed_text, rebuilt)})")
 
     committed_prose = _read_csv_rows(target / "prose_numbers.csv")
-    if committed_prose != result.prose:
+
+    def _prose_view(row: dict) -> dict:
+        if INPUTS.get(row.get("artifact")) in bad_bundles:
+            return {k: v for k, v in row.items() if k != "manifest_sha"}
+        return row
+
+    if [_prose_view(r) for r in committed_prose] != [_prose_view(r) for r in result.prose]:
         for c, r in zip(committed_prose, result.prose):
-            if c != r:
+            if _prose_view(c) != _prose_view(r):
                 errors.append(f"prose_numbers.csv row {c.get('id')}: committed {c} != re-derived {r}")
         if len(committed_prose) != len(result.prose):
             errors.append(f"prose_numbers.csv: {len(committed_prose)} committed rows != {len(result.prose)} re-derived")
@@ -1583,6 +1600,7 @@ def check(out_dir: str | Path | None = None) -> tuple[bool, list[str], dict]:
     if committed_unbacked != result.unbacked:
         errors.append(f"unbacked.csv: committed {len(committed_unbacked)} rows != re-derived {len(result.unbacked)} rows")
 
+    errors = list(dict.fromkeys(errors))
     summary = {
         "tables": len(result.tables),
         "claims": len(result.claims),
