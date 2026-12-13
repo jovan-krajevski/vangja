@@ -34,9 +34,9 @@
     }
   ],
   "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
-  "code_head": "ae9cff2f028ae4da5b1937aca78d60bea5818d6c",
+  "code_head": "2105e2b8534bfd412d5eca15c60fe5989679ee9f",
   "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
-  "code_head_sha": "ae9cff2f028ae4da5b1937aca78d60bea5818d6c",
+  "code_head_sha": "2105e2b8534bfd412d5eca15c60fe5989679ee9f",
   "commands": {
     "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
     "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
@@ -102,24 +102,24 @@
   },
   "files": {
     "README.md": {
-      "bytes": 10943,
-      "sha256": "9dffb8eb0247fd1e9251fc9aa2756ab425b74f0d06ea63091272ac6e31502a16"
+      "bytes": 13607,
+      "sha256": "3b5235e55899db4cd73fe12833a98d47689a8ae8c5b942c04d3e490e29293cea"
     },
     "anchors.json": {
-      "bytes": 14320,
-      "sha256": "5cd59fea4817702a3e89b535b21506d509517ccab71139e687b713ea6eb04a3f"
+      "bytes": 17445,
+      "sha256": "7c3fc985b0a01ca73d86f1256e35f5d83450251153491691e83f75d75e75dedf"
     },
     "attempt_reproduction.py": {
-      "bytes": 72363,
-      "sha256": "f2f92d98bfcf2f92a1c2107d46b9831518558fd4a1137f2a7e68f850d03fbf41"
+      "bytes": 80000,
+      "sha256": "e47a7b7bc8340a2c9426079f049ab2ba3cbe815db83d0ecfeff214563bffdefc"
     },
     "comparison.csv": {
       "bytes": 11800,
       "sha256": "146bd5697a37211b9d4640c1fa0082da236577b69c497eaf383e3d93df291056"
     },
     "discrepancies.csv": {
-      "bytes": 5773,
-      "sha256": "e51552dffb94a620265a546f02149bbd0173db6b16a72b9cb83b89e4041e4709"
+      "bytes": 6129,
+      "sha256": "522b8814cf387fc5279e4bf292d344bcd12f02f78949d11a063482dd908b5f32"
     }
   },
   "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own hash; SHA256SUMS covers every bundle file including MANIFEST.json and excluding SHA256SUMS itself (the sibling bundles differ in whether their SHA256SUMS covers their MANIFEST.json; this one does)",
@@ -129,8 +129,8 @@
       "sha256": "a28b69a9da2827ee01a463614c35b0ec63c211d2ea69846117192800bc1c9c94"
     },
     "attempt/01_anchor_resolution.log": {
-      "bytes": 11076,
-      "sha256": "b8f009850ede22f4782f5d0b7113dc808fde1dc2537c3cba7b68836323e2e52a"
+      "bytes": 12216,
+      "sha256": "1d9361e279d6f1bd2951a92f35d06f71c3cc8d25588eabd22e45be3e60aea6fa"
     },
     "attempt/02_env_smart-home-main-8028c51.log": {
       "bytes": 1700,
