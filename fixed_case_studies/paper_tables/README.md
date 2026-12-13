@@ -164,6 +164,18 @@ before running `claims_check`; this package cannot edit `paper/**`.
   (`stocks/config.py:195`, `fs_loss_factor=1.0`) while `transfer_only` does not
   (`stocks/config.py:107`, `fs_loss_factor=0.0`). The caption/caveat for the
   paired table must say so (see `DISCLOSURES.md` (v)).
+- **Reaudit citation reseal (scope deviation, forced by an existing test).**
+  `tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space`
+  requires the WS-I-011 citation set to equal the complete `*.py` search space
+  under `fixed_case_studies/` and `case_studies/`, so the two new
+  `paper_tables/*.py` files red it by design. The minimal reseal adds those two
+  paths to `fixed_case_studies/reaudit/CITATIONS.json` and to the WS-I-011
+  tuple in `run_audit.py`, then runs `run_audit.py --manifest-only`. The
+  `audited_sha` stays `fd66d72` (no audit command was re-run), the other 61
+  cited hashes were recomputed and are unchanged, no evidence output or finding
+  status changed, and `run_audit.py --check`'s WS-I-011 replay is unchanged.
+  This is the only reason the diff is not "new files under `paper_tables/` and
+  `tests/test_paper_tables.py`" alone.
 
 ## PAPER handoff (exact; not performed here)
 
