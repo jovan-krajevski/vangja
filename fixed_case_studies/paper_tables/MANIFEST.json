@@ -2,7 +2,7 @@
   "schema": "vangja-paper-tables-manifest/1",
   "task_id": "T-026",
   "origin": "PLAN:B-05 (WORK half; B-05 is NOT complete until PAPER merges the claims and builds the paper)",
-  "code_head": "f6b0ea2398f7960878e824f2502b4b48532aac1e",
+  "code_head": "8c043c7387ba68e6b108d0e440b19d3bc947555f",
   "command": "uv run python fixed_case_studies/paper_tables/build.py",
   "check_command": "uv run python fixed_case_studies/paper_tables/build.py --check",
   "freeze_command": "uv run python fixed_case_studies/paper_tables/build.py --freeze-manifest",
@@ -265,31 +265,31 @@
     "fixed_case_studies/paper_tables/generated/unbacked.csv": "23fe4560f3f4c47414739df442f1266618dd7f4a64844cf31390faf3f8090b07"
   },
   "tables": {
-    "main/table_stocks_confirmation.tex": {
+    "fixed_case_studies/paper_tables/generated/main/table_stocks_confirmation.tex": {
       "decimals": 30,
       "sha256": "2ec87a4708ea46e47259272e902967854d4a807918dea5eba6030487b7b2e89a"
     },
-    "main/table_stocks_development.tex": {
+    "fixed_case_studies/paper_tables/generated/main/table_stocks_development.tex": {
       "decimals": 38,
       "sha256": "40b1598a9d8ea83c551f739bb63261567e6195514295713cab84a3d10583fac3"
     },
-    "main/table_smart_home_development.tex": {
+    "fixed_case_studies/paper_tables/generated/main/table_smart_home_development.tex": {
       "decimals": 20,
       "sha256": "3d63106a81fd77bf57ab17fb524930c8207120deed70cf05baa14cbecef3658d"
     },
-    "main/table_paired_confirmation.tex": {
+    "fixed_case_studies/paper_tables/generated/main/table_paired_confirmation.tex": {
       "decimals": 10,
       "sha256": "a222807e7bd9a14da291e76d1dcee288c89af47922a522acd777cac29c15dbf8"
     },
-    "main/table_map_multistart.tex": {
+    "fixed_case_studies/paper_tables/generated/main/table_map_multistart.tex": {
       "decimals": 6,
       "sha256": "103983484947420b1fe8323fa07c4990dfa69b5d94496128966650a197809f59"
     },
-    "main/table_mechanism.tex": {
+    "fixed_case_studies/paper_tables/generated/main/table_mechanism.tex": {
       "decimals": 32,
       "sha256": "766527334fafc024be9769116b8e29b817e33ca09e3b6aeadd5066d198a4f308"
     },
-    "main/table_prior_selection.tex": {
+    "fixed_case_studies/paper_tables/generated/main/table_prior_selection.tex": {
       "decimals": 8,
       "sha256": "7c931c6184777e79dd6c314cfaf26589c7d688a0e1fbaecf718938732bc354f4"
     }
