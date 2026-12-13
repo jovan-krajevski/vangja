@@ -1930,6 +1930,13 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "search space). See ADR D-019/D-020/D-026.",
             "manifest.json (lowercase) is the provenance manifest the pre-merge "
             "gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
+            "Reseal provenance: `branch` and `generated_at` name the commit that "
+            "resealed this manifest (work/T-026-paper-tables, 2026-12-13), not the "
+            "T-010 run. The only reseal change is the two "
+            "fixed_case_studies/paper_tables/*.py paths added to CITATIONS.json "
+            "and to WS-I-011's search-space tuple in run_audit.py, forced by "
+            "tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space; "
+            "no finding status, audited_sha (fd66d72) or evidence output changed.",
         ],
     }
     (BUNDLE / "MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n")

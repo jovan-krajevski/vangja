@@ -12,6 +12,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tarfile
@@ -308,6 +309,9 @@ def test_unbacked_is_empty_and_prose_covers_the_lane_d_numbers(tmp_path):
     assert {"1.553", "1.334", "0.9994", "-1.196", "+0.717", "0.0896", "0.7940"} <= printed
     for row in prose.values():
         assert row["full_precision"] and row["artifact"] and row["manifest_sha"] and row["source"]
+    # The CSV-cell full_precision is the artifact's own committed text; pandas
+    # parses this cell one ULP below repr(float(...)) (RV-047-F5).
+    assert prose["C-P03"]["full_precision"] == "0.9994390788890457"
 
 
 # ---------------------------------------------------------------------------
@@ -379,6 +383,31 @@ def test_check_reds_on_a_tampered_aggregate_and_a_tampered_manifest(tmp_path, ca
 # ---------------------------------------------------------------------------
 
 
+def test_prior_selection_note_states_the_recorded_dse_range(tmp_path):
+    """RC4: the note must print the 1.2-1.5 dse band and call the cut a convention.
+
+    The band comes from REPORT.md prose (the elpd tables behind it are
+    gitignored), so the builder parses the committed sentence; a report edit
+    that removes it reds the build instead of dropping the range silently.
+    """
+    out = tmp_path / "out"
+    pt.build(out)
+    text = (out / pt.TABLE_FILES[6]).read_text(encoding="utf-8")
+    assert "$1.2$--$1.5$ dse" in text
+    assert "$1.19$ dse at the replicated anchor" in text
+    assert "cut is a convention" in text
+    claims = {c["id"].rsplit(":", 1)[-1]: c for c in _claims(out) if "table_prior_selection" in c["id"]}
+    for col, printed in (
+        ("margin_low", "1.2"),
+        ("margin_high", "1.5"),
+        ("anchor_z", "1.19"),
+    ):
+        claim = claims[col]
+        assert claim["value"] == printed
+        assert claim["artifact"] == "fixed_case_studies/prior_selection/REPORT.md"
+        assert "transcribed" in claim["text"]
+
+
 def test_build_never_writes_under_paper(tmp_path):
     paper = REPO_ROOT / "paper"
     existed_before = paper.exists()
@@ -428,8 +457,14 @@ def test_committed_check_is_green_at_head():
 def test_package_manifest_and_sha256sums_are_consistent():
     manifest = json.loads((REPO_ROOT / "fixed_case_studies" / "paper_tables" / "MANIFEST.json").read_text(encoding="utf-8"))
     assert manifest["task_id"] == "T-026"
-    assert manifest["claims"]["count"] == 151
+    assert manifest["claims"]["count"] == 154
     assert manifest["code_head_semantics"]
+    # The pre-merge provenance gate reads code_head_sha|commit_sha plus seeds
+    # (gates.ts inspectManifest); code_head alone is not recognised.
+    assert re.fullmatch(r"[0-9a-f]{40}", manifest["code_head_sha"]), manifest["code_head_sha"]
+    assert manifest["code_head"] == manifest["code_head_sha"]
+    assert isinstance(manifest["seeds"], dict) and manifest["seeds"]["fits_run_by_this_package"] == 0
+    assert "seed_for" in manifest["seeds"]["confirmation"]
     package = REPO_ROOT / "fixed_case_studies" / "paper_tables"
     assert manifest["code"]["build.py"] == _sha(package / "build.py")
     assert manifest["code"]["__init__.py"] == _sha(package / "__init__.py")

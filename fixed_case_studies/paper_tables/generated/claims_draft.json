@@ -1364,6 +1364,16 @@
       "seed": null
     },
     {
+      "id": "main/table_prior_selection.tex:smart_home:beta_sd:current_z",
+      "paper": "main",
+      "value": "4.009",
+      "text": "prior selection distance of the frozen value from the best candidate in dse units, smart_home:beta_sd (fixed_case_studies/prior_selection/RECOMMENDATION.json field rule_reading.current_z); seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)",
+      "artifact": "fixed_case_studies/prior_selection/RECOMMENDATION.json",
+      "manifest_sha": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+      "config": null,
+      "seed": 42
+    },
+    {
       "id": "main/table_prior_selection.tex:smart_home:beta_sd:current",
       "paper": "main",
       "value": "1.5",
@@ -1384,20 +1394,20 @@
       "seed": 42
     },
     {
-      "id": "main/table_prior_selection.tex:smart_home:beta_sd:current_z",
+      "id": "main/table_prior_selection.tex:smart_home:beta_sd:current_elpd_gap",
       "paper": "main",
-      "value": "4.009",
-      "text": "prior selection distance of the frozen value from the best candidate in dse units, smart_home:beta_sd (fixed_case_studies/prior_selection/RECOMMENDATION.json field rule_reading.current_z); seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)",
+      "value": "-0.4684",
+      "text": "prior selection frozen-minus-best elpd gap, smart_home:beta_sd (fixed_case_studies/prior_selection/RECOMMENDATION.json field rule_reading.current_elpd_gap); seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)",
       "artifact": "fixed_case_studies/prior_selection/RECOMMENDATION.json",
       "manifest_sha": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
       "config": null,
       "seed": 42
     },
     {
-      "id": "main/table_prior_selection.tex:smart_home:beta_sd:current_elpd_gap",
+      "id": "main/table_prior_selection.tex:stocks:intercept_sd:current_z",
       "paper": "main",
-      "value": "-0.4684",
-      "text": "prior selection frozen-minus-best elpd gap, smart_home:beta_sd (fixed_case_studies/prior_selection/RECOMMENDATION.json field rule_reading.current_elpd_gap); seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)",
+      "value": "1.459",
+      "text": "prior selection distance of the frozen value from the best candidate in dse units, stocks:intercept_sd (fixed_case_studies/prior_selection/RECOMMENDATION.json field rule_reading.current_z); seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)",
       "artifact": "fixed_case_studies/prior_selection/RECOMMENDATION.json",
       "manifest_sha": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
       "config": null,
@@ -1424,21 +1434,41 @@
       "seed": 42
     },
     {
-      "id": "main/table_prior_selection.tex:stocks:intercept_sd:current_z",
+      "id": "main/table_prior_selection.tex:stocks:intercept_sd:current_elpd_gap",
       "paper": "main",
-      "value": "1.459",
-      "text": "prior selection distance of the frozen value from the best candidate in dse units, stocks:intercept_sd (fixed_case_studies/prior_selection/RECOMMENDATION.json field rule_reading.current_z); seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)",
+      "value": "-0.7888",
+      "text": "prior selection frozen-minus-best elpd gap, stocks:intercept_sd (fixed_case_studies/prior_selection/RECOMMENDATION.json field rule_reading.current_elpd_gap); seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)",
       "artifact": "fixed_case_studies/prior_selection/RECOMMENDATION.json",
       "manifest_sha": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
       "config": null,
       "seed": 42
     },
     {
-      "id": "main/table_prior_selection.tex:stocks:intercept_sd:current_elpd_gap",
+      "id": "main/table_prior_selection.tex:stocks:intercept_sd:margin_low",
       "paper": "main",
-      "value": "-0.7888",
-      "text": "prior selection frozen-minus-best elpd gap, stocks:intercept_sd (fixed_case_studies/prior_selection/RECOMMENDATION.json field rule_reading.current_elpd_gap); seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)",
-      "artifact": "fixed_case_studies/prior_selection/RECOMMENDATION.json",
+      "value": "1.2",
+      "text": "lower bound of the recorded stocks:intercept_sd dse margin; transcribed from fixed_case_studies/prior_selection/REPORT.md committed prose (the elpd tables behind it are gitignored); --check verifies the exact committed sentence, not a numeric recomputation; seed=42 from the same bundle run (prior_selection/RECOMMENDATION.json:seed)",
+      "artifact": "fixed_case_studies/prior_selection/REPORT.md",
+      "manifest_sha": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+      "config": null,
+      "seed": 42
+    },
+    {
+      "id": "main/table_prior_selection.tex:stocks:intercept_sd:margin_high",
+      "paper": "main",
+      "value": "1.5",
+      "text": "upper bound of the recorded stocks:intercept_sd dse margin; transcribed from fixed_case_studies/prior_selection/REPORT.md committed prose (the elpd tables behind it are gitignored); --check verifies the exact committed sentence, not a numeric recomputation; seed=42 from the same bundle run (prior_selection/RECOMMENDATION.json:seed)",
+      "artifact": "fixed_case_studies/prior_selection/REPORT.md",
+      "manifest_sha": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+      "config": null,
+      "seed": 42
+    },
+    {
+      "id": "main/table_prior_selection.tex:stocks:intercept_sd:anchor_z",
+      "paper": "main",
+      "value": "1.19",
+      "text": "stocks:intercept_sd gap as dse at the replicated anchor; transcribed from fixed_case_studies/prior_selection/REPORT.md committed prose (the elpd tables behind it are gitignored); --check verifies the exact committed sentence, not a numeric recomputation; seed=42 from the same bundle run (prior_selection/RECOMMENDATION.json:seed)",
+      "artifact": "fixed_case_studies/prior_selection/REPORT.md",
       "manifest_sha": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
       "config": null,
       "seed": 42

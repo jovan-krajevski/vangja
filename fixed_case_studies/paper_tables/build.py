@@ -37,6 +37,7 @@ import csv
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -141,6 +142,9 @@ SEED_RULE_SUFFIX = {
     ),
     f"{PRIOR}/RECOMMENDATION.json": (
         "; seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)"
+    ),
+    f"{PRIOR}/REPORT.md": (
+        "; seed=42 from the same bundle run (prior_selection/RECOMMENDATION.json:seed)"
     ),
 }
 
@@ -251,10 +255,9 @@ def is_git_worktree(root: Path) -> bool:
     probe = run_git(["rev-parse", "--show-toplevel"], root)
     if probe.returncode != 0:
         return False
-    try:
-        return Path(probe.stdout.strip()).resolve() == root.resolve()
-    except OSError:  # pragma: no cover - defensive
-        return False
+    # realpath never raises on a missing or looping component, so an unusual
+    # resolve() failure cannot silently downgrade a worktree to the no-git path.
+    return os.path.realpath(probe.stdout.strip()) == os.path.realpath(str(root))
 
 
 def code_head(root: Path) -> str | None:
@@ -331,10 +334,12 @@ def validate_inputs(root: Path, strict: bool = True) -> tuple[list[InputFact], l
                 f"(the bundle manifest changed)"
             )
         if bundle not in manifests:
-            try:
+            # Parse only the pinned bytes: a manifest whose sha256 matches the
+            # committed pin is known-valid JSON, and a tampered one is already
+            # reported above, so a decode error cannot arise here.
+            if manifest_sha == expected:
                 manifests[bundle] = load_json(manifest_path)
-            except json.JSONDecodeError as exc:  # pragma: no cover - defensive
-                fail(f"{bundle}: not valid JSON ({exc})")
+            else:
                 manifests[bundle] = {}
         recorded = recorded_sha(manifests[bundle], relpath)
         if recorded is not None and recorded != sha:
@@ -1199,6 +1204,7 @@ def build_prior_selection(root: Path) -> Table:
         raise BuildError(f"{rel}: changed_params {changed} != {expected_changed}")
 
     rows: list[list] = []
+    z_cells: dict[str, Cell] = {}
     for full in changed:
         study, param = full.split(":", 1)
         block = payload["studies"][study]["params"][param]
@@ -1208,6 +1214,14 @@ def build_prior_selection(root: Path) -> Table:
         if param not in report:
             raise BuildError(f"{PRIOR}/REPORT.md: parameter {param} is not discussed")
         row_name = full
+        z_cell = _cell(
+            table, rel, manifest, row_name, "current_z",
+            float(reading["current_z"]), 3,
+            f"prior selection distance of the frozen value from the best candidate in dse units, "
+            f"{full} ({rel} field rule_reading.current_z)",
+            seed=payload.get("seed"),
+        )
+        z_cells[full] = z_cell
         rows.append(
             [
                 tex_ident(full),
@@ -1220,11 +1234,7 @@ def build_prior_selection(root: Path) -> Table:
                       f"prior selection 1-dse recommended value for {full} "
                       f"({rel} studies.{study}.params.{param}.recommended)",
                       seed=payload.get("seed")),
-                _cell(table, rel, manifest, row_name, "current_z",
-                      float(reading["current_z"]), 3,
-                      f"prior selection distance of the frozen value from the best candidate in dse units, "
-                      f"{full} ({rel} field rule_reading.current_z)",
-                      seed=payload.get("seed")),
+                z_cell,
                 _cell(table, rel, manifest, row_name, "current_elpd_gap",
                       float(reading["current_elpd_gap"]), 4,
                       f"prior selection frozen-minus-best elpd gap, {full} "
@@ -1239,13 +1249,62 @@ def build_prior_selection(root: Path) -> Table:
         "$z$ vs best (dse)",
         "elpd gap",
     ]
+    # REPORT.md is the only committed source for the recorded margin: the
+    # per-parameter elpd tables it derives from are gitignored. Parse the two
+    # sentences with fixed patterns so the note's decimals come from the
+    # committed prose (a changed report reds --check) and mark the claims as
+    # transcription-verified rather than numerically re-derived.
+    margin_hits = re.findall(r"\*\*(\d+\.\d+)-(\d+\.\d+) dse\*\*", report)
+    anchor_hits = re.findall(r"(\d+\.\d+) nat \((\d+\.\d+) dse\)", report)
+    if len(margin_hits) != 1 or len(anchor_hits) != 1:
+        raise BuildError(
+            f"{PRIOR}/REPORT.md: expected one '**<low>-<high> dse**' margin sentence and one "
+            f"'<gap> nat (<z> dse)' replicated-anchor sentence, got "
+            f"{len(margin_hits)} and {len(anchor_hits)}"
+        )
+    if "stocks:intercept_sd" not in z_cells:
+        raise BuildError(f"{rel}: the recorded dse margin belongs to stocks:intercept_sd, which is not a changed parameter")
+    margin_low, margin_high = margin_hits[0]
+    transcription = (
+        f"transcribed from {PRIOR}/REPORT.md committed prose (the elpd tables behind it are "
+        "gitignored); --check verifies the exact committed sentence, not a numeric recomputation"
+    )
+    margin_low_cell = _cell(
+        table, f"{PRIOR}/REPORT.md", manifest, "stocks:intercept_sd", "margin_low",
+        float(margin_low), 1,
+        f"lower bound of the recorded stocks:intercept_sd dse margin; {transcription}",
+        seed=payload.get("seed"),
+    )
+    margin_high_cell = _cell(
+        table, f"{PRIOR}/REPORT.md", manifest, "stocks:intercept_sd", "margin_high",
+        float(margin_high), 1,
+        f"upper bound of the recorded stocks:intercept_sd dse margin; {transcription}",
+        seed=payload.get("seed"),
+    )
+    anchor_z_cell = _cell(
+        table, f"{PRIOR}/REPORT.md", manifest, "stocks:intercept_sd", "anchor_z",
+        float(anchor_hits[0][1]), 2,
+        f"stocks:intercept_sd gap as dse at the replicated anchor; {transcription}",
+        seed=payload.get("seed"),
+    )
+    for cell, text in (
+        (margin_low_cell, margin_low),
+        (margin_high_cell, margin_high),
+        (anchor_z_cell, anchor_hits[0][1]),
+    ):
+        if cell.printed != text:
+            raise BuildError(
+                f"{PRIOR}/REPORT.md: parsed {text!r} but the note would print {cell.printed!r}"
+            )
     note = [
         "\\multicolumn{5}{l}{\\emph{Rule: keep the value unless the best candidate beats it by more than 1 dse; "
         "among values within 1 dse prefer the smaller scale. The T-008 values shown were superseded by the "
         "1-dse recommendation, which is the in-force factory default (stocks/runner.py:149; "
-        "smart\\_home/runner.py:33). The cut is a convention; the stocks:intercept\\_sd margin is recorded as "
-        "a range rather than a single reproducible z, and that recommendation is conditional on the "
-        "prior-predictive coverage veto (prior\\_selection/REPORT.md).}} \\\\",
+        "smart\\_home/runner.py:33). The cut is a convention; the stocks:intercept\\_sd margin is recorded "
+        f"as ${margin_low_cell.printed}$--${margin_high_cell.printed}$ dse rather than a single reproducible z "
+        f"(${anchor_z_cell.printed}$ dse at the replicated anchor, against the tabulated $z$ within the recorded "
+        "table), and that recommendation is conditional on the prior-predictive coverage veto "
+        "(prior\\_selection/REPORT.md).}} \\\\",
     ]
     table.text = render_table(
         table,
@@ -1351,6 +1410,37 @@ def recompute_prose(root: Path, row: dict) -> float:
             raise BuildError(f"{row['artifact']}: missing field {row['field']}")
         return float(payload[row["field"]])
     raise BuildError(f"unknown prose source kind {row['kind']!r}")
+
+
+def cell_text(root: Path, relpath: str, match: dict[str, str], column: str) -> str:
+    """The artifact's own committed decimal text for one uniquely matching row.
+
+    Reading the cell as text avoids a float round-trip: pandas parses the
+    committed arima_111 median ``0.9994390788890457`` to a double whose
+    ``repr`` is ``0.9994390788890456`` (one ULP lower), while the printed value
+    ``0.9994`` and the re-derivation are unaffected. ``full_precision`` must
+    report the artifact's text, not a parser's normalisation of it.
+    """
+    hits: list[str] = []
+    with open(root / relpath, encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            if all(str(row.get(key, "")) == str(value) for key, value in match.items()):
+                hits.append(row[column])
+    if len(hits) != 1:
+        raise BuildError(f"{relpath}: expected one row for {match}, got {len(hits)}")
+    return hits[0]
+
+
+def prose_full_precision(root: Path, row: dict) -> str:
+    """The exact decimal the artifact commits (CSV cell text; JSON round-trip repr)."""
+    if row["kind"] == "aggregate":
+        return cell_text(
+            root,
+            row["artifact"],
+            {"stage": row["stage"], "config": row["config"]},
+            row["column"],
+        )
+    return repr(recompute_prose(root, row))
 
 
 def prose_value_formatted(row: dict, value: float) -> str:
@@ -1489,7 +1579,7 @@ def build_in_memory(root: Path, strict_inputs: bool = True) -> BuildResult:
             {
                 "id": spec["id"],
                 "printed": spec["printed"],
-                "full_precision": repr(value),
+                "full_precision": prose_full_precision(root, spec),
                 "artifact": spec["artifact"],
                 "manifest_sha": manifest_shas[INPUTS[spec["artifact"]]],
                 "source": _prose_source(spec),
@@ -1738,15 +1828,46 @@ def rel(path: Path) -> str:
 def write_package_manifest() -> dict:
     result = build_in_memory(ROOT)
     write_outputs(result, DEFAULT_OUT)
+    head = code_head(ROOT)
+    if head is None:
+        raise BuildError("--freeze-manifest requires a git worktree so code_head_sha names a commit")
     manifest = {
         "schema": "vangja-paper-tables-manifest/1",
         "task_id": TASK_ID,
         "origin": "PLAN:B-05 (WORK half; B-05 is NOT complete until PAPER merges the claims and builds the paper)",
-        "code_head": code_head(ROOT),
+        "code_head": head,
+        "code_head_sha": head,
         "code_head_semantics": (
             "the commit whose tree contains build.py, README.md and generated/; the commit that "
-            "adds MANIFEST.json and SHA256SUMS is its child and changes no generated byte"
+            "adds MANIFEST.json and SHA256SUMS is its child and changes no generated byte. "
+            "code_head_sha repeats code_head under the key the pre-merge provenance gate reads "
+            "(gates.ts inspectManifest: commit_sha|code_head_sha)."
         ),
+        "seeds": {
+            "fits_run_by_this_package": 0,
+            "note": (
+                "No fit runs here: every printed decimal is re-derived from a committed aggregate "
+                "produced by an earlier frozen run. A claim's seed is null when its source is an "
+                "aggregate (the seed rule is cited in the claim text) and 42 when the source is a "
+                "single prior-selection artifact (RECOMMENDATION.json:seed)."
+            ),
+            "confirmation": (
+                "seed_for(oi, ci) = 42 + 100*oi + ci (oi = frozen-origin index 0..23, "
+                "ci = CONFIRMATION_CONFIGS index 0..3), one MAP fit per cell; "
+                "source_seed_for(origin) = 42 + 1000*(year-2013)*12 + (month-1) "
+                "(fixed_case_studies/confirmation/MANIFEST.json seed_rule)"
+            ),
+            "map_multistart": "42 (fixed_case_studies/map_multistart/MANIFEST.json seeds)",
+            "mechanism": (
+                "base 20261208 with per-arm draw seeds "
+                "(fixed_case_studies/mechanism/summary/MANIFEST.json seeds)"
+            ),
+            "prior_selection": "42 (fixed_case_studies/prior_selection/RECOMMENDATION.json seed)",
+            "section11": (
+                "seed_for(oi, ci) = 42 + 100*oi + ci "
+                "(fixed_case_studies/section11/MANIFEST.json seeds)"
+            ),
+        },
         "code": {
             "build.py": sha256_file(PKG / "build.py"),
             "__init__.py": sha256_file(PKG / "__init__.py"),

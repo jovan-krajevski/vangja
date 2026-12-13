@@ -48,7 +48,7 @@ map", whose "What it cannot support" column is the ceiling carried here.
 | d | `main/table_paired_confirmation.tex` | `confirmation/paired_confirmation.json`, `paired_confirmation__transfer_only__target_only.json` | `8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5` | nominal-coverage intervals (the frozen bootstrap collapses duplicate draws and has four overlapping half-year blocks); independence of the 11 421 paired units; an identified transfer × pooling interaction (the seasonal cap confounds pair 0 vs pair 1); seed stability |
 | e | `main/table_map_multistart.tex` | `map_multistart/summary_by_config.csv`, `distinct_solutions.csv`, `start_diagnostics.csv`, `forecast_variability.csv` | `64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3` | certified optima (no KKT check); a global multi-start count (five points within 0.1 of one initialisation); accuracy, ranking or selection; covariance or calibration; seed stability; the `no_transfer` distinct rate (not estimable, not zero); forecast variability as an accuracy benefit (optimistically biased) |
 | f | `main/table_mechanism.tex` | `mechanism/summary/aggregate.csv` (scope=primary), `negative_transfer.csv`, `REPORT.md` (H1–H4 headline verdicts) | `28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77` | any real-data effect size or external validity; covariance preservation (ADVI mean-field); magnitudes as typical transfer; seasonal-cap behaviour (inactive there); source-posterior adequacy; target-fit convergence (single-start MAP); nominal-coverage intervals (five draws); byte-regeneration of REPORT without the gitignored run manifest |
-| g | `main/table_prior_selection.tex` | `prior_selection/RECOMMENDATION.json`, `REPORT.md` | `45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58` | re-derivation of any z/dse/coverage value in a clone (all 32 source tables are gitignored); convergence direction; independence of the pooled dse; that PSIS-LOO is PSIS-LOO; calibration; robustness of `stocks:intercept_sd=2.5`; any forecast-accuracy claim; reproduction at HEAD (the bundle reproduces at run commit `8fe0a6d`) |
+| g | `main/table_prior_selection.tex` | `prior_selection/RECOMMENDATION.json`, `REPORT.md` | `45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58` | re-derivation of any z/dse/coverage value in a clone (all 32 source tables are gitignored; the note's 1.2–1.5 dse band and the 1.19 dse replicated-anchor value are **transcription-verified** against the committed `REPORT.md` sentence, not recomputed); convergence direction; independence of the pooled dse; that PSIS-LOO is PSIS-LOO; calibration; robustness of `stocks:intercept_sd=2.5`; any forecast-accuracy claim; reproduction at HEAD (the bundle reproduces at run commit `8fe0a6d`) |
 
 `paper/main/legacy_tables/` is never read.
 
@@ -108,10 +108,15 @@ Bundle manifest shas (recomputed):
 `generated/claims_draft.json` is `vangja-claims/1` with exactly the fields
 `{id, paper, value, text, artifact, manifest_sha, config, seed}` per entry.
 
-- One entry per **printed decimal cell** (144 at this head), plus one entry per
+- One entry per **printed decimal cell** (147 at this head), plus one entry per
   row of `prose_numbers.csv` (7). `value` is the exact printed token, including
   a leading `-` or `+`; the table typesets the minus as `$-$` but the claim
-  keeps the sign.
+  keeps the sign. Of the 147, three (`main/table_prior_selection.tex:
+  stocks:intercept_sd:{margin_low,margin_high,anchor_z}` = 1.2, 1.5, 1.19) are
+  **transcription-verified**: the only committed source is the `REPORT.md`
+  sentence, so the builder parses it with a fixed pattern and `--check`
+  verifies the exact committed text rather than recomputing a number. Their
+  claim text says so, and README row (g) carries the ceiling.
 - `seed` is `null` when the source is an aggregate with a documented seed rule;
   the rule is cited in the claim text (`confirmation/MANIFEST.json:seed_rule`
   for the stocks tables, `map_multistart/MANIFEST.json:seed_policy` for the
@@ -124,6 +129,12 @@ Bundle manifest shas (recomputed):
   `median_paired_diff` field (not `median_diff`), which is the field that
   rounds to the printed `RESULTS.md` values.
 - `unbacked.csv` is empty: all seven re-derive at the printed precision.
+- `prose_numbers.csv:full_precision` is the artifact's own committed decimal
+  text for a CSV cell (read with `csv`, not through pandas' float parser) and
+  the shortest round-trip `repr` for a JSON field. This matters for `C-P03`:
+  the committed cell text is `0.9994390788890457` while
+  `repr(float(...))` is one ULP lower (`0.9994390788890456`); the printed
+  `0.9994` and `--check` are unaffected either way.
 
 ### PAPER merge caveat: signed decimals
 
@@ -142,7 +153,7 @@ copy:
 - the fix is both changes together: add
   `text = text.replace("$-$", "-")` to `strip_tex` **and** change `DECIMAL` to
   `r"(?<![A-Za-z0-9_.])(-?\d+\.\d+)(?![\d.])"`. That combination is green on
-  all 144 table decimals with the 151 merged claims.
+  all 147 table decimals with the 154 merged claims.
 Do **not** add the five values to `CLAIMS.json:ignore`; the manuscript's
 headline includes the negative-transfer contrast, and the `ignore` list already
 contains unrelated rounding constants. This package cannot edit `paper/**`.
@@ -201,8 +212,12 @@ contains unrelated rounding constants. This package cannot edit `paper/**`.
   The `branch` and `generated_at` fields in the resealed reaudit `manifest.json`
   and `MANIFEST.json` name the **resealing** commit, not the T-010 run; the
   audit's `audited_sha` remains `fd66d72`, which is the field that identifies
-  the run. This is the only reason the diff is not "new files under
-  `paper_tables/` and `tests/test_paper_tables.py`" alone.
+  the run. The reseal note is now recorded **inside the bundle**, in the
+  reaudit `MANIFEST.json` `notes` ("Reseal provenance: …"), not only here.
+  This is the only reason the diff is not "new files under `paper_tables/` and
+  `tests/test_paper_tables.py`" alone; it needs an explicit signed deviation
+  from the supervisor/conductor (`decision_record` or `waiver_record`), which
+  the author of this package cannot record.
 
 ## PAPER handoff (exact; not performed here)
 
@@ -225,9 +240,30 @@ contains unrelated rounding constants. This package cannot edit `paper/**`.
 
 `MANIFEST.json` + `SHA256SUMS` record every input path and sha256, every bundle
 manifest sha, every output sha256, the claim/table counts, the validation
-summary and the code head. `code_head` is the commit whose tree contains
-`build.py`, `README.md` and `generated/`; the commit that adds
-`MANIFEST.json`/`SHA256SUMS` is its child and changes no generated byte
-(`code_head_semantics`). The manifest also pins `code.build.py` and
-`code.__init__.py` by sha256. `--check` is the idempotent regeneration command.
-No fit, experiment, network, GPU or HPC job was run by T-026.
+summary and the code head. `code_head` and `code_head_sha` are the same 40-hex
+commit id: the commit whose tree contains `build.py`, `README.md` and
+`generated/`; the commit that adds `MANIFEST.json`/`SHA256SUMS` is its child and
+changes no generated byte (`code_head_semantics`). `code_head_sha` exists
+because the pre-merge provenance gate reads only `commit_sha`/`code_head_sha`
+(`.pi/extensions/orchestrator/gates.ts` `inspectManifest`), and `seeds` exists
+because the same gate requires it; `seeds` records the frozen seed rule of each
+source bundle and states that this package runs zero fits. The manifest also
+pins `code.build.py` and `code.__init__.py` by sha256. `--check` is the
+idempotent regeneration command. No fit, experiment, network, GPU or HPC job
+was run by T-026.
+
+## Pre-merge integrity disclosure
+
+The pre-merge integrity scan (`checkIntegrity` -> `scan_gaming.py --diff base`)
+reports two pre-existing static findings on files this PR does not touch
+(`fixed_case_studies/stocks/08_map_multistart.py:2210` S0
+metric-reassignment; `fixed_case_studies/map_multistart/MULTISTART.sha256:1` S1
+hashed-file-mismatch) and one new lexical finding in this package:
+`build.py`'s CLI `except BuildError` handler (a reporting path that prints
+`ERROR: <message>` and returns non-zero; no result is recorded or dropped).
+Two earlier lexical findings were removed by refactor rather than waived:
+`is_git_worktree` uses `os.path.realpath` (no handler at all) and
+`validate_inputs` parses a bundle manifest only when its sha256 equals the pin
+(a tampered manifest is already reported, so no decode handler is needed).
+The two pre-existing findings and the reporting handler need a PR-scoped
+`pre-merge:integrity` waiver; W-042/W-043/W-045 are not scoped to this PR.
