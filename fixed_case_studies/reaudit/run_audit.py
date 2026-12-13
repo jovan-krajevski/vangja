@@ -985,6 +985,7 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/covariance_comparison/config.py",
         "fixed_case_studies/covariance_comparison/run.py",
         "fixed_case_studies/device_benchmark.py",
+        "fixed_case_studies/historical_provenance/attempt_reproduction.py",
         "fixed_case_studies/hyperparams/__init__.py",
         "fixed_case_studies/hyperparams/bayesian.py",
         "fixed_case_studies/hyperparams/candidates.py",
@@ -1932,12 +1933,13 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "manifest.json (lowercase) is the provenance manifest the pre-merge "
             "gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
             "Reseal provenance: `branch` and `generated_at` name the commit that "
-            "resealed this manifest (work/T-027-jss-examples), not the T-010 run. "
+            "resealed this manifest (work/T-028-p01-provenance), not the T-010 run. "
             "Reseals so far: T-026 added the two "
             "fixed_case_studies/paper_tables/*.py paths to CITATIONS.json and to "
             "WS-I-011's search-space tuple in run_audit.py; T-027 added "
-            "fixed_case_studies/jss_paper/build.py to the same two places. Both "
-            "were forced by "
+            "fixed_case_studies/jss_paper/build.py to the same two places; T-028 "
+            "added fixed_case_studies/historical_provenance/attempt_reproduction.py "
+            "to the same two places. All three were forced by "
             "tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space; "
             "no finding status, audited_sha (fd66d72) or evidence output changed.",
         ],
