@@ -105,6 +105,42 @@ INPUTS: dict[str, str] = {
 
 BUNDLE_MANIFESTS = sorted(set(INPUTS.values()))
 
+# Every claim with seed=null must cite the documented seed rule in its `text`
+# (the brief's schema requirement). These suffixes are claims-only text; they
+# never enter a .tex table.
+SEED_RULE_SUFFIX = {
+    f"{CONFIRMATION}/aggregate_by_config.csv": (
+        "; seed=null: aggregate over cells; the frozen cell seed rule is "
+        "seed_for(oi,ci)=42+100*oi+ci for confirmation cells "
+        "(confirmation/MANIFEST.json:seed_rule); development rows are the frozen "
+        "reference reproduced from the staged units"
+    ),
+    "PROGRESS.md": (
+        "; seed=null: PROGRESS.md dashboard aggregate bound by "
+        "confirmation/MANIFEST.json:progress_md"
+    ),
+    f"{CONFIRMATION}/paired_confirmation.json": (
+        "; seed=null: aggregate over paired units; the frozen two-way block "
+        "bootstrap seed is 0 (confirmation/RESULTS.md:65-72)"
+    ),
+    f"{CONFIRMATION}/paired_confirmation__transfer_only__target_only.json": (
+        "; seed=null: aggregate over paired units; the frozen two-way block "
+        "bootstrap seed is 0 (confirmation/RESULTS.md:65-72)"
+    ),
+    f"{MULTISTART}/summary_by_config.csv": (
+        "; seed=null: aggregate over cells; the cell seed is "
+        "seed_for(origin_index,config_index) and start k uses "
+        "map_start_seed(cell_seed,k) (map_multistart/MANIFEST.json:seed_policy)"
+    ),
+    f"{MECHANISM}/aggregate.csv": (
+        "; seed=null: aggregate over draws; the draw-cluster bootstrap seed is "
+        "20261208 (mechanism/summary/MANIFEST.json:bootstrap.seed)"
+    ),
+    f"{PRIOR}/RECOMMENDATION.json": (
+        "; seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)"
+    ),
+}
+
 # The four pre-registered confirmation configurations (run_pipeline.py:97-102);
 # every other row of aggregate_by_config.csv is a classical baseline.
 CONFIRMATION_CONFIGS = ("seasonal_reg_on", "no_transfer", "transfer_only", "target_only")
@@ -1338,7 +1374,7 @@ def _claim_from_cell(cell: Cell, manifest_shas: dict[str, str]) -> dict:
         "id": f"{cell.table}:{cell.row}:{cell.col}",
         "paper": "main",
         "value": cell.claim_value,
-        "text": cell.text,
+        "text": cell.text + SEED_RULE_SUFFIX.get(cell.artifact, ""),
         "artifact": cell.artifact,
         "manifest_sha": manifest_shas[cell.manifest],
         "config": cell.config,
@@ -1392,7 +1428,7 @@ def build_in_memory(root: Path, strict_inputs: bool = True) -> BuildResult:
                 "artifact": spec["artifact"],
                 "manifest_sha": manifest_shas[INPUTS[spec["artifact"]]],
                 "source": _prose_source(spec),
-                "text": spec["text"],
+                "text": spec["text"] + SEED_RULE_SUFFIX.get(spec["artifact"], ""),
             }
         )
         claims.append(
@@ -1400,7 +1436,7 @@ def build_in_memory(root: Path, strict_inputs: bool = True) -> BuildResult:
                 "id": spec["id"],
                 "paper": "main",
                 "value": spec["printed"],
-                "text": spec["text"],
+                "text": spec["text"] + SEED_RULE_SUFFIX.get(spec["artifact"], ""),
                 "artifact": spec["artifact"],
                 "manifest_sha": manifest_shas[INPUTS[spec["artifact"]]],
                 "config": spec.get("config"),
