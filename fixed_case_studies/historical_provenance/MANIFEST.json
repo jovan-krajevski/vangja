@@ -34,9 +34,9 @@
     }
   ],
   "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
-  "code_head": "44a33bcfe52c018cc1274e1dea05f1830b5613c0",
+  "code_head": "ae9cff2f028ae4da5b1937aca78d60bea5818d6c",
   "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
-  "code_head_sha": "44a33bcfe52c018cc1274e1dea05f1830b5613c0",
+  "code_head_sha": "ae9cff2f028ae4da5b1937aca78d60bea5818d6c",
   "commands": {
     "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
     "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
@@ -102,27 +102,27 @@
   },
   "files": {
     "README.md": {
-      "bytes": 10159,
-      "sha256": "0e92acd66ca0d81036195b84b5244cdb3e1c94fa9d40a6321c15da0af3afa0bd"
+      "bytes": 10943,
+      "sha256": "9dffb8eb0247fd1e9251fc9aa2756ab425b74f0d06ea63091272ac6e31502a16"
     },
     "anchors.json": {
-      "bytes": 13562,
-      "sha256": "b30ebfb62d09e60b59c43d3a199e94575c0fa2df7ac319d70c61f06635b8212c"
+      "bytes": 14320,
+      "sha256": "5cd59fea4817702a3e89b535b21506d509517ccab71139e687b713ea6eb04a3f"
     },
     "attempt_reproduction.py": {
-      "bytes": 70653,
-      "sha256": "0aea25659ef349a9e5f734e4b1819b4ffc53020777028340d44b8bfa496075d9"
+      "bytes": 72363,
+      "sha256": "f2f92d98bfcf2f92a1c2107d46b9831518558fd4a1137f2a7e68f850d03fbf41"
     },
     "comparison.csv": {
-      "bytes": 10706,
-      "sha256": "3f3f5439f4b55da4705f4da3ebbefeedd8ce67d20a74550058860643519c507c"
+      "bytes": 11800,
+      "sha256": "146bd5697a37211b9d4640c1fa0082da236577b69c497eaf383e3d93df291056"
     },
     "discrepancies.csv": {
-      "bytes": 5690,
-      "sha256": "cfac317da9768213cb01c6e1ea7907ddcaadf39e70aae494eb8e5e3fc43170e9"
+      "bytes": 5773,
+      "sha256": "e51552dffb94a620265a546f02149bbd0173db6b16a72b9cb83b89e4041e4709"
     }
   },
-  "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own hash; SHA256SUMS covers every bundle file including MANIFEST.json and excluding SHA256SUMS itself (the same convention as the sibling bundles)",
+  "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own hash; SHA256SUMS covers every bundle file including MANIFEST.json and excluding SHA256SUMS itself (the sibling bundles differ in whether their SHA256SUMS covers their MANIFEST.json; this one does)",
   "logs": {
     "attempt/00_frozen_environment.log": {
       "bytes": 2064,
@@ -188,9 +188,10 @@
   "non_claims": [
     "no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed",
     "no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit",
-    "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE, the current primary metric is Relative MAE vs persistence, so no subtraction, ratio or ranking across the two exists",
-    "the historical smart-home sweep is superseded by D-009 and is not a selection input for the frozen study",
-    "P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged",
+    "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a sweep input), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; it would need both definitions refitted on a common unit set, which this task does not do",
+    "the historical smart-home sweep is not a selection input for the frozen study: its 2013-2015 per-series design predates the frozen 2016-origin study, the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep, and no module under src/ or fixed_case_studies/ reads the historical CSVs",
+    "the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted",
+    "P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, which stays a human bookkeeping update",
     "the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved"
   ],
   "origin": "REVIEW:P0-1",
