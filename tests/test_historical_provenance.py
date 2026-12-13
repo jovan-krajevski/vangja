@@ -470,6 +470,34 @@ def test_no_study_module_imports_the_bundle():
     assert mentions == ["fixed_case_studies/reaudit/run_audit.py"], mentions
 
 
+def test_historical_sweep_is_not_a_selection_input():
+    """Nothing in the study pipeline reads the historical smart-home CSVs.
+
+    The one permitted mention outside this bundle is the re-audit bundle's
+    citation/probe text, which names the historical paths to pin them; it is
+    not a study read. The frozen smart-home configuration has no reference to
+    the historical case-study tree at all.
+    """
+    needles = (
+        "case_studies/smart_home/metrics.csv",
+        "case_studies/smart_home/results_classical",
+    )
+    readers = []
+    for root in (REPO_ROOT / "src", REPO_ROOT / "fixed_case_studies"):
+        for path in root.rglob("*.py"):
+            if BUNDLE in path.parents or "__pycache__" in path.parts:
+                continue
+            text = path.read_text(encoding="utf-8")
+            if any(needle in text for needle in needles):
+                readers.append(path.relative_to(REPO_ROOT).as_posix())
+    assert readers == ["fixed_case_studies/reaudit/run_audit.py"], readers
+    for name in ("config.py", "runner.py"):
+        text = (REPO_ROOT / "fixed_case_studies" / "smart_home" / name).read_text(
+            encoding="utf-8"
+        )
+        assert "case_studies" not in text, name
+
+
 def test_reaudit_reseal_is_evidence_preserving():
     """The T-028 reseal changes one citation, not the audit's substance.
 

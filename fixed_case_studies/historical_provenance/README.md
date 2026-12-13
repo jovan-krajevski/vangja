@@ -135,10 +135,22 @@ so the reseal commit changes no file recorded here.
 - No accuracy, calibration or covariance claim: the historical values are
   quotable only as frozen quotes from their commit.
 - No cross-definition delta: the historical metrics are per-series
-  MSE/RMSE/MAE/MAPE, the current primary metric is Relative MAE vs persistence,
-  so no subtraction, ratio or ranking across the two exists.
-- The historical smart-home sweep is superseded by D-009 and is not a selection
-  input for the frozen study.
-- P0-6, P0-15 and P0-17 remain partial and the readiness verdict is unchanged.
+  MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a sweep
+  input), the current primary metric is Relative MAE vs persistence, and no
+  subtraction, ratio or ranking across the two can be computed from these
+  artifacts; it would need both definitions refitted on a common unit set,
+  which this task does not do.
+- The historical smart-home sweep is not a selection input for the frozen
+  study: its 2013-2015 per-series design predates the frozen 2016-origin study,
+  the selection evidence that D-009 supersedes is the T-008 development
+  artifacts rather than this sweep, and no module under `src/` or
+  `fixed_case_studies/` reads the historical CSVs.
+- The historical trees' import probes succeed (the public API imports under the
+  frozen interpreter) but that is not fit viability: the historical
+  `requires-python` excludes this interpreter, the dependency pins conflict, and
+  no historical fit was attempted.
+- P0-6, P0-15 and P0-17 remain partial and the readiness verdict is unchanged;
+  this PR does not edit `READINESS_AUDIT`'s P0-1 row, which stays a human
+  bookkeeping update.
 - The release 0.2.4 PyPI artifact was not fetched or verified; only the local
   tag object was resolved.

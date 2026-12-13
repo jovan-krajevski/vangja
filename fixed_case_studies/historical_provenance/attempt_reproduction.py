@@ -87,12 +87,23 @@ NON_CLAIMS = [
     ("no accuracy, calibration or covariance claim: the historical values are "
     "quotable only as frozen quotes from their commit"),
     ("no cross-definition delta: the historical metrics are per-series "
-    "MSE/RMSE/MAE/MAPE, the current primary metric is Relative MAE vs "
-    "persistence, so no subtraction, ratio or ranking across the two exists"),
-    ("the historical smart-home sweep is superseded by D-009 and is not a "
-    "selection input for the frozen study"),
+    "MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a "
+    "sweep input), the current primary metric is Relative MAE vs persistence, "
+    "and no subtraction, ratio or ranking across the two can be computed from "
+    "these artifacts; it would need both definitions refitted on a common "
+    "unit set, which this task does not do"),
+    ("the historical smart-home sweep is not a selection input for the frozen "
+    "study: its 2013-2015 per-series design predates the frozen 2016-origin "
+    "study, the selection evidence that D-009 supersedes is the T-008 "
+    "development artifacts rather than this sweep, and no module under src/ "
+    "or fixed_case_studies/ reads the historical CSVs"),
+    ("the historical trees' import probes succeed (the public API imports "
+    "under the frozen interpreter) but that is not fit viability: the "
+    "historical requires-python excludes this interpreter, the dependency "
+    "pins conflict, and no historical fit was attempted"),
     ("P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and "
-    "the readiness verdict is unchanged"),
+    "the readiness verdict is unchanged; this PR does not edit "
+    "READINESS_AUDIT's P0-1 row, which stays a human bookkeeping update"),
     ("the release 0.2.4 PyPI artifact was not fetched or verified; only the "
     "local tag object was resolved"),
 ]
@@ -951,6 +962,7 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
     commit = metrics_anchor["resolved_commit"]
     metrics_path = "case_studies/smart_home/metrics.csv"
     classical_path = "case_studies/smart_home/results_classical/classical_summary.csv"
+    classical_definition_path = "case_studies/smart_home/run_classical_baselines.py"
     utils_path = "src/vangja/utils.py"
     metrics_bytes = blob(commit, metrics_path)
     classical_bytes = blob(commit, classical_path)
@@ -958,6 +970,7 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
     classical_rows = read_csv_bytes(classical_bytes)
     metrics_sha = sha256_bytes(metrics_bytes)
     classical_sha = sha256_bytes(classical_bytes)
+    classical_definition_sha = sha256_bytes(blob(commit, classical_definition_path))
     utils_sha = sha256_bytes(blob(commit, utils_path))
 
     module = load_current_config()
@@ -978,7 +991,8 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
     )
 
     historical_definition = (
-        "per-series sklearn errors over the test window: "
+        "per-series sklearn errors over the test window, on the "
+        "scaler-transformed target (the scaler is a sweep input): "
         "mse=mean_squared_error, rmse=root_mean_squared_error, "
         "mae=mean_absolute_error, mape=mean_absolute_percentage_error "
         f"({utils_path} at {commit}, blob sha256 {utils_sha})"
@@ -1016,13 +1030,15 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
                 "source_commit": commit,
                 "source_path": classical_path,
                 "source_sha256": classical_sha,
-                "definition_source_path": metrics_path,
-                "definition_source_sha256": metrics_sha,
+                "definition_source_path": classical_definition_path,
+                "definition_source_sha256": classical_definition_sha,
                 "historical_record": f"column {metric!r} ({len(classical_rows)} models)",
                 "historical_definition": (
-                    "classical baseline errors on the same test window; the "
-                    "definition is the historical case-study metric set, not "
-                    "relative MAE vs persistence"
+                    "classical baseline errors on the same test window, "
+                    f"computed by {classical_definition_path} at {commit} "
+                    f"(blob sha256 {classical_definition_sha}); the definition "
+                    "is the historical case-study metric set, not relative "
+                    "MAE vs persistence"
                 ),
                 "current_definition": current_definition,
                 "current_artifacts": current_artifacts,
@@ -1138,9 +1154,13 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
                 f"{config.beta_sd:g} (frozen main configuration)"
             ),
             "note": (
-                "the row matches on the frozen configuration apart from beta_sd, "
-                "but it stores rmse/mae/mape, not relative MAE (see C01-C04); "
-                "no value comparison is made"
+                "retrospective match only: the frozen beta_sd is not a grid "
+                f"point of the historical sweep (beta_sd in "
+                f"{{{', '.join(f'{v:g}' for v in grid_beta)}}}), so the match "
+                "cannot be tuning evidence or a selection input; the row "
+                "stores rmse/mae/mape, not relative MAE (see C-mse-metrics, "
+                "C-rmse-metrics, C-mae-metrics, C-mape-metrics); no value "
+                "comparison is made"
             ),
         }
     )
@@ -1313,7 +1333,9 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
             "evidence_path": "comparison.csv",
             "consequence": (
                 "no delta, ratio, ranking or 'improvement' between the two "
-                "definitions exists; historical values are frozen quotes only"
+                "definitions can be computed from these artifacts (that would "
+                "need both refitted on a common unit set); historical values "
+                "are frozen quotes only"
             ),
         },
         {
@@ -1656,8 +1678,9 @@ def freeze_manifest() -> dict:
         "fixed_point": (
             "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own "
             "hash; SHA256SUMS covers every bundle file including MANIFEST.json "
-            "and excluding SHA256SUMS itself (the same convention as the sibling "
-            "bundles)"
+            "and excluding SHA256SUMS itself (the sibling bundles differ in "
+            "whether their SHA256SUMS covers their MANIFEST.json; this one "
+            "does)"
         ),
         "commands": {
             "attempt": (
