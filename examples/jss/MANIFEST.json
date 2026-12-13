@@ -1,0 +1,78 @@
+{
+  "schema": "vangja-jss-examples-manifest/1",
+  "task_id": "T-027",
+  "origin": "PLAN:B-06 (WORK half; B-06 is NOT complete until PAPER rewrites the blocks and compiles)",
+  "code_head": "646e47421d246b9bf512cbfb8630e3e195c43fc3",
+  "paper": "paper/jss/paper.tex",
+  "paper_sha256": "4a9c67536f15e126e4ba444dd54b0b266240f49266dadc84710b5f15c6b125eb",
+  "seeds": {
+    "examples": 42
+  },
+  "commands": {
+    "verify_registry": "uv run python examples/jss/verify_examples.py",
+    "verify_against_manuscript": "uv run python examples/jss/verify_examples.py --paper /path/to/paper/jss/paper.tex",
+    "execute_as_printed": "uv run python examples/jss/verify_examples.py --paper /path/to/paper/jss/paper.tex --exec",
+    "run_fast": "uv run python examples/jss/verify_examples.py --run-fast",
+    "freeze_manifest": "uv run python examples/jss/verify_examples.py --freeze-manifest"
+  },
+  "blocks": [
+    {
+      "ordinal": 1,
+      "section": "sec:api",
+      "line_start": 185,
+      "line_end": 204,
+      "script": "examples/jss/01_canonical_session.py",
+      "as_printed_status": "runs"
+    },
+    {
+      "ordinal": 2,
+      "section": "pooling-strategies",
+      "line_start": 332,
+      "line_end": 341,
+      "script": null,
+      "as_printed_status": "fragment"
+    },
+    {
+      "ordinal": 3,
+      "section": "sec:transfer",
+      "line_start": 361,
+      "line_end": 380,
+      "script": "examples/jss/04_transfer_bike_sales.py",
+      "as_printed_status": "fails"
+    },
+    {
+      "ordinal": 4,
+      "section": "sec:example1",
+      "line_start": 444,
+      "line_end": 455,
+      "script": "examples/jss/02_air_passengers.py",
+      "as_printed_status": "runs"
+    },
+    {
+      "ordinal": 5,
+      "section": "sec:example2",
+      "line_start": 470,
+      "line_end": 484,
+      "script": "examples/jss/03_multi_store.py",
+      "as_printed_status": "fails"
+    },
+    {
+      "ordinal": 6,
+      "section": "sec:example3",
+      "line_start": 494,
+      "line_end": 514,
+      "script": "examples/jss/04_transfer_bike_sales.py",
+      "as_printed_status": "fails"
+    }
+  ],
+  "files": {
+    "examples/jss/01_canonical_session.py": "d72503857c251a7856327cb26c93089f779403a9c840ca11122d93ed9679e1a6",
+    "examples/jss/02_air_passengers.py": "a9ae8f6822e75e94e2e5b9c905b1692ed14fef7d6b323e4ea95beec0e9933b74",
+    "examples/jss/03_multi_store.py": "c45160810218517ab8a5ecbe485755e139dabf6045d395f5cb87f2fab3eb1b00",
+    "examples/jss/04_transfer_bike_sales.py": "c462d5ed0b7f180a720797de5b62f39bfbc7aa1b17e10220559b468f48a31ccf",
+    "examples/jss/API_CONFORMANCE.md": "d7fccc2dfb992fb7c5700bc28277ba2f3a274ce1753cfdb82629cb91871ab6ec",
+    "examples/jss/BLOCKS.json": "1ac74ede8e0fa2c724fd4130c15f78436cfed11e26326a1241ddbc9c8d0bcf0c",
+    "examples/jss/README.md": "d6e813cf085914bbf990f3f21ad9342970d93021fd50c07e4da23209fa1ac9ed",
+    "examples/jss/verify_examples.py": "925f61ce31921c9ba5c8f321f3ff5945d9598a1fc0e231ad3b8d56871361691d"
+  }
+}
