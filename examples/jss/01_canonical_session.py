@@ -1,7 +1,7 @@
 """JSS Example 1 -- corrected canonical Vangja session.
 
 Corrected from the manuscript's API-overview block (paper/jss/paper.tex, block
-ordinal 1; see ``BLOCKS.json``).  The three corrections, each recorded in
+ordinal 1; see ``BLOCKS.json``).  The four corrections, each recorded in
 ``API_CONFORMANCE.md``:
 
 1. ``fit`` is seeded (``random_seed=SEED``): the project seed policy requires

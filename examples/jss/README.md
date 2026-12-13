@@ -109,7 +109,7 @@ suite or of a build.
 | `03_multi_store.py` | corrected Example 2 (tuple unpacking, partial pooling) |
 | `04_transfer_bike_sales.py` | corrected transfer workflow (seeded, `target_accept`, `nutpie`) |
 | `API_CONFORMANCE.md` | 21-row fact sheet: paper locator, `src` citation + symbol, verdict, corrected wording, reproduced evidence |
-| `DATA.json` + `data/` | offline copies of the three loader outputs, with source URL, loader, row count and sha256 |
+| `DATA.json` + `fixtures/` | offline copies of the three loader outputs, with source URL, loader, row count and sha256 |
 | `_data.py` | sha256-verifying readers for the offline fixtures |
 | `MANIFEST.json` | code head, paper sha256, file sha256s, commands, block map |
 | `SHA256SUMS` | sha256 of every file in this directory plus `MANIFEST.json` |

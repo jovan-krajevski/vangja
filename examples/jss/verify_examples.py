@@ -523,6 +523,9 @@ def write_package_manifest() -> dict:
         "task_id": "T-027",
         "origin": "PLAN:B-06 (WORK half; B-06 is NOT complete until PAPER rewrites the blocks and compiles)",
         "code_head": head,
+        # The pre-merge provenance gate recognises ``code_head_sha``/``commit_sha``
+        # only; both keys name the same tree-containing commit.
+        "code_head_sha": head,
         "code_head_semantics": (
             "the commit whose tree contains the files hashed below; the commit that "
             "adds MANIFEST.json and SHA256SUMS is its child and changes no example byte"
@@ -602,7 +605,7 @@ def main(argv: list[str] | None = None) -> int:
         payload["manifest"] = str(PKG / "MANIFEST.json")
         print(
             f"wrote MANIFEST.json + SHA256SUMS: {len(manifest['files'])} files "
-            f"(head {manifest['code_head']}, paper sha256 {manifest['paper_sha256']})"
+            f"(head {manifest['code_head_sha']}, paper sha256 {manifest['paper_sha256']})"
         )
         if args.json:
             print(json.dumps(payload, indent=2))

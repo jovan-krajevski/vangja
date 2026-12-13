@@ -375,13 +375,15 @@ def test_verifier_cli_structural_mode_is_green():
 
 
 @pytest.mark.parametrize("relpath", ["MANIFEST.json", "SHA256SUMS"])
-def test_examples_manifest_if_present(relpath: str):
+def test_examples_manifest(relpath: str):
     path = EXAMPLES / relpath
-    if not path.is_file():
-        pytest.skip(f"{relpath} is frozen after the code commit")
+    assert path.is_file(), f"{relpath} must be frozen and committed at HEAD"
     if relpath == "MANIFEST.json":
         manifest = json.loads(path.read_text(encoding="utf-8"))
-        assert re.fullmatch(r"[0-9a-f]{40}", manifest["code_head"])
+        for key in ("code_head", "code_head_sha"):
+            assert re.fullmatch(r"[0-9a-f]{40}", manifest[key]), key
+        assert manifest["code_head"] == manifest["code_head_sha"]
+        assert manifest["seeds"]["examples"] == 42
         assert "the commit whose tree contains" in manifest["code_head_semantics"]
         assert manifest["paper_sha256"] == _registry()["paper_sha256"]
         for relative, digest in manifest["files"].items():

@@ -26,8 +26,6 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -118,8 +116,13 @@ def test_builder_reuses_the_t026_registry():
 
 def test_registered_inputs_are_tracked_and_not_gitignored():
     if not (REPO_ROOT / ".git").exists():
-        pytest.skip("a git archive extract has no .git; validate_inputs records tracked=null")
-    assert (REPO_ROOT / ".git").exists(), "this test requires a git worktree"
+        # Documented fallback for a committed-only extract: the git probes cannot
+        # run, so validate_inputs records tracked=null and still checks every sha.
+        facts, _problems = pt.validate_inputs(REPO_ROOT)
+        assert facts and set(facts[0].__dict__) >= {"path", "sha256", "tracked"}
+        assert all(fact.tracked is None for fact in facts)
+        assert all(len(fact.sha256) == 64 for fact in facts)
+        return
     for relative in pt.INPUTS:
         tracked = subprocess.run(
             ["git", "ls-files", "--error-unmatch", "--", relative],
@@ -395,7 +398,13 @@ def test_environment_version_drift_fails_check():
 
 def test_git_archive_head_extract_builds():
     if not (REPO_ROOT / ".git").exists():
-        pytest.skip("a git archive extract has no .git")
+        # This tree is itself the committed-only extract the test describes, so
+        # assert the documented fallback directly instead of skipping.
+        assert not (REPO_ROOT / "paper").exists()
+        assert not (REPO_ROOT / "fixed_case_studies" / "stocks" / "results").exists()
+        completed = _run_check(REPO_ROOT)
+        assert completed.returncode == 0, completed.stderr[-3000:]
+        return
     archive = subprocess.run(
         ["git", "archive", "HEAD"], cwd=REPO_ROOT, capture_output=True, check=True
     ).stdout
@@ -403,18 +412,18 @@ def test_git_archive_head_extract_builds():
         tree = Path(tmp)
         with tarfile.open(fileobj=io.BytesIO(archive)) as handle:
             handle.extractall(tree, filter="tar")
-        if not (tree / "fixed_case_studies" / "jss_paper" / "build.py").is_file():
-            pytest.skip("the JSS package is not committed at HEAD yet")
+        assert (tree / "fixed_case_studies" / "jss_paper" / "build.py").is_file(), (
+            "the JSS package must be committed at HEAD"
+        )
         assert not (tree / "paper").exists()
         assert not (tree / "fixed_case_studies" / "stocks" / "results").exists()
         completed = _run_check(tree)
     assert completed.returncode == 0, completed.stderr[-3000:]
 
 
-def test_package_manifest_if_present():
+def test_package_manifest():
     path = PACKAGE / "MANIFEST.json"
-    if not path.is_file():
-        pytest.skip("MANIFEST.json is frozen after the code commit")
+    assert path.is_file(), "MANIFEST.json must be frozen and committed at HEAD"
     manifest = _load(path)
     assert manifest["task_id"] == "T-027"
     assert manifest["paper"]["sha256"] == _load(BLOCKS)["paper_sha256"]
