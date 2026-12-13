@@ -2,24 +2,24 @@
 # title: Furnace MAPEs 85%-391% degenerate; drive the '78% reduction' headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
+# audited_sha: fd66d72a655124433441bc83dc31662ce3a2307b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-023-p017-covariance-design
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
+# branch: work/T-024-p12-map-multistart
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-024
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestDenominatorRule::test_near_zero_persistence_excluded -q; echo '---'; grep -n "epsilon\|relative_mae\|median" fixed_case_studies/common.py | head -15; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/utils.py | grep -n "mean_absolute_percentage_error" | head -3 || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-024
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.76s ===============================
 ---
 8:  the *scaled* target (the scale used for fitting). Aggregates: median
 391:    epsilon: float = REL_MAE_EPSILON,

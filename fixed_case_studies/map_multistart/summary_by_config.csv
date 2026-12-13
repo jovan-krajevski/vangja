@@ -1,0 +1,5 @@
+config,config_index,n_cells,n_representative_failures,cell_with_highest_fun_best,max_fun_best_descriptive_only,n_cells_with_distinct_evidence,n_cells_all_starts_converged,n_cells_all_starts_same_solution,n_cells_not_enough_converged_starts,n_starts_usable_total,n_starts_total,median_n_distinct,max_n_distinct,median_objective_gap_start0_minus_best,max_objective_gap_start0_minus_best,median_rel_mae_range_unit_max,max_rel_mae_range_unit_max
+seasonal_reg_on,0,24,3,2024-03-01__seed1442,-16326.427319129933,22,21,0,2,108,120,5.0,5.0,24.504980927589713,9098.305070167,1.519925300367547,58.17814699639928
+no_transfer,1,24,24,2024-03-01__seed1443,-32286.70608357456,0,0,0,24,1,120,,,3875.0029893399624,7094.684892732395,52.471634972318014,256.52783281933534
+transfer_only,2,24,1,2023-03-01__seed244,-75590.90189302077,24,23,0,0,119,120,5.0,5.0,268.0283368216187,77098.9729636909,6.090228170256074,22.397286705551878
+target_only,3,24,0,2023-03-01__seed245,-47516.323986308635,24,24,0,0,120,120,5.0,5.0,170.56844183829162,1093.3334446603185,8.74040157061295,17.286711422533138

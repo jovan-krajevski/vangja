@@ -777,3 +777,20 @@ def test_stocks_run_cell_reuses_a_horizon_tagged_cell(monkeypatch, tmp_path):
     )
 
     assert got["rel_mae"].tolist() == [1.25]
+
+
+def test_map_multistart_plan_covers_the_frozen_panel():
+    """P1-2 (T-024): the diagnostics plan is the frozen 4 x 24 x 5 panel.
+
+    Planning only — no cell is fitted here and no configuration is ranked.
+    """
+    import importlib
+
+    stage = importlib.import_module("fixed_case_studies.stocks.08_map_multistart")
+    plan = stage.build_plan(starts=5)
+
+    assert plan["n_cells"] == 96
+    assert plan["configs"] == list(stage.CONFIRMATION_CONFIGS)
+    assert {cell["config"] for cell in plan["cells"]} == set(stage.CONFIRMATION_CONFIGS)
+    assert len({cell["origin"] for cell in plan["cells"]}) == 24
+    assert all(len(cell["starts"]) == 5 for cell in plan["cells"])

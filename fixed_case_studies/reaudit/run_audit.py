@@ -1023,6 +1023,7 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/stocks/03_run_confirmation.py",
         "fixed_case_studies/stocks/04_run_baselines.py",
         "fixed_case_studies/stocks/05_report.py",
+        "fixed_case_studies/stocks/08_map_multistart.py",
         "fixed_case_studies/stocks/__init__.py",
         "fixed_case_studies/stocks/config.py",
         "fixed_case_studies/stocks/runner.py",

@@ -2,43 +2,43 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 97faf63bb8ed304565beff071669e4b765cbc5ca
+# audited_sha: fd66d72a655124433441bc83dc31662ce3a2307b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-023-p017-covariance-design
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
+# branch: work/T-024-p12-map-multistart
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-024
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "random_seed" src/vangja/time_series.py | head -18; echo '---'; grep -rn "BASE_SEED\|seed_for" fixed_case_studies/common.py fixed_case_studies/stocks/runner.py | head; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "random_seed" || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-023
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-024
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
-collected 8 items
+collected 9 items
 
-tests/test_time_series.py ........                                       [100%]
+tests/test_time_series.py .........                                      [100%]
 
-============================== 8 passed in 3.99s ===============================
+============================== 9 passed in 4.05s ===============================
 ---
-436:        random_seed: int | np.random.Generator | None = None,
-490:        random_seed: int | np.random.Generator | None
-546:        self.random_seed = random_seed
-550:            "random_seed": (
-551:                random_seed.integers(0, 2**32 - 1)
-552:                if isinstance(random_seed, np.random.Generator)
-553:                else random_seed
-649:                        random_seed=random_seed,
-691:                    random_seed=random_seed,
-695:                    draws=self.samples, random_seed=random_seed
-712:                        random_seed=random_seed,
-729:                        random_seed=random_seed,
-1197:        self, samples: int = 500, random_seed: int | None = None
-1209:        random_seed : int or None, default None
-1236:            return pm.sample_prior_predictive(draws=samples, random_seed=random_seed)
-1239:        self, random_seed: int | None = None
-1249:        random_seed : int or None, default None
-1279:        seed = random_seed if random_seed is not None else self.random_seed
+103:    start of a multi-start fit pass the identical ``random_seed`` to the
+655:        random_seed: int | np.random.Generator | None = None,
+692:            data-derived initvals, the caller's ``random_seed``, and a
+706:            requires an integer ``random_seed`` and ``method="mapx"``.
+727:        random_seed: int | np.random.Generator | None
+795:        self.random_seed = random_seed
+799:            "random_seed": (
+800:                random_seed.integers(0, 2**32 - 1)
+801:                if isinstance(random_seed, np.random.Generator)
+802:                else random_seed
+898:                            (initval_dict, random_seed, "frozen_analytic_dict")
+901:                        base_seed = self.fit_info["random_seed"]
+904:                                "map_starts > 1 requires a non-None random_seed "
+942:                            "random_seed": start_seed,
+1030:                    random_seed=random_seed,
+1033:                self.trace = approx.sample(draws=self.samples, random_seed=random_seed)
+1049:                        random_seed=random_seed,
+1066:                        random_seed=random_seed,
 ---
 fixed_case_studies/common.py:50:BASE_SEED = 42
 fixed_case_studies/common.py:462:    seed: int = BASE_SEED,
@@ -65,5 +65,6 @@ TypeError: TimeSeriesModel.fit() got an unexpected keyword argument 'random_seed
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'random_seed' --oneline -- src/vangja/time_series.py
 # fix_commit: 6c8a5a7
+c0a1dc3 feat(map): opt-in multi-start MAP with per-start diagnostics
 e490bd3 Fix ADVI posterior-draw seeding (screening reproducibility)
 6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

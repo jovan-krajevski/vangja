@@ -1,0 +1,228 @@
+{
+  "claims": {
+    "accuracy_or_significance_claim": false,
+    "covariance_or_calibration_claim": false,
+    "diagnostics_only": true,
+    "optimality_certificate": false,
+    "rescoring_of_frozen_confirmation": false,
+    "selection_or_ranking": false
+  },
+  "code_head_sha": "58b20c8504718ff52a47ac02840fd7b57356846f",
+  "counts": {
+    "anomaly_cells": 96,
+    "cells_complete": 96,
+    "cells_expected": 96,
+    "distinct_solution_rows": 96,
+    "failures": 0,
+    "forecast_variability_rows": 96,
+    "representative_failures": 28,
+    "reproduction_mismatches": 0,
+    "reproduction_not_reachable": 0,
+    "start_rows": 480,
+    "superseded_failures": 0
+  },
+  "design": {
+    "path": "fixed_case_studies/map_multistart/MULTISTART.md",
+    "sha256": "90b46aa9f66addb0e5d4436d882ffade0084a3c8c0c09409caf139ba828dad55"
+  },
+  "diagnostics_only": true,
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "files": {
+    "MULTISTART.md": "90b46aa9f66addb0e5d4436d882ffade0084a3c8c0c09409caf139ba828dad55",
+    "MULTISTART.sha256": "cc93df40afa16b8ef987dc30a81a20f8f26986b9b59fba085feee5ddb545c6ff",
+    "README.md": "31ef25efaac06ce5add24fac903970c3b9606da500d80631ce4f5d3e870974f4",
+    "anomalies.csv": "e4114f58beed3be5cab5706046a7fd87820e27489a9325a5ebd10593e4abf8a9",
+    "distinct_solutions.csv": "c21bd63d548a1df8d20124b0dba54921a92698d29c26ebb5e32cb13248aed1d8",
+    "failures.csv": "ae0bb8752bd2a04ac63226db3ddd2460033d60a158a50db4d7eae047ea127164",
+    "forecast_variability.csv": "d0e546e77ad0d4f9b44f1a5a79dd9df9a82bee5107c8cf2a955dc81f8a11b05c",
+    "index.csv": "5dfd9b6230de96d13221ae11de76ecf4c5bc317599a98ceb99d485e96fda568b",
+    "pairwise_distances.csv": "03a6453b752a582596db0e7e7433b93c8f25a0cea69afcacbbac4c0872bfdded",
+    "plan.json": "147931a335a759aa2731c506c9de4f8e39f8811f4ea86d1e699a90ce65092606",
+    "plan_manifest.json": "bb825a5dfcca5e898d212566da1b39e0a398c3d7bb81828ef5e5f985b84ea5ca",
+    "representative_failures.csv": "97bde046f80eaa37927b1ee8fcae7225766586ef0fef9e27b864f40b6fd85411",
+    "reproduction_check.csv": "a0696a9f399e46b5c2046085b51f0dc609a71bd5628161c9a5a3577ed1299cfe",
+    "start_diagnostics.csv": "cd8ed5f8d753af92a2918b58ba66217ab449b7d15a11d1f36e554d6431047840",
+    "summary_by_config.csv": "4f8cf6318ae610ca3ecbf59bd6692bce01edefe4047295d0b5ba327250a5ede4"
+  },
+  "inputs": {
+    "cells_csv_sha256": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
+    "config_sha256": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
+    "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
+    "confirmation_origins_sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "data": {
+      "digest": "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f",
+      "n_files": 562,
+      "sha256_sidecar": "f20bedc01ef8ec6673927bf9ea8dc625898d228ba25c16e6a76534aa286f039a"
+    },
+    "data_digest_expected": "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f",
+    "frozen_results": {
+      "manifests": 96,
+      "path": "fixed_case_studies/stocks/results/confirmation",
+      "units": 96
+    },
+    "source_cache": {
+      "source__2023-01-01__nuts__seed120042": {
+        "fit_info": "3b420c0ab181e0a2fdd440c0b6d2c30568c866e2839f1f53c4709888f6dbf5e3",
+        "json": "854d421df565a94dfd68e9dd6f45758363ee7e0270e5b8a67719cdab9c1c17f1",
+        "pkl": "ed5d36b1d11b8c1aa10a45c480e81c6828962bd065e2ba5097e43f622cf701a3"
+      },
+      "source__2023-02-01__nuts__seed120043": {
+        "fit_info": "8ad59a400d78dbebdf0fb619fc774fae5c583ea7ab72029873c75fa05e07b1c8",
+        "json": "5e594776fa2fad6521a9561d5d747ce4e02411acb87de5a18b274a116351b98b",
+        "pkl": "3effe747799b66deba30f807cf755243613d6aeaa32d043ea1bf330c02c44521"
+      },
+      "source__2023-03-01__nuts__seed120044": {
+        "fit_info": "531ba2b66eb57e258a71531e54845941e93aa483b26d70004d52adf7ea01c2dd",
+        "json": "6dce38af51f08c95695618966d4d5a8fcdf59b08ac9ca97638ac2622bb1e4e6b",
+        "pkl": "b89e6d2d1797cae3a5732821a3e1e9d0a43fd2c760d13fb014c99dbe7c7a439b"
+      },
+      "source__2023-04-01__nuts__seed120045": {
+        "fit_info": "5786951b148671724cb831b303906751eb9081106ab1d0a14674a711310b449a",
+        "json": "f653d517cfabda71d618eacc9e58df9568ef2cf03b32d3da200a602b4d50f979",
+        "pkl": "475db7b586c500c54f24b3f8d0cb444767e7b1ac6626871737586590f4342c46"
+      },
+      "source__2023-05-01__nuts__seed120046": {
+        "fit_info": "0867818585c1a0fe0f388ff49f4acdfcda6a7e88d237c9b969c4a9a3b104b0d5",
+        "json": "eb46773a7a10f87f3f132daa7527890c2673280bcac8ce1b122bf75bdf6347d1",
+        "pkl": "bcb5e9a0827dab8900ddee78f413640c4ff9268053a73d6bce5289e6f15aa067"
+      },
+      "source__2023-06-01__nuts__seed120047": {
+        "fit_info": "e37be1ab7d3324a1e49c63c28c3cd561be0aa119308ed15422c5b694d2131ac2",
+        "json": "08673edb936ee58aa35110a0888b930cd97cd3d7dd110cf4a050a4c26685041b",
+        "pkl": "c037e3fb22349f6919c2d415f87aae6641098f62be14b93136616637df2f7f96"
+      },
+      "source__2023-07-01__nuts__seed120048": {
+        "fit_info": "d304ef6eafd67ce27d85cf4e87893a8f120458e037c2c9b29989968395f29e64",
+        "json": "95cb19c0aacbbb795247bee842ed48a0a241d8cb78040ec12969595b37dbbb0a",
+        "pkl": "484396f03abbcaa93db19cb4732b11e13c24e76cd1fb44a4ebbec77cd2bc2e81"
+      },
+      "source__2023-08-01__nuts__seed120049": {
+        "fit_info": "4a741ae4055d202be99a2c1b153040dd732cedf6a6df1bdb1eb68661e79170eb",
+        "json": "0edbe2e7929c20508f7b8333e0c8a5cc38658da47ba6050e343afdeee8e355c6",
+        "pkl": "779211d6c85669de60e7ab4eaf257d988fd72f339fa5e19a51535b6eb9a2dedd"
+      },
+      "source__2023-09-01__nuts__seed120050": {
+        "fit_info": "7e0eccbb8b2623eece3886b6c7cfaf69d037d6d8329dfd5781a23b1d202e7580",
+        "json": "161c5ea55ca1ee29abf366a09f4e388a3775bdd8ab04927777c63a6ace13f2d7",
+        "pkl": "82171ac2a79d61da7bdfbcbbab2d742bcfbd36ce3498dda75cc5ed672db80550"
+      },
+      "source__2023-10-01__nuts__seed120051": {
+        "fit_info": "320f8fe2839f25309dee7c49d30f56a403673305c093d2fdc43ad38a56318994",
+        "json": "4ff6d8cdd144c79a89e8181a0f5fe73461701ca428e9759f5e412791cd1508e5",
+        "pkl": "37179e5bea00cbac8d9773d0ec421c3b0db3847c8f5593ef078fad1511a8e211"
+      },
+      "source__2023-11-01__nuts__seed120052": {
+        "fit_info": "2ebee5fe7903054595eca62265ead32a6531df5566e2b1c57d43bbfd99bd48a1",
+        "json": "ce7d871db3d9dbcf58ac6f286c283b019231a10b0b898879cee16af1d50a6117",
+        "pkl": "3c39a8e6f8fbbdd61b2a2d8f29dd2b577bfc70f68eec3d5f36b788d05b4e1f08"
+      },
+      "source__2023-12-01__nuts__seed120053": {
+        "fit_info": "11de9f8218937e81c40e6c6f164962bf815f67b897319b21712b3fdd0170aa2f",
+        "json": "9971c94f1f312d4dbca2172cb72c54fbae58dca8096563665b3bd621c3a324e8",
+        "pkl": "b5e933392840f0f6ff978d5554907cc71209d9bc4947a553d05586f497400572"
+      },
+      "source__2024-01-01__nuts__seed132042": {
+        "fit_info": "a66350020310a039f3cefb7afc950bbfd2eec3e519aafb1e3aaeacf0ed638d30",
+        "json": "addb23eb2792a73ff6b2a1e4a23f3b35cc47d2caa7008c3ba995419355f23222",
+        "pkl": "3d5a3e0ea3984657fca59332e3c496f07e091869287d5850f14833d5dbe8d86f"
+      },
+      "source__2024-02-01__nuts__seed132043": {
+        "fit_info": "6d1e6b301d898cd91618989fc3b982dd88b89a2690a5f799e9f434155ac3e42c",
+        "json": "f7c99c5a8a81c5dc39d115730ad14023f6a2db69e679f1671cf15af5ece95b25",
+        "pkl": "27ad82038e7a1ec6983d1ce84b383e7effe5ddaf6226078147bb80857717f183"
+      },
+      "source__2024-03-01__nuts__seed132044": {
+        "fit_info": "197cfb81f5db6100c07fbd35f17d9c1ac276f5777d9cdbd5bb9c32a62e36e908",
+        "json": "a0742e6fc2adee8b8747978f1f3b942c5b727c91a6b74a861a3ad35879077271",
+        "pkl": "a79abfce705952ebf8e53adeb5a3aa5797538dfabcdc30b959e42c1e1e89f41c"
+      },
+      "source__2024-04-01__nuts__seed132045": {
+        "fit_info": "1f855ba6deb3adac3bc8bda198ffe31a424efb13e55f2d0ad551414c03003bef",
+        "json": "4613277413351cafcf25de8b41df96a6fcbf8dbb8ec095ce094158b839822007",
+        "pkl": "9401be4694f6600c905d7f9ecebb702746a38006f9665d6fb8793d1a98f4a390"
+      },
+      "source__2024-05-01__nuts__seed132046": {
+        "fit_info": "5d4d107919cfccd65bc0ab78fb2b96aa4aad3144b234eeb55e255a985bec4bd9",
+        "json": "e20879df2639eac37792825a875456d96f0931b855c7b410437d91fef933c3ed",
+        "pkl": "86f18d7afa57e431408e200433612473769b3278618a94dde315945836c05d95"
+      },
+      "source__2024-06-01__nuts__seed132047": {
+        "fit_info": "0ca13258921a033f3a32c5ebb4edbe849fff55cb703ea1375d237a5dec16f8de",
+        "json": "e7b99a3105c1fb2d18b7a185b2a587b3bf7f548e23d9ab1fc444956b56fead45",
+        "pkl": "80e49cf014a1626aa1e78ee4b37be386a99371fdaee6cee6a7ca94af77f4dc0e"
+      },
+      "source__2024-07-01__nuts__seed132048": {
+        "fit_info": "7f82ddc7d3943020465c83bd5bca60f2807a17c1a2be53d7122d1541fa5bd0de",
+        "json": "d4e0937c54e2697b97118301f2d4c1d131301fcd7829832c3251c08e9b1ea3e6",
+        "pkl": "e1dec1f1eb588bb40221574122436d827f3c2b60f1728f0d57ad965b3a5f395a"
+      },
+      "source__2024-08-01__nuts__seed132049": {
+        "fit_info": "185658ff77ce53edbb231ca1506e74d381e6d729b2d2b8a053bf7ec33e96c7df",
+        "json": "bc7baf876f4d2aaabb397a99d3fb38ec4db2eead8f13ee24ee36df6cabf8b52f",
+        "pkl": "76e9dfab6dedb464a543daf243ffcfa265849059b0549af27cb65c7d59550af8"
+      },
+      "source__2024-09-01__nuts__seed132050": {
+        "fit_info": "764ab0ed307ebdfc73b9b648ea281bdbe06475820b71689b6b5d0f357a160c6a",
+        "json": "b2d81030c8d5d32833ad95a37b00a306aaf6799b1b56dff7bc912a737b87aff4",
+        "pkl": "29158e616f4c06c70cc0fca123dd873c7676300c2bf9986251f63dbee59a6584"
+      },
+      "source__2024-10-01__nuts__seed132051": {
+        "fit_info": "5baaa3cc695e63745c19e03f197825cc3546cb0f2e427d195dadfaf2d02ca0ab",
+        "json": "bc6db7137c46d8aa6160bfd73a65d5efec1146b9ba020e244bd11dedac0fdcb8",
+        "pkl": "cd99379f8358a37daad92d07f264ec5a011b99914f57358b2fffbe98bebd816f"
+      },
+      "source__2024-11-01__nuts__seed132052": {
+        "fit_info": "ac38bc578f994eb3b0e9bf2a4d3ea79897db19a00fec7c41872ad15c7b7532da",
+        "json": "f91dcd755f178bf8f1acc5e518964cc5f5822f8e2e3cd6fa349f058d6debd6ab",
+        "pkl": "29121be796c97fb4d5090b73cf61953bc4e3f0c26fbb15497f94086fd9d36f24"
+      },
+      "source__2024-12-01__nuts__seed132053": {
+        "fit_info": "af9f9b874b8956d117223cec2ce5b7307a8c5c470b03296273d21163360a7ad8",
+        "json": "532593ebc169b70b7f421cd8cfc8544e43be21b2700464fe53204fd2901b71ea",
+        "pkl": "dfb9fa448dcaed59eb51e5f3c11c19201b7c18ff76e89bffda628418521bdbae"
+      }
+    }
+  },
+  "plan": {
+    "manifest_path": "fixed_case_studies/map_multistart/plan_manifest.json",
+    "manifest_sha256": "bb825a5dfcca5e898d212566da1b39e0a398c3d7bb81828ef5e5f985b84ea5ca",
+    "path": "fixed_case_studies/map_multistart/plan.json",
+    "sha256": "147931a335a759aa2731c506c9de4f8e39f8811f4ea86d1e699a90ce65092606"
+  },
+  "provenance_note": "payloads were fitted at run_commit_shas; the committed tables were regenerated by the collector at code_head_sha from those payloads (the two commits differ by design). tables_digest pins every generated table; --seal refuses a table that changed after collect. Start-0 fun/x_l2/jac_l2 comparisons read the results-tree cell manifests as currently written: 96/96 differ from the sealed confirmation/cells.csv manifest_sha256 (the T-021 section-11 retention re-fit, not a fit by this stage). The current unit tables equal the sealed units_sha256 in 96/96 cells, and the 288 median_rel_mae/n_units/n_units_excluded comparisons read the sealed cells.csv. See README.md 'Provenance of the compared artifacts'.",
+  "run_commit_shas": [
+    "a352f518df92ef88e6e74af2563bb75dc350a196"
+  ],
+  "schema": "vangja-map-multistart-bundle-1.0",
+  "seed_policy": {
+    "base_seed": 42,
+    "cell_seed": "seed_for(origin_index, config_index)",
+    "source_seed": "source_seed_for(origin) (one cached NUTS source per origin)",
+    "start_seed_0": "cell seed (frozen single-start reproduction)",
+    "start_seed_k": "map_start_seed(cell_seed, k)"
+  },
+  "seeds": [
+    42
+  ],
+  "stage": "map_multistart",
+  "starts": 5,
+  "study": "stocks",
+  "tables_digest": "5c4680cf17fd86a60d8cbb76510f07f5bb25781a90a54683c09e8617e243d7bc",
+  "task_id": "T-024",
+  "thread_env": {
+    "JAX_PLATFORMS": null,
+    "MKL_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "XLA_FLAGS": "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+  }
+}

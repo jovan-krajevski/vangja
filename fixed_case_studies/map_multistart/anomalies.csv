@@ -1,0 +1,97 @@
+config,origin,seed,n_distinct,n_nonfinite_fun,n_status_nonzero,n_at_transform_boundary_total,fun_best,reasons
+seasonal_reg_on,2023-01-01,42,3.0,0,2,0,-29710.59379706021,abnormal_status distinct_solutions
+seasonal_reg_on,2023-02-01,142,5.0,0,0,0,-16690.57245053011,distinct_solutions
+seasonal_reg_on,2023-03-01,242,5.0,0,0,0,-16484.97473560706,distinct_solutions
+seasonal_reg_on,2023-04-01,342,5.0,0,0,0,-17558.28897867705,distinct_solutions
+seasonal_reg_on,2023-05-01,442,5.0,0,0,0,-20871.091276201987,distinct_solutions
+seasonal_reg_on,2023-06-01,542,5.0,0,0,0,-16804.012265371777,distinct_solutions
+seasonal_reg_on,2023-07-01,642,5.0,0,0,0,-16641.392682301608,distinct_solutions
+seasonal_reg_on,2023-08-01,742,5.0,0,0,0,-20407.242287682915,distinct_solutions
+seasonal_reg_on,2023-09-01,842,5.0,0,0,0,-18723.27525172853,distinct_solutions
+seasonal_reg_on,2023-10-01,942,5.0,0,0,0,-18555.8245673149,distinct_solutions
+seasonal_reg_on,2023-11-01,1042,5.0,0,0,0,-21834.48934055434,distinct_solutions
+seasonal_reg_on,2023-12-01,1142,5.0,0,0,0,-20272.44346214498,distinct_solutions
+seasonal_reg_on,2024-01-01,1242,5.0,0,0,0,-23570.01565167678,distinct_solutions
+seasonal_reg_on,2024-02-01,1342,5.0,0,0,0,-20560.891343735868,distinct_solutions
+seasonal_reg_on,2024-03-01,1442,5.0,0,0,0,-16326.427319129933,distinct_solutions
+seasonal_reg_on,2024-04-01,1542,,0,5,0,-26160.125857341227,abnormal_status not_enough_converged_starts
+seasonal_reg_on,2024-05-01,1642,5.0,0,0,0,-22371.382097178364,distinct_solutions
+seasonal_reg_on,2024-06-01,1742,5.0,0,0,0,-24404.593427137646,distinct_solutions
+seasonal_reg_on,2024-07-01,1842,5.0,0,0,0,-24602.899500068626,distinct_solutions
+seasonal_reg_on,2024-08-01,1942,5.0,0,0,0,-21098.83878180754,distinct_solutions
+seasonal_reg_on,2024-09-01,2042,5.0,0,0,0,-26319.286598744005,distinct_solutions
+seasonal_reg_on,2024-10-01,2142,5.0,0,0,0,-27013.914164658854,distinct_solutions
+seasonal_reg_on,2024-11-01,2242,5.0,0,0,0,-27453.684310208064,distinct_solutions
+seasonal_reg_on,2024-12-01,2342,,0,5,0,-31571.183938935297,abnormal_status not_enough_converged_starts
+no_transfer,2023-01-01,43,,0,5,0,-37277.44597604607,abnormal_status not_enough_converged_starts
+no_transfer,2023-02-01,143,,0,5,0,-34316.71214550482,abnormal_status not_enough_converged_starts
+no_transfer,2023-03-01,243,,0,5,0,-32865.570291749624,abnormal_status not_enough_converged_starts
+no_transfer,2023-04-01,343,,0,5,0,-35750.406724358894,abnormal_status not_enough_converged_starts
+no_transfer,2023-05-01,443,,0,5,0,-35017.86119369001,abnormal_status not_enough_converged_starts
+no_transfer,2023-06-01,543,,0,5,0,-36174.65937116654,abnormal_status not_enough_converged_starts
+no_transfer,2023-07-01,643,,0,5,0,-34614.591587164155,abnormal_status not_enough_converged_starts
+no_transfer,2023-08-01,743,,0,5,0,-37910.802742447486,abnormal_status not_enough_converged_starts
+no_transfer,2023-09-01,843,,0,5,0,-35268.99808167716,abnormal_status not_enough_converged_starts
+no_transfer,2023-10-01,943,,0,5,0,-36404.16974560139,abnormal_status not_enough_converged_starts
+no_transfer,2023-11-01,1043,,0,5,0,-39761.72953199449,abnormal_status not_enough_converged_starts
+no_transfer,2023-12-01,1143,,0,5,0,-36284.23182162987,abnormal_status not_enough_converged_starts
+no_transfer,2024-01-01,1243,,0,5,0,-40701.68794458247,abnormal_status not_enough_converged_starts
+no_transfer,2024-02-01,1343,,0,5,0,-35996.66096479287,abnormal_status not_enough_converged_starts
+no_transfer,2024-03-01,1443,,0,5,0,-32286.70608357456,abnormal_status not_enough_converged_starts
+no_transfer,2024-04-01,1543,,0,5,0,-36327.12527120745,abnormal_status not_enough_converged_starts
+no_transfer,2024-05-01,1643,,0,5,0,-40496.18342201991,abnormal_status not_enough_converged_starts
+no_transfer,2024-06-01,1743,,0,4,0,-41964.40443476454,abnormal_status not_enough_converged_starts
+no_transfer,2024-07-01,1843,,0,5,0,-41191.52432323157,abnormal_status not_enough_converged_starts
+no_transfer,2024-08-01,1943,,0,5,0,-41420.716022398046,abnormal_status not_enough_converged_starts
+no_transfer,2024-09-01,2043,,0,5,0,-42182.80182442255,abnormal_status not_enough_converged_starts
+no_transfer,2024-10-01,2143,,0,5,0,-44663.24649790712,abnormal_status not_enough_converged_starts
+no_transfer,2024-11-01,2243,,0,5,0,-46261.775033733604,abnormal_status not_enough_converged_starts
+no_transfer,2024-12-01,2343,,0,5,0,-43910.377567557385,abnormal_status not_enough_converged_starts
+transfer_only,2023-01-01,44,5.0,0,0,0,-79112.10804189027,distinct_solutions
+transfer_only,2023-02-01,144,5.0,0,0,0,-76692.6668218613,distinct_solutions
+transfer_only,2023-03-01,244,5.0,0,0,0,-75590.90189302077,distinct_solutions
+transfer_only,2023-04-01,344,5.0,0,0,0,-78774.4717561083,distinct_solutions
+transfer_only,2023-05-01,444,5.0,0,0,0,-79273.74837033868,distinct_solutions
+transfer_only,2023-06-01,544,5.0,0,0,0,-80693.21211919753,distinct_solutions
+transfer_only,2023-07-01,644,5.0,0,0,0,-77352.13507713629,distinct_solutions
+transfer_only,2023-08-01,744,5.0,0,0,0,-82489.97167639341,distinct_solutions
+transfer_only,2023-09-01,844,5.0,0,0,0,-81127.81800590434,distinct_solutions
+transfer_only,2023-10-01,944,5.0,0,0,0,-80599.575395908,distinct_solutions
+transfer_only,2023-11-01,1044,5.0,0,0,0,-81183.73141224512,distinct_solutions
+transfer_only,2023-12-01,1144,5.0,0,0,0,-77207.51097207778,distinct_solutions
+transfer_only,2024-01-01,1244,5.0,0,0,0,-86966.57372727049,distinct_solutions
+transfer_only,2024-02-01,1344,5.0,0,0,0,-82396.70104081692,distinct_solutions
+transfer_only,2024-03-01,1444,4.0,0,1,0,-76824.57586666716,abnormal_status distinct_solutions
+transfer_only,2024-04-01,1544,5.0,0,0,0,-82490.55350140262,distinct_solutions
+transfer_only,2024-05-01,1644,5.0,0,0,0,-86067.29043761968,distinct_solutions
+transfer_only,2024-06-01,1744,5.0,0,0,0,-88037.08797010724,distinct_solutions
+transfer_only,2024-07-01,1844,5.0,0,0,0,-87649.941058425,distinct_solutions
+transfer_only,2024-08-01,1944,5.0,0,0,0,-86735.48711479614,distinct_solutions
+transfer_only,2024-09-01,2044,5.0,0,0,0,-86858.98361070201,distinct_solutions
+transfer_only,2024-10-01,2144,5.0,0,0,0,-87846.74955188422,distinct_solutions
+transfer_only,2024-11-01,2244,5.0,0,0,0,-88533.40799166473,distinct_solutions
+transfer_only,2024-12-01,2344,5.0,0,0,0,-89372.6594087975,distinct_solutions
+target_only,2023-01-01,45,5.0,0,0,0,-52701.22945846921,distinct_solutions
+target_only,2023-02-01,145,5.0,0,0,0,-48930.2719827698,distinct_solutions
+target_only,2023-03-01,245,5.0,0,0,0,-47516.323986308635,distinct_solutions
+target_only,2023-04-01,345,5.0,0,0,0,-50313.147283443235,distinct_solutions
+target_only,2023-05-01,445,5.0,0,0,0,-51111.378048693725,distinct_solutions
+target_only,2023-06-01,545,5.0,0,0,0,-52785.16247625158,distinct_solutions
+target_only,2023-07-01,645,5.0,0,0,0,-49756.18986854703,distinct_solutions
+target_only,2023-08-01,745,5.0,0,0,0,-53555.71755889484,distinct_solutions
+target_only,2023-09-01,845,5.0,0,0,0,-52220.627783211814,distinct_solutions
+target_only,2023-10-01,945,5.0,0,0,0,-52619.42715582161,distinct_solutions
+target_only,2023-11-01,1045,5.0,0,0,0,-52830.45754197254,distinct_solutions
+target_only,2023-12-01,1145,5.0,0,0,0,-50457.35334303809,distinct_solutions
+target_only,2024-01-01,1245,5.0,0,0,0,-58110.67883575081,distinct_solutions
+target_only,2024-02-01,1345,5.0,0,0,0,-54236.9621395526,distinct_solutions
+target_only,2024-03-01,1445,5.0,0,0,0,-49597.86136095525,distinct_solutions
+target_only,2024-04-01,1545,5.0,0,0,0,-53792.12676735195,distinct_solutions
+target_only,2024-05-01,1645,5.0,0,0,0,-55939.75487631817,distinct_solutions
+target_only,2024-06-01,1745,5.0,0,0,0,-58898.0654110113,distinct_solutions
+target_only,2024-07-01,1845,5.0,0,0,0,-58936.98995701727,distinct_solutions
+target_only,2024-08-01,1945,5.0,0,0,0,-56535.551202564115,distinct_solutions
+target_only,2024-09-01,2045,5.0,0,0,0,-57428.94356644992,distinct_solutions
+target_only,2024-10-01,2145,5.0,0,0,0,-58433.0553487407,distinct_solutions
+target_only,2024-11-01,2245,5.0,0,0,0,-61577.85534371206,distinct_solutions
+target_only,2024-12-01,2345,5.0,0,0,0,-59726.55423454618,distinct_solutions

@@ -1,0 +1,50 @@
+{
+  "code": {
+    "config_sha256": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
+    "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
+    "definition_sha256": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26",
+    "plan_code_note": "the plan pins the runner, definition and registry by sha256; it is generated from and committed with that exact stage (no commit sha is recorded here because the plan commit moves HEAD)",
+    "stage_sha256": "e5514cd080bf52c02b60c05de9743d4434182a7d5861b4d6b7af4383a85c8445",
+    "vangja_version": "0.3.0"
+  },
+  "counts": {
+    "cells": 96,
+    "configs": 4,
+    "origins": 24,
+    "start_rows": 480,
+    "starts": 5
+  },
+  "design": {
+    "path": "fixed_case_studies/map_multistart/MULTISTART.md",
+    "sha256": "90b46aa9f66addb0e5d4436d882ffade0084a3c8c0c09409caf139ba828dad55"
+  },
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "scikit-learn": "1.9.1",
+    "vangja": "0.3.0"
+  },
+  "inputs": {
+    "cells_csv_sha256": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
+    "confirmation_origins_sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+    "confirmation_origins_sidecar_sha256": "3e447a982a614ddb37e4b9716f96bc7f9c651dbe06a3adf59c0a506ff636329d",
+    "data": {
+      "digest": "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f",
+      "n_files": 562,
+      "sha256_sidecar": "f20bedc01ef8ec6673927bf9ea8dc625898d228ba25c16e6a76534aa286f039a"
+    },
+    "data_digest_expected": "9db3efec5584a192c358fedaa8571240b3ea554c0b55f9aad3fb23bb332f556f",
+    "source_cache": {
+      "missing": {},
+      "n_missing": 0
+    }
+  },
+  "plan_digest": "6f6ac1344ea9790c56a5fca79ed30cadf894e4941df44ed848bef2d0e92ba479",
+  "schema": "vangja-map-multistart-plan-manifest-1.0",
+  "stage": "map_multistart",
+  "study": "stocks",
+  "task_id": "T-024"
+}
