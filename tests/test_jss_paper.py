@@ -117,6 +117,8 @@ def test_builder_reuses_the_t026_registry():
 
 
 def test_registered_inputs_are_tracked_and_not_gitignored():
+    if not (REPO_ROOT / ".git").exists():
+        pytest.skip("a git archive extract has no .git; validate_inputs records tracked=null")
     assert (REPO_ROOT / ".git").exists(), "this test requires a git worktree"
     for relative in pt.INPUTS:
         tracked = subprocess.run(
