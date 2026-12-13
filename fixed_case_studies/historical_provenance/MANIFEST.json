@@ -1,0 +1,204 @@
+{
+  "anchors": [
+    {
+      "dataset": "smart_home",
+      "id": "smart_home-main",
+      "kind": "branch",
+      "ref": "8028c51",
+      "remote_tracking_only": false,
+      "resolved_commit": "8028c5108d926c58ec4e9b29f72842f2b9d8d095"
+    },
+    {
+      "dataset": "stocks",
+      "id": "stocks-stocks_use_case",
+      "kind": "branch",
+      "ref": "74962f7",
+      "remote_tracking_only": true,
+      "resolved_commit": "74962f7dde52e403770cb25a6d4f7101c539b288"
+    },
+    {
+      "dataset": "release",
+      "id": "release-0.2.4",
+      "kind": "release",
+      "ref": "0.2.4",
+      "remote_tracking_only": false,
+      "resolved_commit": "ae258329ace5a4d5fb8295961587ca6bfc56a5e5"
+    },
+    {
+      "dataset": "smart_home",
+      "id": "smart_home-evidence-d7937e1",
+      "kind": "commit",
+      "ref": "d7937e1",
+      "remote_tracking_only": true,
+      "resolved_commit": "d7937e1c393808ecc219bab8eddbf593c4747c8b"
+    }
+  ],
+  "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
+  "code_head": "ddeb0c2db36bfa7878da1a10ace4fbdfd0270375",
+  "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
+  "code_head_sha": "ddeb0c2db36bfa7878da1a10ace4fbdfd0270375",
+  "commands": {
+    "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
+    "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
+    "freeze_manifest": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --freeze-manifest"
+  },
+  "counts": {
+    "anchors": 4,
+    "comparison_rows": 9,
+    "comparison_verdicts": {
+      "definitional_mismatch": 7,
+      "exact_match": 0,
+      "not_comparable": 2
+    },
+    "discrepancies": 10,
+    "discrepancies_by_category": {
+      "api": 1,
+      "branch": 1,
+      "data": 3,
+      "dependency": 2,
+      "environment": 1,
+      "metric": 1,
+      "release-artifact": 1
+    },
+    "discrepancies_by_dataset": {
+      "release": 1,
+      "smart_home": 7,
+      "stocks": 2
+    }
+  },
+  "current_artifacts": {
+    "confirmation_bundle": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+    "current_metric_code": "716c10b092162faff8c67afb096493c05ab0f840da369dd2ebcf670dfbc3948e",
+    "current_metric_epsilon": "282379cce2ec6e5fa0285ee8af08675c869acb0f369935d41a8243ade3d8c72f",
+    "current_smart_home_config": "6a51e7b1740bd760dc8102809ff7b73c66adee236376770828d8412b2f26f11e",
+    "current_smart_home_runner": "2b69fcef777413480ad48173d64002d116fcf373be594cdb1a12e32006bbb1ad",
+    "frozen_environment": "e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8",
+    "map_multistart_bundle": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
+    "prior_selection_bundle": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+    "progress_md": "fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b",
+    "section11_bundle": "c54a507977d48c5f67753e25faf7f783f746655acf821b7e85d0144553fc5cfc",
+    "section11_smart_home_bundle": "a4134ece9292c981933cde21ac5848ada4e02891a2d25d669d66f2ba45b480df",
+    "uv_lock": "5b314d926a7173c5ee7fd7c36f472595e55590088fe883997fe3beb95ae179b4"
+  },
+  "environment": {
+    "frozen_environment_json": "fixed_case_studies/jss_paper/environment.json",
+    "frozen_environment_json_sha256": "e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8",
+    "offline": {
+      "ALL_PROXY": "http://127.0.0.1:9",
+      "GIT_OPTIONAL_LOCKS": "0",
+      "GIT_TERMINAL_PROMPT": "0",
+      "HTTPS_PROXY": "http://127.0.0.1:9",
+      "HTTP_PROXY": "http://127.0.0.1:9",
+      "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+      "PIP_NO_INDEX": "1",
+      "UV_OFFLINE": "1",
+      "all_proxy": "http://127.0.0.1:9",
+      "http_proxy": "http://127.0.0.1:9",
+      "https_proxy": "http://127.0.0.1:9"
+    },
+    "python": "3.14.7",
+    "uv": "uv 0.12.12 (x86_64-unknown-linux-gnu)",
+    "uv_lock_sha256": "5b314d926a7173c5ee7fd7c36f472595e55590088fe883997fe3beb95ae179b4"
+  },
+  "files": {
+    "README.md": {
+      "bytes": 9145,
+      "sha256": "d3ec2464c69ca3226939766dc0725fd31579cb66dc3bb92cde31d9e9b950670c"
+    },
+    "anchors.json": {
+      "bytes": 13562,
+      "sha256": "b30ebfb62d09e60b59c43d3a199e94575c0fa2df7ac319d70c61f06635b8212c"
+    },
+    "attempt_reproduction.py": {
+      "bytes": 70653,
+      "sha256": "0aea25659ef349a9e5f734e4b1819b4ffc53020777028340d44b8bfa496075d9"
+    },
+    "comparison.csv": {
+      "bytes": 10706,
+      "sha256": "3f3f5439f4b55da4705f4da3ebbefeedd8ce67d20a74550058860643519c507c"
+    },
+    "discrepancies.csv": {
+      "bytes": 5690,
+      "sha256": "cfac317da9768213cb01c6e1ea7907ddcaadf39e70aae494eb8e5e3fc43170e9"
+    }
+  },
+  "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own hash; SHA256SUMS covers every bundle file including MANIFEST.json and excluding SHA256SUMS itself (the same convention as the sibling bundles)",
+  "logs": {
+    "attempt/00_frozen_environment.log": {
+      "bytes": 2064,
+      "sha256": "a28b69a9da2827ee01a463614c35b0ec63c211d2ea69846117192800bc1c9c94"
+    },
+    "attempt/01_anchor_resolution.log": {
+      "bytes": 11076,
+      "sha256": "b8f009850ede22f4782f5d0b7113dc808fde1dc2537c3cba7b68836323e2e52a"
+    },
+    "attempt/02_env_smart-home-main-8028c51.log": {
+      "bytes": 1700,
+      "sha256": "8c8190b0f8d088dc9bbc7ac0fe95baa85e7f0b57eb58d05aef97bcd87f6787a1"
+    },
+    "attempt/03_install_smart-home-main-8028c51.log": {
+      "bytes": 2781,
+      "sha256": "ec17416f543fe8550222e6a2d309a10c7a2ceeff485ab0bec21d32b60cbb71a7"
+    },
+    "attempt/04_import_smart-home-main-8028c51.log": {
+      "bytes": 1199,
+      "sha256": "04706c39ff22da130d3e121e0367d244ccdfe0bc2f3aac7932929d29043611ca"
+    },
+    "attempt/05_entrypoint_smart-home-main-8028c51.log": {
+      "bytes": 7269,
+      "sha256": "515006302b25d89bd8a088011b7b89c5dc91eb1f2ba2d574ae43fbf683678dd7"
+    },
+    "attempt/06_env_stocks-74962f7.log": {
+      "bytes": 1673,
+      "sha256": "c716589c271dc3e24ce9af5ba8dc63d2fa1f01e79d488c10704ea4261bf769b1"
+    },
+    "attempt/07_install_stocks-74962f7.log": {
+      "bytes": 2664,
+      "sha256": "ccc6c2101a9bf1d2d198dfe5065ad9caaf85339c2b6eb0304f2d8756ccc2e7d9"
+    },
+    "attempt/08_import_stocks-74962f7.log": {
+      "bytes": 1163,
+      "sha256": "20b4bd358c84a7fdedc46210123e298f5e312f1f506032fcf1fb8a586a51620c"
+    },
+    "attempt/09_entrypoint_stocks-74962f7.log": {
+      "bytes": 7229,
+      "sha256": "1141734540db53faaf95227dce5ddfdf18a03c6509d20d8b68e23d5e4fcc6d8a"
+    },
+    "attempt/10_env_smart-home-evidence-d7937e1.log": {
+      "bytes": 2025,
+      "sha256": "083b150a0f15425875ad25367a1e3dd6b476facee9b10e273412000641271618"
+    },
+    "attempt/11_install_smart-home-evidence-d7937e1.log": {
+      "bytes": 2750,
+      "sha256": "a7a21e7ac1a240b19d22def7d62983e322e4e187a6c4379e79181f06ca9c5984"
+    },
+    "attempt/12_import_smart-home-evidence-d7937e1.log": {
+      "bytes": 1215,
+      "sha256": "09a37032439373a0af08514d84185c3e76587ee115621c8d7bfdc29474682e9f"
+    },
+    "attempt/13_local_data_availability.log": {
+      "bytes": 2402,
+      "sha256": "d8f7882e586ed9dc3fd1c4bc56f0b133bfe4b910101f8b2d7d64eb98ca5a8c83"
+    },
+    "attempt/14_comparison_parse.log": {
+      "bytes": 2449,
+      "sha256": "ae9d120cb0a52163153816f75e70592b1cbc735ee8b53f00bbc714520476ef67"
+    }
+  },
+  "non_claims": [
+    "no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed",
+    "no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit",
+    "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE, the current primary metric is Relative MAE vs persistence, so no subtraction, ratio or ranking across the two exists",
+    "the historical smart-home sweep is superseded by D-009 and is not a selection input for the frozen study",
+    "P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged",
+    "the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved"
+  ],
+  "origin": "REVIEW:P0-1",
+  "plan_item": "P0-1",
+  "schema": "vangja-historical-provenance-manifest/1",
+  "seeds": {
+    "fits_run_by_this_attempt": 0,
+    "note": "no fit, no sweep, no data fetch, no GPU, no HPC and no network call; the isolated install and import probes are the only executions"
+  },
+  "task_id": "T-028"
+}
