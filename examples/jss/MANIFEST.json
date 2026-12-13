@@ -2,7 +2,7 @@
   "schema": "vangja-jss-examples-manifest/1",
   "task_id": "T-027",
   "origin": "PLAN:B-06 (WORK half; B-06 is NOT complete until PAPER rewrites the blocks and compiles)",
-  "code_head": "204d49074bcd0bbaec1ee201bfa10034ad478cfc",
+  "code_head": "58e61e22eee757ac3611bec8aec076595d1b2140",
   "code_head_semantics": "the commit whose tree contains the files hashed below; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no example byte",
   "paper": "paper/jss/paper.tex",
   "paper_sha256": "4a9c67536f15e126e4ba444dd54b0b266240f49266dadc84710b5f15c6b125eb",
@@ -67,9 +67,9 @@
     }
   ],
   "files": {
-    "examples/jss/01_canonical_session.py": "9b8b166324a0bd3c15c93b852e43c3ab6d818229f17f87152e28a0a720746e64",
-    "examples/jss/02_air_passengers.py": "a4897a42438d38e9d458bc6053733bfcab962ff12c802444c5f54d6d43fbeac3",
-    "examples/jss/03_multi_store.py": "96171c7c58e72ead831ccff9635fa1633a606fe0ebd59714825c61ed97010b4d",
+    "examples/jss/01_canonical_session.py": "6a162f240ad4d7187fb95ad3154ef136207e447e5f60c3f1cb00081f127710b2",
+    "examples/jss/02_air_passengers.py": "5a7640ed37efda905130c34c37b568183d95e7819b9dcfc36d4650d80c1007e5",
+    "examples/jss/03_multi_store.py": "caf509b5d071af2e763609904866595fa36c6ef7b3842c3e4cb4ef0d598154c1",
     "examples/jss/04_transfer_bike_sales.py": "c6c974f8d2dc690fb75b9aac6772ba5232464b5a018b4a56a9d7262fb7c09f3b",
     "examples/jss/API_CONFORMANCE.md": "ee3dce50b09bb56b9f99c809f90d03c829cb575cfa76c55cf8805a6249d81f17",
     "examples/jss/BLOCKS.json": "fb8cfd2c572293f73c22bae8590dd412883bd4e85b5e2a6508d50081984bac36",
@@ -79,6 +79,6 @@
     "examples/jss/fixtures/air_passengers.csv": "9b87193cce5f3381a1fb66bc9400d70cbde4e3ced87bce8888e0ac45dd47ab4e",
     "examples/jss/fixtures/citi_bike_sales.csv": "bbf05e8d69969f3bcbc200a26099ec0ce27d0568685bb1d16ca6eb0b6b7b3df2",
     "examples/jss/fixtures/nyc_temperature_daily.csv": "37ebf411218949440229e0149856d27b97dd8c712f521e3df5b943492e586bb8",
-    "examples/jss/verify_examples.py": "1dc6021dec12764447174a38a153894260fac7a6e097ac21d2efd51bb639eb6c"
+    "examples/jss/verify_examples.py": "6db02481683165108d785552a9e7e55009a7f77199aa6db49b46cadd9b84d8d4"
   }
 }
