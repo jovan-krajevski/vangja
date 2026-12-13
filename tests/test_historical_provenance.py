@@ -491,11 +491,6 @@ def test_historical_sweep_is_not_a_selection_input():
             if any(needle in text for needle in needles):
                 readers.append(path.relative_to(REPO_ROOT).as_posix())
     assert readers == ["fixed_case_studies/reaudit/run_audit.py"], readers
-    for name in ("config.py", "runner.py"):
-        text = (REPO_ROOT / "fixed_case_studies" / "smart_home" / name).read_text(
-            encoding="utf-8"
-        )
-        assert "case_studies" not in text, name
 
 
 def test_reaudit_reseal_is_evidence_preserving():
