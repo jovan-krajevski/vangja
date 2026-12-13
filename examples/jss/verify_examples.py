@@ -76,7 +76,9 @@ BLOCK_MAP: dict[int, dict] = {
             "seed the fit; call predict(horizon=<days>, freq='D') and slice the "
             "out-of-sample first-of-month rows instead of freq='MS'; call "
             "plot(..., clip_to_data=False, file_path=<tempdir>) so the forecast "
-            "is visible and nothing is written inside the repository"
+            "is visible and nothing is written inside the repository; read the "
+            "sha256-pinned offline copy of the loader output (DATA.json) so the "
+            "run needs no network"
         ),
     },
     2: {
@@ -97,7 +99,8 @@ BLOCK_MAP: dict[int, dict] = {
         "corrected_change": (
             "add the __main__ guard PyMC's multiprocessing start method needs; "
             "pass random_seed, target_accept and nuts_sampler='nutpie'; fit the "
-            "short model on a held-out training slice"
+            "short model on a held-out training slice; read the sha256-pinned "
+            "offline copies of the two loader outputs (DATA.json)"
         ),
     },
     4: {
@@ -107,7 +110,8 @@ BLOCK_MAP: dict[int, dict] = {
         "corrected_change": (
             "FourierSeasonality(period=365.25, series_order=5): the period unit is "
             "days, so 12 requests a twelve-day cycle on monthly data; seed the "
-            "fit and slice the out-of-sample prediction rows"
+            "fit, slice the out-of-sample prediction rows, and read the "
+            "sha256-pinned offline copy of the loader output (DATA.json)"
         ),
     },
     5: {
@@ -127,7 +131,8 @@ BLOCK_MAP: dict[int, dict] = {
         ),
         "corrected_change": (
             "same __main__ guard and seeded, supported sampler as ordinal 3; "
-            "keep the documented 91-day train/test split"
+            "keep the documented 91-day train/test split; read the sha256-pinned "
+            "offline loader outputs (DATA.json)"
         ),
     },
 }
@@ -258,7 +263,6 @@ def derive_registry(paper_path: Path) -> dict:
             {
                 "ordinal": block.ordinal,
                 "section": block.section,
-                "section_title": block.section_title,
                 "line_start": block.line_start,
                 "line_end": block.line_end,
                 "code_sha256": block.code_sha256,
@@ -304,7 +308,6 @@ def validate_registry(registry: dict) -> list[str]:
             errors.append(f"BLOCKS.json: block {index} has ordinal {block.get('ordinal')!r}")
         for key in (
             "section",
-            "section_title",
             "line_start",
             "line_end",
             "code_sha256",
@@ -460,6 +463,10 @@ def run_fast_scripts(timeout: float) -> list[dict]:
         env = dict(os.environ)
         env["MPLBACKEND"] = "Agg"
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        # The corrected scripts read the sha256-pinned fixtures: an unroutable
+        # proxy proves the fast path makes no network request.
+        env["HTTP_PROXY"] = env["HTTPS_PROXY"] = env["ALL_PROXY"] = "http://127.0.0.1:9"
+        env["NO_PROXY"] = ""
         for relpath in SCRIPTS:
             completed = subprocess.run(
                 [sys.executable, str(ROOT / relpath), "--fast"],
@@ -519,6 +526,10 @@ def write_package_manifest() -> dict:
         "task_id": "T-027",
         "origin": "PLAN:B-06 (WORK half; B-06 is NOT complete until PAPER rewrites the blocks and compiles)",
         "code_head": head,
+        "code_head_semantics": (
+            "the commit whose tree contains the files hashed below; the commit that "
+            "adds MANIFEST.json and SHA256SUMS is its child and changes no example byte"
+        ),
         "paper": registry["paper"],
         "paper_sha256": registry["paper_sha256"],
         "seeds": {"examples": 42},

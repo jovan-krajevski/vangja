@@ -201,11 +201,20 @@ def test_t026_outputs_are_byte_identical_to_their_manifest():
     for relative, digest in manifest["outputs"].items():
         assert _sha(REPO_ROOT / relative) == digest, relative
     if (REPO_ROOT / ".git").exists():
+        base = subprocess.run(
+            ["git", "merge-base", "HEAD", "vangja_loop_20261018"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        assert len(base) == 40, "cannot resolve the vangja_loop_20261018 merge base"
         diff = subprocess.run(
             [
                 "git",
                 "diff",
                 "--quiet",
+                base,
                 "HEAD",
                 "--",
                 "fixed_case_studies/paper_tables",
@@ -214,7 +223,7 @@ def test_t026_outputs_are_byte_identical_to_their_manifest():
             cwd=REPO_ROOT,
             check=False,
         )
-        assert diff.returncode == 0, "the T-026 package or its test changed at this head"
+        assert diff.returncode == 0, "the T-026 package or its test changed since the branch base"
 
 
 def test_two_builds_are_byte_identical():
@@ -255,7 +264,10 @@ def test_check_is_green_and_counts_match():
 def test_environment_snapshot_matches_the_frozen_install():
     committed = _load(PACKAGE / "environment.json")
     live = jss.snapshot_environment(REPO_ROOT)
-    assert committed == live
+    assert jss.drift_view(committed) == jss.drift_view(live)
+    assert committed["python"]["version"]
+    assert live["python"]["version"]
+    assert committed["python"]["implementation"] == live["python"]["implementation"]
     assert committed["schema"] == jss.ENV_SCHEMA
     assert committed["distributions"]["pymc"]["lock"] == "6.4.0"
     assert committed["distributions"]["numpyro"]["lock"] == "0.22.0"
@@ -281,7 +293,9 @@ def test_computational_details_are_generated_from_environment_json():
     assert payload["uv_lock_sha256"] == environment["uv_lock"]["sha256"]
     assert payload["uv_lock_sha256"] in text
     assert payload["example_seed"] == 42
-    assert "seed\\_for(oi, ci) = 42 + 100*oi + ci" in text
+    assert payload["confirmation_seed_rule"] == environment["seeds"]["confirmation_seed_rule"]
+    formula = environment["seeds"]["confirmation_seed_rule"]["cell_seed"].split(" (")[0].strip()
+    assert formula.replace("_", "\\_") in text
     assert payload["blackjax_installed"] is False
     assert "not installed" in text
     assert payload["timing_claimed"] is False
@@ -405,6 +419,7 @@ def test_package_manifest_if_present():
     assert manifest["task_id"] == "T-027"
     assert manifest["paper"]["sha256"] == _load(BLOCKS)["paper_sha256"]
     assert len(manifest["code_head_sha"]) == 40
+    assert "the commit whose tree contains" in manifest["code_head_semantics"]
     assert manifest["claims"]["count"] == 50
     assert manifest["claims"]["paper"] == "jss"
     assert manifest["claims"]["id_prefix"] == "jss:"
@@ -414,3 +429,9 @@ def test_package_manifest_if_present():
     assert _sha(REPO_ROOT / environment["path"]) == environment["sha256"]
     assert _sha(PACKAGE / "build.py") == manifest["code"]["build.py"]
     assert manifest["gaps"][0]["row"] == "jss/timing"
+    sums = (PACKAGE / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    assert len(sums) == 10
+    for line in sums:
+        digest, relative = line.split("  ", 1)
+        assert relative.startswith("fixed_case_studies/jss_paper/"), relative
+        assert _sha(REPO_ROOT / relative) == digest, relative

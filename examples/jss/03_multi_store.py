@@ -30,6 +30,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+
+# A paper example must not leave a bytecode cache in the repository.
+sys.dont_write_bytecode = True
 
 SEED = 42
 HORIZON_DAYS = 90

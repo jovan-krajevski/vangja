@@ -125,10 +125,18 @@ def validate_citations(rows: list[dict]) -> list[str]:
     return errors
 
 
+def verifier_scripts() -> tuple[str, ...]:
+    return _load_verifier().SCRIPTS
+
+
 def _run_script(path: Path, cwd: Path, *args: str, timeout: float = 180.0) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     env["MPLBACKEND"] = "Agg"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    # The corrected scripts read the sha256-pinned fixtures; an unroutable
+    # proxy proves the fast path makes no network request.
+    env["HTTP_PROXY"] = env["HTTPS_PROXY"] = env["ALL_PROXY"] = "http://127.0.0.1:9"
+    env["NO_PROXY"] = ""
     return subprocess.run(
         [sys.executable, str(path), *args],
         cwd=cwd,
@@ -324,6 +332,31 @@ def test_examples_are_seeded_and_never_use_blackjax():
     transfer = (REPO_ROOT / "examples/jss/04_transfer_bike_sales.py").read_text(encoding="utf-8")
     assert 'nuts_sampler="nutpie"' in transfer
     assert "target_accept=TARGET_ACCEPT" in transfer
+    assert "samples=1000" in transfer and "chains=4" in transfer
+
+
+def test_the_examples_read_the_offline_fixtures():
+    data = json.loads((EXAMPLES / "DATA.json").read_text(encoding="utf-8"))
+    assert data["schema"] == "vangja-jss-data/1"
+    assert set(data["files"]) == {
+        "air_passengers.csv",
+        "citi_bike_sales.csv",
+        "nyc_temperature_daily.csv",
+    }
+    for name, facts in data["files"].items():
+        path = EXAMPLES / "data" / name
+        assert path.is_file()
+        assert _sha(path) == facts["sha256"]
+        assert facts["rows"] > 0
+        assert facts["source_url"].startswith("https://")
+        assert facts["loader"].startswith("vangja.datasets.load_")
+    helper = (EXAMPLES / "_data.py").read_text(encoding="utf-8")
+    assert "urllib" not in helper and "requests" not in helper and "http" not in helper.lower()
+    for relpath in verifier_scripts():
+        source = (REPO_ROOT / relpath).read_text(encoding="utf-8")
+        assert "from vangja.datasets import load_" not in source
+        if "multi_store" not in relpath:  # 03 uses the offline synthetic generator
+            assert "from _data import load_" in source
 
 
 def test_verifier_cli_structural_mode_is_green():
@@ -349,6 +382,7 @@ def test_examples_manifest_if_present(relpath: str):
     if relpath == "MANIFEST.json":
         manifest = json.loads(path.read_text(encoding="utf-8"))
         assert re.fullmatch(r"[0-9a-f]{40}", manifest["code_head"])
+        assert "the commit whose tree contains" in manifest["code_head_semantics"]
         assert manifest["paper_sha256"] == _registry()["paper_sha256"]
         for relative, digest in manifest["files"].items():
             assert _sha(REPO_ROOT / relative) == digest, relative

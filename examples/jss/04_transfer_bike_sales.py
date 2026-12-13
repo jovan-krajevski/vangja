@@ -13,9 +13,12 @@ Further corrections, each recorded in ``API_CONFORMANCE.md``:
 1. The long-context fit passes ``random_seed`` and ``target_accept`` (the
    project reproducibility rule) and a supported sampler backend
    (``nuts_sampler="nutpie"``; ``blackjax`` is rejected by ``fit``).
-2. The short-series fit uses the 91-day training slice of the worked example
+2. The public loaders fetch their CSVs over the network; the corrected script
+   reads sha256-pinned offline copies of the same frames
+   (``examples/jss/data/``, see ``DATA.json``).
+3. The short-series fit uses the 91-day training slice of the worked example
    and reports a held-out horizon instead of fitting the whole short series.
-3. ``the only additional argument is idata`` is not the whole transfer
+4. ``the only additional argument is idata`` is not the whole transfer
    workflow: every component must also declare ``tune_method``.
 
 ``--fast`` replaces the long-context NUTS fit with mean-field ADVI (CPU-only)
@@ -35,6 +38,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+
+# A paper example must not leave a bytecode cache in the repository.
+sys.dont_write_bytecode = True
 
 SEED = 42
 TARGET_ACCEPT = 0.9
@@ -50,7 +57,7 @@ def build_model():
 
 
 def run(fast: bool) -> dict:
-    from vangja.datasets import load_citi_bike_sales, load_nyc_temperature
+    from _data import load_citi_bike_sales, load_nyc_temperature
 
     context = load_nyc_temperature()
     base = build_model()
@@ -68,10 +75,10 @@ def run(fast: bool) -> dict:
             context,
             method="nuts",
             nuts_sampler="nutpie",
-            samples=500,
-            tune=500,
-            chains=2,
-            cores=2,
+            samples=1000,
+            tune=1000,
+            chains=4,
+            cores=4,
             random_seed=SEED,
             target_accept=TARGET_ACCEPT,
         )

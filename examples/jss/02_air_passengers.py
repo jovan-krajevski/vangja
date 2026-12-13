@@ -10,8 +10,11 @@ ordinal 4; see ``BLOCKS.json``).  Corrections, each recorded in
    a twelve-day cycle on observations that are one month apart.  The yearly
    cycle the example intends is ``365.25`` days, the same value the canonical
    session uses on this dataset.
-2. ``fit`` is seeded (``random_seed=SEED``).
-3. ``predict(horizon=24, freq="MS")`` is replaced by a daily grid plus a
+2. The public loader fetches its CSV over the network; the corrected script
+   reads the sha256-pinned offline copy of the same frame
+   (``examples/jss/data/``, see ``DATA.json``).
+3. ``fit`` is seeded (``random_seed=SEED``).
+4. ``predict(horizon=24, freq="MS")`` is replaced by a daily grid plus a
    slice of the out-of-sample first-of-month rows: ``freq`` is a pandas
    Timedelta unit, not a datetime frequency.
 
@@ -27,8 +30,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import tempfile
 from pathlib import Path
+
+# A paper example must not leave a bytecode cache in the repository.
+sys.dont_write_bytecode = True
 
 SEED = 42
 YEARLY_PERIOD_DAYS = 365.25
@@ -37,8 +44,8 @@ HORIZON_DAYS = 731  # covers 24 monthly first-of-month points
 
 
 def run(fast: bool) -> dict:
+    from _data import load_air_passengers
     from vangja import FourierSeasonality, LinearTrend
-    from vangja.datasets import load_air_passengers
 
     data = load_air_passengers()
     train = data[:-HORIZON_MONTHS]

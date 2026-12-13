@@ -1,0 +1,28 @@
+{
+  "schema": "vangja-jss-data/1",
+  "note": "The committed CSVs are the exact (ds, y) frame each public vangja.datasets loader returns, captured once so the JSS examples and tests run offline. Each file's sha256 is verified by examples/jss/_data.py before it is read. Regeneration would call the loader once with network access; the examples never do.",
+  "columns": [
+    "ds",
+    "y"
+  ],
+  "files": {
+    "air_passengers.csv": {
+      "source_url": "https://raw.githubusercontent.com/facebook/prophet/main/examples/example_air_passengers.csv",
+      "loader": "vangja.datasets.load_air_passengers",
+      "rows": 144,
+      "sha256": "9b87193cce5f3381a1fb66bc9400d70cbde4e3ced87bce8888e0ac45dd47ab4e"
+    },
+    "citi_bike_sales.csv": {
+      "source_url": "https://github.com/timradtke/short-time-series/raw/master/citi_bike_360.Rds",
+      "loader": "vangja.datasets.load_citi_bike_sales (pyreadr reads the .Rds)",
+      "rows": 822,
+      "sha256": "bbf05e8d69969f3bcbc200a26099ec0ce27d0568685bb1d16ca6eb0b6b7b3df2"
+    },
+    "nyc_temperature_daily.csv": {
+      "source_url": "https://raw.githubusercontent.com/timradtke/short-time-series/master/temperature.csv",
+      "loader": "vangja.datasets.load_nyc_temperature",
+      "rows": 1887,
+      "sha256": "37ebf411218949440229e0149856d27b97dd8c712f521e3df5b943492e586bb8"
+    }
+  }
+}

@@ -6,11 +6,14 @@ ordinal 1; see ``BLOCKS.json``).  The three corrections, each recorded in
 
 1. ``fit`` is seeded (``random_seed=SEED``): the project seed policy requires
    an explicit seed for every fit.
-2. ``predict(horizon=12, freq="MS")`` does not produce twelve future months:
+2. The public ``load_air_passengers`` loader fetches its CSV over the network;
+   the corrected script reads the sha256-pinned offline copy of the same frame
+   (``examples/jss/data/``, see ``DATA.json``), so the run is offline.
+3. ``predict(horizon=12, freq="MS")`` does not produce twelve future months:
    ``_make_future_df`` interprets ``freq`` as a pandas *Timedelta unit*, so
    ``"MS"`` means twelve milliseconds.  The corrected call asks for a daily
    grid long enough to cover the horizon and slices the out-of-sample rows.
-3. ``plot(future)`` clips to the training date range by default
+4. ``plot(future)`` clips to the training date range by default
    (``clip_to_data=True``), so the as-printed call draws no forecast.  The
    corrected call passes ``clip_to_data=False`` and writes the figure to a
    temporary directory, never inside the repository.
@@ -28,8 +31,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import tempfile
 from pathlib import Path
+
+# A paper example must not leave a bytecode cache in the repository.
+sys.dont_write_bytecode = True
 
 SEED = 42
 # 366 daily steps cover twelve monthly points from the first of the month.
@@ -37,8 +44,8 @@ HORIZON_DAYS = 366
 
 
 def run(fast: bool) -> dict:
+    from _data import load_air_passengers
     from vangja import FourierSeasonality, LinearTrend
-    from vangja.datasets import load_air_passengers
 
     data = load_air_passengers()
     train = data[:-12]

@@ -49,7 +49,9 @@ they are carried here, not invented.
 Both bundle shas are recomputed from the committed `MANIFEST.json` at run time,
 not copied. The JSS tables are the T-026 table bodies (the same `Cell` objects
 and field choices) with an explicit JSS provenance header; there is no second
-field selection to drift.
+field selection to drift. `render_table` is therefore not re-called: the body
+already is its output, and re-rendering it from parsed LaTeX would add a second
+chance to diverge.
 
 ## `generated/` contents
 
@@ -91,7 +93,12 @@ both fields, so installing the `gpu` extra into the same environment is
 reported as drift rather than silently changing what the paper claims. The
 comparison environment is the one created by
 `uv sync --frozen --extra test --extra datasets --extra reproducibility`
-(no `gpu` extra). BlackJAX is not installed and is not in the lock.
+(no `gpu` extra). BlackJAX is not installed and is not in the lock. The
+interpreter version is recorded but **not** gated: `pyproject.toml` allows any
+Python >= 3.12, so a clone on a newer interpreter with the same frozen
+distributions and lock sha256 must not fail the drift check. `--check` gates
+the distributions, the lock sha256, the pyproject sha256, the pins, the seeds
+and the BlackJAX fact.
 
 ## Gaps and residuals (recorded, not silently resolved)
 
@@ -128,11 +135,17 @@ idempotent regeneration command.
 which requires the WS-I-011 citation set to equal the complete `*.py` search
 space under `fixed_case_studies/` and `case_studies/`. The minimal reseal adds
 that one path to `fixed_case_studies/reaudit/CITATIONS.json` and to the WS-I-011
-tuple in `run_audit.py`, then runs `run_audit.py --manifest-only`. This is the
-same mechanism T-026 used for `paper_tables/*.py` (D-038): no finding status,
-`audited_sha` (`fd66d72`) or evidence output changes, and the reseal note names
-the resealing commit. The author cannot record the signed deviation; the PR
-record requests it.
+tuple in `run_audit.py`, then runs `run_audit.py --manifest-only`. T-026 used
+the same mechanism for `paper_tables/*.py`, but **D-038 is scoped to PR-048 and
+does not authorize this reseal**; a new signed decision is required at this PR
+head. The reseal changes no finding status, `audited_sha` (`fd66d72`) or
+evidence output (verified by `run_audit.py --check`, 0 differences), and the
+in-bundle note names the resealing branch. The author cannot record the signed
+deviation; the PR record requests it.
+
+**`SHA256SUMS` paths** are relative to the repository root, so
+`sha256sum -c fixed_case_studies/jss_paper/SHA256SUMS` runs from the root (the
+`examples/jss` and `reaudit` sums use the same convention).
 
 ## PAPER handoff (exact; not performed here)
 

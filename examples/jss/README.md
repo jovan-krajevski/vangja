@@ -79,12 +79,24 @@ error when the fragment is run on its own.
   cycle on monthly observations instead of `12`.
 - **The snippets need a `__main__` guard** to be runnable as scripts: PyMC's
   multiprocessing start method re-imports the main module. `04` wraps the work
-  and is the only script that starts multiple chains.
+  and is the only script that starts multiple chains; it keeps the manuscript's
+  NUTS budget (`samples=1000`, `tune=1000`, `chains=4`) and only adds the
+  seed, `target_accept=0.9` and the supported `nutpie` backend.
+- **The datasets are read offline.** The public loaders in `vangja.datasets`
+  fetch their upstream CSV on every call. The corrected scripts read the exact
+  `(ds, y)` frames the loaders return from `examples/jss/data/`, sha256-pinned
+  in `DATA.json` (`_data.py` verifies each sha before reading). This keeps the
+  examples and the test suite offline and byte-deterministic. The manuscript's
+  printed call remains the public loader; the substitution is one import line.
 
 `--fast` is a smoke path, not a scientific run: `01`/`02` skip the optional
 figure, `03` fits two stores over 2018–2019, and `04` replaces the NUTS source
 fit with mean-field ADVI (which gives a diagonal prior; it is not evidence about
 covariance preservation). No example is a benchmark and none is used as one.
+The opt-in `--exec` mode is different: it runs the manuscript's blocks exactly
+as printed, including their public dataset loader calls, so that mode does fetch
+the upstream CSVs when they are not already cached. It is never part of the test
+suite or of a build.
 
 ## Files
 
@@ -97,6 +109,8 @@ covariance preservation). No example is a benchmark and none is used as one.
 | `03_multi_store.py` | corrected Example 2 (tuple unpacking, partial pooling) |
 | `04_transfer_bike_sales.py` | corrected transfer workflow (seeded, `target_accept`, `nutpie`) |
 | `API_CONFORMANCE.md` | 21-row fact sheet: paper locator, `src` citation + symbol, verdict, corrected wording, reproduced evidence |
+| `DATA.json` + `data/` | offline copies of the three loader outputs, with source URL, loader, row count and sha256 |
+| `_data.py` | sha256-verifying readers for the offline fixtures |
 | `MANIFEST.json` | code head, paper sha256, file sha256s, commands, block map |
 | `SHA256SUMS` | sha256 of every file in this directory plus `MANIFEST.json` |
 
@@ -119,5 +133,8 @@ covariance preservation). No example is a benchmark and none is used as one.
    exists (`fixed_case_studies/jss_paper/generated/gaps.csv`, row `jss/timing`).
 6. `README`/PyPI qualification is B-10, not this task.
 
-No fit, experiment, network, GPU or HPC job is performed by this package. The
-example runs are test evidence only.
+No fit, experiment, GPU or HPC job is performed by this package, and the
+corrected scripts and the test suite make no network request (the offline
+fixtures above). The opt-in as-printed `--exec` check is the only mode that
+calls the manuscript's network-backed loaders. The example runs are test
+evidence only.
