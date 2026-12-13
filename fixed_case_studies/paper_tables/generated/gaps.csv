@@ -1,0 +1,3 @@
+table,row,column,reason,missing_artifact
+main/table_map_multistart.tex,no_transfer,median_n_distinct,summary_by_config.csv leaves median_n_distinct blank: n_distinct is not estimable because only 1 of 120 starts converged (start_diagnostics.csv); it is not zero,fixed_case_studies/map_multistart/summary_by_config.csv (blank cell)
+main/table_map_multistart.tex,no_transfer,max_n_distinct,summary_by_config.csv leaves max_n_distinct blank: n_distinct is not estimable because only 1 of 120 starts converged (start_diagnostics.csv); it is not zero,fixed_case_studies/map_multistart/summary_by_config.csv (blank cell)

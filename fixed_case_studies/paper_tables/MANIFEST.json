@@ -1,0 +1,368 @@
+{
+  "schema": "vangja-paper-tables-manifest/1",
+  "task_id": "T-026",
+  "origin": "PLAN:B-05 (WORK half; B-05 is NOT complete until PAPER merges the claims and builds the paper)",
+  "code_head": "805223bc8ab19adf94870128bc28ade4a0c63c49",
+  "command": "uv run python fixed_case_studies/paper_tables/build.py",
+  "check_command": "uv run python fixed_case_studies/paper_tables/build.py --check",
+  "freeze_command": "uv run python fixed_case_studies/paper_tables/build.py --freeze-manifest",
+  "regeneration": "Outputs regenerate byte-for-byte on the committed inputs via the check command; no fit, data fetch, network or GPU is used.",
+  "git_checks": {
+    "tracked": 23,
+    "not_ignored": 23,
+    "skipped": false
+  },
+  "inputs": {
+    "PROGRESS.md": {
+      "sha256": "fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": "fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "PROGRESS.md",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/confirmation/MANIFEST.json": {
+      "sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": null,
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/confirmation/MANIFEST.json",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/confirmation/RESULTS.md": {
+      "sha256": "eecd306b9bf5412bdbe6f6e6f3c934231c07ea89076fa7e2fea715ad02d6a41f",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": "eecd306b9bf5412bdbe6f6e6f3c934231c07ea89076fa7e2fea715ad02d6a41f",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/confirmation/RESULTS.md",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/confirmation/aggregate_by_config.csv": {
+      "sha256": "dfcb1fa1513091b25c3777ad5bc6ad1cf9be4a5eda8e36c9d97b50c029c472d0",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": "dfcb1fa1513091b25c3777ad5bc6ad1cf9be4a5eda8e36c9d97b50c029c472d0",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/confirmation/aggregate_by_config.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/confirmation/cells.csv": {
+      "sha256": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": "ef13c1ce94310831dafe4da39e040798509fbb35021706fba59cff7729158562",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/confirmation/cells.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/confirmation/failures_by_cell.csv": {
+      "sha256": "ec7138c4d7df45550e8db0f1494a57a8e086f829662ccbdacff3509cfb87e29a",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": "ec7138c4d7df45550e8db0f1494a57a8e086f829662ccbdacff3509cfb87e29a",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/confirmation/failures_by_cell.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/confirmation/paired_confirmation.json": {
+      "sha256": "c1bcb8037d748fc7cbf5f8305f267c1f9167daf53010d6137b1cbd45aaa2c229",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": "c1bcb8037d748fc7cbf5f8305f267c1f9167daf53010d6137b1cbd45aaa2c229",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/confirmation/paired_confirmation.json",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/confirmation/paired_confirmation__transfer_only__target_only.json": {
+      "sha256": "3484e4516229994e5ff6f5b8212420dbb538e762b08f4d9eea325976bd64ad79",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": "3484e4516229994e5ff6f5b8212420dbb538e762b08f4d9eea325976bd64ad79",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/confirmation/paired_confirmation__transfer_only__target_only.json",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/confirmation/summary_by_config.csv": {
+      "sha256": "c171a348721f28550e0019ef737de33093e6a650b4daebbf0d05a80c6247901d",
+      "bundle_manifest": "fixed_case_studies/confirmation/MANIFEST.json",
+      "bundle_manifest_sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "recorded_sha256": "c171a348721f28550e0019ef737de33093e6a650b4daebbf0d05a80c6247901d",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/confirmation/summary_by_config.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/map_multistart/MANIFEST.json": {
+      "sha256": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
+      "bundle_manifest": "fixed_case_studies/map_multistart/MANIFEST.json",
+      "bundle_manifest_sha256": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
+      "recorded_sha256": null,
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/map_multistart/MANIFEST.json",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/map_multistart/distinct_solutions.csv": {
+      "sha256": "c21bd63d548a1df8d20124b0dba54921a92698d29c26ebb5e32cb13248aed1d8",
+      "bundle_manifest": "fixed_case_studies/map_multistart/MANIFEST.json",
+      "bundle_manifest_sha256": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
+      "recorded_sha256": "c21bd63d548a1df8d20124b0dba54921a92698d29c26ebb5e32cb13248aed1d8",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/map_multistart/distinct_solutions.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/map_multistart/forecast_variability.csv": {
+      "sha256": "d0e546e77ad0d4f9b44f1a5a79dd9df9a82bee5107c8cf2a955dc81f8a11b05c",
+      "bundle_manifest": "fixed_case_studies/map_multistart/MANIFEST.json",
+      "bundle_manifest_sha256": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
+      "recorded_sha256": "d0e546e77ad0d4f9b44f1a5a79dd9df9a82bee5107c8cf2a955dc81f8a11b05c",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/map_multistart/forecast_variability.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/map_multistart/start_diagnostics.csv": {
+      "sha256": "cd8ed5f8d753af92a2918b58ba66217ab449b7d15a11d1f36e554d6431047840",
+      "bundle_manifest": "fixed_case_studies/map_multistart/MANIFEST.json",
+      "bundle_manifest_sha256": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
+      "recorded_sha256": "cd8ed5f8d753af92a2918b58ba66217ab449b7d15a11d1f36e554d6431047840",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/map_multistart/start_diagnostics.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/map_multistart/summary_by_config.csv": {
+      "sha256": "4f8cf6318ae610ca3ecbf59bd6692bce01edefe4047295d0b5ba327250a5ede4",
+      "bundle_manifest": "fixed_case_studies/map_multistart/MANIFEST.json",
+      "bundle_manifest_sha256": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
+      "recorded_sha256": "4f8cf6318ae610ca3ecbf59bd6692bce01edefe4047295d0b5ba327250a5ede4",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/map_multistart/summary_by_config.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/mechanism/summary/MANIFEST.json": {
+      "sha256": "28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77",
+      "bundle_manifest": "fixed_case_studies/mechanism/summary/MANIFEST.json",
+      "bundle_manifest_sha256": "28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77",
+      "recorded_sha256": null,
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/mechanism/summary/MANIFEST.json",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/mechanism/summary/REPORT.md": {
+      "sha256": "56398c17d823d1b7a4aa09474fb2dede01b6b5988e53eefddf880c2f00415dd7",
+      "bundle_manifest": "fixed_case_studies/mechanism/summary/MANIFEST.json",
+      "bundle_manifest_sha256": "28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77",
+      "recorded_sha256": "56398c17d823d1b7a4aa09474fb2dede01b6b5988e53eefddf880c2f00415dd7",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/mechanism/summary/REPORT.md",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/mechanism/summary/aggregate.csv": {
+      "sha256": "de05717826b7cb99348b626731a787ed4446b2e95d29ff7adca5c639cf8316ba",
+      "bundle_manifest": "fixed_case_studies/mechanism/summary/MANIFEST.json",
+      "bundle_manifest_sha256": "28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77",
+      "recorded_sha256": "de05717826b7cb99348b626731a787ed4446b2e95d29ff7adca5c639cf8316ba",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/mechanism/summary/aggregate.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/mechanism/summary/negative_transfer.csv": {
+      "sha256": "add09e91e15503dc01acf82b8db3f0a354252cae81590e355a5b9d437f62f519",
+      "bundle_manifest": "fixed_case_studies/mechanism/summary/MANIFEST.json",
+      "bundle_manifest_sha256": "28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77",
+      "recorded_sha256": "add09e91e15503dc01acf82b8db3f0a354252cae81590e355a5b9d437f62f519",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/mechanism/summary/negative_transfer.csv",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/prior_selection/MANIFEST.json": {
+      "sha256": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+      "bundle_manifest": "fixed_case_studies/prior_selection/MANIFEST.json",
+      "bundle_manifest_sha256": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+      "recorded_sha256": null,
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/prior_selection/MANIFEST.json",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/prior_selection/RECOMMENDATION.json": {
+      "sha256": "40461f4542e22cdaa1f351960518f6e3bc4a9c63712dc62d469be2ac14c906d8",
+      "bundle_manifest": "fixed_case_studies/prior_selection/MANIFEST.json",
+      "bundle_manifest_sha256": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+      "recorded_sha256": null,
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/prior_selection/RECOMMENDATION.json",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/prior_selection/REPORT.md": {
+      "sha256": "f114b2d2ff0bb85ce9a6bf9a900a75ae9fc37f26cb3fa0917225c6e1efe565f6",
+      "bundle_manifest": "fixed_case_studies/prior_selection/MANIFEST.json",
+      "bundle_manifest_sha256": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+      "recorded_sha256": null,
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/prior_selection/REPORT.md",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/section11/MANIFEST.json": {
+      "sha256": "c54a507977d48c5f67753e25faf7f783f746655acf821b7e85d0144553fc5cfc",
+      "bundle_manifest": "fixed_case_studies/section11/MANIFEST.json",
+      "bundle_manifest_sha256": "c54a507977d48c5f67753e25faf7f783f746655acf821b7e85d0144553fc5cfc",
+      "recorded_sha256": null,
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/section11/MANIFEST.json",
+      "git_check_ignore": ""
+    },
+    "fixed_case_studies/section11/index.csv": {
+      "sha256": "132ef476a855ca4cff511693b6a179fac73101f80b9d974e6f7f827d39398752",
+      "bundle_manifest": "fixed_case_studies/section11/MANIFEST.json",
+      "bundle_manifest_sha256": "c54a507977d48c5f67753e25faf7f783f746655acf821b7e85d0144553fc5cfc",
+      "recorded_sha256": "132ef476a855ca4cff511693b6a179fac73101f80b9d974e6f7f827d39398752",
+      "tracked": true,
+      "ignored": false,
+      "git_ls_files": "fixed_case_studies/section11/index.csv",
+      "git_check_ignore": ""
+    }
+  },
+  "bundle_manifests": {
+    "fixed_case_studies/confirmation/MANIFEST.json": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+    "fixed_case_studies/map_multistart/MANIFEST.json": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
+    "fixed_case_studies/mechanism/summary/MANIFEST.json": "28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77",
+    "fixed_case_studies/prior_selection/MANIFEST.json": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
+    "fixed_case_studies/section11/MANIFEST.json": "c54a507977d48c5f67753e25faf7f783f746655acf821b7e85d0144553fc5cfc"
+  },
+  "outputs": {
+    "fixed_case_studies/paper_tables/generated/main/table_stocks_confirmation.tex": "2ec87a4708ea46e47259272e902967854d4a807918dea5eba6030487b7b2e89a",
+    "fixed_case_studies/paper_tables/generated/main/table_stocks_development.tex": "40b1598a9d8ea83c551f739bb63261567e6195514295713cab84a3d10583fac3",
+    "fixed_case_studies/paper_tables/generated/main/table_smart_home_development.tex": "3d63106a81fd77bf57ab17fb524930c8207120deed70cf05baa14cbecef3658d",
+    "fixed_case_studies/paper_tables/generated/main/table_paired_confirmation.tex": "a222807e7bd9a14da291e76d1dcee288c89af47922a522acd777cac29c15dbf8",
+    "fixed_case_studies/paper_tables/generated/main/table_map_multistart.tex": "103983484947420b1fe8323fa07c4990dfa69b5d94496128966650a197809f59",
+    "fixed_case_studies/paper_tables/generated/main/table_mechanism.tex": "766527334fafc024be9769116b8e29b817e33ca09e3b6aeadd5066d198a4f308",
+    "fixed_case_studies/paper_tables/generated/main/table_prior_selection.tex": "7c931c6184777e79dd6c314cfaf26589c7d688a0e1fbaecf718938732bc354f4",
+    "fixed_case_studies/paper_tables/generated/claims_draft.json": "309ff064bb850e460aea0ea59d9b080ffd6b89882f98d218c759b6390ee49350",
+    "fixed_case_studies/paper_tables/generated/prose_numbers.csv": "592a0917cb9557b4589245ed708b1af8f561c4b8fbe38d85c994f608233b0367",
+    "fixed_case_studies/paper_tables/generated/gaps.csv": "3e9fd70caab03f5863a2be74e71d9ad12e3ad695d487f226a77bef4cfdfeb1f8",
+    "fixed_case_studies/paper_tables/generated/unbacked.csv": "23fe4560f3f4c47414739df442f1266618dd7f4a64844cf31390faf3f8090b07"
+  },
+  "tables": {
+    "main/table_stocks_confirmation.tex": {
+      "decimals": 30,
+      "sha256": "2ec87a4708ea46e47259272e902967854d4a807918dea5eba6030487b7b2e89a"
+    },
+    "main/table_stocks_development.tex": {
+      "decimals": 38,
+      "sha256": "40b1598a9d8ea83c551f739bb63261567e6195514295713cab84a3d10583fac3"
+    },
+    "main/table_smart_home_development.tex": {
+      "decimals": 20,
+      "sha256": "3d63106a81fd77bf57ab17fb524930c8207120deed70cf05baa14cbecef3658d"
+    },
+    "main/table_paired_confirmation.tex": {
+      "decimals": 10,
+      "sha256": "a222807e7bd9a14da291e76d1dcee288c89af47922a522acd777cac29c15dbf8"
+    },
+    "main/table_map_multistart.tex": {
+      "decimals": 6,
+      "sha256": "103983484947420b1fe8323fa07c4990dfa69b5d94496128966650a197809f59"
+    },
+    "main/table_mechanism.tex": {
+      "decimals": 32,
+      "sha256": "766527334fafc024be9769116b8e29b817e33ca09e3b6aeadd5066d198a4f308"
+    },
+    "main/table_prior_selection.tex": {
+      "decimals": 8,
+      "sha256": "7c931c6184777e79dd6c314cfaf26589c7d688a0e1fbaecf718938732bc354f4"
+    }
+  },
+  "claims": {
+    "count": 151,
+    "table_decimals": 144,
+    "prose": 7
+  },
+  "gaps": [
+    {
+      "table": "main/table_map_multistart.tex",
+      "row": "no_transfer",
+      "column": "median_n_distinct",
+      "reason": "summary_by_config.csv leaves median_n_distinct blank: n_distinct is not estimable because only 1 of 120 starts converged (start_diagnostics.csv); it is not zero",
+      "missing_artifact": "fixed_case_studies/map_multistart/summary_by_config.csv (blank cell)"
+    },
+    {
+      "table": "main/table_map_multistart.tex",
+      "row": "no_transfer",
+      "column": "max_n_distinct",
+      "reason": "summary_by_config.csv leaves max_n_distinct blank: n_distinct is not estimable because only 1 of 120 starts converged (start_diagnostics.csv); it is not zero",
+      "missing_artifact": "fixed_case_studies/map_multistart/summary_by_config.csv (blank cell)"
+    }
+  ],
+  "unbacked": [],
+  "validation": {
+    "prose_numbers": 7,
+    "prose_re_derived": 7,
+    "tables": 7,
+    "table_decimals": 144,
+    "claims": 151,
+    "gaps": 2,
+    "unbacked": 0,
+    "confirmation_cells": 96,
+    "confirmation_origins": 24,
+    "confirmation_configs": 4,
+    "confirmation_units_per_config": [
+      11421,
+      11421,
+      11421,
+      11421
+    ],
+    "confirmation_failures": 0,
+    "progress_stocks_rows": 34,
+    "progress_smart_home_rows": 20,
+    "results_md_needles": [
+      "1.553",
+      "1.334",
+      "0.9994",
+      "1.196",
+      "0.717"
+    ],
+    "disclosures": {
+      "confirmation_missing_tickers": 37,
+      "confirmation_always_missing": 22,
+      "section11_predictive_label": "map_residual_heuristic",
+      "section11_predictive_sets": 96,
+      "map_delivered_not_converged_total": 27,
+      "map_delivered_not_converged_by_config": {
+        "no_transfer": 24,
+        "seasonal_reg_on": 3
+      }
+    },
+    "mechanism_verdicts": {
+      "H1": "inconclusive",
+      "H2": "supported",
+      "H3": "supported",
+      "H4": "supported"
+    },
+    "map_delivered_not_converged": {
+      "no_transfer": 24,
+      "seasonal_reg_on": 3
+    }
+  }
+}
