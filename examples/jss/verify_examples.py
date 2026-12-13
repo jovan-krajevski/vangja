@@ -511,7 +511,7 @@ def write_package_manifest() -> dict:
         if not path.is_file() or "__pycache__" in path.parts:
             continue
         relative = path.relative_to(ROOT).as_posix()
-        if path.name == "SHA256SUMS":
+        if path.name in {"SHA256SUMS", "MANIFEST.json"}:
             continue
         files[relative] = sha256_file(path)
     manifest = {

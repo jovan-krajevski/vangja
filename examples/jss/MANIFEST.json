@@ -2,7 +2,7 @@
   "schema": "vangja-jss-examples-manifest/1",
   "task_id": "T-027",
   "origin": "PLAN:B-06 (WORK half; B-06 is NOT complete until PAPER rewrites the blocks and compiles)",
-  "code_head": "646e47421d246b9bf512cbfb8630e3e195c43fc3",
+  "code_head": "eec979d527005ca656661b55cf4be5b11190b6c3",
   "paper": "paper/jss/paper.tex",
   "paper_sha256": "4a9c67536f15e126e4ba444dd54b0b266240f49266dadc84710b5f15c6b125eb",
   "seeds": {
@@ -73,6 +73,6 @@
     "examples/jss/API_CONFORMANCE.md": "d7fccc2dfb992fb7c5700bc28277ba2f3a274ce1753cfdb82629cb91871ab6ec",
     "examples/jss/BLOCKS.json": "1ac74ede8e0fa2c724fd4130c15f78436cfed11e26326a1241ddbc9c8d0bcf0c",
     "examples/jss/README.md": "d6e813cf085914bbf990f3f21ad9342970d93021fd50c07e4da23209fa1ac9ed",
-    "examples/jss/verify_examples.py": "925f61ce31921c9ba5c8f321f3ff5945d9598a1fc0e231ad3b8d56871361691d"
+    "examples/jss/verify_examples.py": "4bdbdd11d98a5cf0c474527aa48bfb8341eac31b50b23cdc5b41236b7384f0ac"
   }
 }
