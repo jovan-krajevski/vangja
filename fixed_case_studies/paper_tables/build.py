@@ -1640,7 +1640,7 @@ def write_package_manifest() -> dict:
     }
     for relpath in TABLE_FILES:
         text = result.tables[relpath]
-        manifest["tables"][relpath] = {
+        manifest["tables"][rel(PKG / "generated" / relpath)] = {
             "decimals": len(normalise_tokens(text)),
             "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
         }
@@ -1696,18 +1696,20 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.check:
             ok, errors, summary = check(args.out_dir)
-            if args.json:
-                print(json.dumps({"ok": ok, "errors": errors, **summary}, indent=2))
             if errors:
                 for message in errors:
                     print(f"FAIL: {message}", file=sys.stderr)
+            if args.json:
+                print(json.dumps({"ok": ok, "errors": errors, **summary}, indent=2))
+            if errors:
                 print(f"check failed with {len(errors)} problem(s)", file=sys.stderr)
                 return 1
-            print(
-                f"CHECK OK: {summary['tables']} tables, {summary['claims']} claims "
-                f"({summary['table_decimals']} table decimals + {summary['prose']} prose), "
-                f"{summary['gaps']} gaps, {summary['unbacked']} unbacked"
-            )
+            if not args.json:
+                print(
+                    f"CHECK OK: {summary['tables']} tables, {summary['claims']} claims "
+                    f"({summary['table_decimals']} table decimals + {summary['prose']} prose), "
+                    f"{summary['gaps']} gaps, {summary['unbacked']} unbacked"
+                )
             return 0
 
         result = build(args.out_dir)
@@ -1737,12 +1739,13 @@ def main(argv: list[str] | None = None) -> int:
                     indent=2,
                 )
             )
-        print(
-            f"built {len(result.tables)} tables, {len(result.claims)} claims "
-            f"({sum(1 for c in result.claims if not c['id'].startswith('C-P'))} table decimals + "
-            f"{len(result.prose)} prose), {len(result.gaps)} gaps, {len(result.unbacked)} unbacked "
-            f"-> {Path(args.out_dir) if args.out_dir else DEFAULT_OUT}"
-        )
+        if not args.json:
+            print(
+                f"built {len(result.tables)} tables, {len(result.claims)} claims "
+                f"({sum(1 for c in result.claims if not c['id'].startswith('C-P'))} table decimals + "
+                f"{len(result.prose)} prose), {len(result.gaps)} gaps, {len(result.unbacked)} unbacked "
+                f"-> {Path(args.out_dir) if args.out_dir else DEFAULT_OUT}"
+            )
         return 0
     except BuildError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

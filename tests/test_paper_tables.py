@@ -48,7 +48,7 @@ def _archive_extract(tmp_path: Path) -> Path:
         capture_output=True,
     )
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tf:
-        tf.extractall(dest, filter="data")
+        tf.extractall(dest, filter="tar")
     return dest
 
 
