@@ -444,16 +444,60 @@ def test_provenance_file_line_citations_resolve(provenance_lines):
 
 
 def test_no_study_module_imports_the_bundle():
+    """The historical reproduction stays out of the study pipeline.
+
+    The one permitted non-test textual reference is the WS-I-011 citation path
+    in the re-audit bundle: adding a ``*.py`` under ``fixed_case_studies/``
+    forces that citation (see ``test_reaudit_reseal_is_evidence_preserving``),
+    and a path in a citation tuple is not an import or a call.
+    """
+    import_line = re.compile(
+        r"^\s*(?:from|import)\s+\S*(?:historical_provenance|attempt_reproduction)",
+        re.MULTILINE,
+    )
+    mentions = []
     scanned = 0
     for root in (REPO_ROOT / "src", REPO_ROOT / "fixed_case_studies"):
         for path in root.rglob("*.py"):
             if BUNDLE in path.parents or "__pycache__" in path.parts:
                 continue
             text = path.read_text(encoding="utf-8")
-            assert "historical_provenance" not in text, path
-            assert "attempt_reproduction" not in text, path
+            assert not import_line.search(text), path
+            if "historical_provenance" in text or "attempt_reproduction" in text:
+                mentions.append(path.relative_to(REPO_ROOT).as_posix())
             scanned += 1
     assert scanned > 50
+    assert mentions == ["fixed_case_studies/reaudit/run_audit.py"], mentions
+
+
+def test_reaudit_reseal_is_evidence_preserving():
+    """The T-028 reseal changes one citation, not the audit's substance.
+
+    A new ``*.py`` under ``fixed_case_studies/`` reds the pre-existing WS-I-011
+    search-space pin until the re-audit bundle cites it, so this task resealed
+    five files under ``fixed_case_studies/reaudit/`` (the D-038/D-039 pattern).
+    The audited code, the finding status and the row's grep window must not
+    move; the harness holds none of the row's match tokens, so the recorded
+    grep output cannot change.
+    """
+    reaudit = REPO_ROOT / "fixed_case_studies" / "reaudit"
+    reaudit_manifest = load_json(reaudit / "MANIFEST.json")
+    citations = load_json(reaudit / "CITATIONS.json")
+    status = load_json(reaudit / "FINDING_STATUS.json")
+    assert reaudit_manifest["audited_sha"] == status["audited_sha"]
+    assert citations["audited_sha"] == status["audited_sha"]
+    recorded = next(
+        item
+        for item in reaudit_manifest["files"]
+        if item["path"].endswith("FINDING_STATUS.json")
+    )
+    assert sha256_file(reaudit / "FINDING_STATUS.json") == recorded["sha256"]
+    relpath = ATTEMPT.relative_to(REPO_ROOT).as_posix()
+    assert citations["citations"]["WS-I-011"][relpath] == sha256_file(ATTEMPT)
+    assert not re.search(
+        r"perf_counter|timeit|elapsed|import prophet",
+        ATTEMPT.read_text(encoding="utf-8"),
+    )
 
 
 def test_sealed_bundle_sha256sums_are_green():

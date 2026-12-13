@@ -112,6 +112,22 @@ temporary directories are byte-identical for `anchors.json`, `comparison.csv`
 and `discrepancies.csv`; no wall-clock, host path or duration enters a stable
 file.
 
+## Re-audit reseal (test-forced, one citation path)
+
+`attempt_reproduction.py` is a `*.py` file under `fixed_case_studies/`, so it
+belongs to the WS-I-011 negative search space pinned by
+`tests/test_reaudit_findings.py:383-423`. Adding it reds that pre-existing test
+until the re-audit bundle cites it, exactly as T-026 and T-027 did for their new
+study modules (D-038, D-039). T-028 resealed the five re-audit files with
+`run_audit.py --manifest-only`: the `CITATIONS` tuple and `CITATIONS.json` gain
+the one path, the reseal note names T-028, and `MANIFEST.json`, `manifest.json`
+and `SHA256SUMS` are recomputed. Nothing else moved: `audited_sha` stays
+`fd66d72a655124433441bc83dc31662ce3a2307b`, `FINDING_STATUS.json` is
+byte-identical, and `run_audit.py --check` replays 0 differences at this head.
+The citation is the only textual reference to this bundle outside the tests; it
+is not an import. This bundle's own manifest is frozen at the content commit,
+so the reseal commit changes no file recorded here.
+
 ## Non-claims
 
 - No bit-for-bit reproduction: no historical seed, environment or metric

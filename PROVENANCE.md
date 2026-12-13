@@ -188,7 +188,30 @@ targets, no context series, 2016 origins and a 260-day horizon
 - P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged
 - the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved
 
-## 7. Re-run
+## 7. The test-forced re-audit reseal (one citation path)
+
+Adding this bundle's harness under `fixed_case_studies/` grows the WS-I-011
+negative search space: `tests/test_reaudit_findings.py:383-423` requires the
+`WS-I-011` citation set to equal every `*.py` file under
+`fixed_case_studies/` and `case_studies/`, so the pre-existing pin reds until
+the re-audit bundle cites the new file. T-028 therefore performs the
+established, test-forced reseal (D-038 for T-026, D-039 for T-027): the path
+is added to the `CITATIONS` tuple in `fixed_case_studies/reaudit/run_audit.py`
+and to `fixed_case_studies/reaudit/CITATIONS.json`, the reseal note names
+T-028, and `uv run python fixed_case_studies/reaudit/run_audit.py
+--manifest-only` rewrites `MANIFEST.json`, `manifest.json` and
+`SHA256SUMS`. Five files change and the audit substance does not:
+`audited_sha` stays `fd66d72a655124433441bc83dc31662ce3a2307b`,
+`FINDING_STATUS.json` stays byte-identical (sha256
+`0f4694ad77a16cb523817170ab9a44448a72e53fbbc31c08399496223875c006`),
+`run_audit.py --check` replays 0 differences at this head, and the harness
+contains none of the row's grep tokens (`perf_counter`, `timeit`, `elapsed`,
+`import prophet`), so the recorded grep window cannot move. The reseal is
+disclosed, not silent: this task may not sign its own deviation, so the PR
+asks the supervisor for the signed decision that D-038 and D-039 gave their
+reseals.
+
+## 8. Re-run
 
 ```bash
 uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out "$(mktemp -d)"
@@ -196,7 +219,7 @@ uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py -
 uv run pytest tests/test_historical_provenance.py -q
 ```
 
-## 8. Fixed point
+## 9. Fixed point
 
 The bundle's fixed point is
 `fixed_case_studies/historical_provenance/MANIFEST.json` +
