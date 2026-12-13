@@ -15,7 +15,7 @@ Further corrections, each recorded in ``API_CONFORMANCE.md``:
    (``nuts_sampler="nutpie"``; ``blackjax`` is rejected by ``fit``).
 2. The public loaders fetch their CSVs over the network; the corrected script
    reads sha256-pinned offline copies of the same frames
-   (``examples/jss/data/``, see ``DATA.json``).
+   (``examples/jss/fixtures/``, see ``DATA.json``).
 3. The short-series fit uses the 91-day training slice of the worked example
    and reports a held-out horizon instead of fitting the whole short series.
 4. ``the only additional argument is idata`` is not the whole transfer

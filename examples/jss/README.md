@@ -84,7 +84,7 @@ error when the fragment is run on its own.
   seed, `target_accept=0.9` and the supported `nutpie` backend.
 - **The datasets are read offline.** The public loaders in `vangja.datasets`
   fetch their upstream CSV on every call. The corrected scripts read the exact
-  `(ds, y)` frames the loaders return from `examples/jss/data/`, sha256-pinned
+  `(ds, y)` frames the loaders return from `examples/jss/fixtures/`, sha256-pinned
   in `DATA.json` (`_data.py` verifies each sha before reading). This keeps the
   examples and the test suite offline and byte-deterministic. The manuscript's
   printed call remains the public loader; the substitution is one import line.

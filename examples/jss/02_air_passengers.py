@@ -12,7 +12,7 @@ ordinal 4; see ``BLOCKS.json``).  Corrections, each recorded in
    session uses on this dataset.
 2. The public loader fetches its CSV over the network; the corrected script
    reads the sha256-pinned offline copy of the same frame
-   (``examples/jss/data/``, see ``DATA.json``).
+   (``examples/jss/fixtures/``, see ``DATA.json``).
 3. ``fit`` is seeded (``random_seed=SEED``).
 4. ``predict(horizon=24, freq="MS")`` is replaced by a daily grid plus a
    slice of the out-of-sample first-of-month rows: ``freq`` is a pandas
@@ -45,6 +45,7 @@ HORIZON_DAYS = 731  # covers 24 monthly first-of-month points
 
 def run(fast: bool) -> dict:
     from _data import load_air_passengers
+
     from vangja import FourierSeasonality, LinearTrend
 
     data = load_air_passengers()

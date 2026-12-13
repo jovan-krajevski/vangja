@@ -8,7 +8,7 @@ ordinal 1; see ``BLOCKS.json``).  The three corrections, each recorded in
    an explicit seed for every fit.
 2. The public ``load_air_passengers`` loader fetches its CSV over the network;
    the corrected script reads the sha256-pinned offline copy of the same frame
-   (``examples/jss/data/``, see ``DATA.json``), so the run is offline.
+   (``examples/jss/fixtures/``, see ``DATA.json``), so the run is offline.
 3. ``predict(horizon=12, freq="MS")`` does not produce twelve future months:
    ``_make_future_df`` interprets ``freq`` as a pandas *Timedelta unit*, so
    ``"MS"`` means twelve milliseconds.  The corrected call asks for a daily
@@ -45,6 +45,7 @@ HORIZON_DAYS = 366
 
 def run(fast: bool) -> dict:
     from _data import load_air_passengers
+
     from vangja import FourierSeasonality, LinearTrend
 
     data = load_air_passengers()

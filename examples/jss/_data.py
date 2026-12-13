@@ -3,7 +3,7 @@
 The public loaders in :mod:`vangja.datasets` fetch their upstream CSV on every
 call (``src/vangja/datasets/loaders.py``).  That makes a paper example and its
 test depend on the network, which the T-027 brief forbids.  The committed files
-under ``examples/jss/data/`` are the exact ``(ds, y)`` frame each public loader
+under ``examples/jss/fixtures/`` are the exact ``(ds, y)`` frame each public loader
 returns; ``DATA.json`` records the source URL, the loader function, the row
 count and the sha256.  The functions below verify the sha256 and read the local
 CSV, so every example run is offline and byte-deterministic.
@@ -26,7 +26,7 @@ import pandas as pd
 sys.dont_write_bytecode = True
 
 PKG = Path(__file__).resolve().parent
-DATA = PKG / "data"
+DATA = PKG / "fixtures"
 SPEC = json.loads((PKG / "DATA.json").read_text(encoding="utf-8"))
 
 
@@ -34,7 +34,7 @@ def _load(name: str) -> pd.DataFrame:
     path = DATA / name
     if not path.is_file():
         raise FileNotFoundError(
-            f"{path} is missing; the offline fixtures are committed under examples/jss/data/"
+            f"{path} is missing; the offline fixtures are committed under examples/jss/fixtures/"
         )
     expected = SPEC["files"][name]["sha256"]
     actual = hashlib.sha256(path.read_bytes()).hexdigest()

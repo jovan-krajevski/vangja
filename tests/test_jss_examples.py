@@ -344,7 +344,7 @@ def test_the_examples_read_the_offline_fixtures():
         "nyc_temperature_daily.csv",
     }
     for name, facts in data["files"].items():
-        path = EXAMPLES / "data" / name
+        path = EXAMPLES / "fixtures" / name
         assert path.is_file()
         assert _sha(path) == facts["sha256"]
         assert facts["rows"] > 0
