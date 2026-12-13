@@ -170,6 +170,14 @@ Every table decimal in `paper_tables/generated/main/` is backed by a claim whose
 mismatch. PROGRESS.md is bound to `CONF` by `CONF:progress_md.sha256`
 `fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b`.
 
+Three of the 147 table decimals — the prior-selection note's 1.2, 1.5 and 1.19 —
+are **transcription-verified, not recomputed**: their only committed source is
+the `REPORT.md` sentence. The prior bundle has no per-file hash table (its
+`artifacts` list names the 32 gitignored source tables), so the prose file's own
+sha256 is recorded in this package's `MANIFEST.inputs` instead, and `--check`
+requires the exact committed sentence (and the pinned bytes) before printing the
+three values.
+
 **Must be said:** the study artifacts were produced by AI-agent-authored code
 under human-gated merges; the manuscript claims are reproducible from the
 committed bundles and hashes, not from the gitignored per-unit payloads. No fit,

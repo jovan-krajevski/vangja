@@ -9,7 +9,7 @@
   "verify_hashes_at": "the PR head commit that adds fixed_case_studies/reaudit/",
   "fixed_point": "MANIFEST.json cannot contain its own sha256, so `files` covers every bundle file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file including MANIFEST.json. The commit that adds MANIFEST.json and SHA256SUMS is the fixed point: at that tip and on the same branch a regeneration moves only this manifest and its SHA256SUMS line. A detached HEAD or a differently named branch also changes `branch` and `generated_at`, so re-derive the seal there instead of editing it. This follows the mechanism summary bundle's `fixed_point` and the confirmation bundle's `git.note`.",
   "branch": "work/T-026-paper-tables",
-  "generated_at": "2026-12-13T13:08:25.832249+00:00",
+  "generated_at": "2026-12-13T13:32:52.583494+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -68,7 +68,7 @@
   "files": [
     {
       "path": "fixed_case_studies/reaudit/CITATIONS.json",
-      "sha256": "18251e05153ed4370566634d21e261e8b58322dc28382cada3ccb1a5206b69f9",
+      "sha256": "40fdcaac2b1cbdbaa30cc2fe0dbc406f431f763b54e53ce0222e60eec0370ba6",
       "bytes": 24608
     },
     {
@@ -516,7 +516,7 @@
     }
   ],
   "n_logs": 44,
-  "bundle_sha256": "16dd4f0a6f9a1ce3c3c0d70ccff2f6ae51e895c0bc4f2727f40487486f0e6f8c",
+  "bundle_sha256": "2d40fa3371c45430b31663f3155cb885c42a4ad65e26ded549e9d37e9c3d7c23",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
     "Raw long logs (pytest tails, mutation/revert transcripts) stay under .pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",

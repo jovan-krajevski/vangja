@@ -393,9 +393,10 @@ def test_prior_selection_note_states_the_recorded_dse_range(tmp_path):
     out = tmp_path / "out"
     pt.build(out)
     text = (out / pt.TABLE_FILES[6]).read_text(encoding="utf-8")
-    assert "$1.2$--$1.5$ dse" in text
-    assert "$1.19$ dse at the replicated anchor" in text
+    assert "$1.2$--$1.5$ dse band" in text
+    assert "$1.19$ dse on REPORT.md's own rescaling, favouring the superseded value" in text
     assert "cut is a convention" in text
+    assert "coverage veto" in text
     claims = {c["id"].rsplit(":", 1)[-1]: c for c in _claims(out) if "table_prior_selection" in c["id"]}
     for col, printed in (
         ("margin_low", "1.2"),

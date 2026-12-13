@@ -1254,43 +1254,57 @@ def build_prior_selection(root: Path) -> Table:
     # sentences with fixed patterns so the note's decimals come from the
     # committed prose (a changed report reds --check) and mark the claims as
     # transcription-verified rather than numerically re-derived.
-    margin_hits = re.findall(r"\*\*(\d+\.\d+)-(\d+\.\d+) dse\*\*", report)
-    anchor_hits = re.findall(r"(\d+\.\d+) nat \((\d+\.\d+) dse\)", report)
-    if len(margin_hits) != 1 or len(anchor_hits) != 1:
+    margin_matches = list(re.finditer(r"\*\*(\d+\.\d+)-(\d+\.\d+) dse\*\*", report))
+    anchor_matches = list(re.finditer(r"(\d+\.\d+) nat \((\d+\.\d+) dse\)", report))
+    if len(margin_matches) != 1 or len(anchor_matches) != 1:
         raise BuildError(
-            f"{PRIOR}/REPORT.md: expected one '**<low>-<high> dse**' margin sentence and one "
+            f"{PRIOR}/REPORT.md: expected one '**<low>-<high> dse**' band sentence and one "
             f"'<gap> nat (<z> dse)' replicated-anchor sentence, got "
-            f"{len(margin_hits)} and {len(anchor_hits)}"
+            f"{len(margin_matches)} and {len(anchor_matches)}"
+        )
+    margin_match, anchor_match = margin_matches[0], anchor_matches[0]
+    margin_window = report[max(0, margin_match.start() - 200):margin_match.end() + 200]
+    anchor_window = report[max(0, anchor_match.start() - 200):anchor_match.end() + 200]
+    if "stocks:intercept_sd" not in margin_window:
+        raise BuildError(
+            f"{PRIOR}/REPORT.md: the dse band sentence does not name stocks:intercept_sd"
+        )
+    if "replicated anchor" not in anchor_window:
+        raise BuildError(
+            f"{PRIOR}/REPORT.md: the (… dse) figure is not the replicated-anchor reading"
         )
     if "stocks:intercept_sd" not in z_cells:
-        raise BuildError(f"{rel}: the recorded dse margin belongs to stocks:intercept_sd, which is not a changed parameter")
-    margin_low, margin_high = margin_hits[0]
+        raise BuildError(f"{rel}: the recorded dse band belongs to stocks:intercept_sd, which is not a changed parameter")
+    margin_low, margin_high = margin_match.group(1), margin_match.group(2)
+    anchor_z = anchor_match.group(2)
     transcription = (
         f"transcribed from {PRIOR}/REPORT.md committed prose (the elpd tables behind it are "
-        "gitignored); --check verifies the exact committed sentence, not a numeric recomputation"
+        "gitignored); --check verifies the pinned bytes and the exact committed sentence, "
+        "not a numeric recomputation"
     )
     margin_low_cell = _cell(
         table, f"{PRIOR}/REPORT.md", manifest, "stocks:intercept_sd", "margin_low",
         float(margin_low), 1,
-        f"lower bound of the recorded stocks:intercept_sd dse margin; {transcription}",
+        f"lower bound of the 1.2-1.5 dse band REPORT.md reports for stocks:intercept_sd; {transcription}",
         seed=payload.get("seed"),
     )
     margin_high_cell = _cell(
         table, f"{PRIOR}/REPORT.md", manifest, "stocks:intercept_sd", "margin_high",
         float(margin_high), 1,
-        f"upper bound of the recorded stocks:intercept_sd dse margin; {transcription}",
+        f"upper bound of the 1.2-1.5 dse band REPORT.md reports for stocks:intercept_sd; {transcription}",
         seed=payload.get("seed"),
     )
     anchor_z_cell = _cell(
         table, f"{PRIOR}/REPORT.md", manifest, "stocks:intercept_sd", "anchor_z",
-        float(anchor_hits[0][1]), 2,
-        f"stocks:intercept_sd gap as dse at the replicated anchor; {transcription}",
+        float(anchor_z), 2,
+        f"replicated-anchor gap rescaled to dse (REPORT.md reports it as 1.19 dse, in the "
+        f"direction that favours the superseded value); {transcription}",
         seed=payload.get("seed"),
     )
     for cell, text in (
         (margin_low_cell, margin_low),
         (margin_high_cell, margin_high),
-        (anchor_z_cell, anchor_hits[0][1]),
+        (anchor_z_cell, anchor_z),
     ):
         if cell.printed != text:
             raise BuildError(
@@ -1300,11 +1314,13 @@ def build_prior_selection(root: Path) -> Table:
         "\\multicolumn{5}{l}{\\emph{Rule: keep the value unless the best candidate beats it by more than 1 dse; "
         "among values within 1 dse prefer the smaller scale. The T-008 values shown were superseded by the "
         "1-dse recommendation, which is the in-force factory default (stocks/runner.py:149; "
-        "smart\\_home/runner.py:33). The cut is a convention; the stocks:intercept\\_sd margin is recorded "
-        f"as ${margin_low_cell.printed}$--${margin_high_cell.printed}$ dse rather than a single reproducible z "
-        f"(${anchor_z_cell.printed}$ dse at the replicated anchor, against the tabulated $z$ within the recorded "
-        "table), and that recommendation is conditional on the prior-predictive coverage veto "
-        "(prior\\_selection/REPORT.md).}} \\\\",
+        "smart\\_home/runner.py:33). The cut is a convention; the stocks:intercept\\_sd margin is reported "
+        f"as a ${margin_low_cell.printed}$--${margin_high_cell.printed}$ dse band rather than a single "
+        f"reproducible z, and at the replicated anchor the gap runs the other way "
+        f"(${anchor_z_cell.printed}$ dse on REPORT.md's own rescaling, favouring the superseded value), so "
+        "which candidate is best is not resolved by the committed material; the recommendation is a "
+        "protocol decision, conditional on the prior-predictive coverage veto that removed the larger "
+        "candidate as too wide (prior\\_selection/REPORT.md).}} \\\\",
     ]
     table.text = render_table(
         table,

@@ -48,7 +48,7 @@ map", whose "What it cannot support" column is the ceiling carried here.
 | d | `main/table_paired_confirmation.tex` | `confirmation/paired_confirmation.json`, `paired_confirmation__transfer_only__target_only.json` | `8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5` | nominal-coverage intervals (the frozen bootstrap collapses duplicate draws and has four overlapping half-year blocks); independence of the 11 421 paired units; an identified transfer × pooling interaction (the seasonal cap confounds pair 0 vs pair 1); seed stability |
 | e | `main/table_map_multistart.tex` | `map_multistart/summary_by_config.csv`, `distinct_solutions.csv`, `start_diagnostics.csv`, `forecast_variability.csv` | `64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3` | certified optima (no KKT check); a global multi-start count (five points within 0.1 of one initialisation); accuracy, ranking or selection; covariance or calibration; seed stability; the `no_transfer` distinct rate (not estimable, not zero); forecast variability as an accuracy benefit (optimistically biased) |
 | f | `main/table_mechanism.tex` | `mechanism/summary/aggregate.csv` (scope=primary), `negative_transfer.csv`, `REPORT.md` (H1–H4 headline verdicts) | `28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77` | any real-data effect size or external validity; covariance preservation (ADVI mean-field); magnitudes as typical transfer; seasonal-cap behaviour (inactive there); source-posterior adequacy; target-fit convergence (single-start MAP); nominal-coverage intervals (five draws); byte-regeneration of REPORT without the gitignored run manifest |
-| g | `main/table_prior_selection.tex` | `prior_selection/RECOMMENDATION.json`, `REPORT.md` | `45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58` | re-derivation of any z/dse/coverage value in a clone (all 32 source tables are gitignored; the note's 1.2–1.5 dse band and the 1.19 dse replicated-anchor value are **transcription-verified** against the committed `REPORT.md` sentence, not recomputed); convergence direction; independence of the pooled dse; that PSIS-LOO is PSIS-LOO; calibration; robustness of `stocks:intercept_sd=2.5`; any forecast-accuracy claim; reproduction at HEAD (the bundle reproduces at run commit `8fe0a6d`) |
+| g | `main/table_prior_selection.tex` | `prior_selection/RECOMMENDATION.json`, `REPORT.md` | `45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58` | re-derivation of any z/dse/coverage value in a clone (all 32 source tables are gitignored; the note's 1.2–1.5 dse band and the 1.19 dse replicated-anchor reading — which runs in the direction that favours the superseded value — are **transcription-verified** against the committed `REPORT.md` sentence, not recomputed); convergence direction; independence of the pooled dse; that PSIS-LOO is PSIS-LOO; calibration; robustness of `stocks:intercept_sd=2.5`; any forecast-accuracy claim; reproduction at HEAD (the bundle reproduces at run commit `8fe0a6d`) |
 
 `paper/main/legacy_tables/` is never read.
 
@@ -85,7 +85,7 @@ under `inputs`.
 | `fixed_case_studies/map_multistart/start_diagnostics.csv` | `map_multistart/MANIFEST.json` |
 | `fixed_case_studies/prior_selection/MANIFEST.json` | itself |
 | `fixed_case_studies/prior_selection/RECOMMENDATION.json` | `prior_selection/MANIFEST.json` (self-recorded `manifest_sha256`) |
-| `fixed_case_studies/prior_selection/REPORT.md` | `prior_selection/MANIFEST.json` |
+| `fixed_case_studies/prior_selection/REPORT.md` | `prior_selection/MANIFEST.json` (bundle identity; that manifest has no per-file hash table, so this package's `MANIFEST.inputs` records the prose file's own sha256) |
 | `fixed_case_studies/section11/MANIFEST.json` | itself |
 | `fixed_case_studies/section11/index.csv` | `section11/MANIFEST.json` |
 
@@ -115,8 +115,10 @@ Bundle manifest shas (recomputed):
   stocks:intercept_sd:{margin_low,margin_high,anchor_z}` = 1.2, 1.5, 1.19) are
   **transcription-verified**: the only committed source is the `REPORT.md`
   sentence, so the builder parses it with a fixed pattern and `--check`
-  verifies the exact committed text rather than recomputing a number. Their
-  claim text says so, and README row (g) carries the ceiling.
+  verifies the exact committed text rather than recomputing a number. The 1.19
+  dse replicated-anchor reading runs in the direction that **favours the
+  superseded value**, so the note does not present it as part of the 2.5 margin;
+  the claim text and README row (g) say so.
 - `seed` is `null` when the source is an aggregate with a documented seed rule;
   the rule is cited in the claim text (`confirmation/MANIFEST.json:seed_rule`
   for the stocks tables, `map_multistart/MANIFEST.json:seed_policy` for the
@@ -209,11 +211,12 @@ contains unrelated rounding constants. This package cannot edit `paper/**`.
   `audited_sha` stays `fd66d72` (no audit command was re-run), the other 61
   cited hashes were recomputed and are unchanged, no evidence output or finding
   status changed, and `run_audit.py --check`'s WS-I-011 replay is unchanged.
-  The `branch` and `generated_at` fields in the resealed reaudit `manifest.json`
-  and `MANIFEST.json` name the **resealing** commit, not the T-010 run; the
-  audit's `audited_sha` remains `fd66d72`, which is the field that identifies
-  the run. The reseal note is now recorded **inside the bundle**, in the
-  reaudit `MANIFEST.json` `notes` ("Reseal provenance: …"), not only here.
+  The `branch` and `generated_at` fields in the resealed reaudit `MANIFEST.json`
+  (and the `branch` in its lowercase `manifest.json`) name the **resealing**
+  commit, not the T-010 run; the audit's `audited_sha` remains `fd66d72`, which
+  is the field that identifies the run. The reseal note is now recorded
+  **inside the bundle**, in the reaudit `MANIFEST.json` `notes`
+  ("Reseal provenance: …"), not only here.
   This is the only reason the diff is not "new files under `paper_tables/` and
   `tests/test_paper_tables.py`" alone; it needs an explicit signed deviation
   from the supervisor/conductor (`decision_record` or `waiver_record`), which
