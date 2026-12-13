@@ -1,0 +1,128 @@
+# `fixed_case_studies/historical_provenance` — a recorded, offline reproduction attempt
+
+Task **T-028** (origin `REVIEW:P0-1`; `Vangja-project/REVIEW/PLAN.md:32-42`).
+
+This bundle is the evidence behind the repository-root `PROVENANCE.md`: it
+freezes the historical anchors, records a real best-effort attempt to reproduce
+the historical smart-home numbers, and lists every observed discrepancy with its
+evidence hash. It is **not** part of the study pipeline. No module under
+`src/` or `fixed_case_studies/` imports it, and it runs no fit, no sweep, no
+data fetch and no network call.
+
+The plan's own rationale (`PLAN.md:34-35`) says exact bit-for-bit reproduction
+is not a gate: the historical seeds are missing, PyMC was unpinned, the market
+data is revised and the branches drifted. The deliverable is therefore an
+honest, machine-checkable record — anchors that resolve, an attempt that
+actually ran, and a discrepancy table — not a reproduced number.
+
+## What is frozen
+
+| anchor | ref | resolved commit | what it produced |
+|---|---|---|---|
+| smart-home historical sweep | `main@8028c51` | `8028c5108d926c58ec4e9b29f72842f2b9d8d095` | `case_studies/smart_home/metrics.csv` (12,960 rows) and `results_classical/classical_summary.csv` (17 models) at that commit |
+| stocks case study | `stocks_use_case@74962f7` | `74962f7dde52e403770cb25a6d4f7101c539b288` | the stock runners; **no result payload is committed** at that commit |
+| released version | tag `0.2.4` | `ae258329ace5a4d5fb8295961587ca6bfc56a5e5` | the source tree; the PyPI artifact was **not** fetched and is unverifiable offline |
+| smart-home evidence | `d7937e1` | `d7937e1c393808ecc219bab8eddbf593c4747c8b` | the code/environment anchor of `best_hyperparams.md:12`; the selection payload (`results_hyperparams/*`) is not committed |
+
+`anchors.json` is the machine-readable version; `attempt/01_anchor_resolution.log`
+is the transcript. Each row records the exact `git rev-parse '<ref>^{commit}'`
+command, the resolved commit, the `git cat-file -t` type, the commit metadata,
+and whether a local branch contains the commit or only a remote-tracking ref.
+The full ref lists are in the log only: the stable document records booleans and
+one canonical ref per kind so that a later work branch cannot invalidate the
+bundle.
+
+## What was attempted (and what happened)
+
+| probe | command (abridged) | observed | log |
+|---|---|---|---|
+| anchor resolution | `git rev-parse`, `git cat-file`, `git log -1`, `git for-each-ref --contains`, `git archive \| tar -x` | 4/4 anchors resolve; 74962f7 and d7937e1 are remote-tracking only; every tree materialises | `attempt/01_anchor_resolution.log` |
+| frozen environment | `python -VV`, `uv --version`, `importlib.metadata.version` | CPython 3.14.7, uv 0.12.12, pymc 6.4.0, pymc-extras 0.17.0, blackjax absent; `uv.lock` sha256 5b314d92… | `attempt/00_frozen_environment.log` |
+| historical environment | parse each tree's `pyproject.toml` and compare with the frozen one | 8028c51: `requires-python >=3.12,<3.14` and `pymc-extras==0.7.0`, `blackjax==1.3`; d7937e1: `requires-python >=3.12`, `pymc[nutpie]~=6.2`, `pymc-extras~=0.14.0`, `blackjax~=1.6.2` | `attempt/02_env_*.log`, `attempt/06_env_*.log`, `attempt/10_env_*.log` |
+| offline install | `uv venv --offline` + `uv pip install --offline --no-index [--no-deps] <tree>` | **fails** both ways: runtime pins are not in any offline location; `--no-deps` fails on `setuptools>=80.10` | `attempt/03_install_*.log`, `attempt/07_install_*.log`, `attempt/11_install_*.log` |
+| import | `PYTHONPATH=<tree>/src python -c '<public API>'` | **succeeds** for every tree: the historical package imports under the frozen interpreter; no model is constructed | `attempt/04_import_*.log`, `attempt/08_import_*.log`, `attempt/12_import_*.log` |
+| entry point | `PYTHONPATH=<tree>/src python case_studies/smart_home/run.py` (timeout 120 s) | **fails at data access**: `requests.exceptions.ProxyError` on `api.kaggle.com` inside `kagglehub.dataset_download`; the warm kagglehub cache is not sufficient because the resolver still calls the version API. 74962f7's renamed `run_vangja.py` fails the same way | `attempt/05_entrypoint_*.log`, `attempt/09_entrypoint_*.log` |
+| comparison | parse the committed CSVs from `git cat-file blob` | 12,960 × 15 metrics rows (5 series incl. the Boston context, 3 context starts), 17 classical rows; 15 rows match the frozen main configuration apart from `beta_sd`; 7 `definitional_mismatch`, 2 `not_comparable`, 0 `exact_match` | `attempt/14_comparison_parse.log` + `comparison.csv` |
+| local data | compare the tracked `data_sha256.json` at HEAD and at d7937e1 with the machine-local payloads | the two manifests record identical sha256 values for the three derived data files; the worktree has no payload, a machine-local copy in the main worktree matches the recorded hashes | `attempt/13_local_data_availability.log` |
+
+**Deviation from the brief's expectation, recorded not forced.** The import
+probe was expected to fail with an API-drift exception; it succeeds. The frozen
+environment installs an API-compatible `pymc-extras` 0.17.0 for the historical
+import surface, so the block is not at import time but at install time and at
+data access. The discrepancy table records the observed facts; it does not
+assert an import failure that did not happen. The import probe deliberately
+constructs no model and calls no fit.
+
+No historical number was recomputed. The historical metric values remain only
+in the committed files at `8028c51`; `comparison.csv` records their definitions,
+their commit and their blob sha256, and **no delta**.
+
+## Discrepancies
+
+`discrepancies.csv` has ten rows covering all eight categories
+(`environment`, `dependency` ×2, `data` ×3, `api`, `metric`, `branch`,
+`release-artifact`). Every row names an evidence path inside this bundle and the
+sha256 of that file; the sha256 is also recorded in `MANIFEST.json` and
+`SHA256SUMS`. The rows state expected vs observed and the consequence; none
+asserts a scientific result. `PROVENANCE.md` renders the same table.
+
+## Commands
+
+```bash
+# regenerate into a temporary directory (refused inside the repository)
+uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py \
+    --out "$(mktemp -d)"
+
+# re-derive into a temporary directory and compare the three stable outputs
+uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check
+
+# hash the committed bundle and rewrite MANIFEST.json + SHA256SUMS
+uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py \
+    --freeze-manifest
+
+uv run pytest tests/test_historical_provenance.py -q
+```
+
+`--out` refuses any path inside the repository (including a linked worktree),
+so the committed bundle cannot be regenerated in place by accident: generate,
+then copy `anchors.json`, `comparison.csv`, `discrepancies.csv` and `attempt/`
+into this directory. `--check` exits non-zero naming the file when one committed
+byte of the three stable outputs is tampered with.
+
+Every subprocess runs with `UV_OFFLINE=1`, `PIP_NO_INDEX=1` and the unroutable
+proxy `http://127.0.0.1:9` in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` (both
+cases). The logs state the same environment in their header.
+
+## File inventory and fixed point
+
+| file | role |
+|---|---|
+| `attempt_reproduction.py` | the offline harness (anchor resolution, tree materialisation, probes, comparison, discrepancies, `--check`, `--freeze-manifest`) |
+| `anchors.json` | 4 historical anchors + the current-number anchors, all shas recomputed at run time |
+| `comparison.csv` | the historical metric/stratum/hyperparameter mapping to the current definition; verdicts only, no delta |
+| `discrepancies.csv` | 10 evidenced discrepancies with evidence sha256 |
+| `attempt/*.log` | 15 per-probe logs: exact command, exit code, normalised output tail, no clock |
+| `README.md` | this file |
+| `MANIFEST.json` + `SHA256SUMS` | the fixed point |
+
+`MANIFEST.json` cannot contain its own hash; `SHA256SUMS` covers every bundle
+file including `MANIFEST.json` and excluding `SHA256SUMS` itself (the same
+convention as the sibling bundles). Determinism: two runs into separate
+temporary directories are byte-identical for `anchors.json`, `comparison.csv`
+and `discrepancies.csv`; no wall-clock, host path or duration enters a stable
+file.
+
+## Non-claims
+
+- No bit-for-bit reproduction: no historical seed, environment or metric
+  definition was recovered, and no historical number was recomputed.
+- No accuracy, calibration or covariance claim: the historical values are
+  quotable only as frozen quotes from their commit.
+- No cross-definition delta: the historical metrics are per-series
+  MSE/RMSE/MAE/MAPE, the current primary metric is Relative MAE vs persistence,
+  so no subtraction, ratio or ranking across the two exists.
+- The historical smart-home sweep is superseded by D-009 and is not a selection
+  input for the frozen study.
+- P0-6, P0-15 and P0-17 remain partial and the readiness verdict is unchanged.
+- The release 0.2.4 PyPI artifact was not fetched or verified; only the local
+  tag object was resolved.

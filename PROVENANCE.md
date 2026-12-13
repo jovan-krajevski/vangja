@@ -1,0 +1,206 @@
+# Provenance — which exact code produced these numbers
+
+This file is the P0-1 deliverable (`Vangja-project/REVIEW/PLAN.md`, the
+read-only audit archive; it is gitignored and absent from a clone):
+one frozen commit per dataset, the closest recoverable environment and data,
+a documented best-effort reproduction attempt, and every discrepancy listed
+with an evidence pointer. It was produced by task **T-028** on branch
+`work/T-028-p01-provenance` from base `846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d`.
+
+The machine-readable sources are
+`fixed_case_studies/historical_provenance/anchors.json`,
+`comparison.csv`, `discrepancies.csv`, `attempt/*.log`, `MANIFEST.json` and
+`SHA256SUMS`; `fixed_case_studies/historical_provenance/README.md` explains
+how to re-run the attempt. Exact bit-for-bit reproduction is **not** claimed
+and is **not** a gate: the historical seeds are missing, PyMC was unpinned,
+market data is revised and the branches drifted (the plan's own
+rationale).
+
+## 1. Historical anchors — the code that produced the historical numbers
+
+Each anchor is resolved with `git rev-parse '<ref>^{commit}'`, checked with
+`git cat-file -e`, and dated with `git log -1`; `tests/test_historical_provenance.py`
+repeats the resolution so a moved tag or a missing object reds. The full
+`git for-each-ref --contains` lists are in `attempt/01_anchor_resolution.log`;
+this table records the containment verdict and one canonical ref per kind.
+
+| anchor | dataset | ref used | resolved commit | resolve command | containment | what it produced |
+|---|---|---|---|---|---|---|
+| H1 smart-home sweep | smart_home | `main@8028c51` | `8028c5108d926c58ec4e9b29f72842f2b9d8d095` | `git rev-parse '8028c51^{commit}'` | local `refs/heads/main` | the historical smart-home hyperparameter sweep (metrics.csv) and the classical baselines (results_classical/) |
+| H2 stocks case study | stocks | `stocks_use_case@74962f7` | `74962f7dde52e403770cb25a6d4f7101c539b288` | `git rev-parse '74962f7^{commit}'` | remote-tracking `refs/remotes/origin/stocks_use_case` only | the stocks_use_case tip: the stocks case-study runners and the renamed smart-home runner |
+| H3 released version | release | `release 0.2.4` | `ae258329ace5a4d5fb8295961587ca6bfc56a5e5` | `git rev-parse '0.2.4^{commit}'` | local `refs/heads/main` | the source tree of the released version (lightweight tag) |
+| H4 smart-home evidence | smart_home | `smart-home evidence@d7937e1` | `d7937e1c393808ecc219bab8eddbf593c4747c8b` | `git rev-parse 'd7937e1^{commit}'` | remote-tracking `refs/remotes/origin/update_pymc` only | the commit named at fixed_case_studies/smart_home/best_hyperparams.md:12 as the provenance of the hyperparameter selection evidence |
+
+Where each anchor's output lives today. Every row carries the resolved
+commit and the sha256 of the blob at that commit (`git cat-file blob`); no
+value is copied from a working tree.
+
+| anchor | commit | committed path at that commit | blob sha256 | bytes | data rows |
+|---|---|---|---|---|---|
+| H1 smart-home sweep | `8028c5108d926c58ec4e9b29f72842f2b9d8d095` | `case_studies/smart_home/metrics.csv` | `f473f23080ec73005c7d18eaa8b5382e7d117c3f9a41d4707571fd6989d790ae` | 2145701 | 12960 |
+| H1 smart-home sweep | `8028c5108d926c58ec4e9b29f72842f2b9d8d095` | `case_studies/smart_home/results_classical/classical_summary.csv` | `64b3c0897cbfbf82be51ef5f064db80889e0221963a68adde7ca10e38f8319cb` | 1606 | 17 |
+| H1 smart-home sweep | `8028c5108d926c58ec4e9b29f72842f2b9d8d095` | `case_studies/smart_home/run.py` | `1ffbccb5c8a27d7b2e87f24d30490d192ed0d52b18522432d127dc578632259d` | 7320 | - |
+| H2 stocks case study | `74962f7dde52e403770cb25a6d4f7101c539b288` | `case_studies/stocks/run_vangja.py` | `109911a559681b66bba4d41b1cfa63d39005020332b4865fdbae502934960a85` | 16442 | - |
+| H2 stocks case study | `74962f7dde52e403770cb25a6d4f7101c539b288` | `case_studies/smart_home/run_vangja.py` | `eacf97c4d530677347804de0a03fd0d4cc10430ab06965442907c55a9e7eab77` | 7390 | - |
+| H2 stocks case study | `74962f7dde52e403770cb25a6d4f7101c539b288` | `case_studies/smart_home/metrics.csv` | `f473f23080ec73005c7d18eaa8b5382e7d117c3f9a41d4707571fd6989d790ae` | 2145701 | 12960 |
+| H3 released version | `ae258329ace5a4d5fb8295961587ca6bfc56a5e5` | `pyproject.toml` | `d49f3d007f7f4d41c2c8b92b89f4d91a83de81a01dcf26901558e7b07371b734` | 1557 | - |
+| H4 smart-home evidence | `d7937e1c393808ecc219bab8eddbf593c4747c8b` | `fixed_case_studies/smart_home/config.py` | `e1ba46b75e3300e2fa310f89be1b51ba5a5cae098ead9b406a77a828f2ccfa61` | 6964 | - |
+| H4 smart-home evidence | `d7937e1c393808ecc219bab8eddbf593c4747c8b` | `fixed_case_studies/smart_home/data_sha256.json` | `11862aff3898a2908ed188fd22a2075b09918cf8118997581b77cf9e079493c4` | 373 | - |
+
+Notes on the four anchors:
+
+- **H1 smart-home sweep** — the pre-audit-fix main snapshot used as the historical baseline in fixed_case_studies/reaudit/README.md:99-110; reachable from local main as well as update_pymc and vangja_loop_20261018.
+- **H2 stocks case study** — reachable only from refs/remotes/origin/stocks_use_case; no result payload for the stocks study is committed at this commit (git ls-tree finds only scripts), so the stocks numbers are not recoverable from git.
+- **H3 released version** — the tag resolves to a commit; the sdist/wheel published on PyPI is a separate build that is not in git and was NOT fetched. Offline verification is impossible; the human command that would verify it is: python -m pip download --no-deps --no-binary :all: vangja==0.2.4 -d <DIR> and compare the sha256 of the downloaded file with urls[].digests.sha256 from https://pypi.org/pypi/vangja/0.2.4/json (network required).
+- **H4 smart-home evidence** — the selection evidence itself (results_hyperparams/*) is not committed at this commit; d7937e1 is the code/environment anchor, not the commit that froze the selected values (its config.py still carries the a-priori values that the later selection changed).
+
+H2's committed smart-home CSV is byte-identical to H1's (same blob sha256);
+H2's stocks result payload was never committed, so no stocks number is
+recoverable from git. H3's tag is lightweight and resolves to a source tree;
+the published PyPI artifact is a separate build and is recorded as
+**unverifiable offline**, with the human command quoted in the note above.
+H4 is the code/environment anchor of the selection evidence, not the commit
+that froze the selected values: its `config.py` still carries the a-priori
+values that the later selection changed
+(`fixed_case_studies/smart_home/best_hyperparams.md:12`).
+
+## 2. Current-number anchors — the code that produced the current numbers
+
+Every sha256 below is recomputed from the file at this head by
+`attempt_reproduction.py` and re-checked by the test.
+
+| anchor | path | sha256 | recorded head / facts | binding |
+|---|---|---|---|---|
+| confirmation bundle | `fixed_case_studies/confirmation/MANIFEST.json` | `8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5` | run commit `a08c513604a58c5d59ed8465bc7338d0c3593bf0`; 96/96 cells; 11421 units per config | `progress_md` binding at `fixed_case_studies/confirmation/MANIFEST.json` |
+| dashboard | `PROGRESS.md` | `fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b` | generated `2026-12-08T06:43:02` by `fixed_case_studies/leaderboard.py`, run commit `a08c513604a58c5d59ed8465bc7338d0c3593bf0` | regenerating it is a reseal: the confirmation MANIFEST binds this exact sha256 as `progress_md` |
+| section11 bundle | `fixed_case_studies/section11/MANIFEST.json` | `c54a507977d48c5f67753e25faf7f783f746655acf821b7e85d0144553fc5cfc` | code head `00603204664bbc5be7cb43b9f93593cfac8a559d` | bundle manifest; own `SHA256SUMS` |
+| section11 smart-home bundle | `fixed_case_studies/section11_smart_home/MANIFEST.json` | `a4134ece9292c981933cde21ac5848ada4e02891a2d25d669d66f2ba45b480df` | code head `0e516c4ae041a5bc66eb7217816e866b732cc8d5` | bundle manifest; own `SHA256SUMS` |
+| map-multistart bundle | `fixed_case_studies/map_multistart/MANIFEST.json` | `64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3` | code head `58b20c8504718ff52a47ac02840fd7b57356846f` | bundle manifest; own `SHA256SUMS` |
+| prior-selection bundle | `fixed_case_studies/prior_selection/MANIFEST.json` | `45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58` | run commit `8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a`, generated `2026-12-06T18:39:18.456175` | bundle manifest; own `SHA256SUMS` |
+| dependency lock | `uv.lock` | `5b314d926a7173c5ee7fd7c36f472595e55590088fe883997fe3beb95ae179b4` | the authoritative environment pins (`uv.lock`) | every frozen-env rehearsal uses `--frozen` |
+| frozen environment | `fixed_case_studies/jss_paper/environment.json` | `e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8` | CPython 3.14.7; pymc 6.4.0; pymc-extras 0.17.0; blackjax absent | generated by `build.py --snapshot-env` |
+| current primary metric | `src/vangja/utils.py` | `716c10b092162faff8c67afb096493c05ab0f840da369dd2ebcf670dfbc3948e` | `relative_mae` at `src/vangja/utils.py:325`; `persistence_forecast` at `src/vangja/utils.py:383` | the metric definition used by every current aggregate |
+| denominator rule | `fixed_case_studies/common.py` | `282379cce2ec6e5fa0285ee8af08675c869acb0f369935d41a8243ade3d8c72f` | `REL_MAE_EPSILON = 1e-3` at `fixed_case_studies/common.py:46` | protocol constant |
+| frozen smart-home config | `fixed_case_studies/smart_home/config.py` | `6a51e7b1740bd760dc8102809ff7b73c66adee236376770828d8412b2f26f11e` | `CONFIGS['main']` at `fixed_case_studies/smart_home/config.py:74-88` | read by the comparison, never hand-typed |
+| smart-home runner | `fixed_case_studies/smart_home/runner.py` | `2b69fcef777413480ad48173d64002d116fcf373be594cdb1a12e32006bbb1ad` | `build_target_model` at `fixed_case_studies/smart_home/runner.py:126`; scaler literal at `fixed_case_studies/smart_home/runner.py:168` | the scaler is read from this source by the harness |
+
+The smart-home split constants are `TEMP_START` at
+`fixed_case_studies/smart_home/config.py:35`, `PRIMARY_TRAIN_CUTOFF` at
+`fixed_case_studies/smart_home/config.py:39` and `HORIZON_DAYS` at
+`fixed_case_studies/smart_home/config.py:45`.
+
+## 3. The reproduction attempt
+
+The attempt is `fixed_case_studies/historical_provenance/attempt_reproduction.py`.
+It ran offline (no network: `UV_OFFLINE=1`, `PIP_NO_INDEX=1` and the
+unroutable proxy `http://127.0.0.1:9` in every subprocess environment),
+materialised each tree with `git archive <sha> | tar -x` (never
+`git worktree add`, which writes under `.git/`), and wrote `anchors.json`,
+`comparison.csv`, `discrepancies.csv` and 15 per-probe logs into a temporary
+directory outside the repository. No fit, no sweep, no data fetch, no GPU and
+no HPC job was run; the harness refuses `--out` inside the repository.
+
+| probe | command (abridged) | exit | observed | log | log sha256 |
+|---|---|---|---|---|---|
+| frozen environment | `python -VV`, `importlib.metadata.version` | 0 | CPython 3.14.7; uv 0.12.12; pymc 6.4.0; pymc-extras 0.17.0; blackjax absent | `attempt/00_frozen_environment.log` | `a28b69a9da2827ee01a463614c35b0ec63c211d2ea69846117192800bc1c9c94` |
+| anchor resolution | `git rev-parse`, `git cat-file`, `git for-each-ref --contains`, `git archive \| tar -x` | 0 | 4/4 anchors resolve; 74962f7 and d7937e1 are remote-tracking only; all trees materialise | `attempt/01_anchor_resolution.log` | `b8f009850ede22f4782f5d0b7113dc808fde1dc2537c3cba7b68836323e2e52a` |
+| smart-home environment | parse `pyproject.toml`, compare with the frozen environment | 0 | `requires-python >=3.12,<3.14` excludes CPython 3.14.7; pins `pymc-extras==0.7.0`, `blackjax==1.3` | `attempt/02_env_smart-home-main-8028c51.log` | `8c8190b0f8d088dc9bbc7ac0fe95baa85e7f0b57eb58d05aef97bcd87f6787a1` |
+| smart-home install | `uv venv --offline`; `uv pip install --offline --no-index [--no-deps]` | 0/1/1 | venv created; both installs fail (no offline package; `setuptools>=80.10` unavailable) | `attempt/03_install_smart-home-main-8028c51.log` | `ec17416f543fe8550222e6a2d309a10c7a2ceeff485ab0bec21d32b60cbb71a7` |
+| smart-home import | `PYTHONPATH=<tree>/src python -c '<public API>'` | 0 | succeeds: the historical public API imports under the frozen interpreter; no model is constructed | `attempt/04_import_smart-home-main-8028c51.log` | `04706c39ff22da130d3e121e0367d244ccdfe0bc2f3aac7932929d29043611ca` |
+| smart-home entry point | the H1 runner, timeout 120 s | 1 | dies at data access: `requests.exceptions.ProxyError` on `api.kaggle.com`; no fit starts | `attempt/05_entrypoint_smart-home-main-8028c51.log` | `515006302b25d89bd8a088011b7b89c5dc91eb1f2ba2d574ae43fbf683678dd7` |
+| stocks environment | parse `pyproject.toml`, compare with the frozen environment | 0 | same historical pins as H1 | `attempt/06_env_stocks-74962f7.log` | `c716589c271dc3e24ce9af5ba8dc63d2fa1f01e79d488c10704ea4261bf769b1` |
+| stocks install | `uv venv --offline`; `uv pip install --offline --no-index [--no-deps]` | 0/1/1 | venv created; both installs fail | `attempt/07_install_stocks-74962f7.log` | `ccc6c2101a9bf1d2d198dfe5065ad9caaf85339c2b6eb0304f2d8756ccc2e7d9` |
+| stocks import | `PYTHONPATH=<tree>/src python -c '<public API>'` | 0 | succeeds; no model is constructed | `attempt/08_import_stocks-74962f7.log` | `20b4bd358c84a7fdedc46210123e298f5e312f1f506032fcf1fb8a586a51620c` |
+| stocks entry point | the renamed H2 runner, timeout 120 s | 1 | dies at data access; the entry-point path changed between H1 and H2 | `attempt/09_entrypoint_stocks-74962f7.log` | `1141734540db53faaf95227dce5ddfdf18a03c6509d20d8b68e23d5e4fcc6d8a` |
+| evidence environment | parse `pyproject.toml`, compare with the frozen environment | 0 | `requires-python >=3.12`; `pymc[nutpie]~=6.2`, `pymc-extras~=0.14.0`, `blackjax~=1.6.2` | `attempt/10_env_smart-home-evidence-d7937e1.log` | `083b150a0f15425875ad25367a1e3dd6b476facee9b10e273412000641271618` |
+| evidence install | `uv venv --offline`; `uv pip install --offline --no-index [--no-deps]` | 0/1/1 | venv created; both installs fail | `attempt/11_install_smart-home-evidence-d7937e1.log` | `a7a21e7ac1a240b19d22def7d62983e322e4e187a6c4379e79181f06ca9c5984` |
+| evidence import | `PYTHONPATH=<tree>/src python -c '<public API>'` | 0 | succeeds; no model is constructed | `attempt/12_import_smart-home-evidence-d7937e1.log` | `09a37032439373a0af08514d84185c3e76587ee115621c8d7bfdc29474682e9f` |
+| local data | compare the tracked data manifests with the machine-local payloads | 0 | HEAD and H4 record identical sha256 for the three derived data files; the payloads are not in git; a machine-local copy matches | `attempt/13_local_data_availability.log` | `d8f7882e586ed9dc3fd1c4bc56f0b133bfe4b910101f8b2d7d64eb98ca5a8c83` |
+| comparison | parse the H1 committed CSVs from `git cat-file blob` | 0 | columns, strata, the match set and the nearest row are recorded; no historical value is copied | `attempt/14_comparison_parse.log` | `ae9d120cb0a52163153816f75e70592b1cbc735ee8b53f00bbc714520476ef67` |
+
+**Observed deviation from the brief's expectation, recorded not forced.** The
+import probe was expected to fail with an API-drift exception; it succeeds for
+all three trees. The block is install-time and data-access, not import-time.
+No model is constructed and no fit is attempted, so an import success is not
+evidence that a historical fit would run under the frozen environment.
+
+Two runs into separate temporary directories produced byte-identical
+`anchors.json`, `comparison.csv` and `discrepancies.csv`; the logs contain no
+clock and are normalised (`<OUT>`, `<REPO>`, `<HOME>`). `--check` is green at
+this head and exits non-zero naming the file when one committed byte of a
+stable output is tampered with.
+
+## 4. Discrepancies
+
+Every row below is a row of `discrepancies.csv`; the evidence sha256 is the
+sha256 of the named file and is also recorded in `MANIFEST.json` and
+`SHA256SUMS`. No row asserts a scientific result.
+
+| id | category | expected | observed | evidence | consequence |
+|---|---|---|---|---|---|
+| D01 | environment | the historical package installs into the frozen environment | pyproject.toml at 8028c51 declares requires-python '>=3.12,<3.14'; fixed_case_studies/jss_paper/environment.json records CPython 3.14.7, which the requirement excludes. uv venv --offline succeeds; both offline install attempts fail (runtime pins unresolvable, then build-system setuptools unavailable) | `attempt/03_install_smart-home-main-8028c51.log` sha256 `ec17416f543fe8550222e6a2d309a10c7a2ceeff485ab0bec21d32b60cbb71a7` | no historical model can be fitted inside the frozen environment; a separate interpreter below 3.14 would be required |
+| D02 | dependency | pymc-extras 0.7.0 (historical pin) is available | historical pin pymc-extras==0.7.0; the frozen environment installs pymc-extras 0.17.0 (environment.json sha256 recorded in anchors.json) and the offline index serves no package at all: 'Because pymc-extras was not found in the provided package locations and vangja==0.2.4 depends on pymc-extras==0.7.0 ... your requirements are unsatisfiable' | `attempt/03_install_smart-home-main-8028c51.log` sha256 `ec17416f543fe8550222e6a2d309a10c7a2ceeff485ab0bec21d32b60cbb71a7` | the historical dependency set cannot be reconstructed offline; the old and current pymc-extras APIs are not interchangeable |
+| D03 | dependency | blackjax 1.3 (historical pin) is available | historical pin blackjax==1.3; the frozen environment records blackjax installed=false and in_lock=false, and the current package rejects nuts_sampler='blackjax' (AGENTS.md 'Vangja/PyMC gotchas') | `attempt/02_env_smart-home-main-8028c51.log` sha256 `8c8190b0f8d088dc9bbc7ac0fe95baa85e7f0b57eb58d05aef97bcd87f6787a1` | the historical NUTS backend cannot be reconstructed; the frozen study uses nutpie on CPU |
+| D04 | data | the historical entry point can load data offline | load_smart_home_readings and load_kaggle_temperature call kagglehub.dataset_download; with the unroutable proxy the entry point dies before any model is built: requests.exceptions.ProxyError on api.kaggle.com (the local kagglehub cache still requires the version API) | `attempt/05_entrypoint_smart-home-main-8028c51.log` sha256 `515006302b25d89bd8a088011b7b89c5dc91eb1f2ba2d574ae43fbf683678dd7` | no historical cell can be recomputed offline through the historical loaders; no data was fetched |
+| D05 | api | the smart-home entry point path is stable across the snapshots | the H1 smart-home entry point is run.py; H2 renames it (git diff R098) to run_vangja.py and adds the stocks runners; the H2 run still dies at kaggle data access | `attempt/09_entrypoint_stocks-74962f7.log` sha256 `1141734540db53faaf95227dce5ddfdf18a03c6509d20d8b68e23d5e4fcc6d8a` | a reproduction command must name the entry point per snapshot; the scripts are not drop-in interchangeable |
+| D06 | metric | the historical numbers share the current primary metric | historical columns mse, rmse, mae, mape are per-series sklearn errors (src/vangja/utils.py at 8028c51); the current primary metric is Relative MAE vs persistence, a ratio aggregated by median across target x origin units with REL_MAE_EPSILON=1e-3 | `comparison.csv` sha256 `3f3f5439f4b55da4705f4da3ebbefeedd8ce67d20a74550058860643519c507c` | no delta, ratio, ranking or 'improvement' between the two definitions exists; historical values are frozen quotes only |
+| D07 | data | the historical units match the frozen smart-home units | historical rows cover 5 series including the Boston temperature context as a target, labelled by the 2013/2014/2015 context start with predict(horizon=365); the frozen study has 4 appliance targets, no context series, 2016 origins and horizon 260 | `comparison.csv` sha256 `3f3f5439f4b55da4705f4da3ebbefeedd8ce67d20a74550058860643519c507c` | even under a common metric the units differ; no historical row is a frozen-study unit |
+| D08 | branch | every anchor is reachable from a local branch | 74962f7 is contained only by refs/remotes/origin/stocks_use_case and d7937e1 only by refs/remotes/origin/update_pymc; 8028c51 is contained by local refs/heads/main | `anchors.json` sha256 `b30ebfb62d09e60b59c43d3a199e94575c0fa2df7ac319d70c61f06635b8212c` | a clone without those remote-tracking refs may lack the objects; the anchors hold only while the refs exist |
+| D09 | release-artifact | the released 0.2.4 artifact is identifiable offline | tag 0.2.4 resolves to ae25832 (a source tree); the sdist/wheel published on PyPI is a separate build that is not in git and was not fetched. Human verification command: python -m pip download --no-deps --no-binary :all: vangja==0.2.4 -d <DIR>, then compare its sha256 with urls[].digests.sha256 from https://pypi.org/pypi/vangja/0.2.4/json (network required) | `anchors.json` sha256 `b30ebfb62d09e60b59c43d3a199e94575c0fa2df7ac319d70c61f06635b8212c` | PyPI provenance is recorded as unverifiable offline; do not claim the published artifact matches the tag |
+| D10 | data | the historical selection evidence and stocks results are in git | the d7937e1 tree contains no results_hyperparams path and the 74962f7 tree contains no stocks result payload; only scripts and the tracked data_sha256.json are committed. The tracked data manifest at HEAD and at d7937e1 record identical sha256 values for the three derived data files, whose payloads are not in git | `attempt/13_local_data_availability.log` sha256 `d8f7882e586ed9dc3fd1c4bc56f0b133bfe4b910101f8b2d7d64eb98ca5a8c83` | the historical numbers cannot be recomputed from committed payloads; only the committed smart-home CSVs are quotable |
+
+Category counts: environment=1, dependency=2, data=3, api=1, metric=1, branch=1, release-artifact=1.
+
+## 5. Comparison with the current definition
+
+`comparison.csv` maps the historical committed metric columns and the
+nearest historical hyperparameter row to the current definition. The
+verdicts are `definitional_mismatch` for the seven metric columns,
+`not_comparable` for the evaluation stratum and the nearest row, and zero
+`exact_match`; there is **no** delta, improvement or rank column.
+
+The frozen `CONFIGS['main']` values are read from
+`fixed_case_studies/smart_home/config.py:74-88` at run time (never typed).
+The historical facts below come from the H1 metrics file at commit
+`8028c5108d926c58ec4e9b29f72842f2b9d8d095` (blob sha256
+`f473f23080ec73005c7d18eaa8b5382e7d117c3f9a41d4707571fd6989d790ae`). The
+nearest historical row is selected by matching `tune_method`, the
+`tune_loss_factor`/`loss_factor` column, `shrinkage_strength`,
+`uniform_constant`, `hierarchical`, `intercept_sd` and the runner's scaler
+literal, then taking the nearest `beta_sd` grid value and the earliest
+temperature-context start with the first appliance series. The single
+configuration difference is **`beta_sd` 0.5 (historical grid nearest) vs 0.25
+(frozen main configuration)**; the historical numbers are still
+`rmse`/`mae`/`mape`, not Relative MAE vs persistence, so no value comparison
+is made. The evaluation stratum differs as well: the historical rows include
+the Boston temperature context as a target and label the row by the
+2013/2014/2015 context start, while the frozen study has four appliance
+targets, no context series, 2016 origins and a 260-day horizon
+(`fixed_case_studies/smart_home/config.py:39`,
+`fixed_case_studies/smart_home/config.py:45`).
+
+## 6. Non-claims
+
+- no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed
+- no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit
+- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE, the current primary metric is Relative MAE vs persistence, so no subtraction, ratio or ranking across the two exists
+- the historical smart-home sweep is superseded by D-009 and is not a selection input for the frozen study
+- P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged
+- the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved
+
+## 7. Re-run
+
+```bash
+uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out "$(mktemp -d)"
+uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check
+uv run pytest tests/test_historical_provenance.py -q
+```
+
+## 8. Fixed point
+
+The bundle's fixed point is
+`fixed_case_studies/historical_provenance/MANIFEST.json` +
+`fixed_case_studies/historical_provenance/SHA256SUMS`: the manifest covers
+every bundle file except the fixed point itself, and `SHA256SUMS` covers
+every file including the manifest and excluding itself. `sha256sum -c` is
+green at this head.

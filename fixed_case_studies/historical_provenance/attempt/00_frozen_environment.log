@@ -1,0 +1,45 @@
+log: frozen_environment
+description: the frozen environment of the attempt
+offline: UV_OFFLINE=1, PIP_NO_INDEX=1, PIP_DISABLE_PIP_VERSION_CHECK=1, GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0, HTTP_PROXY=http://127.0.0.1:9, HTTPS_PROXY=http://127.0.0.1:9, ALL_PROXY=http://127.0.0.1:9, http_proxy=http://127.0.0.1:9, https_proxy=http://127.0.0.1:9, all_proxy=http://127.0.0.1:9
+frozen_environment: fixed_case_studies/jss_paper/environment.json sha256 e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8
+normalisation: <OUT> = the --out directory, <REPO> = the repository root (a linked worktree and its main worktree both normalise to <REPO>), <HOME> = the home directory; no other token is normalised
+clock: no wall-clock or duration is recorded in this log
+
+$ python -VV (the interpreter running this harness)
+exit_code: 0
+--- output tail ---
+3.14.7 (main, Sep  1 2026, 14:18:09) [Clang 22.1.3 ]
+
+$ uv --version
+exit_code: 0
+--- output tail ---
+uv 0.12.12 (x86_64-unknown-linux-gnu)
+
+$ sha256sum uv.lock fixed_case_studies/jss_paper/environment.json pyproject.toml
+exit_code: 0
+--- output tail ---
+5b314d926a7173c5ee7fd7c36f472595e55590088fe883997fe3beb95ae179b4  uv.lock
+e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8  fixed_case_studies/jss_paper/environment.json
+b3d88240d069e3bc8c7293b244e35aa61d59437446eef71b1c476054f56d0e76  pyproject.toml
+
+$ python -c importlib.metadata.version(<distribution>)
+exit_code: 0
+--- output tail ---
+pymc: installed='6.4.0' lock='6.4.0'
+pytensor: installed='3.3.8' lock='3.3.8'
+arviz: installed='1.3.0' lock='1.3.0'
+numpy: installed='2.5.5' lock='2.5.5'
+pandas: installed='3.0.5' lock='3.0.5'
+pymc-extras: installed='0.17.0' lock='0.17.0'
+blackjax: installed=False in_lock=False lock_version=None
+
+$ python -c tomllib.load(pyproject.toml) [frozen head]
+exit_code: 0
+--- output tail ---
+requires-python = '>=3.12'
+dependency = 'pymc[nutpie]~=6.4'
+dependency = 'scikit-learn~=1.9'
+dependency = 'pymc-extras~=0.17'
+dependency = 'jax>=0.5'
+dependency = 'numba>=0.68.0'
+dependency = 'numpy>=2.0,<2.6'

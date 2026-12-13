@@ -1,0 +1,31 @@
+log: env_smart-home-main-8028c51
+description: environment probe of the tree smart-home-main-8028c51
+offline: UV_OFFLINE=1, PIP_NO_INDEX=1, PIP_DISABLE_PIP_VERSION_CHECK=1, GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0, HTTP_PROXY=http://127.0.0.1:9, HTTPS_PROXY=http://127.0.0.1:9, ALL_PROXY=http://127.0.0.1:9, http_proxy=http://127.0.0.1:9, https_proxy=http://127.0.0.1:9, all_proxy=http://127.0.0.1:9
+frozen_environment: fixed_case_studies/jss_paper/environment.json sha256 e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8
+normalisation: <OUT> = the --out directory, <REPO> = the repository root (a linked worktree and its main worktree both normalise to <REPO>), <HOME> = the home directory; no other token is normalised
+clock: no wall-clock or duration is recorded in this log
+
+$ python -c tomllib.load(<OUT>/trees/smart-home-main-8028c51/pyproject.toml)
+exit_code: 0
+--- output tail ---
+name = 'vangja'
+version = '0.2.4'
+requires-python = '>=3.12,<3.14'
+dependency = 'scikit-learn~=1.8.0'
+dependency = 'pymc-extras==0.7.0'
+dependency = 'blackjax==1.3'
+
+$ compare the historical requires-python with the frozen interpreter
+exit_code: 0
+--- output tail ---
+historical requires-python = '>=3.12,<3.14'
+frozen environment.json python = '3.14.7'
+harness interpreter = '3.14.7'
+frozen interpreter satisfies the historical requirement: False
+
+$ compare the historical dependency pins with the frozen distributions
+exit_code: 0
+--- output tail ---
+scikit-learn: historical spec '~=1.8.0'; frozen installed '1.9.1'; satisfied=False
+pymc-extras: historical spec '==0.7.0'; frozen installed '0.17.0'; satisfied=False
+blackjax: historical spec '==1.3'; frozen installed None; satisfied=False

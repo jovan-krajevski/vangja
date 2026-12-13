@@ -1,0 +1,324 @@
+{
+  "anchors": [
+    {
+      "commit_metadata": {
+        "author_date": "2026-03-20T18:15:33+01:00",
+        "subject": "Finish smart home (#14)"
+      },
+      "containment": {
+        "checked_with": "git for-each-ref --contains <sha> --format=%(refname)",
+        "local_branch_contains": true,
+        "local_ref": "refs/heads/main",
+        "remote_ref": "refs/remotes/origin/main",
+        "remote_tracking_only": false
+      },
+      "dataset": "smart_home",
+      "dataset_ref": "main@8028c51",
+      "entry_point": "case_studies/smart_home/run.py",
+      "id": "smart_home-main",
+      "kind": "branch",
+      "note": "the pre-audit-fix main snapshot used as the historical baseline in fixed_case_studies/reaudit/README.md:99-110; reachable from local main as well as update_pymc and vangja_loop_20261018",
+      "object_command": "git cat-file -e 8028c5108d926c58ec4e9b29f72842f2b9d8d095",
+      "object_type": "commit",
+      "outputs_today": [
+        {
+          "blob_sha256": "f473f23080ec73005c7d18eaa8b5382e7d117c3f9a41d4707571fd6989d790ae",
+          "bytes": 2145701,
+          "columns": [
+            "timeseries",
+            "start_date",
+            "use_temp_df",
+            "hierarchical",
+            "uniform_constant",
+            "tune_method",
+            "tune_loss_factor",
+            "shrinkage_strength",
+            "intercept_sd",
+            "beta_sd",
+            "scaler",
+            "mse",
+            "rmse",
+            "mae",
+            "mape"
+          ],
+          "data_rows": 12960,
+          "path": "case_studies/smart_home/metrics.csv"
+        },
+        {
+          "blob_sha256": "64b3c0897cbfbf82be51ef5f064db80889e0221963a68adde7ca10e38f8319cb",
+          "bytes": 1606,
+          "columns": [
+            "model",
+            "rmse",
+            "mae",
+            "mape",
+            "elapsed"
+          ],
+          "data_rows": 17,
+          "path": "case_studies/smart_home/results_classical/classical_summary.csv"
+        },
+        {
+          "blob_sha256": "1ffbccb5c8a27d7b2e87f24d30490d192ed0d52b18522432d127dc578632259d",
+          "bytes": 7320,
+          "path": "case_studies/smart_home/run.py"
+        }
+      ],
+      "produced": "the historical smart-home hyperparameter sweep (metrics.csv) and the classical baselines (results_classical/)",
+      "ref": "8028c51",
+      "resolve_command": "git rev-parse '8028c51^{commit}'",
+      "resolved_commit": "8028c5108d926c58ec4e9b29f72842f2b9d8d095",
+      "tree": "smart-home-main-8028c51"
+    },
+    {
+      "commit_metadata": {
+        "author_date": "2026-05-01T21:09:00+02:00",
+        "subject": "fix bug"
+      },
+      "containment": {
+        "checked_with": "git for-each-ref --contains <sha> --format=%(refname)",
+        "local_branch_contains": false,
+        "local_ref": null,
+        "remote_ref": "refs/remotes/origin/stocks_use_case",
+        "remote_tracking_only": true
+      },
+      "dataset": "stocks",
+      "dataset_ref": "stocks_use_case@74962f7",
+      "entry_point": "case_studies/smart_home/run_vangja.py",
+      "id": "stocks-stocks_use_case",
+      "kind": "branch",
+      "note": "reachable only from refs/remotes/origin/stocks_use_case; no result payload for the stocks study is committed at this commit (git ls-tree finds only scripts), so the stocks numbers are not recoverable from git",
+      "object_command": "git cat-file -e 74962f7dde52e403770cb25a6d4f7101c539b288",
+      "object_type": "commit",
+      "outputs_today": [
+        {
+          "blob_sha256": "109911a559681b66bba4d41b1cfa63d39005020332b4865fdbae502934960a85",
+          "bytes": 16442,
+          "path": "case_studies/stocks/run_vangja.py"
+        },
+        {
+          "blob_sha256": "eacf97c4d530677347804de0a03fd0d4cc10430ab06965442907c55a9e7eab77",
+          "bytes": 7390,
+          "path": "case_studies/smart_home/run_vangja.py"
+        },
+        {
+          "blob_sha256": "f473f23080ec73005c7d18eaa8b5382e7d117c3f9a41d4707571fd6989d790ae",
+          "bytes": 2145701,
+          "columns": [
+            "timeseries",
+            "start_date",
+            "use_temp_df",
+            "hierarchical",
+            "uniform_constant",
+            "tune_method",
+            "tune_loss_factor",
+            "shrinkage_strength",
+            "intercept_sd",
+            "beta_sd",
+            "scaler",
+            "mse",
+            "rmse",
+            "mae",
+            "mape"
+          ],
+          "data_rows": 12960,
+          "path": "case_studies/smart_home/metrics.csv"
+        }
+      ],
+      "produced": "the stocks_use_case tip: the stocks case-study runners and the renamed smart-home runner",
+      "ref": "74962f7",
+      "resolve_command": "git rev-parse '74962f7^{commit}'",
+      "resolved_commit": "74962f7dde52e403770cb25a6d4f7101c539b288",
+      "tree": "stocks-74962f7"
+    },
+    {
+      "commit_metadata": {
+        "author_date": "2026-03-15T02:14:03+01:00",
+        "subject": "fix urls"
+      },
+      "containment": {
+        "checked_with": "git for-each-ref --contains <sha> --format=%(refname)",
+        "local_branch_contains": true,
+        "local_ref": "refs/heads/main",
+        "remote_ref": "refs/remotes/origin/main",
+        "remote_tracking_only": false
+      },
+      "dataset": "release",
+      "dataset_ref": "release 0.2.4",
+      "entry_point": null,
+      "id": "release-0.2.4",
+      "kind": "release",
+      "note": "the tag resolves to a commit; the sdist/wheel published on PyPI is a separate build that is not in git and was NOT fetched. Offline verification is impossible; the human command that would verify it is: python -m pip download --no-deps --no-binary :all: vangja==0.2.4 -d <DIR> and compare the sha256 of the downloaded file with urls[].digests.sha256 from https://pypi.org/pypi/vangja/0.2.4/json (network required)",
+      "object_command": "git cat-file -e ae258329ace5a4d5fb8295961587ca6bfc56a5e5",
+      "object_type": "commit",
+      "outputs_today": [
+        {
+          "blob_sha256": "d49f3d007f7f4d41c2c8b92b89f4d91a83de81a01dcf26901558e7b07371b734",
+          "bytes": 1557,
+          "path": "pyproject.toml"
+        }
+      ],
+      "produced": "the source tree of the released version (lightweight tag)",
+      "ref": "0.2.4",
+      "resolve_command": "git rev-parse '0.2.4^{commit}'",
+      "resolved_commit": "ae258329ace5a4d5fb8295961587ca6bfc56a5e5",
+      "tree": null
+    },
+    {
+      "commit_metadata": {
+        "author_date": "2026-08-26T17:30:04+02:00",
+        "subject": "fix run issues"
+      },
+      "containment": {
+        "checked_with": "git for-each-ref --contains <sha> --format=%(refname)",
+        "local_branch_contains": false,
+        "local_ref": null,
+        "remote_ref": "refs/remotes/origin/update_pymc",
+        "remote_tracking_only": true
+      },
+      "dataset": "smart_home",
+      "dataset_ref": "smart-home evidence@d7937e1",
+      "entry_point": null,
+      "id": "smart_home-evidence-d7937e1",
+      "kind": "commit",
+      "note": "the selection evidence itself (results_hyperparams/*) is not committed at this commit; d7937e1 is the code/environment anchor, not the commit that froze the selected values (its config.py still carries the a-priori values that the later selection changed)",
+      "object_command": "git cat-file -e d7937e1c393808ecc219bab8eddbf593c4747c8b",
+      "object_type": "commit",
+      "outputs_today": [
+        {
+          "blob_sha256": "e1ba46b75e3300e2fa310f89be1b51ba5a5cae098ead9b406a77a828f2ccfa61",
+          "bytes": 6964,
+          "path": "fixed_case_studies/smart_home/config.py"
+        },
+        {
+          "blob_sha256": "11862aff3898a2908ed188fd22a2075b09918cf8118997581b77cf9e079493c4",
+          "bytes": 373,
+          "json_keys": [
+            "created_at",
+            "files"
+          ],
+          "path": "fixed_case_studies/smart_home/data_sha256.json"
+        }
+      ],
+      "produced": "the commit named at fixed_case_studies/smart_home/best_hyperparams.md:12 as the provenance of the hyperparameter selection evidence",
+      "ref": "d7937e1",
+      "resolve_command": "git rev-parse 'd7937e1^{commit}'",
+      "resolved_commit": "d7937e1c393808ecc219bab8eddbf593c4747c8b",
+      "tree": "smart-home-evidence-d7937e1"
+    }
+  ],
+  "current_artifacts": {
+    "confirmation_bundle": {
+      "bytes": 39861,
+      "cells_expected": 96,
+      "cells_found": 96,
+      "code_head_sha": null,
+      "path": "fixed_case_studies/confirmation/MANIFEST.json",
+      "progress_md_binding": {
+        "generated_by": "fixed_case_studies/leaderboard.py (the leaderboard_confirmation stage)",
+        "note": "the '- commit:' line names the run commit a08c5136, the commit whose results the dashboard reads; the file itself is committed with the bundle",
+        "path": "PROGRESS.md",
+        "sha256": "fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b"
+      },
+      "run_commit_sha": "a08c513604a58c5d59ed8465bc7338d0c3593bf0",
+      "schema": "vangja-confirmation-evidence/1.0",
+      "sha256": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
+      "units_per_config": {
+        "no_transfer": 11421,
+        "seasonal_reg_on": 11421,
+        "target_only": 11421,
+        "transfer_only": 11421
+      }
+    },
+    "current_metric_code": {
+      "bytes": 37719,
+      "path": "src/vangja/utils.py",
+      "sha256": "716c10b092162faff8c67afb096493c05ab0f840da369dd2ebcf670dfbc3948e"
+    },
+    "current_metric_epsilon": {
+      "bytes": 72983,
+      "path": "fixed_case_studies/common.py",
+      "sha256": "282379cce2ec6e5fa0285ee8af08675c869acb0f369935d41a8243ade3d8c72f"
+    },
+    "current_smart_home_config": {
+      "bytes": 7577,
+      "path": "fixed_case_studies/smart_home/config.py",
+      "sha256": "6a51e7b1740bd760dc8102809ff7b73c66adee236376770828d8412b2f26f11e"
+    },
+    "current_smart_home_runner": {
+      "bytes": 10608,
+      "path": "fixed_case_studies/smart_home/runner.py",
+      "sha256": "2b69fcef777413480ad48173d64002d116fcf373be594cdb1a12e32006bbb1ad"
+    },
+    "frozen_environment": {
+      "blackjax": {
+        "in_lock": false,
+        "installed": false,
+        "lock_version": null,
+        "supported_backend": false
+      },
+      "bytes": 2636,
+      "distributions": {
+        "pymc": "6.4.0",
+        "pymc-extras": "0.17.0"
+      },
+      "path": "fixed_case_studies/jss_paper/environment.json",
+      "python_version": "3.14.7",
+      "sha256": "e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8"
+    },
+    "map_multistart_bundle": {
+      "bytes": 12740,
+      "code_head_sha": "58b20c8504718ff52a47ac02840fd7b57356846f",
+      "path": "fixed_case_studies/map_multistart/MANIFEST.json",
+      "schema": "vangja-map-multistart-bundle-1.0",
+      "sha256": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3"
+    },
+    "prior_selection_bundle": {
+      "bytes": 25374,
+      "code_head_sha": null,
+      "generated_at": "2026-12-06T18:39:18.456175",
+      "path": "fixed_case_studies/prior_selection/MANIFEST.json",
+      "run_commit": "8fe0a6d301faf5c85ab66666db0b6b44f7bdd83a",
+      "schema": "vangja-prior-selection-manifest/1",
+      "sha256": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58"
+    },
+    "progress_md": {
+      "bytes": 4173,
+      "generated_at": "2026-12-08T06:43:02",
+      "generated_by": "fixed_case_studies/leaderboard.py",
+      "path": "PROGRESS.md",
+      "run_commit": "a08c513604a58c5d59ed8465bc7338d0c3593bf0",
+      "sha256": "fec5cdca8f2f600e4164d5bc338701575aa6d129cd97ae138e0f1fe729e29f3b"
+    },
+    "section11_bundle": {
+      "bytes": 32747,
+      "code_head_sha": "00603204664bbc5be7cb43b9f93593cfac8a559d",
+      "path": "fixed_case_studies/section11/MANIFEST.json",
+      "schema": "vangja-section11-retention-1.0",
+      "sha256": "c54a507977d48c5f67753e25faf7f783f746655acf821b7e85d0144553fc5cfc"
+    },
+    "section11_smart_home_bundle": {
+      "bytes": 29141,
+      "code_head_sha": "0e516c4ae041a5bc66eb7217816e866b732cc8d5",
+      "path": "fixed_case_studies/section11_smart_home/MANIFEST.json",
+      "schema": "vangja-section11-retention-1.0",
+      "sha256": "a4134ece9292c981933cde21ac5848ada4e02891a2d25d669d66f2ba45b480df"
+    },
+    "uv_lock": {
+      "bytes": 655566,
+      "path": "uv.lock",
+      "sha256": "5b314d926a7173c5ee7fd7c36f472595e55590088fe883997fe3beb95ae179b4"
+    }
+  },
+  "non_claims": [
+    "no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed",
+    "no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit",
+    "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE, the current primary metric is Relative MAE vs persistence, so no subtraction, ratio or ranking across the two exists",
+    "the historical smart-home sweep is superseded by D-009 and is not a selection input for the frozen study",
+    "P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged",
+    "the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved"
+  ],
+  "note": "Machine-readable anchor set rendered by PROVENANCE.md. Every resolved_commit is reproduced by 'git rev-parse <ref>^{commit}' and checked with 'git cat-file -e' by tests/test_historical_provenance.py; no commit id in this file was copied by hand.",
+  "plan_item": "P0-1",
+  "schema": "vangja-historical-anchors/1",
+  "task_id": "T-028"
+}

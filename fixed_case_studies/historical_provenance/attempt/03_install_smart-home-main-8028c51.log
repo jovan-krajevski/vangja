@@ -1,0 +1,43 @@
+log: install_smart-home-main-8028c51
+description: offline install probe of the tree smart-home-main-8028c51
+offline: UV_OFFLINE=1, PIP_NO_INDEX=1, PIP_DISABLE_PIP_VERSION_CHECK=1, GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0, HTTP_PROXY=http://127.0.0.1:9, HTTPS_PROXY=http://127.0.0.1:9, ALL_PROXY=http://127.0.0.1:9, http_proxy=http://127.0.0.1:9, https_proxy=http://127.0.0.1:9, all_proxy=http://127.0.0.1:9
+frozen_environment: fixed_case_studies/jss_paper/environment.json sha256 e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8
+normalisation: <OUT> = the --out directory, <REPO> = the repository root (a linked worktree and its main worktree both normalise to <REPO>), <HOME> = the home directory; no other token is normalised
+clock: no wall-clock or duration is recorded in this log
+
+$ uv venv --offline <OUT>/venvs/smart-home-main-8028c51
+exit_code: 0
+--- output tail ---
+Using CPython 3.14.7
+Creating virtual environment at: <OUT>/venvs/smart-home-main-8028c51
+Activate with: source <OUT>/venvs/smart-home-main-8028c51/bin/activate
+
+$ uv pip install --offline --no-index --python <OUT>/venvs/smart-home-main-8028c51/bin/python <OUT>/trees/smart-home-main-8028c51
+exit_code: 1
+--- output tail ---
+Using Python 3.14.7 environment at: <OUT>/venvs/smart-home-main-8028c51
+  × No solution found when resolving dependencies:
+  ╰─▶ Because pymc-extras was not found in the provided package locations
+      and vangja==0.2.4 depends on pymc-extras==0.7.0, we can conclude that
+      vangja==0.2.4 cannot be used.
+      And because only vangja==0.2.4 is available and you require vangja, we
+      can conclude that your requirements are unsatisfiable.
+
+hint: Packages were unavailable because index lookups were disabled and no additional package locations were provided (try: `--find-links <uri>`)
+
+$ uv pip install --offline --no-index --no-deps --python <OUT>/venvs/smart-home-main-8028c51/bin/python <OUT>/trees/smart-home-main-8028c51
+note: --no-deps isolates the build-system resolution from the runtime pins
+exit_code: 1
+--- output tail ---
+Using Python 3.14.7 environment at: <OUT>/venvs/smart-home-main-8028c51
+Resolved 1 package in 1ms
+   Building vangja @ file://<OUT>/trees/smart-home-main-8028c51
+  × Failed to build `vangja @
+  │ file://<OUT>/trees/smart-home-main-8028c51`
+  ├─▶ Failed to resolve requirements from `build-system.requires`
+  ├─▶ No solution found when resolving: `setuptools>=80.10`
+  ╰─▶ Because setuptools was not found in the provided package locations and
+      you require setuptools>=80.10, we can conclude that your requirements
+      are unsatisfiable.
+
+hint: Packages were unavailable because index lookups were disabled and no additional package locations were provided (try: `--find-links <uri>`)

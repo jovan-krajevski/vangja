@@ -1,0 +1,22 @@
+log: comparison_parse
+description: parse the committed historical smart-home CSVs and locate the nearest row for the frozen main configuration
+offline: UV_OFFLINE=1, PIP_NO_INDEX=1, PIP_DISABLE_PIP_VERSION_CHECK=1, GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0, HTTP_PROXY=http://127.0.0.1:9, HTTPS_PROXY=http://127.0.0.1:9, ALL_PROXY=http://127.0.0.1:9, http_proxy=http://127.0.0.1:9, https_proxy=http://127.0.0.1:9, all_proxy=http://127.0.0.1:9
+frozen_environment: fixed_case_studies/jss_paper/environment.json sha256 e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8
+normalisation: <OUT> = the --out directory, <REPO> = the repository root (a linked worktree and its main worktree both normalise to <REPO>), <HOME> = the home directory; no other token is normalised
+clock: no wall-clock or duration is recorded in this log
+
+$ parse case_studies/smart_home/metrics.csv and results_classical/classical_summary.csv from 8028c5108d926c58ec4e9b29f72842f2b9d8d095
+exit_code: 0
+--- output tail ---
+metrics: 12960 rows, columns=['timeseries', 'start_date', 'use_temp_df', 'hierarchical', 'uniform_constant', 'tune_method', 'tune_loss_factor', 'shrinkage_strength', 'intercept_sd', 'beta_sd', 'scaler', 'mse', 'rmse', 'mae', 'mape']
+metrics series: ['Boston', 'Fridge [kW]', 'Furnace 1 [kW]', 'Furnace 2 [kW]', 'Wine cellar [kW]']
+metrics start_date: ['2013-01-01', '2014-01-01', '2015-01-01']
+classical: 17 rows, columns=['model', 'rmse', 'mae', 'mape', 'elapsed']
+current config (fixed_case_studies/smart_home/config.py CONFIGS['main']): {'tune_method': 'prior_from_idata', 'loss_factor': 0.0, 'yearly_pool': 'partial', 'weekly_pool': 'partial', 'shrinkage': 1, 'uniform_constant': True, 'intercept_sd': 0.1, 'beta_sd': 0.25}
+current runner scaler: {'value': 'minmax', 'path': 'fixed_case_studies/smart_home/runner.py', 'line': 168, 'sha256': '2b69fcef777413480ad48173d64002d116fcf373be594cdb1a12e32006bbb1ad'}
+match filters (exact): {'tune_method': 'prior_from_idata', 'tune_loss_factor': '0', 'shrinkage_strength': '1', 'uniform_constant': 'True', 'hierarchical': 'partial', 'intercept_sd': '0.1', 'scaler': 'minmax'}
+nearest beta_sd: 0.5
+matched rows: 15
+representative row: {'start_date': '2013-01-01', 'timeseries': 'Furnace 1 [kW]', 'scaler': 'minmax'}
+verdict counts: {'definitional_mismatch': 7, 'not_comparable': 2, 'exact_match': 0}
+no metric value from the historical files is copied into comparison.csv and no delta is computed
