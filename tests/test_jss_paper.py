@@ -304,6 +304,17 @@ def test_gaps_has_only_the_named_timing_gap():
 
 
 def test_build_writes_only_under_generated():
+    def paper_snapshot():
+        paper = REPO_ROOT / "paper"
+        if not paper.exists():
+            return None
+        return {
+            path.relative_to(REPO_ROOT).as_posix(): _sha(path)
+            for path in paper.rglob("*")
+            if path.is_file()
+        }
+
+    before_paper = paper_snapshot()
     before = {
         path.relative_to(REPO_ROOT).as_posix(): _sha(path)
         for path in PACKAGE.rglob("*")
@@ -331,6 +342,8 @@ def test_build_writes_only_under_generated():
         if path.is_file() and "__pycache__" not in path.parts
     }
     assert before == after
+    assert paper_snapshot() == before_paper
+    assert not (REPO_ROOT / "paper").exists() or (REPO_ROOT / "paper").is_dir()
 
 
 def test_tampered_aggregate_fails_check_and_names_the_row():
