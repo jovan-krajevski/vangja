@@ -353,16 +353,17 @@
         "boston_temp_until_20160401.csv": "e89f9dbbea35f9ab91524b608114684548386d433619bee20f4432d13640c2e9",
         "boston_temp_until_20160701.csv": "0ae7bdbc8ea87eec17ed07b0011c3a321a09d338ee08f5dd052d9b4135dfe5c2",
         "smart_home_daily.csv": "8cfd2a6106a5dc26ddf97a7aa116db4dabb9c799409132f80c9d30e432e74abd"
-      }
+      },
+      "ref": "d7937e1c393808ecc219bab8eddbf593c4747c8b"
     },
     "head": {
       "blob_sha256": "e2bebeebcd9bf0430004199b4d5a70bd6c64e456786ff97ba866e63a84d24f7e",
-      "commit": "f13082d63fb3c6b758713322b1a477d16cffaa68",
       "file_sha256": {
         "boston_temp_until_20160401.csv": "e89f9dbbea35f9ab91524b608114684548386d433619bee20f4432d13640c2e9",
         "boston_temp_until_20160701.csv": "0ae7bdbc8ea87eec17ed07b0011c3a321a09d338ee08f5dd052d9b4135dfe5c2",
         "smart_home_daily.csv": "8cfd2a6106a5dc26ddf97a7aa116db4dabb9c799409132f80c9d30e432e74abd"
-      }
+      },
+      "ref": "HEAD"
     },
     "identical_file_shas": true,
     "note": "the derived payloads are not committed; the manifest is the only committed record of their hashes, and it is byte-identical at HEAD and at the evidence commit only if identical_file_shas is true",

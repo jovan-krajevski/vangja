@@ -135,7 +135,7 @@ on; re-running the harness elsewhere may change them, and `--check` does not
 compare a log. The stable record of the same facts is object-based: the
 containment classification plus `reproduce_requires` in `anchors.json`, and the
 `data_manifest`/`tree_inventory` blocks (built with `git cat-file blob` and
-`git ls-tree` at the two commits).
+`git ls-tree` at HEAD and at the evidence commit).
 
 ### Prerequisites
 

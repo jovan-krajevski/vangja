@@ -659,24 +659,26 @@ def data_manifest_facts(anchors: list[dict]) -> dict:
     ``attempt/13_local_data_availability.log`` only.
     """
     relpath = "fixed_case_studies/smart_home/data_sha256.json"
-    head = run_git("rev-parse", "HEAD").strip()
     evidence = next(a for a in anchors if a["id"] == "smart_home-evidence-d7937e1")
     facts = {}
-    for key, commit in (
-        ("head", head),
-        ("evidence", evidence["resolved_commit"]),
+    for key, ref, commit in (
+        ("head", "HEAD", run_git("rev-parse", "HEAD").strip()),
+        ("evidence", evidence["resolved_commit"], evidence["resolved_commit"]),
     ):
         payload = blob(commit, relpath)
         document = json.loads(payload.decode("utf-8"))
+        # The head entry names the ref, not the commit: the content sha is the
+        # stable identity of the file, so this record does not change with an
+        # unrelated commit (which would make every run re-derive the bundle).
         facts[key] = {
-            "commit": commit,
+            "ref": ref,
             "blob_sha256": sha256_bytes(payload),
             "file_sha256": dict(sorted(document["files"].items())),
         }
     return {
         "path": relpath,
         "head": facts["head"],
-        "evidence": facts["evidence"],
+        "evidence": {**facts["evidence"], "commit": evidence["resolved_commit"]},
         "identical_file_shas": (
             facts["head"]["file_sha256"] == facts["evidence"]["file_sha256"]
         ),
