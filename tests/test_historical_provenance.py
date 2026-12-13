@@ -181,7 +181,7 @@ def test_anchor_schema_and_resolution(anchors_doc):
             assert key in anchor, f"{anchor.get('id')}: missing {key}"
         assert anchor["kind"] in {"branch", "tag", "commit", "release"}
         resolved = git("rev-parse", f"{anchor['ref']}^{{commit}}").strip()
-        assert resolved == anchor["resolved_commit"]
+        assert resolved == anchor["resolved_commit"], anchor["id"]
         git("cat-file", "-e", anchor["resolved_commit"])
         containment = anchor["containment"]
         refs_containing = git(
@@ -345,7 +345,7 @@ def test_discrepancies_are_evidenced(
     bundle_files.update(manifest["logs"])
     for row in discrepancies:
         path = BUNDLE / row["evidence_path"]
-        assert path.is_file(), row["evidence_path"]
+        assert path.is_file(), f"{row['id']}: {row['evidence_path']}"
         digest = sha256_file(path)
         assert row["evidence_sha256"] == digest
         assert bundle_files[row["evidence_path"]]["sha256"] == digest
