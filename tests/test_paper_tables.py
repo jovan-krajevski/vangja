@@ -18,6 +18,8 @@ import tarfile
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -263,6 +265,36 @@ def test_each_table_has_claims_and_gaps_are_explicit(tmp_path):
     assert all(g["missing_artifact"] for g in gaps)
 
 
+def test_every_seed_null_claim_cites_a_documented_rule(tmp_path):
+    out = tmp_path / "out"
+    pt.build(out)
+    rule_markers = ("seed_for", "bootstrap", "progress_md", "map_start_seed", "draw-cluster")
+    for claim in _claims(out):
+        assert "seed=" in claim["text"], claim["id"]
+        if claim["seed"] is None:
+            assert any(marker in claim["text"] for marker in rule_markers), claim["id"]
+
+
+def test_non_finite_cell_is_refused():
+    table = pt.Table(path="main/x.tex")
+    with pytest.raises(pt.BuildError, match="non-finite"):
+        pt._cell(table, "a.csv", "a/MANIFEST.json", "row", "col", float("nan"), 3, "text")
+    with pytest.raises(pt.BuildError, match="non-finite"):
+        pt._cell(table, "a.csv", "a/MANIFEST.json", "row", "col", float("inf"), 3, "text")
+
+
+def test_a_smart_home_row_cannot_vanish_silently(tmp_path):
+    text = (REPO_ROOT / "PROGRESS.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    row_index = next(
+        i for i, line in enumerate(lines) if line.startswith("| `main` | 0.851 | 12 |")
+    )
+    lines[row_index] = lines[row_index].replace("0.851", "--")
+    (tmp_path / "PROGRESS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with pytest.raises(pt.BuildError, match="smart-home rows"):
+        pt.parse_progress(tmp_path)
+
+
 def test_unbacked_is_empty_and_prose_covers_the_lane_d_numbers(tmp_path):
     out = tmp_path / "out"
     pt.build(out)
@@ -326,6 +358,20 @@ def test_check_reds_on_a_tampered_aggregate_and_a_tampered_manifest(tmp_path, ca
     assert "sha256" in mall
 
     manifest.write_bytes(manifest_original)
+    assert _run_check(extract).returncode == 0
+
+    results = extract / "fixed_case_studies" / "confirmation" / "RESULTS.md"
+    results_original = results.read_bytes()
+    results.unlink()
+    missing_input = _run_check(extract)
+    print("MISSING INPUT TRANSCRIPT")
+    print(missing_input.stdout)
+    print(missing_input.stderr)
+    assert missing_input.returncode != 0
+    assert "fixed_case_studies/confirmation/RESULTS.md" in (missing_input.stdout + missing_input.stderr)
+    assert "Traceback" not in (missing_input.stdout + missing_input.stderr)
+    results.write_bytes(results_original)
+    assert _run_check(extract).returncode == 0
 
 
 # ---------------------------------------------------------------------------
@@ -335,12 +381,16 @@ def test_check_reds_on_a_tampered_aggregate_and_a_tampered_manifest(tmp_path, ca
 
 def test_build_never_writes_under_paper(tmp_path):
     paper = REPO_ROOT / "paper"
+    existed_before = paper.exists()
     before = (
         {p: (p.stat().st_size, p.stat().st_mtime_ns) for p in paper.rglob("*") if p.is_file()}
-        if paper.exists()
+        if existed_before
         else {}
     )
     pt.build(tmp_path / "out")
+    # paper/ is gitignored, so `git status -- paper` is empty even if the builder
+    # wrote there; the existence and mtime snapshots are the real assertion.
+    assert paper.exists() == existed_before
     after = (
         {p: (p.stat().st_size, p.stat().st_mtime_ns) for p in paper.rglob("*") if p.is_file()}
         if paper.exists()
@@ -379,6 +429,10 @@ def test_package_manifest_and_sha256sums_are_consistent():
     manifest = json.loads((REPO_ROOT / "fixed_case_studies" / "paper_tables" / "MANIFEST.json").read_text(encoding="utf-8"))
     assert manifest["task_id"] == "T-026"
     assert manifest["claims"]["count"] == 151
+    assert manifest["code_head_semantics"]
+    package = REPO_ROOT / "fixed_case_studies" / "paper_tables"
+    assert manifest["code"]["build.py"] == _sha(package / "build.py")
+    assert manifest["code"]["__init__.py"] == _sha(package / "__init__.py")
     assert len(manifest["inputs"]) == len(pt.INPUTS)
     for relpath, recorded in manifest["outputs"].items():
         assert _sha(REPO_ROOT / relpath) == recorded, relpath

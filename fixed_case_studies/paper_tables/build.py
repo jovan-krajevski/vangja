@@ -36,7 +36,7 @@ import argparse
 import csv
 import hashlib
 import json
-import os
+import math
 import re
 import subprocess
 import sys
@@ -117,7 +117,9 @@ SEED_RULE_SUFFIX = {
     ),
     "PROGRESS.md": (
         "; seed=null: PROGRESS.md dashboard aggregate bound by "
-        "confirmation/MANIFEST.json:progress_md"
+        "confirmation/MANIFEST.json:progress_md; smart-home finalists main/no_transfer "
+        "average FINALIST_SEEDS=(42,20240816,7) and 05_report.py:49-53 mean-collapses "
+        "them, while the other smart-home configurations use seed_for(oi,ci)"
     ),
     f"{CONFIRMATION}/paired_confirmation.json": (
         "; seed=null: aggregate over paired units; the frozen two-way block "
@@ -134,7 +136,8 @@ SEED_RULE_SUFFIX = {
     ),
     f"{MECHANISM}/aggregate.csv": (
         "; seed=null: aggregate over draws; the draw-cluster bootstrap seed is "
-        "20261208 (mechanism/summary/MANIFEST.json:bootstrap.seed)"
+        "20261208 and the draw seeds derive from base 20261208 "
+        "(mechanism/summary/MANIFEST.json:seeds)"
     ),
     f"{PRIOR}/RECOMMENDATION.json": (
         "; seed=42 from the bundle (prior_selection/RECOMMENDATION.json:seed)"
@@ -489,6 +492,8 @@ def _cell(
     config: str | None = None,
     seed: int | None = None,
 ) -> Cell:
+    if not math.isfinite(float(value)):
+        raise BuildError(f"{table.path}:{row}:{col}: non-finite value {value!r}")
     cell = Cell(
         table=table.path,
         row=row,
@@ -554,6 +559,18 @@ def parse_progress(root: Path) -> dict:
         raise BuildError("PROGRESS.md: no smart-home rows parsed")
     if not stocks:
         raise BuildError("PROGRESS.md: no stocks rows parsed")
+    # A row whose median is not a plain decimal would otherwise vanish silently.
+    declared_smart = re.findall(r"^\|\s*`([^`]+)`\s*\|", smart_block, flags=re.MULTILINE)
+    if len(declared_smart) != len(set(declared_smart)):
+        raise BuildError("PROGRESS.md: duplicate smart-home model names")
+    parsed_smart = {row["config"] for row in smart}
+    missing = sorted(set(declared_smart) - parsed_smart)
+    extra = sorted(parsed_smart - set(declared_smart))
+    if missing or extra:
+        raise BuildError(
+            f"PROGRESS.md smart-home rows: parsed set differs from the declared set "
+            f"(missing={missing}, extra={extra})"
+        )
     return {"smart_home": smart, "stocks": stocks}
 
 
@@ -622,14 +639,22 @@ def build_stocks_confirmation(root: Path) -> Table:
         "share $<1$",
         "failures",
     ]
+    n_origins = int(cells["origin"].nunique())
+    n_baselines = int(len(conf)) - len(CONFIRMATION_CONFIGS)
     table.text = render_table(
         table,
         header,
         rows,
         "lrrrr",
         "tab:stocks_confirmation",
-        "Stocks confirmation: median Relative MAE vs persistence on 24 frozen 2023--2024 origins",
-        f"{rel} (bundle MANIFEST {EXPECTED_MANIFEST_SHA[manifest]}); 4 pre-registered configurations + 11 classical baselines",
+        f"Stocks confirmation: median Relative MAE vs persistence on {n_origins} frozen 2023--2024 origins",
+        f"{rel} (bundle MANIFEST {EXPECTED_MANIFEST_SHA[manifest]}); "
+        f"{len(CONFIRMATION_CONFIGS)} pre-registered configurations + {n_baselines} classical baselines",
+        extra_blocks=[
+            "\\multicolumn{5}{l}{\\emph{Metric: relative MAE vs persistence per target $\\times$ origin unit "
+            "on the scaled target; median over units; units below the frozen epsilon on the scaled denominator "
+            "are excluded; n\\_excluded is 0 in every row.}} \\\\",
+        ],
     )
     return table
 
@@ -700,6 +725,12 @@ def build_stocks_development(root: Path, progress: dict) -> Table:
         "Stocks development: frozen reference rows from PROGRESS.md, values re-derived at full precision",
         f"PROGRESS.md (bundle MANIFEST {EXPECTED_MANIFEST_SHA[manifest]}) row set; "
         f"{rel} is the full-precision source and the cross-check",
+        extra_blocks=[
+            "\\multicolumn{5}{l}{\\emph{Development rows are the frozen reference reproduced from "
+            "PROGRESS.md and aggregate\\_by\\_config.csv; development and confirmation differ in regime, "
+            "panel coverage and inference method (ADVI vs NUTS), are never pooled or differenced "
+            "(confirmation/MANIFEST.json:827-829; READINESS\\_AUDIT.md Lane D).}} \\\\",
+        ],
     )
     return table
 
@@ -740,14 +771,21 @@ def build_smart_home(root: Path, progress: dict) -> Table:
         "share $<1$",
         "failed cells",
     ]
+    units = {row["units"] for row in progress["smart_home"]}
+    if len(units) != 1:
+        raise BuildError(f"PROGRESS.md: smart-home rows disagree on the unit count: {sorted(units)}")
     table.text = render_table(
         table,
         header,
         rows,
         "lrrrr",
         "tab:smart_home_development",
-        "Smart home (retrospective 2016): development evidence only, 12 units",
+        f"Smart home (retrospective 2016): development evidence only, {units.pop()} units",
         f"{rel} (sha256 {EXPECTED_MANIFEST_SHA[manifest]} binding); no full-precision smart-home aggregate is committed",
+        extra_blocks=[
+            "\\multicolumn{5}{l}{\\emph{PROGRESS.md is the only committed smart-home aggregate: the median is "
+            "committed at 3 dp and share $<1$ is the integer percentage printed there; no finer value is claimed.}} \\\\",
+        ],
     )
     return table
 
@@ -856,6 +894,12 @@ def build_paired(root: Path) -> Table:
         "Paired confirmation contrasts: descriptive intervals, not nominal 95\\% CIs",
         f"paired_confirmation.json + paired_confirmation__transfer_only__target_only.json "
         f"(bundle MANIFEST {EXPECTED_MANIFEST_SHA[manifest]})",
+        extra_blocks=[
+            "\\multicolumn{6}{l}{\\emph{The printed point is median\\_paired\\_diff (the median of the paired "
+            "unit differences); the interval endpoints are percentiles of the bootstrap distribution of the "
+            "sample median (median\\_diff). Different functionals; descriptive, not nominal. Pair 0 vs pair 1 "
+            "is not an identified transfer $\\times$ pooling interaction (the seasonal cap confounds it).}} \\\\",
+        ],
     )
     return table
 
@@ -967,16 +1011,26 @@ def build_map_multistart(root: Path) -> Table:
         "\\multicolumn{6}{l}{\\emph{Counts are distinct final parameter vectors, not certified optima: no KKT check is recorded.}} \\\\",
         "\\multicolumn{6}{l}{\\emph{The no\\_transfer distinct rate is not estimable, not zero (1/120 usable starts).}} \\\\",
     ]
+    n_cells_total = int(summary["n_cells"].sum())
+    per_cell_starts = starts.groupby(["config", "origin"]).size()
+    if per_cell_starts.nunique() != 1:
+        raise BuildError(f"{MULTISTART}/start_diagnostics.csv: cells disagree on the number of starts")
+    starts_per_cell = int(per_cell_starts.iloc[0])
     table.text = render_table(
         table,
         header,
         rows,
         "lrrrrr",
         "tab:map_multistart",
-        "MAP multi-start diagnostics per configuration (96 cells, 5 starts each)",
+        f"MAP multi-start diagnostics per configuration ({n_cells_total} cells, {starts_per_cell} starts each)",
         f"{rel}, distinct_solutions.csv, start_diagnostics.csv, forecast_variability.csv "
         f"(bundle MANIFEST {EXPECTED_MANIFEST_SHA[manifest]})",
-        extra_blocks=caveats,
+        extra_blocks=[
+            "\\multicolumn{6}{l}{\\emph{Median/max distinct are over cells with at least 2 converged starts "
+            "(seasonal\\_reg\\_on: 22 of 24); delivered not converged counts cells whose lowest-objective "
+            "start has status $\\neq$ 0.}} \\\\",
+            *caveats,
+        ],
     )
     table.meta = {
         "delivered_not_converged": {k: int(v) for k, v in sorted(delivered_not_converged.items())},
@@ -1107,9 +1161,16 @@ def build_mechanism(root: Path) -> Table:
         rows,
         "llrrrr",
         "tab:mechanism",
-        "Synthetic mechanism regimes: median paired ratio by match $\\times$ target history",
+        "Synthetic mechanism regimes: median paired ratio both\\_transfer/target\\_only by match "
+        "$\\times$ target history (ratio $>$1 means both\\_transfer is worse)",
         f"{rel} scope=primary + negative_transfer.csv + REPORT.md (bundle MANIFEST {EXPECTED_MANIFEST_SHA[manifest]})",
-        extra_blocks=verdict_block,
+        extra_blocks=[
+            "\\multicolumn{6}{l}{\\emph{Intervals are 10\\,000 draw-cluster resamples over five draws "
+            "(few distinct compositions); descriptive, not nominal.}} \\\\",
+            "\\multicolumn{6}{l}{\\emph{no signal has 18 pairs (2 dropped by the epsilon rule); the other "
+            "cells have 20. H2/H3 use the secondary trend/seasonal arms (REPORT.md).}} \\\\",
+            *verdict_block,
+        ],
     )
     table.meta = {
         "verdicts": verdicts,
@@ -1160,7 +1221,7 @@ def build_prior_selection(root: Path) -> Table:
                       f"({rel} studies.{study}.params.{param}.recommended)",
                       seed=payload.get("seed")),
                 _cell(table, rel, manifest, row_name, "current_z",
-                      float(reading["current_z"]), 4,
+                      float(reading["current_z"]), 3,
                       f"prior selection distance of the frozen value from the best candidate in dse units, "
                       f"{full} ({rel} field rule_reading.current_z)",
                       seed=payload.get("seed")),
@@ -1173,14 +1234,18 @@ def build_prior_selection(root: Path) -> Table:
         )
     header = [
         "parameter",
-        "frozen value",
-        "1-dse value",
+        "T-008 value (superseded)",
+        "1-dse value (in force)",
         "$z$ vs best (dse)",
         "elpd gap",
     ]
     note = [
-        "\\multicolumn{5}{l}{\\emph{Rule: keep the frozen value unless the best candidate beats it by more than 1 dse; "
-        "among values within 1 dse prefer the smaller scale.}} \\\\",
+        "\\multicolumn{5}{l}{\\emph{Rule: keep the value unless the best candidate beats it by more than 1 dse; "
+        "among values within 1 dse prefer the smaller scale. The T-008 values shown were superseded by the "
+        "1-dse recommendation, which is the in-force factory default (stocks/runner.py:149; "
+        "smart\\_home/runner.py:33). The cut is a convention; the stocks:intercept\\_sd margin is recorded as "
+        "a range rather than a single reproducible z, and that recommendation is conditional on the "
+        "prior-predictive coverage veto (prior\\_selection/REPORT.md).}} \\\\",
     ]
     table.text = render_table(
         table,
@@ -1560,6 +1625,17 @@ def check(out_dir: str | Path | None = None) -> tuple[bool, list[str], dict]:
     target = Path(out_dir) if out_dir is not None else DEFAULT_OUT
     errors: list[str] = []
 
+    # A missing registered input must name the artifact, not crash in pandas or
+    # Markdown parsing. The full validation below still reports every problem.
+    _facts, pre_problems = validate_inputs(root, strict=False)
+    missing = [
+        problem
+        for problem in pre_problems
+        if problem.startswith(("missing input ", "missing bundle manifest "))
+    ]
+    if missing:
+        return False, missing, {}
+
     result = build_in_memory(root, strict_inputs=False)
     errors.extend(result.problems)
     # A tampered bundle manifest makes every claim bound to that bundle disagree
@@ -1667,6 +1743,14 @@ def write_package_manifest() -> dict:
         "task_id": TASK_ID,
         "origin": "PLAN:B-05 (WORK half; B-05 is NOT complete until PAPER merges the claims and builds the paper)",
         "code_head": code_head(ROOT),
+        "code_head_semantics": (
+            "the commit whose tree contains build.py, README.md and generated/; the commit that "
+            "adds MANIFEST.json and SHA256SUMS is its child and changes no generated byte"
+        ),
+        "code": {
+            "build.py": sha256_file(PKG / "build.py"),
+            "__init__.py": sha256_file(PKG / "__init__.py"),
+        },
         "command": "uv run python fixed_case_studies/paper_tables/build.py",
         "check_command": "uv run python fixed_case_studies/paper_tables/build.py --check",
         "freeze_command": "uv run python fixed_case_studies/paper_tables/build.py --freeze-manifest",

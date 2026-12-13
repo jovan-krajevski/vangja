@@ -13,7 +13,7 @@ is finished.
 The defect this replaces: `paper/generate_tables.py:25-38` reads only the
 gitignored per-unit trees (`fixed_case_studies/{stocks,smart_home}/results/**/units_*.csv`,
 `fixed_case_studies/prior_selection/results_prior_selection/loo_*.csv`), which
-are absent at HEAD (`.gitignore:181-182`), so all nine `paper/main/generated/*.tex`
+are absent at HEAD (`.gitignore:179-182`), so all nine `paper/main/generated/*.tex`
 files were "pending" placeholders. This builder reads only tracked,
 non-gitignored bundle files through the explicit `INPUTS` registry in `build.py`.
 
@@ -128,12 +128,24 @@ Bundle manifest shas (recomputed):
 ### PAPER merge caveat: signed decimals
 
 `paper/claims_check.py` scans with `DECIMAL = r"(?<![A-Za-z0-9_.])(\d+\.\d+)"`,
-which does not capture a sign. Six claim values are negative (`-1.196`,
-`-1.270`, `-1.124`, `-0.4684`, `-0.7888`, and the prose `-1.196`; the table
-spellings use `$-$`). After merging this draft, `paper/claims_check.py` would
-see `1.196`, not `-1.196`, and report the negative cells as unbacked. In PAPER,
-strip `$-$` to `-` in `strip_tex` (or extend the regex with an optional sign)
-before running `claims_check`; this package cannot edit `paper/**`.
+which does not capture a sign, and the table spellings use `$-$1.196`. A
+literal merge of this draft therefore reds the check on **five** table decimals
+(`1.196`, `1.270`, `1.124`, `0.4684`, `0.7888`) and on the prose `-1.196` if
+the manuscript prints it; the prose `+0.717` is fine because the claim map is
+keyed by float. Verified against the real `paper/claims_check.py` on a scratch
+copy:
+
+- normalising `$-$` to `-` in `strip_tex` alone does **not** fix it (the token
+  is still captured as `1.196` with a `-` in the lookbehind);
+- an optional-sign regex alone does **not** fix it either, because the code
+  uses `match.group(1)` and the sign must be *inside* the captured group;
+- the fix is both changes together: add
+  `text = text.replace("$-$", "-")` to `strip_tex` **and** change `DECIMAL` to
+  `r"(?<![A-Za-z0-9_.])(-?\d+\.\d+)(?![\d.])"`. That combination is green on
+  all 144 table decimals with the 151 merged claims.
+Do **not** add the five values to `CLAIMS.json:ignore`; the manuscript's
+headline includes the negative-transfer contrast, and the `ignore` list already
+contains unrelated rounding constants. This package cannot edit `paper/**`.
 
 ## Gaps and deviations (recorded, not silently resolved)
 
@@ -146,7 +158,8 @@ before running `claims_check`; this package cannot edit `paper/**`.
   pre-registered configurations + 11 classical baselines on the confirmation
   stage (15 rows), and `confirmation/RESULTS.md:52-56` also says "eleven
   classical baselines". T-026's brief says "4 configs + 9 classical baselines"
-  and `READINESS_AUDIT.md` P0-14 says "nine baselines"; those counts are stale.
+  and `READINESS_AUDIT.md:66` (P0-12) and `:121` (`baselines_identical`) each
+  say "nine baselines"; those counts are stale.
   Dropping rows would violate the no-silent-drop rule, so all 15 are emitted
   and labelled.
 - **Smart-home precision.** `PROGRESS.md` is the only committed smart-home
@@ -174,8 +187,11 @@ before running `claims_check`; this package cannot edit `paper/**`.
   `audited_sha` stays `fd66d72` (no audit command was re-run), the other 61
   cited hashes were recomputed and are unchanged, no evidence output or finding
   status changed, and `run_audit.py --check`'s WS-I-011 replay is unchanged.
-  This is the only reason the diff is not "new files under `paper_tables/` and
-  `tests/test_paper_tables.py`" alone.
+  The `branch` and `generated_at` fields in the resealed reaudit `manifest.json`
+  and `MANIFEST.json` name the **resealing** commit, not the T-010 run; the
+  audit's `audited_sha` remains `fd66d72`, which is the field that identifies
+  the run. This is the only reason the diff is not "new files under
+  `paper_tables/` and `tests/test_paper_tables.py`" alone.
 
 ## PAPER handoff (exact; not performed here)
 
@@ -187,8 +203,9 @@ before running `claims_check`; this package cannot edit `paper/**`.
    `table_map_multistart`, `table_mechanism`, `table_prior_selection`.
    `paper/main/legacy_tables/` stays unread.
 2. Merge `generated/claims_draft.json` into `paper/CLAIMS.json` before
-   `paper_build`. The claim schema matches the existing scaffold; the negative
-   decimals need the stripper fix above.
+   `paper_build`. The claim schema matches the existing scaffold; the five
+   negative table decimals need the two-part `strip_tex` + `DECIMAL` fix above
+   (one part alone is verified not to work).
 3. `paper/` is tracked nowhere (`.gitignore:184-187`); this package writes only
    under `fixed_case_studies/paper_tables/generated/`. No `paper/**` file is
    created or modified here (proved by `tests/test_paper_tables.py`).
@@ -197,5 +214,9 @@ before running `claims_check`; this package cannot edit `paper/**`.
 
 `MANIFEST.json` + `SHA256SUMS` record every input path and sha256, every bundle
 manifest sha, every output sha256, the claim/table counts, the validation
-summary and the code head. `--check` is the idempotent regeneration command.
+summary and the code head. `code_head` is the commit whose tree contains
+`build.py`, `README.md` and `generated/`; the commit that adds
+`MANIFEST.json`/`SHA256SUMS` is its child and changes no generated byte
+(`code_head_semantics`). The manifest also pins `code.build.py` and
+`code.__init__.py` by sha256. `--check` is the idempotent regeneration command.
 No fit, experiment, network, GPU or HPC job was run by T-026.
