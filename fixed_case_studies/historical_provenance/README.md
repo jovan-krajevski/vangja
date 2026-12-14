@@ -44,7 +44,7 @@ below).
 | historical environment | parse each tree's `pyproject.toml` and compare with the frozen one | 8028c51: `requires-python >=3.12,<3.14` and `pymc-extras==0.7.0`, `blackjax==1.3`; d7937e1: `requires-python >=3.12`, `pymc[nutpie]~=6.2`, `pymc-extras~=0.14.0`, `blackjax~=1.6.2` | `attempt/02_env_*.log`, `attempt/06_env_*.log`, `attempt/10_env_*.log` |
 | offline install | `uv venv --offline` + `uv pip install --offline --no-index [--no-deps] <tree>` | **fails** both ways: runtime pins are not in any offline location; `--no-deps` fails on `setuptools>=80.10`. These logs are cited by D01-D03, so uv's load-dependent resolution duration is normalised to `<DURATION>` | `attempt/03_install_*.log`, `attempt/07_install_*.log`, `attempt/11_install_*.log` |
 | import | `PYTHONPATH=<tree>/src python -c '<public API>'` | **succeeds** for every tree: the historical package imports under the frozen interpreter; no model is constructed | `attempt/04_import_*.log`, `attempt/08_import_*.log`, `attempt/12_import_*.log` |
-| entry point | `PYTHONPATH=<tree>/src python case_studies/smart_home/run.py` (timeout 120 s) | **fails at data access**: `requests.exceptions.ProxyError` on `api.kaggle.com` inside `kagglehub.dataset_download` in the authoring environment; the warm kagglehub cache is not sufficient because the resolver still calls the version API. 74962f7's renamed `run_vangja.py` fails the same way. The exact failure depends on the interpreter's installed extras, so the stable evidence for "the loaders are network-only" is the committed loader source (`network_loaders` in `anchors.json`), not this transcript | `attempt/05_entrypoint_*.log`, `attempt/09_entrypoint_*.log` |
+| entry point | `PYTHONPATH=<tree>/src python case_studies/smart_home/run.py` (timeout 120 s) | **fails at data access**: `requests.exceptions.ProxyError` on `api.kaggle.com` inside `kagglehub.dataset_download` in the authoring environment; the warm kagglehub cache is not sufficient because the resolver still calls the version API. 74962f7's renamed `run_vangja.py` fails the same way. The exact failure depends on the interpreter's installed extras, so the stable evidence for "the loaders make an unconditional network call" is the committed loader source (`network_loaders` in `anchors.json`), not this transcript | `attempt/05_entrypoint_*.log`, `attempt/09_entrypoint_*.log` |
 | comparison | parse the committed CSVs from `git cat-file blob` | 12,960 × 15 metrics rows (5 series incl. the Boston context, 3 context starts), 17 classical rows; 15 rows match the frozen main configuration apart from `beta_sd`; 7 `definitional_mismatch`, 2 `not_comparable`, 0 `exact_match` | `attempt/14_comparison_parse.log` + `comparison.csv` |
 | local data | compare the tracked `data_sha256.json` at HEAD and at d7937e1 with the machine-local payloads | the two manifests record identical sha256 values for the three derived data files (object-based, also in `anchors.json` `data_manifest`); the worktree has no payload, a machine-local copy in the main worktree matches the recorded hashes. Machine-local by design: log only | `attempt/13_local_data_availability.log` |
 
@@ -125,10 +125,12 @@ replaced with `<DURATION>` in every log.
 Note on the prefix: a stable file transitively pins the sha256 of the logs a
 row cites (D01-D03 cite the environment/install logs). Those logs carry no
 clock, host path or ref graph, so they are the same in every checkout of this
-commit. The observations below are the ones that are **not** reproducible
-off-machine; no stable row cites them.
+commit **that runs the frozen CPython 3.14.7** (uv.lock is authoritative; the
+install probe's `uv venv` records the interpreter in the log). The observations
+below are the ones that are **not** reproducible off-machine; no stable row
+cites them.
 
-Three observations are environment-dependent and therefore live in the logs
+Four observations are environment-dependent and therefore live in the logs
 only, never in a stable output:
 
 | observation | why it is not portable | where it is recorded |
@@ -136,6 +138,7 @@ only, never in a stable output:
 | `git for-each-ref --contains` per anchor | a clone has no `refs/heads/main` and re-creates `origin/*` from the source's local branches, so the same commit shows different refs | `attempt/01_anchor_resolution.log` |
 | the data payloads of a sibling worktree | the payloads are gitignored; a clone has none | `attempt/13_local_data_availability.log` |
 | the entry-point probes' exact failure | it depends on which extras the interpreter has installed (the authoring environment reached the HTTP call, a leaner one dies at import) | `attempt/05`, `attempt/09` |
+| the interpreter version line of the pinned install logs | `uv venv --offline` records `Using CPython 3.14.7`; a different interpreter changes `attempt/03`, `attempt/07`, `attempt/11` and therefore D01-D03 | `attempt/03`, `attempt/07`, `attempt/11` |
 
 The committed sha256 of those logs describes the machine they were produced
 on; re-running the harness elsewhere may change them, and `--check` does not
@@ -189,34 +192,11 @@ pre-existing cited digests.
 
 ## Non-claims
 
-- No bit-for-bit reproduction: no historical seed, environment or metric
-  definition was recovered, and no historical number was recomputed.
-- No accuracy, calibration or covariance claim: the historical values are
-  quotable only as frozen quotes from their commit.
-- No cross-definition delta: the historical metrics are per-series
-  MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a sweep
-  input), the current primary metric is Relative MAE vs persistence, and no
-  subtraction, ratio or ranking across the two can be computed from these
-  artifacts; a cross-definition delta would need ONE metric applied to both
-  models on the same unit set, which this task does not do.
-- No historical row is an out-of-sample accuracy estimate: the 12,960-row
-  grid's per-series best configuration was selected on its own evaluation
-  window (WS-M-004), which is why no historical value is quoted as a
-  performance result.
-- The historical smart-home sweep is not a selection input for the frozen
-  study: no module outside this bundle names its CSVs (nothing imports the
-  harness), the frozen smart-home configuration has no reference to the
-  historical tree, the sweep's rows are 5 series labelled by the 2013 context
-  start and forecast 365 days from the 2016-04-01 split (the frozen study has
-  4 appliance targets, no context series and a 260-day horizon), and the
-  selection evidence that D-009 supersedes is the T-008 development artifacts
-  rather than this sweep.
-- The historical trees' import probes succeed (the public API imports under the
-  frozen interpreter) but that is not fit viability: the historical
-  `requires-python` excludes this interpreter, the dependency pins conflict, and
-  no historical fit was attempted.
-- P0-6, P0-15 and P0-17 remain partial and the readiness verdict is unchanged;
-  this PR does not edit `READINESS_AUDIT`'s P0-1 row, so that row still reads
-  "no PROVENANCE.md exists" and is stale until a human updates it.
-- The release 0.2.4 PyPI artifact was not fetched or verified; only the local
-  tag object was resolved.
+- no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed
+- no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit
+- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call, recorded in attempt/14_comparison_parse.log), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do
+- no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the per-series best configuration is chosen on the same window that scores it (WS-M-004), which is why no historical value is quoted as a performance result
+- the historical smart-home sweep is not a selection input for the frozen study: no module outside this bundle reads its CSVs (the re-audit quotes their paths in recorded probe text and this bundle's test names them to assert that no reader exists; nothing imports the harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and forecast 365 days from the same 2016-04-01 split (the frozen study has 4 appliance targets, never the Boston context as a target, and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep
+- the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted
+- P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md exists' and is stale until a human updates it
+- the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved

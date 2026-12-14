@@ -40,6 +40,7 @@ import io
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 import tarfile
@@ -87,23 +88,27 @@ NON_CLAIMS = [
     ("no accuracy, calibration or covariance claim: the historical values are "
     "quotable only as frozen quotes from their commit"),
     ("no cross-definition delta: the historical metrics are per-series "
-    "MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a "
-    "sweep input), the current primary metric is Relative MAE vs persistence, "
+    "MSE/RMSE/MAE/MAPE over the historical test window on the frame the "
+    "historical runner scores (its own case-study metric call, recorded in "
+    "attempt/14_comparison_parse.log), the current primary metric is "
+    "Relative MAE vs persistence, "
     "and no subtraction, ratio or ranking across the two can be computed from "
     "these artifacts; a cross-definition delta would need ONE metric applied "
     "to both models on the same unit set, which this task does not do"),
-    ("no historical row is an out-of-sample accuracy estimate: the "
-    "12,960-row grid's per-series best configuration was selected on its own "
-    "evaluation window (WS-M-004), which is why no historical value is quoted "
-    "as a performance result"),
+    ("no historical row is a selection-free estimate: every row is a "
+    "fit-then-forecast evaluation, and the per-series best configuration is "
+    "chosen on the same window that scores it (WS-M-004), which is why no "
+    "historical value is quoted as a performance result"),
     ("the historical smart-home sweep is not a selection input for the frozen "
-    "study: no module outside this bundle names its CSVs (nothing imports the "
-    "harness), the frozen smart-home configuration has no reference to the "
-    "historical tree, the sweep's rows are 5 series labelled by the 2013 "
-    "context start and forecast 365 days from the 2016-04-01 split (the "
-    "frozen study has 4 appliance targets, no context series and a 260-day "
-    "horizon), and the selection evidence that D-009 supersedes is the T-008 "
-    "development artifacts rather than this sweep"),
+    "study: no module outside this bundle reads its CSVs (the re-audit quotes "
+    "their paths in recorded probe text and this bundle's test names them to "
+    "assert that no reader exists; nothing imports the harness), the frozen "
+    "smart-home configuration has no reference to the historical tree, the "
+    "sweep's rows are 5 series labelled by the 2013/2014/2015 context start "
+    "and forecast 365 days from the same 2016-04-01 split (the frozen study "
+    "has 4 appliance targets, never the Boston context as a target, and a "
+    "260-day horizon), and the selection evidence that D-009 supersedes is "
+    "the T-008 development artifacts rather than this sweep"),
     ("the historical trees' import probes succeed (the public API imports "
     "under the frozen interpreter) but that is not fit viability: the "
     "historical requires-python excludes this interpreter, the dependency "
@@ -426,7 +431,8 @@ class ProbeLog:
             f"sha256 {frozen}"),
             ("normalisation: <OUT> = the --out directory, <REPO> = the repository "
             "root (a linked worktree and its main worktree both normalise to "
-            "<REPO>), <HOME> = the home directory; no other token is normalised"),
+            "<REPO>), <HOME> = the home directory, <DURATION> = a volatile "
+            "tool resolution time; no other token is normalised"),
             "clock: no wall-clock or date is recorded; volatile tool "
             "durations are replaced with <DURATION>",
         ]
@@ -1218,13 +1224,22 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
     )
 
     historical_definition = (
-        "per-series sklearn errors over the test window, on the "
-        "scaler-transformed target (the scaler is a sweep input): "
+        "per-series sklearn errors over the historical test window on the frame "
+        "the historical runner scores (its own case-study metric call; the "
+        "scaled/unscaled question is recorded in "
+        "attempt/14_comparison_parse.log, which quotes the H1 predict/score "
+        "lines by path, and is not re-decided here): "
         "mse=mean_squared_error, rmse=root_mean_squared_error, "
         "mae=mean_absolute_error, mape=mean_absolute_percentage_error "
         f"({utils_path} at {commit}, blob sha256 {utils_sha})"
     )
     hist_record = "all series x all rows"
+    mape_values = sorted(_as_float(row["mape"]) for row in metrics_rows)
+    mape_stats = {
+        "min": mape_values[0],
+        "median": statistics.median(mape_values),
+        "max": mape_values[-1],
+    }
 
     rows = []
     for metric in ("mse", "rmse", "mae", "mape"):
@@ -1244,15 +1259,18 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
                 "verdict": "definitional_mismatch",
                 "configuration_difference": "",
                 "note": (
-                    "MAPE is scale-free, but per-observation |error|/|y_true| "
-                    "is undefined or degenerate near zero (the historical "
-                    "Furnace MAPEs are 85-391%) and the aggregation and unit "
+                    "MAPE is scale-free, but a per-observation "
+                    "|error|/|y_true| is undefined or degenerate near zero: the "
+                    "historical mape column itself runs from "
+                    f"{mape_stats['min']:.3f} to {mape_stats['max']:.3f} "
+                    f"(median {mape_stats['median']:.3f}) over the "
+                    f"{len(metrics_rows)} rows, and the aggregation and unit "
                     "sets differ; no delta is computed"
                     if metric == "mape"
                     else (
-                        "a scale-dependent per-series error on the "
-                        "scaler-transformed target cannot be mapped to a ratio "
-                        "against persistence; no delta is computed"
+                        "a per-series error on a different scoring frame "
+                        "cannot be mapped to a ratio against persistence; no "
+                        "delta is computed"
                     )
                 ),
             }
@@ -1413,6 +1431,7 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
         "classical_rows": len(classical_rows),
         "classical_columns": list(classical_rows[0].keys()),
         "filters": filters,
+        "mape_stats": mape_stats,
         "nearest_beta_sd": nearest_beta,
         "matched_rows": len(matched),
         "representative": {
@@ -1529,12 +1548,14 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
             "category": "data",
             "expected": "the historical entry point can load data offline",
             "observed": (
-                "the H1 loaders are network-only: src/vangja/datasets/loaders.py at "
-                "8028c51 calls kagglehub.dataset_download in "
-                "load_kaggle_temperature and load_smart_home_readings "
-                "(anchors.json network_loaders, with the blob sha256). The "
-                "timeboxed entry-point probe dies before any model is built; the "
-                "transcript attempt/05 records the authoring environment's "
+                "the H1 loaders make an unconditional network call: "
+                "src/vangja/datasets/loaders.py at 8028c51 calls "
+                "kagglehub.dataset_download in load_kaggle_temperature and "
+                "load_smart_home_readings (anchors.json network_loaders, with the "
+                "blob sha256), and no offline path was found (the warm kagglehub "
+                "cache still hit the version API). The timeboxed entry-point "
+                "probe dies before any model is built; the transcript attempt/05 "
+                "records the authoring environment's "
                 "requests.exceptions.ProxyError on api.kaggle.com, and its exact "
                 "failure depends on which extras the interpreter has installed"
             ),
@@ -1595,7 +1616,8 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
                 "historical rows cover 5 series including the Boston temperature "
                 "context as a target, labelled by the 2013/2014/2015 context start "
                 "with predict(horizon=365); the frozen study has 4 appliance "
-                "targets, no context series, 2016 origins and horizon 260"
+                "targets, never the Boston context as a target, 2016 origins "
+                "and horizon 260"
             ),
             "evidence_path": "comparison.csv",
             "consequence": (
@@ -1792,6 +1814,11 @@ def derive(out_dir: Path) -> dict:
                 f"verdict counts: {summary['verdict_counts']}",
                 ("no metric value from the historical files is copied into "
                 "comparison.csv and no delta is computed"),
+                ("historical mape column over the grid: "
+                f"min={summary['mape_stats']['min']:.3f} "
+                f"median={summary['mape_stats']['median']:.3f} "
+                f"max={summary['mape_stats']['max']:.3f} "
+                f"({summary['metrics_rows']} rows)"),
             ]
         ),
     )
