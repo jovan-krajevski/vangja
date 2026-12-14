@@ -596,13 +596,9 @@ def write_plan(
 
 def _sealed_bundle_check() -> dict:
     base = Path(__file__).resolve().parents[1]
-    names = (
-        "confirmation",
-        "section11",
-        "section11_smart_home",
-        "map_multistart",
-        "historical_provenance",
-    )
+    # Discover every sealed bundle by its SHA256SUMS file rather than naming
+    # one particular audit directory in study code.
+    names = sorted(path.parent.name for path in base.glob("*/SHA256SUMS"))
     out = {}
     for name in names:
         directory = base / name
