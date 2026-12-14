@@ -202,7 +202,9 @@ study modules (D-038, D-039). T-028 resealed the five re-audit files with
 the one path, the reseal note names T-028, and `MANIFEST.json`, `manifest.json`
 and `SHA256SUMS` are recomputed. Nothing else moved: `audited_sha` stays
 `fd66d72a655124433441bc83dc31662ce3a2307b`, `FINDING_STATUS.json` is
-byte-identical, and `run_audit.py --check` reports `0 difference(s)` at the head it evaluates. The bundle's own text deliberately contains none of the
+byte-identical, and `run_audit.py --check` reports `0 difference(s) at be578ce69775b3dda50de4ffc7152ead5239c1d7` (the observed
+output, captured at the manifest-freeze commit; the later prose commits
+change no byte the row cites). The bundle's own text deliberately contains none of the
 three grep alternatives WS-H-001 searches for (the row's exact command is in
 `fixed_case_studies/reaudit/run_audit.py:575-590`);
 `tests/test_historical_provenance.py::test_reaudit_reseal_is_evidence_preserving`

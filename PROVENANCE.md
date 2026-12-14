@@ -302,8 +302,9 @@ T-028, and `uv run python fixed_case_studies/reaudit/run_audit.py
 `audited_sha` stays `fd66d72a655124433441bc83dc31662ce3a2307b`,
 `FINDING_STATUS.json` stays byte-identical (sha256
 `0f4694ad77a16cb523817170ab9a44448a72e53fbbc31c08399496223875c006`),
-`run_audit.py --check` reports `0 difference(s)` at the head it evaluates, and
-the harness
+`run_audit.py --check` reports `0 difference(s) at be578ce69775b3dda50de4ffc7152ead5239c1d7` (the observed
+output at the manifest-freeze commit; the prose commits after it change no
+cited byte), and the harness
 contains none of the row's grep tokens (`perf_counter`, `timeit`, `elapsed`,
 `import prophet`) nor any of WS-H-001's three grep alternatives, so the
 recorded grep windows cannot move; the token scan is enforced by
@@ -315,7 +316,7 @@ adding the harness to the WS-I-011 citation set, running
 scope verified at the PR head is 1 added citation path and 0 changed digests
 among the 211 pre-existing cited paths (212 after the addition);
 `FINDING_STATUS.json` is byte-identical
-and `run_audit.py --check` reports `0 difference(s)` at the head it evaluates.
+and `run_audit.py --check` reports `0 difference(s) at be578ce69775b3dda50de4ffc7152ead5239c1d7`.
 No further decision is
 requested for this reseal.
 
