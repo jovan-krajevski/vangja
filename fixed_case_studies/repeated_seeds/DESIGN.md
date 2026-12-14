@@ -79,13 +79,25 @@ task copies/reads them read-only and never fetches or regenerates them.
   source seed equals `runner.source_seed_for(origin)`, and **no extra or stray
   file** exists in the cache. Preflight writes the 24-triple digest snapshot to
   `.pi/artifacts/tasks/T-030/preflight.json`.
-- **Smart-home inputs (read-only, T-022 results tree, never written):** 33
-  `units_*.csv` + 33 `manifest_*.json` in
-  `.pi/state/worktrees/T-022/fixed_case_studies/smart_home/results/main/`.
-  Preflight verifies all 33 unit file sha256 equal both
-  `baseline_units_sha256` and `run_units_sha256` in
-  `fixed_case_studies/section11_smart_home/reproduction.csv` (33/33); only the
-  18 finalist cells feed P1-10. No smart-home refit.
+- **Smart-home inputs (read-only, T-022 results tree, never written):** the
+  exact 33 `units_*.csv` + 33 `manifest_*.json` in
+  `.pi/state/worktrees/T-022/fixed_case_studies/smart_home/results/main/`, of
+  which the **exact 18 finalist unit+manifest triples**
+  (`units_<config>__<split>__seed<seed>.csv` and matching manifests for
+  `main`/`no_transfer` x `primary`/`origin_apr`/`origin_jul` x
+  `FINALIST_SEEDS`) are the P1-10 inputs. Preflight verifies:
+  - all 33 unit file sha256 equal both `baseline_units_sha256` and
+    `run_units_sha256` in `fixed_case_studies/section11_smart_home/reproduction.csv`
+    (33/33), `reproduction.csv` has 33 rows with `units_match == True` and
+    `run_n_failures == 0` for every row, and no non-empty
+    `results/main/failures.csv` exists;
+  - the 18 finalist unit files and their 18 manifests are exactly the expected
+    files (no missing, no extra finalist-named file), snapshots the sha256 of
+    all 18 units and all 18 manifests, and pins them in `plan.json`/`preflight`
+    and the bundle MANIFEST (H1's `manifest_sha256` is therefore frozen, not
+    merely reported).
+  No smart-home refit, no write into the T-022 tree, and no data-loader code is
+  run for smart home.
 - **Sealed bundles** (read-only, `sha256sum -c SHA256SUMS` green before
   branching and at the PR head): `confirmation/`, `section11/`,
   `section11_smart_home/`, `map_multistart/`, `historical_provenance/`,
@@ -103,7 +115,19 @@ task copies/reads them read-only and never fetches or regenerates them.
   - **Target seed** = the `FINALIST_SEEDS` value **verbatim** (`42`, `20240816`
     or `7`), passed as `runner.run_cell(..., seed=seed,
     stage="seed_robustness", save_uncertainty=False)` and recorded in the cell
-    manifest. This is deliberately **not** `seed_for(oi, ci)`.
+    manifest.
+  - **Seed-rule separation and the one coincident cell.** The target seed rule
+    is `FINALIST_SEEDS` verbatim, not `seed_for(oi, ci)`. The two rules do
+    coincide for exactly one planned cell: `FINALIST_SEEDS[0] = 42` equals
+    `runner.seed_for(0, 0) = 42` for `(seasonal_reg_on, 2023-01-01)`
+    (`common.py:51`, `runner.py:487-489`). That coincidence is stated, not
+    hidden: the cell may reproduce the frozen single-seed fit, but it is not a
+    new confirmation result. Non-pooling is enforced by the separate stage
+    label (`seed_robustness` vs `confirmation`), separate out_dir
+    (`fixed_case_studies/stocks/results/repeated_seeds/` vs
+    `results/confirmation/`) and manifest checks — **never** by assuming
+    disjoint seed values. Joining or comparing the two panels cell-by-cell is
+    forbidden and no confirmation number is recomputed or changed here.
   - **Source seed** = `runner.source_seed_for(origin)`, shared by all configs
     and seeds of an origin; the cached source, not a refit, is loaded.
   - **Deterministic tag** = `common.uncertainty_tag(config=..., origin=...,
@@ -114,12 +138,19 @@ task copies/reads them read-only and never fetches or regenerates them.
   - **Targets** = the origin's frozen universe CSV
     (`fixed_case_studies/stocks/data/universe/universe_<origin>.csv`), as in
     the frozen confirmation run; context series are excluded. Availability
-    outcomes (universe members missing from train/test at an origin, expected
-    37 missing tickers as in the frozen confirmation panel) are recorded by
-    `runner.run_cell` in each manifest's `extra.availability`
+    outcomes (universe members missing from train/test at an origin) are
+    recorded by `runner.run_cell` in each manifest's `extra.availability`
     (`n_requested`, `n_available_train_and_test`, `missing_from_train_or_test`,
     ...), and reported in the bundle; missing tickers are never silently
-    dropped or replaced.
+    dropped or replaced and a missing unit is never counted as excluded. The
+    frozen confirmation panel had **37 distinct missing tickers across the 24
+    origins** (22 missing at all 24 origins, 24-32 missing per origin;
+    `n_requested` 503/504, `n_available_train_and_test` 471-479;
+    `confirmation/MANIFEST.json:availability`). This is **not** "37 per
+    origin": `--collect`/`--check` compare every origin's availability counts
+    and missing-ticker list in the cell manifests against the frozen
+    confirmation `per_origin` records (when the confirmation MANIFEST is
+    present) and report any mismatch naming the origin.
 - **Smart-home cells (18 inputs):** configs `main`, `no_transfer` x split labels
   `primary`, `origin_apr`, `origin_jul` x `FINALIST_SEEDS`
   `(42, 20240816, 7)`; existing files
@@ -163,55 +194,145 @@ whose scaled persistence MAE is `< 1e-3` is excluded from the relative-MAE
 aggregate, counted in `n_excluded`, and never clipped or silently dropped.
 The aggregate is the **median** across units (`common.aggregate_rel_mae`,
 `common.py:546`). Context series never enter any target aggregate.
+`aggregate_rel_mae` returns `n_units` = number of scored (non-excluded, finite)
+units and `n_excluded` = number of excluded unit rows; the number of unit rows
+is `n_units + n_excluded`.
+
+**Scope of "forecast variability".** P1-10's "forecast variability" is
+operationalized here as **across-seed Relative-MAE variability only** (per-cell
+medians, per-unit ranges and their pre-registered summaries). No forecast-path
+range, interval, CRPS or posterior-predictive endpoint is defined or claimed.
+These descriptive per-seed tables do **not** replace the frozen README §3.2
+seed-averaging rule (which belongs to the frozen protocol and is unchanged) and
+create no new cross-seed primary metric, ranking or selection input.
 
 ### Stocks (288 cells)
 
-- **S1 per-cell per-seed median:** `median_rel_mae` = `aggregate_rel_mae(units)["median"]`
-  for each `(config, origin, seed)` cell, with `n_units`, `n_excluded`,
-  `n_failures`, `units_sha256`, `manifest_sha256` in `cells.csv` (288 rows).
-- **S2 across-seed per-unit range:** for each `(config, origin, series)` unit
-  scored (non-excluded) in all three seeds, `unit_range = max_{seed in
-  FINALIST_SEEDS} rel_mae - min_{seed in FINALIST_SEEDS} rel_mae`. Units
-  excluded in any seed are reported via `n_units_excluded_any_seed` and not
-  included in the range (the exclusion rule is expected to be seed-invariant
-  because the data scaling and source are fixed per origin; any difference is
-  reported, never hidden).
+- **Cell status and failure/retry accounting.** Every planned cell has exactly
+  one `status` in `cells.csv`: `complete` if `manifest_<tag>.json`,
+  `units_<tag>.csv` and `forecasts_<tag>.csv` all exist and validate against
+  the planned identity/seed/stage/context; otherwise `failed` if at least one
+  failure row exists for that cell in the results `failures.csv` (written by
+  `common.record_failure`); a planned cell with neither is a hard error in
+  `--collect`/`--check` naming the cell tag. `cells.csv` columns (288 rows,
+  frozen config/origin/seed order): `origin, config, seed, source_seed,
+  context, status, n_units, n_excluded, n_failures, median_rel_mae,
+  units_sha256, manifest_sha256`. For `complete` cells `n_failures = 0` and the
+  digests/median are populated; for `failed` cells `n_units = 0`,
+  `n_excluded = 0`, `n_failures = 1`, `median_rel_mae` blank and digests
+  empty. A failed cell may be retried by a resumed run (`run_cell` has no
+  complete artifacts to skip); if a retry completes, `status = complete`,
+  `n_failures = 0`, and the earlier raw failure log rows remain in
+  `failures.csv` with `superseded = True` (bundle columns: the recorded
+  `FAILURE_COLUMNS` plus `superseded`; header-only if zero rows). MANIFEST
+  reports `failures_rows_raw`, `cells_failed` and `superseded_failure_rows`;
+  `n_failures` in `cells.csv` never double-counts superseded retries.
+- **S1 per-cell per-seed median:** `median_rel_mae` =
+  `aggregate_rel_mae(units)["median"]` for each `(config, origin, seed)` cell,
+  with `n_units`, `n_excluded`, `n_failures`, `units_sha256`,
+  `manifest_sha256` in `cells.csv`.
+- **S2 across-seed per-unit range (intermediate, not committed row-wise):** for
+  each `(config, origin, series)` unit where all three seed cells are
+  `complete` and the unit is present and non-excluded in all three seeds,
+  `unit_range = max_{seed in FINALIST_SEEDS} rel_mae - min_{seed in
+  FINALIST_SEEDS} rel_mae`. Over complete three-seed origins, every unit key in
+  the union of the three units files is classified exactly once:
+  `scored_all_three` (in range set), `excluded_any_seed` (excluded in >=1 seed,
+  not in range, counted `n_units_excluded_any_seed`), or `missing_any_seed`
+  (present in some but absent in >=1 seed and not excluded, not in range,
+  counted `n_units_missing_any_seed`; a missing unit is never counted as
+  excluded). Origins with any failed/incomplete seed cell contribute **no**
+  S2 range (blank, not zero) and are counted separately as
+  `n_origins_incomplete`; their distinct `(origin, series)` slots from the
+  union of complete seeds' units files (or the plan target list when no seed is
+  complete) are counted `n_units_failed_any_seed`. Per-unit ranges are
+  summarized (never committed as ~45k rows) in `summary_by_config.csv`
+  (`unit_range_mean`, `unit_range_median`, `unit_range_q1`, `unit_range_q3`,
+  `unit_range_max`, plus `n_units_multi_seed`, `n_units_excluded_any_seed`,
+  `n_units_missing_any_seed`, `n_units_failed_any_seed`) and
+  `per_origin_summary.csv` (`n_units_multi_seed`, `unit_range_median`,
+  `unit_range_max`, plus the three classification counts).
 - **S3 across-seed range of per-cell medians:** for each `(config, origin)`,
   `cell_median_range = max_seed median_rel_mae - min_seed median_rel_mae`
-  across the 3 seeds. Per-origin rows (96 = 4 configs x 24 origins) in
-  `per_origin_summary.csv` report the three per-seed medians, min, max, range
-  and per-origin unit-range summary (median/max); `summary_by_config.csv` (12
-  rows = 4 configs x 3 seeds) reports per-(config, seed) aggregates
-  (median/mean/q1/q3/prop_below_1, n_units, n_excluded, n_failures) and, per
-  config, across-seed variability summaries: config-level median range across
-  the 3 per-seed aggregate medians, number of multi-seed units, per-unit range
-  mean/median/q1/q3/max, number of cells complete, cell-median range
-  median/max.
-- **S4 failures/availability:** failed cells are recorded in `failures.csv`
-  (`common.record_failure`: study, stage, origin, config, seed, error,
-  message, traceback, at), counted per config/cell, and reported; never
-  repaired or dropped. A planned cell with neither complete artifacts nor a
-  failure row is a hard `--collect`/`--check` error naming the cell. The
-  per-origin availability records from the manifests are recorded in the
-  bundle MANIFEST and README (missing tickers recorded, not dropped).
+  across the 3 complete seed cells (blank if `n_seeds_complete < 3`).
+  - `per_origin_summary.csv` has exactly **96 rows** (4 configs x 24 origins,
+    frozen order), including config-origin pairs with failed seeds (blank
+    per-seed medians/range and `n_failures` = number of failed seed cells).
+    Columns: `config, origin, n_seeds_planned, n_seeds_complete,
+    median_rel_mae_seed_42, median_rel_mae_seed_20240816,
+    median_rel_mae_seed_7, median_rel_mae_min, median_rel_mae_max,
+    median_rel_mae_range, n_units_multi_seed, n_units_excluded_any_seed,
+    n_units_missing_any_seed, unit_range_median, unit_range_max, n_failures`.
+    Min/max/range are computed only when `n_seeds_complete == 3`, else blank.
+  - `summary_by_config.csv` has exactly **12 rows** (4 configs x 3 seeds, frozen
+    order). Per-(config, seed) aggregate columns are
+    `common.aggregate_rel_mae` over the **pooled non-excluded units of all
+    complete cells for that config and seed across the 24 origins** (NOT the
+    median of the 24 cell medians): `n_cells_complete, n_cells_failed,
+    n_units, n_excluded, median_rel_mae, mean_rel_mae, q1_rel_mae, q3_rel_mae,
+    prop_below_1`. The config-level columns (identical on the 3 seed rows of a
+    config) are: `config_n_origins_all_seeds_complete,
+    config_n_origins_incomplete, config_n_units_multi_seed,
+    config_n_units_excluded_any_seed, config_n_units_missing_any_seed,
+    config_n_units_failed_any_seed, config_median_rel_mae_min,
+    config_median_rel_mae_max, config_median_rel_mae_range` (min/max/range of
+    the three pooled per-(config,seed) `median_rel_mae` values; blank if any
+    seed has zero complete cells), `config_unit_range_mean,
+    config_unit_range_median, config_unit_range_q1, config_unit_range_q3,
+    config_unit_range_max` (pool = all S2 in-range multi-seed units of the
+    config), `config_cell_median_range_median,
+    config_cell_median_range_max` (pool = the 24 per-origin
+    `median_rel_mae_range` values where `n_seeds_complete == 3`; blank if
+    none).
+- **S4 availability:** per-origin availability from the cell manifests
+  (`n_requested`, `n_available_train_and_test`, `missing_from_train_or_test`)
+  is recorded in the bundle MANIFEST and README; missing tickers are recorded,
+  never dropped or replaced. If `confirmation/MANIFEST.json` is present,
+  `--collect`/`--check` assert per-origin equality of those three fields with
+  `availability.per_origin[origin]` (and equality of the union of
+  `missing_from_train_or_test` with `missing_tickers.list`), naming any origin
+  on mismatch.
 
 ### Smart home (18 existing finalist cells)
 
-- **H1 per-cell metrics:** for each of the 18 cells, `common.aggregate_rel_mae`
-  on its 4 appliance units (median, mean, q1, q3, prop_below_1, n_units,
-  n_excluded) plus `units_sha256`/`manifest_sha256`.
-- **H2 across-seed per-series variability:** for each `(config, split, series)`
-  (24 series-config-split rows), the three seed `rel_mae` values, their min,
-  max and range.
-- **H3 per-config/per-split summaries:** cell-median min/max/range across the
-  three seeds aggregated by `(config, split)` (6 rows), by `config` (2 rows)
-  and by `split` (3 rows).
-- `smart_home_seed_variability.csv` carries all H1–H3 rows with a `row_type`
-  column (`cell`, `series_seed`, `series_range`, `config_split`, `config`,
-  `split`). The existing §3.11 documentation that the smart-home repeated
-  seeds are a reproducibility device with seed-invariant numeric results is
-  expected to show zero ranges; the table reports the observed numbers and no
-  refit is performed.
+H1–H3 are computed **directly from the 18 per-seed `units_*.csv` files**
+(never through `smart_home/05_report.collect_units`, `05_report.py:42-55`); no
+averaging across seeds, no refit and no reconciliation. If any across-seed
+range is nonzero, the table reports it verbatim as a contradiction of the
+frozen README §3.11 expectation that smart-home repeated seeds are numerically
+invariant; zero ranges are a **prediction, not a pass gate**. Excluded/NaN
+units are excluded from ranges and counted (`excluded_any`), consistent with
+S2.
+
+`smart_home_seed_variability.csv` has exactly **125 rows** in this deterministic
+order, with columns `row_type, config, split, series, seed, excluded,
+excluded_any, n_seeds, n_units, n_excluded, median_rel_mae, mean_rel_mae,
+q1_rel_mae, q3_rel_mae, prop_below_1, rel_mae, min_rel_mae, max_rel_mae,
+range_rel_mae, cells_n, cell_median_min, cell_median_max, cell_median_range,
+units_sha256, manifest_sha256`:
+
+- `row_type="cell"` — **18 rows** (config order `main`, `no_transfer`; split
+  order `primary`, `origin_apr`, `origin_jul`; seed order `FINALIST_SEEDS`):
+  `config, split, seed, n_units, n_excluded, median_rel_mae, mean_rel_mae,
+  q1_rel_mae, q3_rel_mae, prop_below_1, units_sha256, manifest_sha256`; other
+  columns blank. (H1)
+- `row_type="series_seed"` — **72 rows** = 24 `(config, split, series)` x 3
+  seeds, series sorted lexicographically: `config, split, series, seed,
+  excluded, rel_mae`; `rel_mae` blank when excluded. (H2 per-seed values)
+- `row_type="series_range"` — **24 rows** = one per `(config, split, series)`:
+  `config, split, series, excluded_any, n_seeds, min_rel_mae, max_rel_mae,
+  range_rel_mae`; `n_seeds` = number of seeds with a present non-excluded unit
+  (3 expected); `min/max/range` computed over those non-excluded seed values
+  and blank if `excluded_any` is true (never counted as zero). (H2 range)
+- `row_type="config_split"` — **6 rows** (2 configs x 3 splits): `config, split,
+  cells_n=3, cell_median_min, cell_median_max, cell_median_range` aggregating
+  the 3 per-seed cell medians of that config/split (denominator `cells_n`).
+- `row_type="config"` — **2 rows** (one per config): `config, cells_n=9,
+  cell_median_min, cell_median_max, cell_median_range` aggregating the 9 cell
+  medians (3 splits x 3 seeds) of that config.
+- `row_type="split"` — **3 rows** (one per split): `split, cells_n=6,
+  cell_median_min, cell_median_max, cell_median_range` aggregating the 6 cell
+  medians (2 configs x 3 seeds) of that split. (H3)
 
 ### Summary tables and bundle
 
@@ -219,16 +340,17 @@ The thin committed bundle `fixed_case_studies/repeated_seeds/` contains only
 `README.md`, `DESIGN.md`, `DESIGN.sha256`, `cells.csv`,
 `summary_by_config.csv`, `per_origin_summary.csv`,
 `smart_home_seed_variability.csv`, `failures.csv`, `MANIFEST.json` and
-`SHA256SUMS` (no raw units/forecasts/pickles). MANIFEST records the code head,
-exact command and environment, seeds/seed policy including that the stocks
-panel is separate from the confirmation `seed_for` cells, input digests
-(stocks data, origins, 24 source-cache triples, smart-home reproduction and 18
-finalist unit digests), payload digests (per-cell units/manifest digests),
-counts, availability/failure accounting, labels, non-claims, and the fixed
-point. `--check` verifies hashes/counts/labels/fixed point and, when the
-machine-local results trees are present, recomputes every table from the
-per-cell units and smart-home units and rejects a tampered committed summary,
-unit digest, seed/tag or manifest by naming the affected row/cell.
+`SHA256SUMS` (no raw units/forecasts/pickles and no per-unit range dump).
+MANIFEST records the code head, exact command and environment, seeds/seed
+policy including that the stocks panel is separate from the confirmation
+`seed_for` cells, input digests (stocks data, origins, 24 source-cache triples,
+smart-home reproduction and 18 finalist unit+manifest digests), payload digests
+(per-cell units/manifest/forecast digests), counts, availability/failure
+accounting, labels, non-claims, and the fixed point. `--check` verifies
+hashes/counts/labels/fixed point and, when the machine-local results trees are
+present, recomputes every table from the per-cell units and smart-home units
+and rejects a tampered committed summary, unit digest, seed/tag or manifest by
+naming the affected row/cell.
 
 ## 6. Non-claims
 
@@ -236,23 +358,39 @@ unit digest, seed/tag or manifest by naming the affected row/cell.
   `seasonal_reg_on`; no frozen confirmation number is changed or re-scored.
 - The stocks `seed_robustness` cells are a separate descriptive panel, not the
   frozen confirmation cells; their target seed rule (`FINALIST_SEEDS` verbatim)
-  differs from the confirmation `seed_for(oi, ci)` rule and the two panels are
-  never pooled.
+  coincides with `seed_for(0, 0)` only at `(seasonal_reg_on, 2023-01-01)` and
+  the two panels are never pooled, joined or compared cell-by-cell.
 - No new confirmation claim of any kind.
 - No posterior-predictive, calibration, coverage, PIT, CRPS, sharpness,
   covariance-preservation or PROTOCOL §11 uncertainty claim: MAP target cells
   are point estimates, `save_uncertainty=False`, no §11 set is saved.
-- No convergence, prior-uncertainty or posterior-stability claim about the
-  inherited cached `^GSPC` NUTS sources (they are under-mixed under the frozen
-  2x500 settings); no source is refit or selected on diagnostics.
+- No convergence, optimality, prior-uncertainty or posterior-stability claim
+  about the cached `^GSPC` NUTS sources (under-mixed under the frozen 2x500
+  settings) or about the new target MAP fits. The frozen MAP optimizer
+  behaviour is disclosed: the default initial point is seed-dependent, 27/96
+  frozen confirmation cells were not optimizer-converged (all 24 `no_transfer`
+  cells plus 3 `seasonal_reg_on` cells), `no_transfer` hit the
+  10,000-evaluation cap in 119 of its 120 multi-start runs, and 78/96 frozen
+  cells admitted a lower-objective distinct start (`README.md` §3.10;
+  `map_multistart/MULTISTART.md`). Across-seed ranges therefore measure
+  seed-dependent initialization / optimizer-path variability, **not** model
+  uncertainty and not a seed distribution; no convergence or optimality claim
+  is made about the new target fits. No source is refit or selected on
+  diagnostics.
 - The smart-home table is retrospective/illustrative (the study has no
   independent confirmation data); several split labels share a training window.
 - Only the three deterministic frozen seeds `(42, 20240816, 7)` are run; **no
   seed-distribution, variance-component, replication-rate or inferential
-  seed claim** is made. Forecasts across seeds are compared descriptively only.
+  seed claim** is made, and no stability/instability hypothesis is
+  pre-registered (no magnitude threshold). Forecasts across seeds are compared
+  descriptively only.
 - No data fetch, network, GPU or HPC; no smart-home refit; no `paper/**` or
   `CLAIMS.json` edit; no edit to `runner.py`, `common.py`, `config.py`,
-  `run_pipeline.py`, `05_report.py` or any sealed bundle.
+  `run_pipeline.py`, `05_report.py` or any sealed bundle. The standalone stage
+  script `fixed_case_studies/stocks/09_repeated_seeds.py` is a targeted
+  analysis like `05_run_ablations.py` (T-029) and `08_map_multistart.py`
+  (T-024); `run_pipeline.py` remains the single study entry point and is not
+  edited.
 
 ## 7. Compute, preflight and provenance
 
@@ -284,13 +422,18 @@ unit digest, seed/tag or manifest by naming the affected row/cell.
   of forecasts over seeds, and a zero range for one study does not establish
   general seed-insensitivity.
 - The stocks `seed_robustness` panel differs from the confirmation panel in its
-  target seed rule and is not a re-run of the confirmation numbers.
-- MAP target point estimates; no uncertainty/calibration statement; inherited
-  under-mixed NUTS sources; overlapping 365-day horizons across monthly origins
-  (descriptive only, no independence or significance claim).
-- Availability gaps (expected 37 missing tickers) match the frozen confirmation
-  panel; no substitution or imputation.
-- Smart-home retrospective cells reuse the existing T-022 units; the
-  temperature-context loader metadata egress disclosed in
-  `section11_smart_home/README.md` is not re-run here (no smart-home code runs
-  for data loading).
+  target seed rule (coinciding only at one cell as stated) and is not a re-run
+  of the confirmation numbers.
+- Target MAP fits are point estimates with seed-dependent default initial
+  points; the frozen optimizer's non-convergence and evaluation-cap behaviour
+  is inherited (disclosed in §6); inherited under-mixed NUTS sources; overlapping
+  365-day horizons across monthly origins (descriptive only, no independence or
+  significance claim).
+- Availability gaps match the frozen confirmation panel (37 distinct missing
+  tickers across 24 origins; 22 at all origins; 24-32 per origin; 471-479
+  available of 503/504 requested); no substitution or imputation.
+- Smart-home retrospective cells reuse the existing T-022 units; any nonzero
+  across-seed range contradicts the frozen §3.11 invariance note and is
+  reported verbatim; the temperature-context loader metadata egress disclosed
+  in `section11_smart_home/README.md` is not re-run here (no smart-home code
+  runs for data loading).
