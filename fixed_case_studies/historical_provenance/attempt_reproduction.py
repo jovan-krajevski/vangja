@@ -84,7 +84,16 @@ DISCREPANCY_CATEGORIES = (
 
 NON_CLAIMS = [
     ("no bit-for-bit reproduction: no historical seed, environment or metric "
-    "definition was recovered, and no historical number was recomputed"),
+    "definition was recovered, and no historical metric was recomputed from "
+    "data (the only derived historical statistics are the min/median/max of "
+    "the committed mape column and the row/model counts, quoted as "
+    "descriptive properties of that committed column and compared to nothing)"),
+    ("the anchor commit is where a historical number is committed, not a "
+    "commit evidenced to have generated each row: the committed smart-home "
+    "CSVs have no commit, seed, timestamp or environment column (the column "
+    "list is in attempt/14_comparison_parse.log), so no historical row can be "
+    "tied to a run, and 'produced' in this record means 'the tree at this "
+    "commit contains the committed output'"),
     ("no accuracy, calibration or covariance claim: the historical values are "
     "quotable only as frozen quotes from their commit"),
     ("no cross-definition delta: the historical metrics are per-series "
@@ -95,7 +104,13 @@ NON_CLAIMS = [
     "Relative MAE vs persistence, "
     "and no subtraction, ratio or ranking across the two can be computed from "
     "these artifacts; a cross-definition delta would need ONE metric applied "
-    "to both models on the same unit set, which this task does not do"),
+    "to both models on the same unit set, which this task does not do; the "
+    "historical classical table does contain persistence-type baselines "
+    "(seasonal naive and rolling/global means), so a model-to-naive ratio is "
+    "constructible within that one table, but none is computed here and it "
+    "would be 5 series including the Boston context as a target, one 365-day "
+    "split, no REL_MAE_EPSILON exclusion and per-series rather than per-unit "
+    "medians, so it must not be paired with PROGRESS.md or the frozen study"),
     ("no historical row is a selection-free estimate: every row is a "
     "fit-then-forecast evaluation, and the best configuration for each "
     "series is chosen on the same window that scores it "
@@ -118,9 +133,12 @@ NON_CLAIMS = [
     "historical requires-python excludes this interpreter, the dependency "
     "pins conflict, and no historical fit was attempted"),
     ("P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and "
-    "the readiness verdict is unchanged; this PR does not edit "
-    "READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md "
-    "exists' and is stale until a human updates it"),
+    "this record does not re-score readiness; READINESS_AUDIT's committed "
+    "P0-1 row still reads 'no PROVENANCE.md exists' and is stale until a human "
+    "updates it, so no readiness verdict follows from closing P0-1"),
+    ("no transcription check: this record does not verify how any draft or "
+    "published table transcribed the historical values; it records where the "
+    "committed files are and what columns they contain"),
     ("the release 0.2.4 PyPI artifact was not fetched or verified; only the "
     "local tag object was resolved"),
 ]
@@ -1304,7 +1322,14 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
                 "configuration_difference": "",
                 "note": (
                     "the current study has its own classical baselines with "
-                    "relative-MAE rows; these historical numbers are not them"
+                    "relative-MAE rows; these historical numbers are not them. "
+                    "This table does contain persistence-type baselines "
+                    "(seasonal naive and rolling/global means), so a "
+                    "model-to-naive ratio is constructible within it; none is "
+                    "computed here, and it would be 5 series including the "
+                    "Boston context as a target, one 365-day split, no "
+                    "epsilon exclusion and per-series medians, so it must not "
+                    "be paired with PROGRESS.md or the frozen study"
                 ),
             }
         )
@@ -1817,8 +1842,10 @@ def derive(out_dir: Path) -> dict:
                 f"matched rows: {summary['matched_rows']}",
                 f"representative row: {summary['representative']}",
                 f"verdict counts: {summary['verdict_counts']}",
-                ("no metric value from the historical files is copied into "
-                "comparison.csv and no delta is computed"),
+                ("no historical metric value is copied into comparison.csv as "
+                "a result and no delta is computed; the mape row quotes only "
+                "the min/median/max of the committed column, compared to "
+                "nothing"),
                 ("historical mape column over the grid: "
                 f"min={summary['mape_stats']['min']:.3f} "
                 f"median={summary['mape_stats']['median']:.3f} "
@@ -2029,8 +2056,10 @@ def freeze_manifest() -> dict:
         "seeds": {
             "fits_run_by_this_attempt": 0,
             "note": (
-                "no fit, no sweep, no data fetch, no GPU, no HPC and no network "
-                "call; the isolated install and import probes are the only "
+                "no fit, no sweep, no data fetch, no GPU, no HPC and no "
+                "completed network call; the timeboxed entry-point probes "
+                "attempt a network call and die at data access, and the "
+                "isolated install and import probes are the only other "
                 "executions"
             ),
         },

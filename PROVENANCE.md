@@ -6,6 +6,9 @@ one frozen commit per dataset, the closest recoverable environment and data,
 a documented best-effort reproduction attempt, and every discrepancy listed
 with an evidence pointer. It was produced by task **T-028** on branch
 `work/T-028-p01-provenance` from base `846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d`.
+In this record "produced" means "the tree at the named commit contains the
+committed output"; it is not a claim that the commit generated each row (see
+non-claim 2 in section 6).
 
 The machine-readable sources are
 `fixed_case_studies/historical_provenance/anchors.json`,
@@ -16,7 +19,7 @@ and is **not** a gate: the historical seeds are missing, PyMC was unpinned,
 market data is revised and the branches drifted (the plan's own
 rationale).
 
-## 1. Historical anchors — the code that produced the historical numbers
+## 1. Historical anchors — the commits that contain the historical code and its committed outputs
 
 Each anchor is resolved with `git rev-parse '<ref>^{commit}'`, checked with
 `git cat-file -e`, and dated with `git log -1`; `tests/test_historical_provenance.py`
@@ -99,7 +102,8 @@ The smart-home split constants are `TEMP_START` at
 
 The attempt is `fixed_case_studies/historical_provenance/attempt_reproduction.py`.
 It ran offline (no network: `UV_OFFLINE=1`, `PIP_NO_INDEX=1` and the
-unroutable proxy `http://127.0.0.1:9` in every subprocess environment),
+unroutable proxy `http://127.0.0.1:9` in every probe's subprocess environment;
+the local-only git commands are given `GIT_OPTIONAL_LOCKS=0` and no proxy),
 materialised each tree with `git archive <sha> | tar -x` (never
 `git worktree add`, which writes under `.git/`), and wrote `anchors.json`,
 `comparison.csv`, `discrepancies.csv` and 15 per-probe logs into a temporary
@@ -122,7 +126,7 @@ no HPC job was run; the harness refuses `--out` inside the repository.
 | evidence install | `uv venv --offline`; `uv pip install --offline --no-index [--no-deps]` | 0/1/1 | venv created; both installs fail | `attempt/11_install_smart-home-evidence-d7937e1.log` | `e2bba8439821830c23c749f05d1c21e5b54987f9cda3599c74011af0d482ff6d` |
 | evidence import | `PYTHONPATH=<tree>/src python -c '<public API>'` | 0 | succeeds; no model is constructed | `attempt/12_import_smart-home-evidence-d7937e1.log` | `1fbc68cb956e2a712911774a8390b9fa683ecedf7d11883bbd3d676385e8eb53` |
 | local data | compare the tracked data manifests with the machine-local payloads | 0 | HEAD and H4 record identical sha256 for the three derived data files; the payloads are not in git; a machine-local copy matches. Machine-local by design: this log is not part of the re-derived stable set, and the object-based facts are in `anchors.json` (`data_manifest`, `tree_inventory`) | `attempt/13_local_data_availability.log` | `35f63cc156f98d6ce086d1f7cbfe5944c7a55d64e46f9a2fd5f9fc4054af6c9b` |
-| comparison | parse the H1 committed CSVs from `git cat-file blob` | 0 | columns, strata, the match set and the nearest row are recorded; no historical value is copied | `attempt/14_comparison_parse.log` | `0c4906b6d825353f1f8536d436709ce0926534a04955af37d2f7d2194713cef2` |
+| comparison | parse the H1 committed CSVs from `git cat-file blob` | 0 | columns, strata, the match set and the nearest row are recorded; no historical metric value is copied as a result (the mape row quotes only the committed column's min/median/max, compared to nothing) | `attempt/14_comparison_parse.log` | `775a4972d5badb9e6e96d00eb2d38ed72630ee3f76f295c2ab6a2b90568a6953` |
 
 **Observed deviation from the brief's expectation, recorded not forced.** The
 import probe was expected to fail with an API-drift exception; it succeeds for
@@ -130,11 +134,20 @@ all three trees. The block is install-time and data-access, not import-time.
 No model is constructed and no fit is attempted, so an import success is not
 evidence that a historical fit would run under the frozen environment.
 
-Two runs into separate temporary directories produced byte-identical
-`anchors.json`, `comparison.csv` and `discrepancies.csv`; the logs contain no
-clock and are normalised (`<OUT>`, `<REPO>`, `<HOME>`, and uv's resolution time
-as `<DURATION>`). `--check` is green at this head and exits non-zero naming the
-file when one committed byte of a stable output is tampered with.
+Two runs into separate temporary directories of equal path length produced
+byte-identical `anchors.json`, `comparison.csv` and `discrepancies.csv`; the
+logs contain no clock and are normalised (`<OUT>`, `<REPO>`, `<HOME>`, and uv's
+resolution time as `<DURATION>`). `--check` is green at this head and exits
+non-zero naming the file when one committed byte of a stable output is
+tampered with.
+
+The `--out` path is an input, not a normalised token: uv wraps its build-error
+line before the harness replaces the `<OUT>` prefix, so a short `--out` can
+re-wrap `attempt/03` (and `attempt/07`). D01/D02 cite `attempt/03`'s sha256, so
+such a run yields a different `discrepancies.csv` and `--check` names it. The
+committed bytes are pinned by `MANIFEST.json`/`SHA256SUMS`; `--check` itself
+derives into a fixed-prefix `tempfile.mkdtemp` directory, so it is stable at
+this head.
 
 **Stability, stated precisely.** The three stable outputs are derived from git
 objects (the anchor commits and the committed files at HEAD), not from the
@@ -160,19 +173,22 @@ checkout that has the four anchor objects and the frozen interpreter (a
   normalised, so `--check` is green for the frozen interpreter only; another
   interpreter changes `attempt/03`/`attempt/07` and therefore D01/D02.
 
-Those three logs are the attempt's transcript, not re-derived outputs; their
-committed sha256 describes the machine they were produced on. Re-deriving them
+The entry-point and local-data logs (`attempt/05`, `attempt/09`,
+`attempt/13`) are the attempt's transcript, not re-derived outputs: their
+committed sha256 describes the machine they were produced on, re-deriving them
 elsewhere is expected to change them, and no stable row cites them, so
 `--check` never compares them. The install/environment logs that `--check`
-does pin indirectly (D01-D02) carry neither a clock, nor a host path, nor the
-ref graph; uv's own resolution duration is normalised to `<DURATION>` in every
-log. The
-interpreter version is **not** normalised: the pinned install logs record
-`Using CPython 3.14.7`, so a different interpreter changes `attempt/03` and
-`attempt/07` (and hence D01/D02). `--check` is therefore green for the frozen
-interpreter (uv.lock), not for an arbitrary one; running it under another
-interpreter fails with a `discrepancies.csv` sha mismatch, which is exactly the
-D01/D02 log difference showing through.
+does pin indirectly (D01-D03 cite `attempt/03`, `attempt/02`) carry neither a
+clock nor the ref graph, and uv's resolution duration is normalised to
+`<DURATION>` in every log. But the interpreter version and the `<OUT>` path
+length are **not** normalised: `uv venv` records `Using CPython 3.14.7` (and an
+absolute interpreter path), and uv wraps its build-error line before the
+harness replaces the `<OUT>` prefix. A different interpreter or a short `--out`
+therefore changes `attempt/03`/`attempt/07`, and hence D01/D02 and
+`discrepancies.csv`. `--check` uses a fixed-prefix temporary directory and is
+green for the frozen interpreter (uv.lock); it does not promise that an
+arbitrary `--out` re-derives the committed bytes, which is why the committed
+logs are pinned by sha256 in `MANIFEST.json`/`SHA256SUMS`.
 
 ## 4. Discrepancies
 
@@ -185,13 +201,13 @@ sha256 of the named file and is also recorded in `MANIFEST.json` and
 | D01 | environment | the historical package installs into the frozen environment | pyproject.toml at 8028c51 declares requires-python '>=3.12,<3.14'; fixed_case_studies/jss_paper/environment.json records CPython 3.14.7, which the requirement excludes. uv venv --offline succeeds; both offline install attempts fail (runtime pins unresolvable, then build-system setuptools unavailable) | `attempt/03_install_smart-home-main-8028c51.log` sha256 `34f075258c136bfc2e8a9d7136789b20b090514411c5d35b79e9367e31fb3b47` | no historical model can be fitted inside the frozen environment; a separate interpreter below 3.14 would be required |
 | D02 | dependency | pymc-extras 0.7.0 (historical pin) is available | historical pin pymc-extras==0.7.0; the frozen environment installs pymc-extras 0.17.0 (environment.json sha256 recorded in anchors.json) and the offline index serves no package at all: 'Because pymc-extras was not found in the provided package locations and vangja==0.2.4 depends on pymc-extras==0.7.0 ... your requirements are unsatisfiable' | `attempt/03_install_smart-home-main-8028c51.log` sha256 `34f075258c136bfc2e8a9d7136789b20b090514411c5d35b79e9367e31fb3b47` | the historical dependency set cannot be reconstructed offline; the old and current pymc-extras APIs are not interchangeable |
 | D03 | dependency | blackjax 1.3 (historical pin) is available | historical pin blackjax==1.3; the frozen environment records blackjax installed=false and in_lock=false, and the current package rejects nuts_sampler='blackjax' (AGENTS.md 'Vangja/PyMC gotchas') | `attempt/02_env_smart-home-main-8028c51.log` sha256 `f0ebc02ec696b975de17c6b34250f734fd00cec983e85da71e493c2ec7361365` | the historical NUTS backend cannot be reconstructed; the frozen study uses nutpie on CPU |
-| D04 | data | the historical entry point can load data offline | the H1 loaders make an unconditional network call: src/vangja/datasets/loaders.py at 8028c51 calls kagglehub.dataset_download in load_kaggle_temperature and load_smart_home_readings (anchors.json network_loaders, with the blob sha256), and no offline path was found (the warm kagglehub cache still hit the version API). The timeboxed entry-point probe dies before any model is built; the transcript attempt/05 records the authoring environment's requests.exceptions.ProxyError on api.kaggle.com, and its exact failure depends on which extras the interpreter has installed | `anchors.json` sha256 `0071e6e132a44b39e7136ca0398dddb0fb3a9c6e6baeb4343c3bce25a72aff09` | no historical cell can be recomputed offline through the historical loaders; no data was fetched |
-| D05 | api | the smart-home entry point path is stable across the snapshots | the H1 smart-home entry point is run.py; H2 renames it (git diff R098) to run_vangja.py and adds the stocks runners. anchors.json tree_inventory records run.py 1 entry at H1 and 0 at H2, and run_vangja.py 0 at H1 and 1 at H2; the H2 entry-point transcript (attempt/09) again dies before any model is built | `anchors.json` sha256 `0071e6e132a44b39e7136ca0398dddb0fb3a9c6e6baeb4343c3bce25a72aff09` | a reproduction command must name the entry point per snapshot; the scripts are not drop-in interchangeable |
-| D06 | metric | the historical numbers share the current primary metric | historical columns mse, rmse, mae, mape are per-series sklearn errors (src/vangja/utils.py at 8028c51); the current primary metric is Relative MAE vs persistence, a ratio aggregated by median across target x origin units with REL_MAE_EPSILON=1e-3 | `comparison.csv` sha256 `4ff06ccf85382e4cd4a9e54f1f36095fa65f0ada26d1922d5f6f046d0f5e0418` | no delta, ratio, ranking or 'improvement' between the two definitions can be computed from these artifacts (a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do); historical values are frozen quotes only |
-| D07 | data | the historical units match the frozen smart-home units | historical rows cover 5 series including the Boston temperature context as a target, labelled by the 2013/2014/2015 context start with predict(horizon=365); the frozen study has 4 appliance targets, never the Boston context as a target, 2016 origins and horizon 260 | `comparison.csv` sha256 `4ff06ccf85382e4cd4a9e54f1f36095fa65f0ada26d1922d5f6f046d0f5e0418` | even under a common metric the units differ; no historical row is a frozen-study unit |
-| D08 | branch | every anchor is reachable from a local branch | in the authoring checkout 74962f7 is contained only by refs/remotes/origin/stocks_use_case and d7937e1 only by refs/remotes/origin/update_pymc; 8028c51 is contained by local refs/heads/main. The live enumeration is attempt/01_anchor_resolution.log; anchors.json records the frozen classification and the refs that reproduce it | `anchors.json` sha256 `0071e6e132a44b39e7136ca0398dddb0fb3a9c6e6baeb4343c3bce25a72aff09` | a clone has no refs/heads/main and need not carry origin/stocks_use_case, so the live containment is not re-derivable in every checkout; the anchor objects and commit ids are, and the recorded classification is the authoring-checkout fact |
-| D09 | release-artifact | the released 0.2.4 artifact is identifiable offline | tag 0.2.4 resolves to ae25832 (a source tree); the sdist/wheel published on PyPI is a separate build that is not in git and was not fetched. Human verification command: python -m pip download --no-deps --no-binary :all: vangja==0.2.4 -d <DIR>, then compare its sha256 with urls[].digests.sha256 from https://pypi.org/pypi/vangja/0.2.4/json (network required) | `anchors.json` sha256 `0071e6e132a44b39e7136ca0398dddb0fb3a9c6e6baeb4343c3bce25a72aff09` | PyPI provenance is recorded as unverifiable offline; do not claim the published artifact matches the tag |
-| D10 | data | the historical selection evidence and stocks results are in git | the d7937e1 tree contains no results_hyperparams entry and the 74962f7 tree contains no stocks results entry (anchors.json tree_inventory records 0 entries for both); only scripts and the tracked data_sha256.json are committed. The tracked data manifest at HEAD and at d7937e1 record identical sha256 values for the three derived data files (anchors.json data_manifest), whose payloads are not in git | `anchors.json` sha256 `0071e6e132a44b39e7136ca0398dddb0fb3a9c6e6baeb4343c3bce25a72aff09` | the historical numbers cannot be recomputed from committed payloads; only the committed smart-home CSVs are quotable |
+| D04 | data | the historical entry point can load data offline | the H1 loaders make an unconditional network call: src/vangja/datasets/loaders.py at 8028c51 calls kagglehub.dataset_download in load_kaggle_temperature and load_smart_home_readings (anchors.json network_loaders, with the blob sha256), and no offline path was found (the warm kagglehub cache still hit the version API). The timeboxed entry-point probe dies before any model is built; the transcript attempt/05 records the authoring environment's requests.exceptions.ProxyError on api.kaggle.com, and its exact failure depends on which extras the interpreter has installed | `anchors.json` sha256 `c26b98c636e4957b0f3f6807e9a944b948fb24fa36e14f7cf19163106d9c1fc9` | no historical cell can be recomputed offline through the historical loaders; no data was fetched |
+| D05 | api | the smart-home entry point path is stable across the snapshots | the H1 smart-home entry point is run.py; H2 renames it (git diff R098) to run_vangja.py and adds the stocks runners. anchors.json tree_inventory records run.py 1 entry at H1 and 0 at H2, and run_vangja.py 0 at H1 and 1 at H2; the H2 entry-point transcript (attempt/09) again dies before any model is built | `anchors.json` sha256 `c26b98c636e4957b0f3f6807e9a944b948fb24fa36e14f7cf19163106d9c1fc9` | a reproduction command must name the entry point per snapshot; the scripts are not drop-in interchangeable |
+| D06 | metric | the historical numbers share the current primary metric | historical columns mse, rmse, mae, mape are per-series sklearn errors (src/vangja/utils.py at 8028c51); the current primary metric is Relative MAE vs persistence, a ratio aggregated by median across target x origin units with REL_MAE_EPSILON=1e-3 | `comparison.csv` sha256 `76fdeb38e4bda7eebca703762956abb12424f015b11f143eb2f688bc40a3d156` | no delta, ratio, ranking or 'improvement' between the two definitions can be computed from these artifacts (a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do); historical values are frozen quotes only |
+| D07 | data | the historical units match the frozen smart-home units | historical rows cover 5 series including the Boston temperature context as a target, labelled by the 2013/2014/2015 context start with predict(horizon=365); the frozen study has 4 appliance targets, never the Boston context as a target, 2016 origins and horizon 260 | `comparison.csv` sha256 `76fdeb38e4bda7eebca703762956abb12424f015b11f143eb2f688bc40a3d156` | even under a common metric the units differ; no historical row is a frozen-study unit |
+| D08 | branch | every anchor is reachable from a local branch | in the authoring checkout 74962f7 is contained only by refs/remotes/origin/stocks_use_case and d7937e1 only by refs/remotes/origin/update_pymc; 8028c51 is contained by local refs/heads/main. The live enumeration is attempt/01_anchor_resolution.log; anchors.json records the frozen classification and the refs that reproduce it | `anchors.json` sha256 `c26b98c636e4957b0f3f6807e9a944b948fb24fa36e14f7cf19163106d9c1fc9` | a clone has no refs/heads/main and need not carry origin/stocks_use_case, so the live containment is not re-derivable in every checkout; the anchor objects and commit ids are, and the recorded classification is the authoring-checkout fact |
+| D09 | release-artifact | the released 0.2.4 artifact is identifiable offline | tag 0.2.4 resolves to ae25832 (a source tree); the sdist/wheel published on PyPI is a separate build that is not in git and was not fetched. Human verification command: python -m pip download --no-deps --no-binary :all: vangja==0.2.4 -d <DIR>, then compare its sha256 with urls[].digests.sha256 from https://pypi.org/pypi/vangja/0.2.4/json (network required) | `anchors.json` sha256 `c26b98c636e4957b0f3f6807e9a944b948fb24fa36e14f7cf19163106d9c1fc9` | PyPI provenance is recorded as unverifiable offline; do not claim the published artifact matches the tag |
+| D10 | data | the historical selection evidence and stocks results are in git | the d7937e1 tree contains no results_hyperparams entry and the 74962f7 tree contains no stocks results entry (anchors.json tree_inventory records 0 entries for both); only scripts and the tracked data_sha256.json are committed. The tracked data manifest at HEAD and at d7937e1 record identical sha256 values for the three derived data files (anchors.json data_manifest), whose payloads are not in git | `anchors.json` sha256 `c26b98c636e4957b0f3f6807e9a944b948fb24fa36e14f7cf19163106d9c1fc9` | the historical numbers cannot be recomputed from committed payloads; only the committed smart-home CSVs are quotable |
 
 Category counts: environment=1, dependency=2, data=3, api=1, metric=1, branch=1, release-artifact=1.
 
@@ -209,8 +225,15 @@ records the parsed columns, the exact match filters and the nearest row, not a
 scoring-frame check — so the question is left open, which is one more reason no
 value is compared. MAPE is scale-free, but the
 historical `mape` column itself runs from 0.150 to 11.695 (median 0.501) over
-the 12,960 rows, i.e. per-observation ratios are degenerate near zero and the
-aggregation and unit sets differ.
+the 12,960 rows — a descriptive statistic of the committed column, not a
+recomputed metric, and compared to nothing — i.e. per-observation ratios are
+degenerate near zero and the aggregation and unit sets differ. The classical
+rows additionally expose persistence-type baselines (seasonal naive, rolling
+and global means), so a model-to-naive ratio is constructible inside that
+historical table; none is computed here, and it would be 5 series including the
+Boston context as a target, one 365-day split, no epsilon exclusion and
+per-series medians, so it must not be paired with PROGRESS.md or the frozen
+study.
 
 The frozen `CONFIGS['main']` values are read from
 `fixed_case_studies/smart_home/config.py:74-88` at run time (never typed).
@@ -228,10 +251,17 @@ prior** — an assumption, since the historical runner's own source needs the gi
 object to read, and the frozen runner's separate *context* prior is 1.0 and is
 not the compared value. The match is retrospective and cannot be a
 selection input: 0.25 is not a grid point of the historical sweep
-(`beta_sd` in {0.5, 1, 1.5}), no module outside this bundle names the
-historical CSVs (nothing imports the harness), the frozen smart-home config
-carries no reference to the historical tree, and the frozen config is read
-from the file, never chosen here. The
+(`beta_sd` in {0.5, 1, 1.5}), no module under `src/` or `fixed_case_studies/`
+reads the historical CSVs into a computation (nothing imports the harness; the
+only other mentions are the re-audit's recorded `git show ... | head` probe and
+a pre-existing documentation notebook,
+`docs/source/notebooks/01_case_study_smart_home.ipynb:1999`, which names the
+path but is not a study or selection path), the frozen
+smart-home config carries no reference to the historical tree, and the frozen
+config is read from the file, never chosen here. Code-level non-use is what is
+proven; whether a human consulted the sweep is not observable, and the seven
+fields the match holds fixed are historical grid points of a full factorial,
+so grid membership is no evidence either way. The
 historical numbers are still per-series `rmse`/`mae`/`mape` on the historical
 runner's own scoring frame, not Relative MAE vs persistence, so no value
 comparison is made. The evaluation stratum differs as well: the historical rows include
@@ -244,13 +274,15 @@ horizon
 
 ## 6. Non-claims
 
-- no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed
+- no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical metric was recomputed from data (the only derived historical statistics are the min/median/max of the committed mape column and the row/model counts, quoted as descriptive properties of that committed column and compared to nothing)
+- the anchor commit is where a historical number is committed, not a commit evidenced to have generated each row: the committed smart-home CSVs have no commit, seed, timestamp or environment column (the column list is in attempt/14_comparison_parse.log), so no historical row can be tied to a run, and 'produced' in this record means 'the tree at this commit contains the committed output'
 - no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit
-- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do
+- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do; the historical classical table does contain persistence-type baselines (seasonal naive and rolling/global means), so a model-to-naive ratio is constructible within that one table, but none is computed here and it would be 5 series including the Boston context as a target, one 365-day split, no REL_MAE_EPSILON exclusion and per-series rather than per-unit medians, so it must not be paired with PROGRESS.md or the frozen study
 - no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the best configuration for each series is chosen on the same window that scores it (fixed_case_studies/reaudit/FINDING_STATUS.md:22 WS-M-004, evidence in fixed_case_studies/reaudit/evidence/WS-M-004.txt), which is why no historical value is quoted as a performance result
 - the historical smart-home sweep is not a selection input for the frozen study: no study or selection path reads its CSVs into a computation (the re-audit's recorded pre-fix probe runs 'git show <commit>:<path> | head' on them and quotes the output in its evidence/, and nothing imports this harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and forecast 365 days from the same 2016-04-01 split (the frozen study has 4 appliance targets, never the Boston context as a target, and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep
 - the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted
-- P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md exists' and is stale until a human updates it
+- P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and this record does not re-score readiness; READINESS_AUDIT's committed P0-1 row still reads 'no PROVENANCE.md exists' and is stale until a human updates it, so no readiness verdict follows from closing P0-1
+- no transcription check: this record does not verify how any draft or published table transcribed the historical values; it records where the committed files are and what columns they contain
 - the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved
 
 ## 7. The test-forced re-audit reseal (one citation path)
@@ -270,9 +302,7 @@ T-028, and `uv run python fixed_case_studies/reaudit/run_audit.py
 `audited_sha` stays `fd66d72a655124433441bc83dc31662ce3a2307b`,
 `FINDING_STATUS.json` stays byte-identical (sha256
 `0f4694ad77a16cb523817170ab9a44448a72e53fbbc31c08399496223875c006`),
-`run_audit.py --check` reports `0 difference(s) at
-08509cb900b238d9e6c4d6088479adbf606ec496` (the observed output at the
-manifest-freeze commit; the prose commits after it change no cited byte), and
+`run_audit.py --check` reports `0 difference(s)` at the head it evaluates, and
 the harness
 contains none of the row's grep tokens (`perf_counter`, `timeit`, `elapsed`,
 `import prophet`) nor any of WS-H-001's three grep alternatives, so the
@@ -283,9 +313,9 @@ adding the harness to the WS-I-011 citation set, running
 `run_audit.py --write`/`--manifest-only`, refreshing
 `CITATIONS.json`/`MANIFEST.json`/`SHA256SUMS`, and documenting the reseal. The
 scope verified at the PR head is 1 added citation path and 0 changed digests
-among the 212 pre-existing cited paths; `FINDING_STATUS.json` is byte-identical
-and `run_audit.py --check` reports `0 difference(s) at
-08509cb900b238d9e6c4d6088479adbf606ec496`.
+among the 211 pre-existing cited paths (212 after the addition);
+`FINDING_STATUS.json` is byte-identical
+and `run_audit.py --check` reports `0 difference(s)` at the head it evaluates.
 No further decision is
 requested for this reseal.
 

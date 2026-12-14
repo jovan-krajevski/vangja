@@ -19,5 +19,5 @@ nearest beta_sd: 0.5
 matched rows: 15
 representative row: {'start_date': '2013-01-01', 'timeseries': 'Furnace 1 [kW]', 'scaler': 'minmax'}
 verdict counts: {'definitional_mismatch': 7, 'not_comparable': 2, 'exact_match': 0}
-no metric value from the historical files is copied into comparison.csv and no delta is computed
+no historical metric value is copied into comparison.csv as a result and no delta is computed; the mape row quotes only the min/median/max of the committed column, compared to nothing
 historical mape column over the grid: min=0.150 median=0.501 max=11.695 (12960 rows)

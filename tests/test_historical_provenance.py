@@ -8,6 +8,7 @@ committed bundle. It runs no fit, no data fetch and no network call.
 
 from __future__ import annotations
 
+import ast
 import collections
 import csv
 import hashlib
@@ -684,7 +685,7 @@ def test_sealed_bundle_sha256sums_are_green():
 # ---------------------------------------------------------------------------
 
 
-def test_attempt_runs_offline_and_is_deterministic(attempt_runs):
+def test_attempt_runs_offline_and_is_deterministic(attempt_runs, manifest):
     out_a, out_b, runs, before, after = attempt_runs
     for proc in runs:
         assert proc.returncode == 0, proc.stderr
@@ -701,8 +702,10 @@ def test_attempt_runs_offline_and_is_deterministic(attempt_runs):
     assert logs_a == logs_b == committed
     assert len(logs_a) == 15
     summary = runs[0].stdout + runs[0].stderr
-    for category in CATEGORIES:
-        assert f"'{category}':" in summary, (category, summary)
+    marker = "by category "
+    assert marker in summary, summary
+    printed = ast.literal_eval(summary.split(marker, 1)[1].splitlines()[0])
+    assert printed == manifest["counts"]["discrepancies_by_category"]
 
 
 def test_missing_anchor_object_stops_with_a_named_prerequisite(tmp_path):

@@ -7,7 +7,8 @@ freezes the historical anchors, records a real best-effort attempt to reproduce
 the historical smart-home numbers, and lists every observed discrepancy with its
 evidence hash. It is **not** part of the study pipeline. No module under
 `src/` or `fixed_case_studies/` imports it, and it runs no fit, no sweep, no
-data fetch and no network call.
+data fetch and no completed network call (the timeboxed entry-point probes
+attempt one and die at data access).
 
 The plan's own rationale (`PLAN.md:34-35`) says exact bit-for-bit reproduction
 is not a gate: the historical seeds are missing, PyMC was unpinned, the market
@@ -17,7 +18,7 @@ actually ran, and a discrepancy table — not a reproduced number.
 
 ## What is frozen
 
-| anchor | ref | resolved commit | what it produced |
+| anchor | ref | resolved commit | committed output at that commit |
 |---|---|---|---|
 | smart-home historical sweep | `main@8028c51` | `8028c5108d926c58ec4e9b29f72842f2b9d8d095` | `case_studies/smart_home/metrics.csv` (12,960 rows) and `results_classical/classical_summary.csv` (17 models) at that commit |
 | stocks case study | `stocks_use_case@74962f7` | `74962f7dde52e403770cb25a6d4f7101c539b288` | the stock runners; **no result payload is committed** at that commit |
@@ -56,9 +57,11 @@ data access. The discrepancy table records the observed facts; it does not
 assert an import failure that did not happen. The import probe deliberately
 constructs no model and calls no fit.
 
-No historical number was recomputed. The historical metric values remain only
-in the committed files at `8028c51`; `comparison.csv` records their definitions,
-their commit and their blob sha256, and **no delta**.
+No historical metric was recomputed from data. The historical metric values
+remain only in the committed files at `8028c51`; the only derived historical
+statistics are the min/median/max of the committed `mape` column (quoted as a
+property of that column, compared to nothing), and `comparison.csv` records the
+definitions, their commit and their blob sha256, with **no delta**.
 
 ## Discrepancies
 
@@ -92,9 +95,13 @@ then copy `anchors.json`, `comparison.csv`, `discrepancies.csv` and `attempt/`
 into this directory. `--check` exits non-zero naming the file when one committed
 byte of the three stable outputs is tampered with.
 
-Every subprocess runs with `UV_OFFLINE=1`, `PIP_NO_INDEX=1` and the unroutable
-proxy `http://127.0.0.1:9` in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` (both
-cases). The logs state the same environment in their header.
+Every uv, pip and probe subprocess runs with `UV_OFFLINE=1`,
+`PIP_NO_INDEX=1` and the unroutable proxy
+`http://127.0.0.1:9` in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` (both cases).
+The local-only git subprocesses (`rev-parse`, `cat-file`, `ls-tree`,
+`for-each-ref`, `archive`) are given `GIT_OPTIONAL_LOCKS=0` and no proxy,
+because they cannot reach the network. The logs state the same environment in
+their header.
 
 ## File inventory and fixed point
 
@@ -114,7 +121,8 @@ convention as the sibling bundles).
 
 ## Determinism and what is environment-dependent
 
-Two runs into separate temporary directories are byte-identical for
+Two runs into separate temporary directories of equal path length are
+byte-identical for
 `anchors.json`, `comparison.csv` and `discrepancies.csv`, and equal to the
 committed bytes. The three stable outputs are derived from git objects (the
 anchor commits and the committed files at HEAD), so `--check` is green in any
@@ -132,7 +140,9 @@ machine the attempt ran on and are pinned by sha256 in
 `MANIFEST.json`/`SHA256SUMS`, but `--check` does not compare them. One observed
 non-portability is uv's own line wrapping, which happens before the harness
 normalises the `<OUT>` prefix, so a different `--out` path length can re-wrap a
-line in `attempt/07` without changing any fact. The observations below are the
+line in `attempt/03` or `attempt/07`. Because D01/D02 cite `attempt/03`'s
+sha256, a short `--out` can change `discrepancies.csv`; `--check` itself uses a
+fixed-prefix temporary directory, so it is stable at this head. The observations below are the
 ones that are **not** reproducible off-machine; no stable row cites them.
 
 Three observations are environment-dependent and are cited by no stable row,
@@ -192,10 +202,7 @@ study modules (D-038, D-039). T-028 resealed the five re-audit files with
 the one path, the reseal note names T-028, and `MANIFEST.json`, `manifest.json`
 and `SHA256SUMS` are recomputed. Nothing else moved: `audited_sha` stays
 `fd66d72a655124433441bc83dc31662ce3a2307b`, `FINDING_STATUS.json` is
-byte-identical, and `run_audit.py --check` reports
-`0 difference(s) at 08509cb900b238d9e6c4d6088479adbf606ec496` (the observed
-output, captured at the manifest-freeze commit; the later prose commits change
-no byte the row cites). The bundle's own text deliberately contains none of the
+byte-identical, and `run_audit.py --check` reports `0 difference(s)` at the head it evaluates. The bundle's own text deliberately contains none of the
 three grep alternatives WS-H-001 searches for (the row's exact command is in
 `fixed_case_studies/reaudit/run_audit.py:575-590`);
 `tests/test_historical_provenance.py::test_reaudit_reseal_is_evidence_preserving`
@@ -205,16 +212,18 @@ The citation is the only textual reference to this bundle outside the tests; it
 is not an import. This bundle's own manifest is frozen at the content commit,
 so the reseal commit changes no file recorded here. The reseal is authorized by
 **D-040** (recorded 2026-12-13T23:29:58Z), which names exactly this one-path
-change; at the PR head it adds 1 citation path and changes 0 of the 212
-pre-existing cited digests.
+change; at the PR head it adds 1 citation path and changes 0 of the 211
+pre-existing cited digests (212 after the addition).
 
 ## Non-claims
 
-- no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed
+- no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical metric was recomputed from data (the only derived historical statistics are the min/median/max of the committed mape column and the row/model counts, quoted as descriptive properties of that committed column and compared to nothing)
+- the anchor commit is where a historical number is committed, not a commit evidenced to have generated each row: the committed smart-home CSVs have no commit, seed, timestamp or environment column (the column list is in attempt/14_comparison_parse.log), so no historical row can be tied to a run, and 'produced' in this record means 'the tree at this commit contains the committed output'
 - no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit
-- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do
+- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do; the historical classical table does contain persistence-type baselines (seasonal naive and rolling/global means), so a model-to-naive ratio is constructible within that one table, but none is computed here and it would be 5 series including the Boston context as a target, one 365-day split, no REL_MAE_EPSILON exclusion and per-series rather than per-unit medians, so it must not be paired with PROGRESS.md or the frozen study
 - no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the best configuration for each series is chosen on the same window that scores it (fixed_case_studies/reaudit/FINDING_STATUS.md:22 WS-M-004, evidence in fixed_case_studies/reaudit/evidence/WS-M-004.txt), which is why no historical value is quoted as a performance result
 - the historical smart-home sweep is not a selection input for the frozen study: no study or selection path reads its CSVs into a computation (the re-audit's recorded pre-fix probe runs 'git show <commit>:<path> | head' on them and quotes the output in its evidence/, and nothing imports this harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and forecast 365 days from the same 2016-04-01 split (the frozen study has 4 appliance targets, never the Boston context as a target, and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep
 - the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted
-- P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md exists' and is stale until a human updates it
+- P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and this record does not re-score readiness; READINESS_AUDIT's committed P0-1 row still reads 'no PROVENANCE.md exists' and is stale until a human updates it, so no readiness verdict follows from closing P0-1
+- no transcription check: this record does not verify how any draft or published table transcribed the historical values; it records where the committed files are and what columns they contain
 - the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved
