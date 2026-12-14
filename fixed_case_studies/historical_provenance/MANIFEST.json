@@ -34,9 +34,9 @@
     }
   ],
   "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
-  "code_head": "eaddd4c168ab972b66d659564242926f2aa9d2db",
+  "code_head": "5d27da1d7c2a5a9768bc1f73f3edfe952d3ddf29",
   "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
-  "code_head_sha": "eaddd4c168ab972b66d659564242926f2aa9d2db",
+  "code_head_sha": "5d27da1d7c2a5a9768bc1f73f3edfe952d3ddf29",
   "commands": {
     "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
     "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
@@ -110,8 +110,8 @@
       "sha256": "3b7ccf7f040a52d1d827f3865ba0a963076fbe114e7180df818a11af86f580cc"
     },
     "attempt_reproduction.py": {
-      "bytes": 82149,
-      "sha256": "305275404744d6044f5029d56550dfefb4eb2ecdc122ff15c9ec7fb8ab87a6d2"
+      "bytes": 82542,
+      "sha256": "9a7f34380ea1f5475c58e52179752870036c2c8b6b82c2a9a3a95f708b2aede8"
     },
     "comparison.csv": {
       "bytes": 11800,
