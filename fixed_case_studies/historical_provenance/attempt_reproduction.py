@@ -312,6 +312,19 @@ def read_csv_bytes(payload: bytes) -> list[dict]:
 RUNTIME_NOTES: list[str] = []
 
 
+def try_git(*args: str, timeout: int = 120) -> tuple[int, str]:
+    """Run git and return ``(exit code, combined output)`` without raising."""
+    proc = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), *args],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env={**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"},
+        check=False,
+    )
+    return proc.returncode, (proc.stdout + proc.stderr).strip()
+
+
 def repo_roots() -> list[Path]:
     """Return the repository roots to normalise, longest first.
 
@@ -320,17 +333,16 @@ def repo_roots() -> list[Path]:
     every log header) instead of being swallowed.
     """
     roots = {REPO_ROOT.resolve()}
-    try:
-        common = run_git("rev-parse", "--git-common-dir").strip()
-    except RuntimeError as exc:
+    code, output = try_git("rev-parse", "--git-common-dir")
+    if code != 0:
         note = (
             "repo_roots: 'git rev-parse --git-common-dir' failed "
-            f"({exc}); normalising the worktree root only"
+            f"({output}); normalising the worktree root only"
         )
         if note not in RUNTIME_NOTES:
             RUNTIME_NOTES.append(note)
         return sorted(roots, key=lambda p: len(str(p)), reverse=True)
-    common_path = (REPO_ROOT / common).resolve()
+    common_path = (REPO_ROOT / output.splitlines()[0].strip()).resolve()
     if common_path.name == ".git":
         roots.add(common_path.parent)
     else:
@@ -483,11 +495,7 @@ def _canonical_ref(refs: list[str], preferred: str) -> str | None:
 
 
 def _ref_exists(ref: str) -> bool:
-    try:
-        run_git("rev-parse", "--verify", "--quiet", ref)
-    except RuntimeError:
-        return False
-    return True
+    return try_git("rev-parse", "--verify", "--quiet", ref)[0] == 0
 
 
 def _inventory(commit: str, path: str) -> dict:
@@ -501,16 +509,16 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
     resolved = []
     for spec in ANCHORS:
         resolve_cmd = f"git rev-parse '{spec['ref']}^{{commit}}'"
-        try:
-            commit = run_git("rev-parse", f"{spec['ref']}^{{commit}}").strip()
-        except RuntimeError as exc:
+        code, output = try_git("rev-parse", f"{spec['ref']}^{{commit}}")
+        if code != 0:
             raise SystemExit(
-                f"anchor {spec['id']}: cannot resolve {spec['ref']!r}: {exc}\n"
+                f"anchor {spec['id']}: cannot resolve {spec['ref']!r}: {output}\n"
                 "prerequisite: the anchor object must be present in this "
                 "repository. A reduced clone can lack it; fetch the ref(s) "
                 f"{[r for r in (spec['containment']['local_ref'], spec['containment']['remote_ref']) if r]} "
                 "(README.md 'Prerequisites')."
-            ) from None
+            )
+        commit = output.splitlines()[0].strip()
         log.add(resolve_cmd, 0, commit)
         object_type = run_git("cat-file", "-t", commit).strip()
         log.add(f"git cat-file -t {commit}", 0, object_type)
@@ -552,9 +560,8 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
                     "the live enumeration above is the authoring snapshot)"
                 )
                 continue
-            try:
-                run_git("merge-base", "--is-ancestor", commit, ref)
-            except RuntimeError:
+            code, _ = try_git("merge-base", "--is-ancestor", commit, ref)
+            if code != 0:
                 # A clone re-creates refs from the source's local branches, so
                 # a same-named ref can carry a different value here. The
                 # classification is the authoring-checkout fact; record the
