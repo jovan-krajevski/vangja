@@ -2,7 +2,7 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: fe9e0bea162f600f3a08757919fc24badecb6a96
+# audited_sha: f99b4216f7ca41bfb57d5d176d643389d4f5ed57
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-029-p19-negative-control
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-029
@@ -23,9 +23,9 @@ fixed_case_studies/README.md:16:   entry was selected *on the test horizon*, MAP
 fixed_case_studies/README.md:60:| F-11 / P0-8 seeds & NUTS dispatch | `fit()` accepts `random_seed` and `target_accept`; seeds are threaded to MAP/VI/MCMC/predictive sampling; `nuts_sampler` no longer collides with an explicit `step`; `fit_info` records optimizer diagnostics and versions | `src/vangja/time_series.py`, `tests/test_time_series.py` |
 fixed_case_studies/README.md:114:- **Secondary metrics** (continuity only): MAE, RMSE, safeguarded MAPE
 fixed_case_studies/README.md:205:  confirmation origins, 365-day horizon, both arms MAP targets
-fixed_case_studies/README.md:295:  fits buy only a descriptive forecast contrast. Because every target is MAP
-fixed_case_studies/README.md:348:  MAP, so the moments document the prior each target fit was given, and
-fixed_case_studies/README.md:354:- MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
+fixed_case_studies/README.md:306:  fits buy only a descriptive forecast contrast. Because every target is MAP
+fixed_case_studies/README.md:359:  MAP, so the moments document the prior each target fit was given, and
+fixed_case_studies/README.md:365:- MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
 
 # --- discrimination transcript ---
 # WS-S-001 paper-vs-code comparison (no src fix; paper is B-05)
