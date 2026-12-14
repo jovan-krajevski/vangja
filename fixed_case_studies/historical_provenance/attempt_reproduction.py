@@ -97,12 +97,15 @@ NON_CLAIMS = [
     "to both models on the same unit set, which this task does not do"),
     ("no historical row is a selection-free estimate: every row is a "
     "fit-then-forecast evaluation, and the per-series best configuration is "
-    "chosen on the same window that scores it (WS-M-004), which is why no "
+    "chosen on the same window that scores it "
+    "(fixed_case_studies/reaudit/FINDING_STATUS.md:22 WS-M-004, evidence in "
+    "fixed_case_studies/reaudit/evidence/WS-M-004.txt), which is why no "
     "historical value is quoted as a performance result"),
     ("the historical smart-home sweep is not a selection input for the frozen "
-    "study: no module outside this bundle reads its CSVs (the re-audit quotes "
-    "their paths in recorded probe text and this bundle's test names them to "
-    "assert that no reader exists; nothing imports the harness), the frozen "
+    "study: no study or selection path reads its CSVs into a computation (the "
+    "re-audit's recorded pre-fix probe runs 'git show <commit>:<path> | head' "
+    "on them and quotes the output in its evidence/, and nothing imports this "
+    "harness), the frozen "
     "smart-home configuration has no reference to the historical tree, the "
     "sweep's rows are 5 series labelled by the 2013/2014/2015 context start "
     "and forecast 365 days from the same 2016-04-01 split (the frozen study "
@@ -700,7 +703,7 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
 
 
 def loader_facts(commit: str, path: str) -> dict:
-    """Record the committed loader calls that make a historical tree network-only."""
+    """Record the committed loader calls that make a historical tree networked."""
     payload = blob(commit, path)
     calls = []
     function = None
@@ -1225,10 +1228,9 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
 
     historical_definition = (
         "per-series sklearn errors over the historical test window on the frame "
-        "the historical runner scores (its own case-study metric call; the "
-        "scaled/unscaled question is recorded in "
-        "attempt/14_comparison_parse.log, which quotes the H1 predict/score "
-        "lines by path, and is not re-decided here): "
+        "the historical runner scores (its own case-study metric call); "
+        "whether that frame was scaled is NOT re-checked here and is left "
+        "open, which is one more reason no value is compared: "
         "mse=mean_squared_error, rmse=root_mean_squared_error, "
         "mae=mean_absolute_error, mape=mean_absolute_percentage_error "
         f"({utils_path} at {commit}, blob sha256 {utils_sha})"
