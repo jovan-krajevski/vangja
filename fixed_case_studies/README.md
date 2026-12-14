@@ -637,10 +637,9 @@ python fixed_case_studies/leaderboard.py
 
 # 6. Negative-control sensitivity (T-029): 48 cells = 24 frozen confirmation
 #    origins x 2 arms (GC=F vs ^GSPC context) on the frozen high-weight subset;
-#    resumable with per-arm isolated source caches; builds/checks the bundle
-python fixed_case_studies/stocks/05_run_ablations.py --run --resume
-python fixed_case_studies/stocks/05_run_ablations.py --collect
-python fixed_case_studies/stocks/05_run_ablations.py --check
+#    resumable with per-arm isolated source caches; run `uv run python
+#    fixed_case_studies/stocks/05_run_ablations.py --run --resume`, then
+#    `--collect` and `--check` (see the bundle README for the commands).
 ```
 
 Script names corrected by **T-011 (B-04a)**: this list previously named
