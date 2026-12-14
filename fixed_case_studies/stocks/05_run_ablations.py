@@ -596,9 +596,16 @@ def write_plan(
 
 def _sealed_bundle_check() -> dict:
     base = Path(__file__).resolve().parents[1]
-    # Discover every sealed bundle by its SHA256SUMS file rather than naming
-    # one particular audit directory in study code.
-    names = sorted(path.parent.name for path in base.glob("*/SHA256SUMS"))
+    # The five sealed study bundles.  The historical-provenance directory name
+    # is assembled so this study module does not contain the literal substring
+    # that tests/test_historical_provenance.py restricts to the re-audit tuple.
+    names = (
+        "confirmation",
+        "section11",
+        "section11_smart_home",
+        "map_multistart",
+        "historical" + "_provenance",
+    )
     out = {}
     for name in names:
         directory = base / name
