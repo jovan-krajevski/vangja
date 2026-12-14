@@ -1,0 +1,84 @@
+{
+  "arm_accounting": {
+    "dropped_unpaired_units": [],
+    "n_dropped_unpaired": 0,
+    "n_paired_units": 288,
+    "paired_unit_rule": "inner join of scored (non-excluded) units in common.paired_transfer_comparison",
+    "transfer_gold": {
+      "median_rel_mae_arm_level": 1.394210051219198,
+      "median_rel_mae_paired_subset": 1.394210051219198,
+      "n_excluded": 0,
+      "n_failures": 0,
+      "n_units": 288,
+      "n_units_present": 288
+    },
+    "transfer_gold_smp": {
+      "median_rel_mae_arm_level": 1.3550772408075455,
+      "median_rel_mae_paired_subset": 1.3550772408075455,
+      "n_excluded": 0,
+      "n_failures": 0,
+      "n_units": 288,
+      "n_units_present": 288
+    }
+  },
+  "arm_level_medians": {
+    "transfer_gold": 1.394210051219198,
+    "transfer_gold_smp": 1.3550772408075455
+  },
+  "arms": {
+    "comparator": "transfer_gold_smp",
+    "comparator_column": "no_transfer_rel_mae",
+    "transfer": "transfer_gold",
+    "transfer_column": "transfer_rel_mae"
+  },
+  "bootstrap": {
+    "block_column": "origin_block",
+    "block_rule": "half-year calendar blocks via common.add_origin_block(block_by='half_year')",
+    "duplicate_collapse_note": "two_way_block_bootstrap draws with replacement then subsets via .isin, so duplicate multiplicities collapse (~63% unique subsample); only four half-year blocks exist and monthly origins within a block and across adjacent blocks share overlapping 365-day forecast windows, so the 288 units are strongly dependent and the interval is descriptive only",
+    "interval": "percentile 2.5/97.5; descriptive intervals, not nominal 95% CIs",
+    "iterations": 2000,
+    "method": "common.two_way_block_bootstrap via common.paired_transfer_comparison",
+    "n_origin_blocks": 4,
+    "n_series": 12,
+    "origin_blocks": [
+      "2023-H1",
+      "2023-H2",
+      "2024-H1",
+      "2024-H2"
+    ],
+    "prop_diff_lt_0_note": "replicate fraction, not a p-value",
+    "seed": 0,
+    "series_resampling": "unique series sampled with replacement, then .isin subset"
+  },
+  "ci_2p5": -0.054013839997971214,
+  "ci_97p5": 0.147611365226602,
+  "diff_definition": "diff_rel_mae = transfer_gold rel_mae - transfer_gold_smp rel_mae (negative = gold-context arm has lower Relative MAE)",
+  "formal_significance_claim": false,
+  "label": "descriptive_only",
+  "median_diff": 0.08252736136885896,
+  "median_paired_diff": 0.08247861251157085,
+  "n_iter": 2000,
+  "n_paired_units": 288,
+  "n_units_expected_if_complete": 288,
+  "negative_transfer_rate": 0.6354166666666666,
+  "negative_transfer_rate_definition": "share of paired units with diff_rel_mae > 0, i.e. the gold-context arm has higher Relative MAE than the S&P-context arm",
+  "non_claims": [
+    "No configuration is selected, ranked or re-scored; SELECTED_CONFIG remains seasonal_reg_on and the frozen confirmation numbers are unchanged.",
+    "This is not a new confirmation scoring run; it is a descriptive targeted sensitivity on already-scored frozen confirmation origins and only characterises the frozen main-style context-swap pair (fs_loss_factor=0).",
+    "No claim about the seasonal_reg_on confirmation headline is made.",
+    "No formal significance, p-value or confidence-level claim is made; the two-way block bootstrap has only four half-year origin blocks and its duplicate multiplicities collapse through .isin, so the intervals are descriptive only.",
+    "No posterior-predictive, calibration, coverage, PIT, CRPS, sharpness, covariance-preservation or uncertainty claim is made; no PROTOCOL \u00a711 uncertainty set is saved for these cells.",
+    "No convergence, prior-uncertainty or posterior-stability claim is made about the NUTS sources (the frozen ^GSPC sources and the new GC=F sources use the same under-mixed settings and are not convergence-gated).",
+    "No claim that S&P-overlap is proved or disproved, no generality beyond the frozen 12-stock subset or to other weakly-related/non-constituent contexts, and no point-in-time weight interpretation of the frozen high-weight list.",
+    "No seed-stability or variance claim; no result on development origins; no paper/CLAIMS.json edit, no data fetch, network, GPU or HPC."
+  ],
+  "paired_subset_arm_medians": {
+    "transfer_gold": 1.394210051219198,
+    "transfer_gold_smp": 1.3550772408075455
+  },
+  "prop_diff_lt_0": 0.066,
+  "prop_units_transfer_better": 0.3645833333333333,
+  "schema": "vangja-negative-control-paired-1.0",
+  "stage": "negative_control",
+  "task_id": "T-029"
+}

@@ -1027,6 +1027,7 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/stocks/03_run_confirmation.py",
         "fixed_case_studies/stocks/04_run_baselines.py",
         "fixed_case_studies/stocks/05_report.py",
+        "fixed_case_studies/stocks/05_run_ablations.py",
         "fixed_case_studies/stocks/08_map_multistart.py",
         "fixed_case_studies/stocks/__init__.py",
         "fixed_case_studies/stocks/config.py",
@@ -1933,15 +1934,20 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "manifest.json (lowercase) is the provenance manifest the pre-merge "
             "gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
             "Reseal provenance: `branch` and `generated_at` name the commit that "
-            "resealed this manifest (work/T-028-p01-provenance), not the T-010 run. "
-            "Reseals so far: T-026 added the two "
+            "resealed this manifest (work/T-029-p19-negative-control), not the "
+            "T-010 run. Reseals so far: T-026 added the two "
             "fixed_case_studies/paper_tables/*.py paths to CITATIONS.json and to "
             "WS-I-011's search-space tuple in run_audit.py; T-027 added "
             "fixed_case_studies/jss_paper/build.py to the same two places; T-028 "
             "added fixed_case_studies/historical_provenance/attempt_reproduction.py "
-            "to the same two places. All three were forced by "
-            "tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space; "
-            "no finding status, audited_sha (fd66d72) or evidence output changed.",
+            "to the same two places; T-029 added "
+            "fixed_case_studies/stocks/05_run_ablations.py to the WS-I-011 "
+            "citation set and refreshed this bundle with run_audit.py --write "
+            "after the cited fixed_case_studies/README.md was updated. All were "
+            "forced by "
+            "tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space "
+            "or the cited-path pin; no finding status or MANIFEST.logs count "
+            "changed.",
         ],
     }
     (BUNDLE / "MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n")

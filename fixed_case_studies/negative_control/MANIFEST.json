@@ -1,0 +1,1476 @@
+{
+  "availability": {
+    "missing_from_train_or_test_total": 0,
+    "missing_from_universe_total": 0,
+    "missing_tickers_are_recorded_not_dropped": true,
+    "n_high_weight_frozen": 12,
+    "rows": 24
+  },
+  "code_head_sha": "1931d726551cd414caf47e5a94269b316fb01bca",
+  "command": "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-029 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/stocks/05_run_ablations.py --run --resume --progress-file fixed_case_studies/stocks/results/negative_control/progress.json",
+  "config_sha256": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
+  "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
+  "counts": {
+    "arms": 2,
+    "availability_missing_from_train_or_test": 0,
+    "availability_missing_from_universe": 0,
+    "availability_rows": 24,
+    "cells_complete": 48,
+    "cells_expected": 48,
+    "cells_failed": 0,
+    "failures": 0,
+    "origin_blocks": 4,
+    "origins": 24,
+    "paired_units": 288,
+    "source_diagnostics_rows": 48,
+    "units_excluded": 0,
+    "units_scored": 576,
+    "units_total": 576
+  },
+  "design": {
+    "path": "fixed_case_studies/negative_control/DESIGN.md",
+    "sha256": "a6f9f69707c2969b131765f67005f96a75adb2463022056638ebfdf0fc3a169b",
+    "sidecar_path": "fixed_case_studies/negative_control/DESIGN.sha256",
+    "sidecar_sha256": "2d9d6c27754e499f94b24241ce80789cfe2dc83a778e343ef7a98cf6650e6588"
+  },
+  "environment": {
+    "arviz": "1.3.0",
+    "numpy": "2.5.5",
+    "pandas": "3.0.5",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "pymc": "6.4.0",
+    "pytensor": "3.3.8",
+    "python": "3.14.7",
+    "scikit-learn": "1.9.1",
+    "uv_lock_sha256": "5b314d926a7173c5ee7fd7c36f472595e55590088fe883997fe3beb95ae179b4",
+    "vangja": "0.3.0"
+  },
+  "failures": {
+    "file": "failures.csv",
+    "reported_not_repaired_or_dropped": true,
+    "rows": 0
+  },
+  "files": {
+    "DESIGN.md": "a6f9f69707c2969b131765f67005f96a75adb2463022056638ebfdf0fc3a169b",
+    "DESIGN.sha256": "2d9d6c27754e499f94b24241ce80789cfe2dc83a778e343ef7a98cf6650e6588",
+    "availability.csv": "63f988fa1f6d35f24c40e14f3059986f961611b58cbcccdf2d2dd2fd283ccafc",
+    "cells.csv": "27e93e7a96e00731ec9bda52a8f78f5a1d636ec3054a6caeeaf0ea1156542a1b",
+    "failures.csv": "ae0bb8752bd2a04ac63226db3ddd2460033d60a158a50db4d7eae047ea127164",
+    "paired_gold_vs_smp.csv": "1d178849cd8a5a7eab1eb0c94bfc853acc78e7dccfd7cd17d39c785a0fd5a923",
+    "paired_gold_vs_smp.json": "8047b9f1e3dd7e8cca6ff24d7404174bb26458af6ef6d14d97488bf69bfe33b8",
+    "per_origin_block_summary.csv": "1cdc2c50dc11c48ae40182b0ba2cf20fd81d3fc2ea6cf0a0be7cda1b267f5c64",
+    "per_origin_summary.csv": "59d401efcb13f891f7924bac2fe17a7b159a3f9adcd0956cf5b461ad6b78bd9a",
+    "per_stock_summary.csv": "b15f9ab6aa67172634a9ec192f143e79385b28e2411c7a7744f130b4fa414e69",
+    "source_diagnostics.csv": "0fc25ee14c13115911f22056a6eba18a751a9e46532fd65972eaefa92b23ffd9",
+    "summary_by_arm.csv": "e6abc4c0b9d081774ee5eb09272010a01a6c4f06b023ae51f3e5bdc0141a32cd"
+  },
+  "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json hashes every committed file except README.md (which cites this MANIFEST's sha256), MANIFEST.json itself and SHA256SUMS. SHA256SUMS hashes every file in this directory except itself, including README.md and MANIFEST.json. A file cannot hash itself. --check verifies the flat checksums, checks the DESIGN, config, origins, data input, labels, non-claims, seed policy and seed schedule, counts and, when the results tree is present, recomputes every table from the per-cell units and compares the MANIFEST payload and source-cache digests. It does not independently validate arbitrary free-form metadata such as environment or command strings, and it cannot detect a coordinated rewrite of MANIFEST.json + SHA256SUMS plus every table; re-running --collect from the results tree and diffing is the check for that.",
+  "inputs": {
+    "confirmation_origins": {
+      "expected_sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+      "origins": [
+        "2023-01-01",
+        "2023-02-01",
+        "2023-03-01",
+        "2023-04-01",
+        "2023-05-01",
+        "2023-06-01",
+        "2023-07-01",
+        "2023-08-01",
+        "2023-09-01",
+        "2023-10-01",
+        "2023-11-01",
+        "2023-12-01",
+        "2024-01-01",
+        "2024-02-01",
+        "2024-03-01",
+        "2024-04-01",
+        "2024-05-01",
+        "2024-06-01",
+        "2024-07-01",
+        "2024-08-01",
+        "2024-09-01",
+        "2024-10-01",
+        "2024-11-01",
+        "2024-12-01"
+      ],
+      "path": "fixed_case_studies/protocol/CONFIRMATION_ORIGINS.csv",
+      "sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
+      "sidecar_sha256": "3e447a982a614ddb37e4b9716f96bc7f9c651dbe06a3adf59c0a506ff636329d"
+    },
+    "contexts": {
+      "transfer_gold": "GC=F",
+      "transfer_gold_smp": "^GSPC"
+    },
+    "data": {
+      "bytes": 565242193,
+      "digest": "177107bef67f18d401a0d941c98b5c815a2720e9701c7fd867631182094b76a5",
+      "digest_recipe": "sha256 over sorted '<relpath> <sha256>' lines relative to the stocks data root, no trailing newline",
+      "expected_bytes": 565242193,
+      "expected_digest": "177107bef67f18d401a0d941c98b5c815a2720e9701c7fd867631182094b76a5",
+      "expected_files": 614,
+      "files": 614,
+      "sha256_sidecar": "f20bedc01ef8ec6673927bf9ea8dc625898d228ba25c16e6a76534aa286f039a"
+    },
+    "high_weight_stocks": [
+      "AAPL",
+      "MSFT",
+      "AMZN",
+      "NVDA",
+      "GOOGL",
+      "META",
+      "BRK-B",
+      "TSLA",
+      "AVGO",
+      "LLY",
+      "JPM",
+      "XOM"
+    ],
+    "source_cache": {
+      "gc_f": {
+        "2023-01-01": {
+          "fit_info_sha256": "d29b1a7a1b6125ecbbb6ef727b9419db430b3f2afaf2496594fb41829535b60f",
+          "json_sha256": "854d421df565a94dfd68e9dd6f45758363ee7e0270e5b8a67719cdab9c1c17f1",
+          "pkl_sha256": "c41f030dc32c09ea47a78cd64e0745be92d837b6a85879d17d40200f34ccedbd",
+          "stem": "source__2023-01-01__nuts__seed120042"
+        },
+        "2023-02-01": {
+          "fit_info_sha256": "0c97cf9611351a98405865fb83d5741fc31d418b15f83464c71b4f144fc24988",
+          "json_sha256": "5e594776fa2fad6521a9561d5d747ce4e02411acb87de5a18b274a116351b98b",
+          "pkl_sha256": "6b37100a5b854739b82802f488ddcea86d6c635fb9297fa748903fca6eef71c8",
+          "stem": "source__2023-02-01__nuts__seed120043"
+        },
+        "2023-03-01": {
+          "fit_info_sha256": "10fd4472cc481297daebb6fe0c5578d189024a3d86680f3ad5ef2d0c6a29c006",
+          "json_sha256": "6dce38af51f08c95695618966d4d5a8fcdf59b08ac9ca97638ac2622bb1e4e6b",
+          "pkl_sha256": "6e4530687eaba7733e14829dd0513545a32492647c2a39829cfcd055ddf5c31c",
+          "stem": "source__2023-03-01__nuts__seed120044"
+        },
+        "2023-04-01": {
+          "fit_info_sha256": "4c8ee570b198032aa6ec5a91b757e4a378978088f137f3fc7ecfb33d481056e2",
+          "json_sha256": "f653d517cfabda71d618eacc9e58df9568ef2cf03b32d3da200a602b4d50f979",
+          "pkl_sha256": "66cb90ac0e611e186d8e91fd58180374e11e626be59f1999b7ef2c0c859f80c2",
+          "stem": "source__2023-04-01__nuts__seed120045"
+        },
+        "2023-05-01": {
+          "fit_info_sha256": "1df527c9a6cdc54c383322bed3218aa05abb6851bd9d5d436dd2f3d65e280ea1",
+          "json_sha256": "eb46773a7a10f87f3f132daa7527890c2673280bcac8ce1b122bf75bdf6347d1",
+          "pkl_sha256": "bdb92b2e9ef8248f726853fe089ce1c56f7bdb07b84d9dc7e215ee65d606f62c",
+          "stem": "source__2023-05-01__nuts__seed120046"
+        },
+        "2023-06-01": {
+          "fit_info_sha256": "d3962c3f9866fbeed2f7fe0fdcc5e450d80443f73d9813dde8057e08b2be14a3",
+          "json_sha256": "08673edb936ee58aa35110a0888b930cd97cd3d7dd110cf4a050a4c26685041b",
+          "pkl_sha256": "786f7333af0e38d734e3f466159bf7688294f172ddca7687dd724e5f7e33c16e",
+          "stem": "source__2023-06-01__nuts__seed120047"
+        },
+        "2023-07-01": {
+          "fit_info_sha256": "73620f08976a20e3f5e14bc7c466da393f7d4878820550e2e7a1fc99ea2b34b1",
+          "json_sha256": "95cb19c0aacbbb795247bee842ed48a0a241d8cb78040ec12969595b37dbbb0a",
+          "pkl_sha256": "cdab95575520106af88db97b389bc51512c124b6bfb26790cc618773ec592418",
+          "stem": "source__2023-07-01__nuts__seed120048"
+        },
+        "2023-08-01": {
+          "fit_info_sha256": "8d9b008945e8ce69b6a44a1f14fbe40f9dfc727cee2fdb605212cd98ff0e716a",
+          "json_sha256": "0edbe2e7929c20508f7b8333e0c8a5cc38658da47ba6050e343afdeee8e355c6",
+          "pkl_sha256": "e3f1153da33847eee5109151ea6fbcb320394a2c8414736eb24b6f5ca0fa82ce",
+          "stem": "source__2023-08-01__nuts__seed120049"
+        },
+        "2023-09-01": {
+          "fit_info_sha256": "dd04e4d72f5d6af9e4a5e3675b16a80274f99b72b804c23aa37be2b812fa2b56",
+          "json_sha256": "161c5ea55ca1ee29abf366a09f4e388a3775bdd8ab04927777c63a6ace13f2d7",
+          "pkl_sha256": "3ac7b6031ae53ff9d5341670e2463121ac3134b3a9593eb150f8c5b59b99b55a",
+          "stem": "source__2023-09-01__nuts__seed120050"
+        },
+        "2023-10-01": {
+          "fit_info_sha256": "4268e3a2f0eb77bb08ae0c22f0aa5c904c1928f8de2accdac84c5b6405f8092c",
+          "json_sha256": "4ff6d8cdd144c79a89e8181a0f5fe73461701ca428e9759f5e412791cd1508e5",
+          "pkl_sha256": "a5aa3152d7e3504628cdda43842f0e8cd4dd9ed2a1dd630d2da6d8c5089c1549",
+          "stem": "source__2023-10-01__nuts__seed120051"
+        },
+        "2023-11-01": {
+          "fit_info_sha256": "f53e70359cc8c384e2668ead762bdbb2db6a5e968ee095acdf274a41579db10e",
+          "json_sha256": "ce7d871db3d9dbcf58ac6f286c283b019231a10b0b898879cee16af1d50a6117",
+          "pkl_sha256": "2a5bb4bea34c53711a4959a37a74d8051ff647cc0a8fa3678d4407a5906bae17",
+          "stem": "source__2023-11-01__nuts__seed120052"
+        },
+        "2023-12-01": {
+          "fit_info_sha256": "88c5033b4cf96ffc55d5462824a8c1ef8dba2a779f221d721a371352813ad7a8",
+          "json_sha256": "9971c94f1f312d4dbca2172cb72c54fbae58dca8096563665b3bd621c3a324e8",
+          "pkl_sha256": "14c6194d97c6710f5fb31eac031764c86ab3f34442ae133fa619e052302ce4fd",
+          "stem": "source__2023-12-01__nuts__seed120053"
+        },
+        "2024-01-01": {
+          "fit_info_sha256": "9431192b55e04fd8d527553cb156a99783e90c8e07e113822fffbd43c7ea9e32",
+          "json_sha256": "addb23eb2792a73ff6b2a1e4a23f3b35cc47d2caa7008c3ba995419355f23222",
+          "pkl_sha256": "cdfbaf73367f5b6c8cd382f23c92e759bbb36a03a5a990e6e4549cfbebf915a6",
+          "stem": "source__2024-01-01__nuts__seed132042"
+        },
+        "2024-02-01": {
+          "fit_info_sha256": "df1f000ec3989781519fb37cd772272bf857e7a8aef64887b4a43ec1c2b27281",
+          "json_sha256": "f7c99c5a8a81c5dc39d115730ad14023f6a2db69e679f1671cf15af5ece95b25",
+          "pkl_sha256": "0c418219743087406f5ee009aa44fc4a346d5950cb057dab7e9fdf662426d8b6",
+          "stem": "source__2024-02-01__nuts__seed132043"
+        },
+        "2024-03-01": {
+          "fit_info_sha256": "e8259017fd3bbd948c3f742d9ed4778e5b87501c72a43f20a029100c2e26cd88",
+          "json_sha256": "a0742e6fc2adee8b8747978f1f3b942c5b727c91a6b74a861a3ad35879077271",
+          "pkl_sha256": "a13c068ecbd9291b827bf436a283e02ad98a97ea1f993b4cfb4282b698d1d13a",
+          "stem": "source__2024-03-01__nuts__seed132044"
+        },
+        "2024-04-01": {
+          "fit_info_sha256": "bf3d8e178985100fe7b2b807b797318c5fc8fb6de47474776ac8d13bb24bcf09",
+          "json_sha256": "4613277413351cafcf25de8b41df96a6fcbf8dbb8ec095ce094158b839822007",
+          "pkl_sha256": "aa47dbcc9acfc87957357463117c33d82c201c98af8c9c128dd3e71c20931830",
+          "stem": "source__2024-04-01__nuts__seed132045"
+        },
+        "2024-05-01": {
+          "fit_info_sha256": "b4edb247bcf3c168cbb652d6c9acf00ac760e56c621fc04add1a13eb2cc2b8d9",
+          "json_sha256": "e20879df2639eac37792825a875456d96f0931b855c7b410437d91fef933c3ed",
+          "pkl_sha256": "638bb734c01a2a5c3eef3ace634dd6030e9076c81e00f713e31087a97aaddacc",
+          "stem": "source__2024-05-01__nuts__seed132046"
+        },
+        "2024-06-01": {
+          "fit_info_sha256": "ea15b655140717688076f447cc389ddc610a1a9d202cc368f699c68a5f1eb225",
+          "json_sha256": "e7b99a3105c1fb2d18b7a185b2a587b3bf7f548e23d9ab1fc444956b56fead45",
+          "pkl_sha256": "7b08712199723776cb81bff7b5969cdc5a55bca787d53ec7b0ea63abc8db6c86",
+          "stem": "source__2024-06-01__nuts__seed132047"
+        },
+        "2024-07-01": {
+          "fit_info_sha256": "61903c854a3216ac5a5baaf13e8ba4cddc5b7d900c5e66d77bb9ec8806f16e9e",
+          "json_sha256": "d4e0937c54e2697b97118301f2d4c1d131301fcd7829832c3251c08e9b1ea3e6",
+          "pkl_sha256": "c09df163c979ae933700bf99d269a9e5cf4634d7c68e79deb1029bcc3e269ce5",
+          "stem": "source__2024-07-01__nuts__seed132048"
+        },
+        "2024-08-01": {
+          "fit_info_sha256": "72f6035a04570abd676688cc6a1c1e48da477857975d0ba5bda5b19f10dd0592",
+          "json_sha256": "bc7baf876f4d2aaabb397a99d3fb38ec4db2eead8f13ee24ee36df6cabf8b52f",
+          "pkl_sha256": "ca2c18a9aae8a496fa340726601b69fd2626788c45a018cd7903ca60e86d0539",
+          "stem": "source__2024-08-01__nuts__seed132049"
+        },
+        "2024-09-01": {
+          "fit_info_sha256": "a1f21d61cdc4c6eeda1e98867b9eb647ecc16566e03b4cbce08f98e673772aad",
+          "json_sha256": "b2d81030c8d5d32833ad95a37b00a306aaf6799b1b56dff7bc912a737b87aff4",
+          "pkl_sha256": "35e4d8bd329e865ba45eb7c22a491a062270da90085aab8f439db7df2cc5768b",
+          "stem": "source__2024-09-01__nuts__seed132050"
+        },
+        "2024-10-01": {
+          "fit_info_sha256": "87a9194594c8df44eec89447a1a1ea37963ebaaa50710d205cf8cfaf29337ce3",
+          "json_sha256": "bc6db7137c46d8aa6160bfd73a65d5efec1146b9ba020e244bd11dedac0fdcb8",
+          "pkl_sha256": "da1259d88cf2889fa59f4c5e08a433a4e3916e2e3251748562351888506bf1a0",
+          "stem": "source__2024-10-01__nuts__seed132051"
+        },
+        "2024-11-01": {
+          "fit_info_sha256": "8abce96485cec0d90a8b1edc19752a8ac5f258be4fa65dfb61ea951925b22db9",
+          "json_sha256": "f91dcd755f178bf8f1acc5e518964cc5f5822f8e2e3cd6fa349f058d6debd6ab",
+          "pkl_sha256": "aa6c099b0ff45c7f0d7b6b4a116400092ce01e33d7fd55f681b1dc3a13a52ebc",
+          "stem": "source__2024-11-01__nuts__seed132052"
+        },
+        "2024-12-01": {
+          "fit_info_sha256": "485828048f1ff9886c1105874c5726b95ff50b87f6a26218bb701fb42c79f7ef",
+          "json_sha256": "532593ebc169b70b7f421cd8cfc8544e43be21b2700464fe53204fd2901b71ea",
+          "pkl_sha256": "648ff805f607145fcee62cdd30fa1f9a02df4dd58d6f5cf46ba7d0d5e2b6b279",
+          "stem": "source__2024-12-01__nuts__seed132053"
+        }
+      },
+      "gc_f_disjoint_from_gspc": true,
+      "gspc": {
+        "2023-01-01": {
+          "fit_info_sha256": "3b420c0ab181e0a2fdd440c0b6d2c30568c866e2839f1f53c4709888f6dbf5e3",
+          "json_sha256": "854d421df565a94dfd68e9dd6f45758363ee7e0270e5b8a67719cdab9c1c17f1",
+          "pkl_sha256": "ed5d36b1d11b8c1aa10a45c480e81c6828962bd065e2ba5097e43f622cf701a3",
+          "stem": "source__2023-01-01__nuts__seed120042"
+        },
+        "2023-02-01": {
+          "fit_info_sha256": "8ad59a400d78dbebdf0fb619fc774fae5c583ea7ab72029873c75fa05e07b1c8",
+          "json_sha256": "5e594776fa2fad6521a9561d5d747ce4e02411acb87de5a18b274a116351b98b",
+          "pkl_sha256": "3effe747799b66deba30f807cf755243613d6aeaa32d043ea1bf330c02c44521",
+          "stem": "source__2023-02-01__nuts__seed120043"
+        },
+        "2023-03-01": {
+          "fit_info_sha256": "531ba2b66eb57e258a71531e54845941e93aa483b26d70004d52adf7ea01c2dd",
+          "json_sha256": "6dce38af51f08c95695618966d4d5a8fcdf59b08ac9ca97638ac2622bb1e4e6b",
+          "pkl_sha256": "b89e6d2d1797cae3a5732821a3e1e9d0a43fd2c760d13fb014c99dbe7c7a439b",
+          "stem": "source__2023-03-01__nuts__seed120044"
+        },
+        "2023-04-01": {
+          "fit_info_sha256": "5786951b148671724cb831b303906751eb9081106ab1d0a14674a711310b449a",
+          "json_sha256": "f653d517cfabda71d618eacc9e58df9568ef2cf03b32d3da200a602b4d50f979",
+          "pkl_sha256": "475db7b586c500c54f24b3f8d0cb444767e7b1ac6626871737586590f4342c46",
+          "stem": "source__2023-04-01__nuts__seed120045"
+        },
+        "2023-05-01": {
+          "fit_info_sha256": "0867818585c1a0fe0f388ff49f4acdfcda6a7e88d237c9b969c4a9a3b104b0d5",
+          "json_sha256": "eb46773a7a10f87f3f132daa7527890c2673280bcac8ce1b122bf75bdf6347d1",
+          "pkl_sha256": "bcb5e9a0827dab8900ddee78f413640c4ff9268053a73d6bce5289e6f15aa067",
+          "stem": "source__2023-05-01__nuts__seed120046"
+        },
+        "2023-06-01": {
+          "fit_info_sha256": "e37be1ab7d3324a1e49c63c28c3cd561be0aa119308ed15422c5b694d2131ac2",
+          "json_sha256": "08673edb936ee58aa35110a0888b930cd97cd3d7dd110cf4a050a4c26685041b",
+          "pkl_sha256": "c037e3fb22349f6919c2d415f87aae6641098f62be14b93136616637df2f7f96",
+          "stem": "source__2023-06-01__nuts__seed120047"
+        },
+        "2023-07-01": {
+          "fit_info_sha256": "d304ef6eafd67ce27d85cf4e87893a8f120458e037c2c9b29989968395f29e64",
+          "json_sha256": "95cb19c0aacbbb795247bee842ed48a0a241d8cb78040ec12969595b37dbbb0a",
+          "pkl_sha256": "484396f03abbcaa93db19cb4732b11e13c24e76cd1fb44a4ebbec77cd2bc2e81",
+          "stem": "source__2023-07-01__nuts__seed120048"
+        },
+        "2023-08-01": {
+          "fit_info_sha256": "4a741ae4055d202be99a2c1b153040dd732cedf6a6df1bdb1eb68661e79170eb",
+          "json_sha256": "0edbe2e7929c20508f7b8333e0c8a5cc38658da47ba6050e343afdeee8e355c6",
+          "pkl_sha256": "779211d6c85669de60e7ab4eaf257d988fd72f339fa5e19a51535b6eb9a2dedd",
+          "stem": "source__2023-08-01__nuts__seed120049"
+        },
+        "2023-09-01": {
+          "fit_info_sha256": "7e0eccbb8b2623eece3886b6c7cfaf69d037d6d8329dfd5781a23b1d202e7580",
+          "json_sha256": "161c5ea55ca1ee29abf366a09f4e388a3775bdd8ab04927777c63a6ace13f2d7",
+          "pkl_sha256": "82171ac2a79d61da7bdfbcbbab2d742bcfbd36ce3498dda75cc5ed672db80550",
+          "stem": "source__2023-09-01__nuts__seed120050"
+        },
+        "2023-10-01": {
+          "fit_info_sha256": "320f8fe2839f25309dee7c49d30f56a403673305c093d2fdc43ad38a56318994",
+          "json_sha256": "4ff6d8cdd144c79a89e8181a0f5fe73461701ca428e9759f5e412791cd1508e5",
+          "pkl_sha256": "37179e5bea00cbac8d9773d0ec421c3b0db3847c8f5593ef078fad1511a8e211",
+          "stem": "source__2023-10-01__nuts__seed120051"
+        },
+        "2023-11-01": {
+          "fit_info_sha256": "2ebee5fe7903054595eca62265ead32a6531df5566e2b1c57d43bbfd99bd48a1",
+          "json_sha256": "ce7d871db3d9dbcf58ac6f286c283b019231a10b0b898879cee16af1d50a6117",
+          "pkl_sha256": "3c39a8e6f8fbbdd61b2a2d8f29dd2b577bfc70f68eec3d5f36b788d05b4e1f08",
+          "stem": "source__2023-11-01__nuts__seed120052"
+        },
+        "2023-12-01": {
+          "fit_info_sha256": "11de9f8218937e81c40e6c6f164962bf815f67b897319b21712b3fdd0170aa2f",
+          "json_sha256": "9971c94f1f312d4dbca2172cb72c54fbae58dca8096563665b3bd621c3a324e8",
+          "pkl_sha256": "b5e933392840f0f6ff978d5554907cc71209d9bc4947a553d05586f497400572",
+          "stem": "source__2023-12-01__nuts__seed120053"
+        },
+        "2024-01-01": {
+          "fit_info_sha256": "a66350020310a039f3cefb7afc950bbfd2eec3e519aafb1e3aaeacf0ed638d30",
+          "json_sha256": "addb23eb2792a73ff6b2a1e4a23f3b35cc47d2caa7008c3ba995419355f23222",
+          "pkl_sha256": "3d5a3e0ea3984657fca59332e3c496f07e091869287d5850f14833d5dbe8d86f",
+          "stem": "source__2024-01-01__nuts__seed132042"
+        },
+        "2024-02-01": {
+          "fit_info_sha256": "6d1e6b301d898cd91618989fc3b982dd88b89a2690a5f799e9f434155ac3e42c",
+          "json_sha256": "f7c99c5a8a81c5dc39d115730ad14023f6a2db69e679f1671cf15af5ece95b25",
+          "pkl_sha256": "27ad82038e7a1ec6983d1ce84b383e7effe5ddaf6226078147bb80857717f183",
+          "stem": "source__2024-02-01__nuts__seed132043"
+        },
+        "2024-03-01": {
+          "fit_info_sha256": "197cfb81f5db6100c07fbd35f17d9c1ac276f5777d9cdbd5bb9c32a62e36e908",
+          "json_sha256": "a0742e6fc2adee8b8747978f1f3b942c5b727c91a6b74a861a3ad35879077271",
+          "pkl_sha256": "a79abfce705952ebf8e53adeb5a3aa5797538dfabcdc30b959e42c1e1e89f41c",
+          "stem": "source__2024-03-01__nuts__seed132044"
+        },
+        "2024-04-01": {
+          "fit_info_sha256": "1f855ba6deb3adac3bc8bda198ffe31a424efb13e55f2d0ad551414c03003bef",
+          "json_sha256": "4613277413351cafcf25de8b41df96a6fcbf8dbb8ec095ce094158b839822007",
+          "pkl_sha256": "9401be4694f6600c905d7f9ecebb702746a38006f9665d6fb8793d1a98f4a390",
+          "stem": "source__2024-04-01__nuts__seed132045"
+        },
+        "2024-05-01": {
+          "fit_info_sha256": "5d4d107919cfccd65bc0ab78fb2b96aa4aad3144b234eeb55e255a985bec4bd9",
+          "json_sha256": "e20879df2639eac37792825a875456d96f0931b855c7b410437d91fef933c3ed",
+          "pkl_sha256": "86f18d7afa57e431408e200433612473769b3278618a94dde315945836c05d95",
+          "stem": "source__2024-05-01__nuts__seed132046"
+        },
+        "2024-06-01": {
+          "fit_info_sha256": "0ca13258921a033f3a32c5ebb4edbe849fff55cb703ea1375d237a5dec16f8de",
+          "json_sha256": "e7b99a3105c1fb2d18b7a185b2a587b3bf7f548e23d9ab1fc444956b56fead45",
+          "pkl_sha256": "80e49cf014a1626aa1e78ee4b37be386a99371fdaee6cee6a7ca94af77f4dc0e",
+          "stem": "source__2024-06-01__nuts__seed132047"
+        },
+        "2024-07-01": {
+          "fit_info_sha256": "7f82ddc7d3943020465c83bd5bca60f2807a17c1a2be53d7122d1541fa5bd0de",
+          "json_sha256": "d4e0937c54e2697b97118301f2d4c1d131301fcd7829832c3251c08e9b1ea3e6",
+          "pkl_sha256": "e1dec1f1eb588bb40221574122436d827f3c2b60f1728f0d57ad965b3a5f395a",
+          "stem": "source__2024-07-01__nuts__seed132048"
+        },
+        "2024-08-01": {
+          "fit_info_sha256": "185658ff77ce53edbb231ca1506e74d381e6d729b2d2b8a053bf7ec33e96c7df",
+          "json_sha256": "bc7baf876f4d2aaabb397a99d3fb38ec4db2eead8f13ee24ee36df6cabf8b52f",
+          "pkl_sha256": "76e9dfab6dedb464a543daf243ffcfa265849059b0549af27cb65c7d59550af8",
+          "stem": "source__2024-08-01__nuts__seed132049"
+        },
+        "2024-09-01": {
+          "fit_info_sha256": "764ab0ed307ebdfc73b9b648ea281bdbe06475820b71689b6b5d0f357a160c6a",
+          "json_sha256": "b2d81030c8d5d32833ad95a37b00a306aaf6799b1b56dff7bc912a737b87aff4",
+          "pkl_sha256": "29158e616f4c06c70cc0fca123dd873c7676300c2bf9986251f63dbee59a6584",
+          "stem": "source__2024-09-01__nuts__seed132050"
+        },
+        "2024-10-01": {
+          "fit_info_sha256": "5baaa3cc695e63745c19e03f197825cc3546cb0f2e427d195dadfaf2d02ca0ab",
+          "json_sha256": "bc6db7137c46d8aa6160bfd73a65d5efec1146b9ba020e244bd11dedac0fdcb8",
+          "pkl_sha256": "cd99379f8358a37daad92d07f264ec5a011b99914f57358b2fffbe98bebd816f",
+          "stem": "source__2024-10-01__nuts__seed132051"
+        },
+        "2024-11-01": {
+          "fit_info_sha256": "ac38bc578f994eb3b0e9bf2a4d3ea79897db19a00fec7c41872ad15c7b7532da",
+          "json_sha256": "f91dcd755f178bf8f1acc5e518964cc5f5822f8e2e3cd6fa349f058d6debd6ab",
+          "pkl_sha256": "29121be796c97fb4d5090b73cf61953bc4e3f0c26fbb15497f94086fd9d36f24",
+          "stem": "source__2024-11-01__nuts__seed132052"
+        },
+        "2024-12-01": {
+          "fit_info_sha256": "af9f9b874b8956d117223cec2ce5b7307a8c5c470b03296273d21163360a7ad8",
+          "json_sha256": "532593ebc169b70b7f421cd8cfc8544e43be21b2700464fe53204fd2901b71ea",
+          "pkl_sha256": "dfb9fa448dcaed59eb51e5f3c11c19201b7c18ff76e89bffda628418521bdbae",
+          "stem": "source__2024-12-01__nuts__seed132053"
+        }
+      },
+      "gspc_preflight": {
+        "path": ".pi/artifacts/tasks/T-029/preflight.json",
+        "sha256": "f65eab782bf954bdf69627edc9bf0a70ae4f21be8844f266bccd50d96e7656fa"
+      },
+      "gspc_preflight_verified": true,
+      "gspc_unchanged_since_preflight": true
+    },
+    "target_rule": "sorted intersection of frozen HIGH_WEIGHT_STOCKS with each origin's frozen universe; missing tickers recorded, never dropped/replaced"
+  },
+  "labels": {
+    "arms": [
+      "transfer_gold",
+      "transfer_gold_smp"
+    ],
+    "context_substitution_note": "the context swap also changes target rescaling (context train min/max) and time scaling; arm target MAP seeds differ",
+    "contexts": {
+      "transfer_gold": "GC=F",
+      "transfer_gold_smp": "^GSPC"
+    },
+    "descriptive_only": true,
+    "formal_significance_claim": false,
+    "high_weight_list_not_point_in_time": true,
+    "inherited_source_under_mixing": true,
+    "main_style_pair_not_selected_config": true,
+    "new_confirmation_claim": false,
+    "protocol_amendment": false,
+    "save_uncertainty": false,
+    "selection_or_ranking": false,
+    "stage": "negative_control",
+    "uncertainty_or_calibration_claim": false
+  },
+  "non_claims": [
+    "No configuration is selected, ranked or re-scored; SELECTED_CONFIG remains seasonal_reg_on and the frozen confirmation numbers are unchanged.",
+    "This is not a new confirmation scoring run; it is a descriptive targeted sensitivity on already-scored frozen confirmation origins and only characterises the frozen main-style context-swap pair (fs_loss_factor=0).",
+    "No claim about the seasonal_reg_on confirmation headline is made.",
+    "No formal significance, p-value or confidence-level claim is made; the two-way block bootstrap has only four half-year origin blocks and its duplicate multiplicities collapse through .isin, so the intervals are descriptive only.",
+    "No posterior-predictive, calibration, coverage, PIT, CRPS, sharpness, covariance-preservation or uncertainty claim is made; no PROTOCOL \u00a711 uncertainty set is saved for these cells.",
+    "No convergence, prior-uncertainty or posterior-stability claim is made about the NUTS sources (the frozen ^GSPC sources and the new GC=F sources use the same under-mixed settings and are not convergence-gated).",
+    "No claim that S&P-overlap is proved or disproved, no generality beyond the frozen 12-stock subset or to other weakly-related/non-constituent contexts, and no point-in-time weight interpretation of the frozen high-weight list.",
+    "No seed-stability or variance claim; no result on development origins; no paper/CLAIMS.json edit, no data fetch, network, GPU or HPC."
+  ],
+  "payloads": {
+    "transfer_gold__2023-01-01__seed42": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "0bb34f844a2742f8ce75b878097c7fcb42eb139ad77b0671f00068cd3a2b3395",
+      "manifest_sha256": "b1ee55a560967abe624ac92232e4c9a7a61891712e7cc91148c37f99ad38673a",
+      "median_rel_mae": 1.3147482963643178,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-01-01",
+      "seed": 42,
+      "units_sha256": "57f5a48ce29bae6c31f31d118f29a07396409380be1ab1afdc53255f09c13938"
+    },
+    "transfer_gold__2023-02-01__seed142": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "6f4b5261261a3d16c8f0a54e574d870bb9e77ee09f789a176310c3b90eb24db1",
+      "manifest_sha256": "fc30b3d364904a1b00e7afbecf8fbece1107496f302841430072bbee60bfa069",
+      "median_rel_mae": 1.5025851925831253,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-02-01",
+      "seed": 142,
+      "units_sha256": "89b4ca8f68f998af97361bf351737af276a6e91c0b3266cd148e7d3e43a8d071"
+    },
+    "transfer_gold__2023-03-01__seed242": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "c3d26a188e70142e042bf54dd57e04ddf92681d02830f483f4353826264058ad",
+      "manifest_sha256": "7ffe1db0f5335cef978f37e820673057223081f6be84ea108ce915b5b93fc563",
+      "median_rel_mae": 1.1701770652814638,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-03-01",
+      "seed": 242,
+      "units_sha256": "fcb37a5a7e310affb573a432101c8c579ed3caf81daac6b37718dbfd635ad296"
+    },
+    "transfer_gold__2023-04-01__seed342": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "966d01442fe0bba97a76ab0197060212b557cf1069273465862729803d92dae4",
+      "manifest_sha256": "6dfc6c28ff0e9b73db3b5e9af0aad19dd434a94d287f18e634d66e9e22290387",
+      "median_rel_mae": 1.97655968671463,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-04-01",
+      "seed": 342,
+      "units_sha256": "9bbcd3c0aa9631a15a93a397c786e2931360d5bd93e0f911992c4a1de645b39d"
+    },
+    "transfer_gold__2023-05-01__seed442": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "9be2e3bc67f5fdcbf9867bfdadc34bb1ef3b5ff6365ece4c1c272d2679663ca3",
+      "manifest_sha256": "536d81f192135bf47190c69cfc050bbf1db96c5f5e0170983aa06569e2beb993",
+      "median_rel_mae": 1.4994022871528339,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-05-01",
+      "seed": 442,
+      "units_sha256": "d0b74230aa51dd0f40a8ea8f2d0c004b73e63fbeade0d37f08182183bd46b995"
+    },
+    "transfer_gold__2023-06-01__seed542": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "dd078dd3e45d0ddc87e27ed634b2f47be36e0ed53317c8320310dee82d5410a6",
+      "manifest_sha256": "f1379858bc2f63bb49d2b1fcf6b313deccf597c61900aa1c412a41fbb9dfba07",
+      "median_rel_mae": 2.1187445572305164,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-06-01",
+      "seed": 542,
+      "units_sha256": "cec86fee91b4219cb94d06cd420164758b37893f4988db6c15c342526b6e2a3c"
+    },
+    "transfer_gold__2023-07-01__seed642": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "c14f278998f829259fa4f375d4012449062d279240734f1d37afbdf23e503809",
+      "manifest_sha256": "552afe009d7cdd7575881a4d06a049bbc6e0fcf2af3a779286205d4f89b2e391",
+      "median_rel_mae": 1.4896505123932946,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-07-01",
+      "seed": 642,
+      "units_sha256": "2509aea5dc9f006028b8b72c192695edc9eefc3b459398374c97ac8b8ebbe9c7"
+    },
+    "transfer_gold__2023-08-01__seed742": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "5d82efc3a53e2107196af296f6797f12c067980a4e39057ac980572ef0ef2f3d",
+      "manifest_sha256": "1067267d83ae6d833f92cfde9857b99ccfe6a01770a78238ef3645f1915caad1",
+      "median_rel_mae": 1.5499072302433037,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-08-01",
+      "seed": 742,
+      "units_sha256": "feba127afb3db8ef14c8c157f569a9682cbe98ed8adbe28ccd32ecb67868cd4d"
+    },
+    "transfer_gold__2023-09-01__seed842": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "42c0ba6cf23db0d3de029999b2a5a29d1857a8b2a7bec3c78f25519397b31b94",
+      "manifest_sha256": "9d5a42603e87f022c163165b4c70298596caf08e1f593da67bebf8830ebbbdd5",
+      "median_rel_mae": 1.0519894019699905,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-09-01",
+      "seed": 842,
+      "units_sha256": "fb6abdb71716b30bc6e4c742323ce308f23e09197ae8fd08fe1cbe9a8d705e51"
+    },
+    "transfer_gold__2023-10-01__seed942": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "980c58719c785ee9c3876d110ea08cce73c193f6987039ef2ced1ddb72f41b8f",
+      "manifest_sha256": "6b73b360bcda43b9162a26097647d3481f77d53574976602ad9f0a12cae23dba",
+      "median_rel_mae": 1.0309465508117746,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-10-01",
+      "seed": 942,
+      "units_sha256": "91fd701b73d1df5b2ccd7a8167ce077d280132eab7ef0c55e3597b0dbc9cfd5c"
+    },
+    "transfer_gold__2023-11-01__seed1042": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "8c15db860ad34f6b275979ad3e8e8eebf9b22af834db7e76564e115765690407",
+      "manifest_sha256": "3f0c30221a8b3a079df1e86ebe70ed65f699403234a30b0171c476e52eeab0a1",
+      "median_rel_mae": 0.9470355627924071,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-11-01",
+      "seed": 1042,
+      "units_sha256": "a91c440d35013a89de27ad3e445944c286b89597fb14b8472d9cabe2327e8546"
+    },
+    "transfer_gold__2023-12-01__seed1142": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "b6fcd62ffb8e9109a9a2f13e9712e2e19030757828d579a10fd7caf7547d833c",
+      "manifest_sha256": "ef82172b115141476cefc35ebc09623d363ceb0815548372cb2f2f6bd874e816",
+      "median_rel_mae": 1.015880096372836,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-12-01",
+      "seed": 1142,
+      "units_sha256": "685423d644cda9ba60bab6611c0dfc92932711583e360077b49a4e375403bfcf"
+    },
+    "transfer_gold__2024-01-01__seed1242": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "4b24e807cfd34af0fe8e2fc0aa71e215f0f0ec69d5b92f05912e1428f4bce310",
+      "manifest_sha256": "e846adc59e1f5255fbe5cdbeb27543346a86d8552fd21af3399124d7db2408dd",
+      "median_rel_mae": 1.0915229464680465,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-01-01",
+      "seed": 1242,
+      "units_sha256": "fd00cf435dc17edb1e325687635cad0449572da8c4a9aba3e88d917a0659624f"
+    },
+    "transfer_gold__2024-02-01__seed1342": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "fb5c2f991e1201a7e3a7b32c34c32b8c70ceeaed1d52c67791f3cbdf2e40816a",
+      "manifest_sha256": "6079566222bcbdfe5c390c08a82091f751adbf117352ca356053f913c7e48155",
+      "median_rel_mae": 1.3719612737997742,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-02-01",
+      "seed": 1342,
+      "units_sha256": "cbdd3709456f70aa8fcdd826bdd240e892ce45a1882c4c4d31a920981df1de3d"
+    },
+    "transfer_gold__2024-03-01__seed1442": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "05db909911ddaf7f866f1f45735c63aa439c14c16f844587c67a113a19b64674",
+      "manifest_sha256": "597997501f6d847608406019987233fd2175c9a4ded75d69e9d2fbf745b05056",
+      "median_rel_mae": 2.204811737250873,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-03-01",
+      "seed": 1442,
+      "units_sha256": "98aae59d18556a853df6c746202eeae95f0e63f91f203983ad33921eb6c5ba36"
+    },
+    "transfer_gold__2024-04-01__seed1542": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "98a54527b54e43cd6b3c4dc26d08b5e4c63109c91e43adb9459a509e66825fef",
+      "manifest_sha256": "0ebe1fc0b4fce44f1c71136466fc40e7106fb12c18a7350fc04448dbb1ad8ef2",
+      "median_rel_mae": 2.5389304754638586,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-04-01",
+      "seed": 1542,
+      "units_sha256": "30f3d436d9315528b15e3c9c928f1a37d667a0a764ca26922f7aea6363468637"
+    },
+    "transfer_gold__2024-05-01__seed1642": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "5a23412e7a873689df8bb33d41e5060392ff601a266d0dc63019616dd0822327",
+      "manifest_sha256": "0722b053aa9ba095a474e5ae7a872892536f6fdfdee7a54318ca85c3733a63bc",
+      "median_rel_mae": 1.2981178791324628,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-05-01",
+      "seed": 1642,
+      "units_sha256": "9604420db260090b24878dfd7533a8d04b193c528ab9cd4fcd02399008f3da8e"
+    },
+    "transfer_gold__2024-06-01__seed1742": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "9d7b224da8515ecc2782d1f56103769c2d6b84f1727f0fd8d0e313bfcc354e6a",
+      "manifest_sha256": "66e826f810abe7ac6cf4d28d4f8993547c02c919811cfabcc5fdfb112c08a408",
+      "median_rel_mae": 1.4935709576526865,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-06-01",
+      "seed": 1742,
+      "units_sha256": "6bf6da6ef9e6420d36c57781d91d44600bc3580e4a0718ddb669407b7ac8352d"
+    },
+    "transfer_gold__2024-07-01__seed1842": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "4c0dbcada3cc884280febbce7effad9c5e90ea3e030cf08597a6904c6e272c0c",
+      "manifest_sha256": "08412f0b5272dcf9a4a5461bd7ddf1230f1e9f72aab5ac3699845c669079c511",
+      "median_rel_mae": 1.4109361329116399,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-07-01",
+      "seed": 1842,
+      "units_sha256": "1c6142c482d0e25fcfc383f3beae748f2c6cfdb0c8313723c47a17b345e07728"
+    },
+    "transfer_gold__2024-08-01__seed1942": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "e857566a1b0a4e3f50f20112773013f03575dac4d1ecda06657bb1928e3e1aae",
+      "manifest_sha256": "f5e64f291bad6342df2ed6495e1162fd3bc5984a67a6b864b04b3d44f3365627",
+      "median_rel_mae": 2.2467082866015233,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-08-01",
+      "seed": 1942,
+      "units_sha256": "377bf73d8b4d4807e0485623202023a42c50cda79c97f0bfffa3fb10869ca57d"
+    },
+    "transfer_gold__2024-09-01__seed2042": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "8c115ea64f0cfd2fc8c30674e75870fbaf603e56d7c882a71d1363d761373dae",
+      "manifest_sha256": "616cca70b2aa8a3438499a651e6c5c4797d03a4b01b48980bded04f8ebe8b58f",
+      "median_rel_mae": 1.3416216647248573,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-09-01",
+      "seed": 2042,
+      "units_sha256": "9fd2e0aae435a384ad7a65b9a3a58a27547ae2920f651387d9c10dc0c16572c3"
+    },
+    "transfer_gold__2024-10-01__seed2142": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "9f7aaa4172b66ac67072bbd9a66ddc520b8f4566df4eccde2c9dd942ea4d92af",
+      "manifest_sha256": "0767e2b485d250a7adadfd21cb10b4b3da8ab8f5de55f949d21e692d925f047c",
+      "median_rel_mae": 1.19030151481594,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-10-01",
+      "seed": 2142,
+      "units_sha256": "dd0093e1bfa1da47f698a90137236286d812b53f7ab126538a6bc3e343a6ae09"
+    },
+    "transfer_gold__2024-11-01__seed2242": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "021126ee777e91460a372d50a82f492a7cb9b90d50f9033fd63ebb1539ea8ca0",
+      "manifest_sha256": "f9b6aea229bec15679ac44f2e99a475fadaa4d19cd5be108129acfd5b22fee7d",
+      "median_rel_mae": 3.2977433174727047,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-11-01",
+      "seed": 2242,
+      "units_sha256": "1af239f224816cead2e286e8fb05f1cd9ad4a63ec4d0020619ebd4ce1649a5c7"
+    },
+    "transfer_gold__2024-12-01__seed2342": {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "forecasts_sha256": "5357d1fd5a94d4cdd8f83d88745044710597a061dd69c7eb9f5b5b63427b95b1",
+      "manifest_sha256": "169fb3a1a9514907f3fec12e0761d8eda2d629188c293528906b0974dd2391d9",
+      "median_rel_mae": 1.3388862879034358,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-12-01",
+      "seed": 2342,
+      "units_sha256": "aca6a65dff0ff33631b5b10f7e4fe4ff391186a6b57165937c62ad85f6e7f2cb"
+    },
+    "transfer_gold_smp__2023-01-01__seed43": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "1ac55dc8cdf03c079db960e08b1ce3742ffe225fb7e6f5be9f28450b4c2c9fb0",
+      "manifest_sha256": "a56e75bef45d682db6b87ad8e6b042ca84b0b3a2cec914cc5f88081e85130a62",
+      "median_rel_mae": 1.2401283439764672,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-01-01",
+      "seed": 43,
+      "units_sha256": "50bffb255dcaf21062637a76bb33fe15a2ca6e86a8c3eb3157e3ef474ee0bb27"
+    },
+    "transfer_gold_smp__2023-02-01__seed143": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "38ce2c1ccb030bf0d0204ac6f3e176cbd90a877d8c993ffa6b86c1f70b52326d",
+      "manifest_sha256": "17947b338b067bee6aa15f5f73231b7dc5194a12bd7361d9e97a759468e25cde",
+      "median_rel_mae": 1.4251646945568872,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-02-01",
+      "seed": 143,
+      "units_sha256": "adf2106d3b81cdb4db376126d8337f1f913521d31941e6ee2389cb4f079d5390"
+    },
+    "transfer_gold_smp__2023-03-01__seed243": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "df9790965f3425df5eaeaf32a3c3ad058ae7da0db1ce65ee65d1136b21eb0ebc",
+      "manifest_sha256": "2849b448662346b9a0c687d2bddaf0b422e6ad066d79f2c22c57df604aa66f34",
+      "median_rel_mae": 1.037802629619617,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-03-01",
+      "seed": 243,
+      "units_sha256": "8044094bce32e4eea8bf6a952bc160e2874a612c52fbfd8265343d3ed623f008"
+    },
+    "transfer_gold_smp__2023-04-01__seed343": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "b8bcfb47a282e652aa17d752253b24bda7a3a4299c3020088c57b8ae3ea09a36",
+      "manifest_sha256": "2094dd946835ec57a5b5eb283d3c5c704a75cd361ee24a7bc86bd9fcc962d430",
+      "median_rel_mae": 1.3026972434668735,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-04-01",
+      "seed": 343,
+      "units_sha256": "41216ab653f5572b10256d9173f775a6c8f03d2629a906bd936072b09f420233"
+    },
+    "transfer_gold_smp__2023-05-01__seed443": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "8b32ffa7131445ab5b72c97027e791bd7e18e40a76c4f50bd3a60f749318b6fb",
+      "manifest_sha256": "b79e625a135d7c68f8da08cd2e66d3faf5353c17f8f551e47a1aab7e9d3325bb",
+      "median_rel_mae": 1.3498725930264026,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-05-01",
+      "seed": 443,
+      "units_sha256": "f11e8f80e919e7c8b1a55817f24da5b2751893446582287a1eed6314fe2a5b44"
+    },
+    "transfer_gold_smp__2023-06-01__seed543": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "d8621129d8b90108f0735b84062adc057c3992d58247f11e4aa92fcef55b219d",
+      "manifest_sha256": "e430f0dcba85260ef9dc57faa6c484d618f4e1b242c390e855948a78b500b124",
+      "median_rel_mae": 1.6567062810837951,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-06-01",
+      "seed": 543,
+      "units_sha256": "b4c92c4af578077c484f5fe1bba9fba88d80d5d36112459f5577ac8d7c26b4e5"
+    },
+    "transfer_gold_smp__2023-07-01__seed643": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "6678f7a31e149e7bb0dd3d4710a627680d2c2a8a2c95ea0e97d9e8ec53a4d997",
+      "manifest_sha256": "2e03b0d3be5783e1f22177849c05eb2fcc8d2b8bb7a61ecd9a4f3ddd5ebb4e17",
+      "median_rel_mae": 1.3826304509568978,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-07-01",
+      "seed": 643,
+      "units_sha256": "8a2463e215c49e834a1f461d84bbef47cd27a0049004c78a011a7102cbdd0090"
+    },
+    "transfer_gold_smp__2023-08-01__seed743": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "f478a148bf313686ff611ec205d5335c593aa0ec66da97346cc06b725bebcb36",
+      "manifest_sha256": "5de79407a027003ce553c084088463fc0b28e67bd183ae49b5338e10195ac6cf",
+      "median_rel_mae": 1.3582834680992493,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-08-01",
+      "seed": 743,
+      "units_sha256": "cc7605949177096538b27d2a4e100c0b818c407b79305e461ba70b5a94074d90"
+    },
+    "transfer_gold_smp__2023-09-01__seed843": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "5dac64130a692018045cdacce08fbcc37327a2f789d96c785deca0225e83e690",
+      "manifest_sha256": "462ea280e4279ccea2317014bbebfbac3137f5aaba6f44231253a7f2b99347e5",
+      "median_rel_mae": 1.357041192187249,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-09-01",
+      "seed": 843,
+      "units_sha256": "a8792dea0e24d6514e9311da481682a4a21d68d5aca4eed133df8ff3d45f48c7"
+    },
+    "transfer_gold_smp__2023-10-01__seed943": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "f512d0900c0fc6ec2496c4a5d75e3efc1e4679f5561be735cc9fbc1e6ad3db4b",
+      "manifest_sha256": "8521de29db8bd8a84f75be25a14e67a15ca4c5a6fcb46419ff0107cbab6f8a99",
+      "median_rel_mae": 1.0388847286181662,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-10-01",
+      "seed": 943,
+      "units_sha256": "b87d5e483d8dbf5367b4d809702bf32d642e76be3c261283c346550522015818"
+    },
+    "transfer_gold_smp__2023-11-01__seed1043": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "7706bb04ef55ef245572f3e63b6cd4e93aceb3474908420294e127339db38d9f",
+      "manifest_sha256": "3290565890182947f4fc7bb5c4efcfea715a0bee2ef44ba13b5ce0c1cf18d713",
+      "median_rel_mae": 1.254434752414509,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-11-01",
+      "seed": 1043,
+      "units_sha256": "16ea45e923b16ca894db6426b870a587d5f092fcc3c1ece3cdf44615df37a0f1"
+    },
+    "transfer_gold_smp__2023-12-01__seed1143": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "ecbeb9942c4d909e39d76058b6e0a426ae5b1e9f0318913c64f646d546d7c9dd",
+      "manifest_sha256": "de6eeb5cffe8c874ec40c48ca269fc775060a9437530a83866d011b78e713511",
+      "median_rel_mae": 1.33833822507053,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2023-12-01",
+      "seed": 1143,
+      "units_sha256": "bd28c8c93b6342107c1c0ab6bcd0530a7b9a6289eff73b733a15f81fb952120e"
+    },
+    "transfer_gold_smp__2024-01-01__seed1243": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "8d2b00843fa118b6e94bcbf3ec608828b40af5c4f64e01dff11354e251fe322d",
+      "manifest_sha256": "547628d8e3ac8c67db05d25a7787f95d64413447687201fdbad718228a3779ad",
+      "median_rel_mae": 1.0041338597846554,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-01-01",
+      "seed": 1243,
+      "units_sha256": "e0dced4d287d8cd7dd3582d47c382ef95e0e6b112811c63680918fa6b7bba515"
+    },
+    "transfer_gold_smp__2024-02-01__seed1343": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "396848700b5f7b6a51e496e0461d30dad05971df09581d9cd15de0f8f204cc6a",
+      "manifest_sha256": "40b508fd50582f76178e4c0eef82b0913296be8a557e40d38c389776e15c27ac",
+      "median_rel_mae": 1.0200968663890149,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-02-01",
+      "seed": 1343,
+      "units_sha256": "352381cfbaa27be7e44fe3ecb1b094ddd2dcb5d7f1f30253f159c6f4fb58e6a1"
+    },
+    "transfer_gold_smp__2024-03-01__seed1443": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "9c77d7cccea27a2fc3d851540f84f017759ca0846b6a4a660d8655067456c962",
+      "manifest_sha256": "3f5488b9d48a1465e891f3a20e76ed0a600032837065494289fde0802ca989ad",
+      "median_rel_mae": 1.8745523797731078,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-03-01",
+      "seed": 1443,
+      "units_sha256": "fa1e892076b70467d238529ba3c7ace0d2efd3c07faa0ba91457ce800e61303d"
+    },
+    "transfer_gold_smp__2024-04-01__seed1543": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "8ed3738811064a037927e7ec81ea2cb71c17df00e2f5d0e2f27092f6accaa96a",
+      "manifest_sha256": "7b9a123acd605217cc8f964f8af93cdda5593055abee35b7e31784f2d0664eea",
+      "median_rel_mae": 2.359672304393045,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-04-01",
+      "seed": 1543,
+      "units_sha256": "f9f4eae00a3e5a177d8552151e4c720bda8d2741f9c8bc1a780aae46640c3971"
+    },
+    "transfer_gold_smp__2024-05-01__seed1643": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "bf87f6e429dfaf777ae904f3d913f7015091afd26b130bcabecc6ea634b07f5f",
+      "manifest_sha256": "c77ee2c5d128556dff298e17c635aa2f779cbf59eb20ae5e59eefe168b70c1aa",
+      "median_rel_mae": 1.8997448680727882,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-05-01",
+      "seed": 1643,
+      "units_sha256": "7ac0249eb696232dafa48d8fcaaa156ea69603afefce66165014ba3cb28b382d"
+    },
+    "transfer_gold_smp__2024-06-01__seed1743": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "187562cac19fee45bd175a114f5b72825f1b368f11e03fb6cbb4ebf4489ca44a",
+      "manifest_sha256": "67a37acb10e4783ac4cda24babc5a5cf40a7ed377a1f07a6cca923f65bcbee7c",
+      "median_rel_mae": 1.359079371327653,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-06-01",
+      "seed": 1743,
+      "units_sha256": "133d1777da41740bcb232b8f1a0ab972b73c9764218ee4ed950cfd54c69598b9"
+    },
+    "transfer_gold_smp__2024-07-01__seed1843": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "689fd4e6b62cc04ef8256019daa0071f2b71bd5edbde231f90a6b925aa6be2d0",
+      "manifest_sha256": "227889c121b3e86fdb4af2c118ece5ff3e1199f32deffa23d7f467145ae74e5e",
+      "median_rel_mae": 1.6324237284988141,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-07-01",
+      "seed": 1843,
+      "units_sha256": "2531616121901b163fac08f7b9a379de2f9b459c3ddda2b8c34dfd346e4d3a99"
+    },
+    "transfer_gold_smp__2024-08-01__seed1943": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "9344085fd52d4dd17e24f314cfec20a0a2785096016e0de8d9e8b99ec4cad5cb",
+      "manifest_sha256": "314300808af7e6a3b440c16afd6536b79d03c6ff49e345dcea2a04a56ed0b6b4",
+      "median_rel_mae": 1.7104297418546688,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-08-01",
+      "seed": 1943,
+      "units_sha256": "e12d85e91ec50ee7efda2d2cfff81a20694efcb4fa08a6b591401910a76b38b1"
+    },
+    "transfer_gold_smp__2024-09-01__seed2043": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "e0f21b5feedf05380bde2fb86739e0c12b243acc40e4693a57be14d557779972",
+      "manifest_sha256": "f728b8dbfcaaa9389f9461450b083ddac2920d17ac9f1d3ea24dd6fc899f7453",
+      "median_rel_mae": 1.3174428197806736,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-09-01",
+      "seed": 2043,
+      "units_sha256": "7a718bdeaf2cf186183f2638df0ea4ad17d690d9e9968079910129a44d51a8a7"
+    },
+    "transfer_gold_smp__2024-10-01__seed2143": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "69ab62a1d5f36892d63a8a20c4f907a249d5d51e6346af96e3b73d93185de745",
+      "manifest_sha256": "61e1aa896fbd9c4b3470ff358b31dc033f107e3634c603debbf743dbf74b5536",
+      "median_rel_mae": 1.2352214574219205,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-10-01",
+      "seed": 2143,
+      "units_sha256": "00c3534786feee0e7a8a139599bbddf58c8fdbe4e921bfdf921a9b7e14fd303f"
+    },
+    "transfer_gold_smp__2024-11-01__seed2243": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "35afca5687c0b60afc8e5759b71e61bd18a533892ab0aa96ee1356febdbc539b",
+      "manifest_sha256": "1aeab8ddbedf9b3f369ffe4c32a1234618bf732b6818a339402399e9b5da7337",
+      "median_rel_mae": 1.1759151378079822,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-11-01",
+      "seed": 2243,
+      "units_sha256": "502bea2395563a0ea1382c0bdb9229b93e43a9292d81ebf299bbd9271cb72f38"
+    },
+    "transfer_gold_smp__2024-12-01__seed2343": {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "forecasts_sha256": "16e5d88e37e3ede694da1267486680b84b2d0950be7a09856a5a06790d91887a",
+      "manifest_sha256": "fb5f054005e89730e94915db83715d88e59efba7ec1ad78d78200aa4f57ca3cc",
+      "median_rel_mae": 1.4408702179385486,
+      "n_excluded": 0,
+      "n_units": 12,
+      "origin": "2024-12-01",
+      "seed": 2343,
+      "units_sha256": "6e4cef3fba9d6be8b7f71bbfa92e19dae11269fafe842568cf142076c069d048"
+    }
+  },
+  "schema": "vangja-negative-control-manifest-1.0",
+  "seed_cells": [
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-01-01",
+      "seed": 42,
+      "source_seed": 120042
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-02-01",
+      "seed": 142,
+      "source_seed": 120043
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-03-01",
+      "seed": 242,
+      "source_seed": 120044
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-04-01",
+      "seed": 342,
+      "source_seed": 120045
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-05-01",
+      "seed": 442,
+      "source_seed": 120046
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-06-01",
+      "seed": 542,
+      "source_seed": 120047
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-07-01",
+      "seed": 642,
+      "source_seed": 120048
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-08-01",
+      "seed": 742,
+      "source_seed": 120049
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-09-01",
+      "seed": 842,
+      "source_seed": 120050
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-10-01",
+      "seed": 942,
+      "source_seed": 120051
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-11-01",
+      "seed": 1042,
+      "source_seed": 120052
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2023-12-01",
+      "seed": 1142,
+      "source_seed": 120053
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-01-01",
+      "seed": 1242,
+      "source_seed": 132042
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-02-01",
+      "seed": 1342,
+      "source_seed": 132043
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-03-01",
+      "seed": 1442,
+      "source_seed": 132044
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-04-01",
+      "seed": 1542,
+      "source_seed": 132045
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-05-01",
+      "seed": 1642,
+      "source_seed": 132046
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-06-01",
+      "seed": 1742,
+      "source_seed": 132047
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-07-01",
+      "seed": 1842,
+      "source_seed": 132048
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-08-01",
+      "seed": 1942,
+      "source_seed": 132049
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-09-01",
+      "seed": 2042,
+      "source_seed": 132050
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-10-01",
+      "seed": 2142,
+      "source_seed": 132051
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-11-01",
+      "seed": 2242,
+      "source_seed": 132052
+    },
+    {
+      "config": "transfer_gold",
+      "context": "GC=F",
+      "origin": "2024-12-01",
+      "seed": 2342,
+      "source_seed": 132053
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-01-01",
+      "seed": 43,
+      "source_seed": 120042
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-02-01",
+      "seed": 143,
+      "source_seed": 120043
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-03-01",
+      "seed": 243,
+      "source_seed": 120044
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-04-01",
+      "seed": 343,
+      "source_seed": 120045
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-05-01",
+      "seed": 443,
+      "source_seed": 120046
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-06-01",
+      "seed": 543,
+      "source_seed": 120047
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-07-01",
+      "seed": 643,
+      "source_seed": 120048
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-08-01",
+      "seed": 743,
+      "source_seed": 120049
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-09-01",
+      "seed": 843,
+      "source_seed": 120050
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-10-01",
+      "seed": 943,
+      "source_seed": 120051
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-11-01",
+      "seed": 1043,
+      "source_seed": 120052
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2023-12-01",
+      "seed": 1143,
+      "source_seed": 120053
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-01-01",
+      "seed": 1243,
+      "source_seed": 132042
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-02-01",
+      "seed": 1343,
+      "source_seed": 132043
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-03-01",
+      "seed": 1443,
+      "source_seed": 132044
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-04-01",
+      "seed": 1543,
+      "source_seed": 132045
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-05-01",
+      "seed": 1643,
+      "source_seed": 132046
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-06-01",
+      "seed": 1743,
+      "source_seed": 132047
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-07-01",
+      "seed": 1843,
+      "source_seed": 132048
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-08-01",
+      "seed": 1943,
+      "source_seed": 132049
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-09-01",
+      "seed": 2043,
+      "source_seed": 132050
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-10-01",
+      "seed": 2143,
+      "source_seed": 132051
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-11-01",
+      "seed": 2243,
+      "source_seed": 132052
+    },
+    {
+      "config": "transfer_gold_smp",
+      "context": "^GSPC",
+      "origin": "2024-12-01",
+      "seed": 2343,
+      "source_seed": 132053
+    }
+  ],
+  "seed_policy": {
+    "arm_order": [
+      "transfer_gold",
+      "transfer_gold_smp"
+    ],
+    "base_seed": 42,
+    "cell_seed": "seed_for(origin_index, arm_index) = 42 + 100*origin_index + arm_index",
+    "origin_order": "ascending as in frozen CONFIRMATION_ORIGINS.csv",
+    "source_seed": "source_seed_for(origin) = 42 + 1000*(year-2013)*12 + (month-1)"
+  },
+  "seeds": [
+    42,
+    43,
+    142,
+    143,
+    242,
+    243,
+    342,
+    343,
+    442,
+    443,
+    542,
+    543,
+    642,
+    643,
+    742,
+    743,
+    842,
+    843,
+    942,
+    943,
+    1042,
+    1043,
+    1142,
+    1143,
+    1242,
+    1243,
+    1342,
+    1343,
+    1442,
+    1443,
+    1542,
+    1543,
+    1642,
+    1643,
+    1742,
+    1743,
+    1842,
+    1843,
+    1942,
+    1943,
+    2042,
+    2043,
+    2142,
+    2143,
+    2242,
+    2243,
+    2342,
+    2343,
+    120042,
+    120043,
+    120044,
+    120045,
+    120046,
+    120047,
+    120048,
+    120049,
+    120050,
+    120051,
+    120052,
+    120053,
+    132042,
+    132043,
+    132044,
+    132045,
+    132046,
+    132047,
+    132048,
+    132049,
+    132050,
+    132051,
+    132052,
+    132053
+  ],
+  "stage": "negative_control",
+  "study": "stocks",
+  "task_id": "T-029",
+  "thread_env": {
+    "JAX_PLATFORMS": null,
+    "MKL_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "XLA_FLAGS": "--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1"
+  }
+}
