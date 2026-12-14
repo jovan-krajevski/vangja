@@ -35,9 +35,9 @@
   ],
   "base_ref": "vangja_loop_20261018",
   "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
-  "code_head": "d8425110155e06ede30106e8238b79aef763d7a9",
+  "code_head": "c43a9fe4eec35ca53313a71c8b3475f6e9c4e999",
   "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
-  "code_head_sha": "d8425110155e06ede30106e8238b79aef763d7a9",
+  "code_head_sha": "c43a9fe4eec35ca53313a71c8b3475f6e9c4e999",
   "commands": {
     "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
     "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
@@ -103,95 +103,95 @@
   },
   "files": {
     "README.md": {
-      "bytes": 15685,
-      "sha256": "c701bc8a8ffff657aa9c7a54a04b2789b1fc6f5f3dd55a2e2a9da9fd12aab230"
+      "bytes": 16330,
+      "sha256": "adb64ff80cb7ff5dbc78c7aec999db81ad887dec280a19d6e20e831f5d2db670"
     },
     "anchors.json": {
-      "bytes": 19578,
-      "sha256": "b765dd15238e94f5a9a0fe47a613bacfc534c99929a6b5d3b49fd705dc1aa3c9"
+      "bytes": 19848,
+      "sha256": "c6b1f39291539ec05ad790bb57cdbd9fb6b16ca6df1f12c7829fc6f75fd478ac"
     },
     "attempt_reproduction.py": {
-      "bytes": 85146,
-      "sha256": "cfbdd282662a39fb126a4e5814e22a33ee026ae90b0526e42b193ae9aaba1893"
+      "bytes": 86628,
+      "sha256": "9b5213d6f269a8405672ac159bad09e05829f8ef262f034958326ef400168161"
     },
     "comparison.csv": {
-      "bytes": 12254,
-      "sha256": "f4fc4b4fc7e84b1a3d6a98720fcf577bc5f209b56f55e64c978b4454eb6fdb72"
+      "bytes": 13130,
+      "sha256": "0529b04bc6246f6b2e4bfd9cad4ecf9fdb671419e759aee0d4f8a4d9284f798c"
     },
     "discrepancies.csv": {
-      "bytes": 6484,
-      "sha256": "51c5e1e83e9cf7876f6f9faa7c5081211fa7e318ce23ae03502b80f8338eb05b"
+      "bytes": 6605,
+      "sha256": "3a6fed443c6af0c7279d229382cd5a176ebcf7e6637d18806700113656100821"
     }
   },
   "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own hash; SHA256SUMS covers every bundle file including MANIFEST.json and excluding SHA256SUMS itself (the sibling bundles differ in whether their SHA256SUMS covers their MANIFEST.json; this one does)",
   "logs": {
     "attempt/00_frozen_environment.log": {
-      "bytes": 2102,
-      "sha256": "d56d3f1b9b7ddc90d9bcf0241be0a2e54cb83a5ca6cd7744fce46bd2de3b8c80"
+      "bytes": 2148,
+      "sha256": "50cd4e14e13c915a8f31a8e939162914d0fba25f51815c6988046392487528bf"
     },
     "attempt/01_anchor_resolution.log": {
-      "bytes": 12254,
-      "sha256": "ea36a2cb9410da99faa3111f3921c35dfd8721aa51d4f2b4094ccfa9c07b3e8c"
+      "bytes": 12300,
+      "sha256": "820a149cf3e08ef07725fb22f2e8f13a3b3924bc76031ac2b6075d3998b9b9c7"
     },
     "attempt/02_env_smart-home-main-8028c51.log": {
-      "bytes": 1738,
-      "sha256": "cb51cfaff445308f897b3c121f8de053dd0604d88a543a39126e8e0cc6ec6b27"
+      "bytes": 1784,
+      "sha256": "f0ebc02ec696b975de17c6b34250f734fd00cec983e85da71e493c2ec7361365"
     },
     "attempt/03_install_smart-home-main-8028c51.log": {
-      "bytes": 2826,
-      "sha256": "a357d7f7a5743f1772fb40006a519cde345916d1908c6c60f2076b929c89308e"
+      "bytes": 2872,
+      "sha256": "34f075258c136bfc2e8a9d7136789b20b090514411c5d35b79e9367e31fb3b47"
     },
     "attempt/04_import_smart-home-main-8028c51.log": {
-      "bytes": 1237,
-      "sha256": "87acd6867813c36b2e22532a2a31ad63c53e62379477ca7f181bf7f6c4d01cd9"
+      "bytes": 1283,
+      "sha256": "26c8cf59d40145fe23d968eb3649087a8fbd136f7a5e1464a2f2c0f21c8d8cf2"
     },
     "attempt/05_entrypoint_smart-home-main-8028c51.log": {
-      "bytes": 7307,
-      "sha256": "3a9cc8fbea6be9ead4c6ed687d3a38106273ad05e0ec495ca9cba5088624ac4c"
+      "bytes": 7353,
+      "sha256": "6f84483c9bdf58a32ff1bfbbe90715eb24b9bb3d0ddb827d1b63e4be0b01e613"
     },
     "attempt/06_env_stocks-74962f7.log": {
-      "bytes": 1711,
-      "sha256": "c57e16f2c1ecf47bc902bf67083ed04179b416518f0ad0a5ebb566400f8cbb08"
+      "bytes": 1757,
+      "sha256": "4d46e7139a4e7fb6fcd2583ee07f6f279094cfce34a77b9ca7bde76cbb59cefe"
     },
     "attempt/07_install_stocks-74962f7.log": {
-      "bytes": 2709,
-      "sha256": "91b1baab041183276642ee397b46681af4f070ac84721641ecec2675512e379e"
+      "bytes": 2755,
+      "sha256": "aa0e6e5344d3f23073a1c77449b555ad4e8d880c5de9aa884a63f4c06f6b8da6"
     },
     "attempt/08_import_stocks-74962f7.log": {
-      "bytes": 1201,
-      "sha256": "b5fd3c9a27bc11bdf7151f7fed04d5dc22c69fe3f45d17289b599bce6fe22fa5"
+      "bytes": 1247,
+      "sha256": "524c9b4348a0e5020e08a3e266ef22336f02f3ecda0062dc1afed0156906021e"
     },
     "attempt/09_entrypoint_stocks-74962f7.log": {
-      "bytes": 7267,
-      "sha256": "64ca2fbb1790d0d0b3d890d619053a54c3e85a12e32c9f486a0688cc68a4c1e8"
+      "bytes": 7313,
+      "sha256": "5842c6b9538aa9a91c10eb7b25613512a080892a8a91d9df897d5ea5e4c9ceb9"
     },
     "attempt/10_env_smart-home-evidence-d7937e1.log": {
-      "bytes": 2063,
-      "sha256": "a7b7cd7efcb18f0e020df4c4109f9a9eb556b2accd47b35d698f812a779488ed"
+      "bytes": 2109,
+      "sha256": "7ec3e549f2f13150827725b441d318605a3adc508d5aafb3c897cb22ebec6bfa"
     },
     "attempt/11_install_smart-home-evidence-d7937e1.log": {
-      "bytes": 2795,
-      "sha256": "b18b833984349c043cbf1a72910e9807dadde9fb309587cf7505dc5c9239b413"
+      "bytes": 2841,
+      "sha256": "e2bba8439821830c23c749f05d1c21e5b54987f9cda3599c74011af0d482ff6d"
     },
     "attempt/12_import_smart-home-evidence-d7937e1.log": {
-      "bytes": 1253,
-      "sha256": "47f9247736944c717d33090c2edee426bb0904072f16b07cb96b1a73513a93c4"
+      "bytes": 1299,
+      "sha256": "1fbc68cb956e2a712911774a8390b9fa683ecedf7d11883bbd3d676385e8eb53"
     },
     "attempt/13_local_data_availability.log": {
-      "bytes": 2440,
-      "sha256": "6ef4824556ae6d0a7b0a6a2649820ccff2cc62be57a6480154de793cecd36c90"
+      "bytes": 2486,
+      "sha256": "35f63cc156f98d6ce086d1f7cbfe5944c7a55d64e46f9a2fd5f9fc4054af6c9b"
     },
     "attempt/14_comparison_parse.log": {
-      "bytes": 2487,
-      "sha256": "49911cafae0040fedc0a33b931a90f78247e25c7286564cc6e032b426c66c184"
+      "bytes": 2618,
+      "sha256": "0c4906b6d825353f1f8536d436709ce0926534a04955af37d2f7d2194713cef2"
     }
   },
   "non_claims": [
     "no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed",
     "no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit",
-    "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a sweep input), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do",
-    "no historical row is an out-of-sample accuracy estimate: the 12,960-row grid's per-series best configuration was selected on its own evaluation window (WS-M-004), which is why no historical value is quoted as a performance result",
-    "the historical smart-home sweep is not a selection input for the frozen study: no module outside this bundle names its CSVs (nothing imports the harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013 context start and forecast 365 days from the 2016-04-01 split (the frozen study has 4 appliance targets, no context series and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep",
+    "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call, recorded in attempt/14_comparison_parse.log), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do",
+    "no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the per-series best configuration is chosen on the same window that scores it (WS-M-004), which is why no historical value is quoted as a performance result",
+    "the historical smart-home sweep is not a selection input for the frozen study: no module outside this bundle reads its CSVs (the re-audit quotes their paths in recorded probe text and this bundle's test names them to assert that no reader exists; nothing imports the harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and forecast 365 days from the same 2016-04-01 split (the frozen study has 4 appliance targets, never the Boston context as a target, and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep",
     "the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted",
     "P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md exists' and is stale until a human updates it",
     "the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved"
