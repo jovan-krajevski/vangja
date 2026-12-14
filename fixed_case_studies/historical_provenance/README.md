@@ -154,8 +154,8 @@ so `--check` never compares them:
 | the data payloads of a sibling worktree | the payloads are gitignored; a clone has none | `attempt/13_local_data_availability.log` |
 | the entry-point probes' exact failure | it depends on which extras the interpreter has installed (the authoring environment reached the HTTP call, a leaner one dies at import) | `attempt/05`, `attempt/09` |
 The interpreter version is different in kind: it is **not** normalised,
-because the pinned install logs record `Using CPython 3.14.7` (and an absolute
-interpreter path) and those logs are D01/D02's evidence. `--check` is therefore
+because the pinned install logs record `Using CPython 3.14.7` and those logs are
+D01/D02's evidence. `--check` is therefore
 green for the frozen interpreter only; under another interpreter `attempt/03`
 and `attempt/07` change and `--check` fails with a `discrepancies.csv` sha
 mismatch.
@@ -202,9 +202,11 @@ study modules (D-038, D-039). T-028 resealed the five re-audit files with
 the one path, the reseal note names T-028, and `MANIFEST.json`, `manifest.json`
 and `SHA256SUMS` are recomputed. Nothing else moved: `audited_sha` stays
 `fd66d72a655124433441bc83dc31662ce3a2307b`, `FINDING_STATUS.json` is
-byte-identical, and `run_audit.py --check` reports `0 difference(s) at be578ce69775b3dda50de4ffc7152ead5239c1d7` (the observed
-output, captured at the manifest-freeze commit; the later prose commits
-change no byte the row cites). The bundle's own text deliberately contains none of the
+byte-identical, and `run_audit.py --check` replays the row commands and reports
+0 differences at the citation-refresh commit whose tree contains these final
+harness bytes (the exact observed output is quoted in `PROVENANCE.md` section 7
+once that commit is frozen; an earlier attempted citation refresh printed
+`0 difference(s) at be578ce69775b3dda50de4ffc7152ead5239c1d7`). The bundle's own text deliberately contains none of the
 three grep alternatives WS-H-001 searches for (the row's exact command is in
 `fixed_case_studies/reaudit/run_audit.py:575-590`);
 `tests/test_historical_provenance.py::test_reaudit_reseal_is_evidence_preserving`
@@ -219,7 +221,7 @@ pre-existing cited digests (212 after the addition).
 
 ## Non-claims
 
-- no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical metric was recomputed from data (the only derived historical statistics are the min/median/max of the committed mape column and the row/model counts, quoted as descriptive properties of that committed column and compared to nothing)
+- no bit-for-bit reproduction: no historical seed or installable environment was recovered and the historical scoring frame is left open, and no historical metric was recomputed from data (the only derived historical statistics are the min/median/max of the committed mape column and the row/model counts, quoted as descriptive properties of that committed column and compared to nothing)
 - the anchor commit is where a historical number is committed, not a commit evidenced to have generated each row: the committed smart-home CSVs have no commit, seed, timestamp or environment column (the column list is in attempt/14_comparison_parse.log), so no historical row can be tied to a run, and 'produced' in this record means 'the tree at this commit contains the committed output'
 - no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit
 - no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do; the historical classical table does contain persistence-type baselines (seasonal naive and rolling/global means), so a model-to-naive ratio is constructible within that one table, but none is computed here and it would be 4 appliance series (no Boston context as a target), one split from 2016-04-01 to the 2016-12-16 data end (it forecasts the whole test window, horizon = len(test_y); the 365-day request and its truncation belong to the sweep runner, `case_studies/smart_home/run.py` at `8028c5108d926c58ec4e9b29f72842f2b9d8d095` (blob sha256 `1ffbccb5c8a27d7b2e87f24d30490d192ed0d52b18522432d127dc578632259d`, predict(horizon=365) at line 191), not to this table), no epsilon-based unit exclusion (the current rule excludes persistence-MAE values below 1e-3), and the committed classical_summary.csv is a per-model mean rather than a per-unit median, so it must not be paired with PROGRESS.md or the frozen study

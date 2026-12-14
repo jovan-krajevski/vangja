@@ -83,8 +83,9 @@ DISCREPANCY_CATEGORIES = (
 )
 
 NON_CLAIMS = [
-    ("no bit-for-bit reproduction: no historical seed, environment or metric "
-    "definition was recovered, and no historical metric was recomputed from "
+    ("no bit-for-bit reproduction: no historical seed or installable "
+    "environment was recovered and the historical scoring frame is left open, "
+    "and no historical metric was recomputed from "
     "data (the only derived historical statistics are the min/median/max of "
     "the committed mape column and the row/model counts, quoted as "
     "descriptive properties of that committed column and compared to nothing)"),
