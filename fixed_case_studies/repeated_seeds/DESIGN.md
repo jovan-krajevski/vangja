@@ -67,7 +67,7 @@ task copies/reads them read-only and never fetches or regenerates them.
   (matches its `.sha256` sidecar), 24 origins 2023-01-01..2024-12-01, monthly.
 - **Horizon and windows (frozen, no override):** `HORIZON_DAYS = 365`,
   `TARGET_WINDOW_DAYS = 91`, `CONTEXT_WINDOW_DAYS = 1460`,
-  `MIN_TRAIN_OBS = 50` (`stocks/config.py:24-38`), trading days only
+  `MIN_TRAIN_OBS = 50` (`stocks/config.py:24-46`), trading days only
   (`load_stock_data(..., interpolate=False)`), context `^GSPC`. No
   `--max-stocks` and no `--horizon-days` option exists in this stage.
 - **Cached `^GSPC` NUTS sources:** the 24 frozen triples
@@ -147,10 +147,14 @@ task copies/reads them read-only and never fetches or regenerates them.
     origins** (22 missing at all 24 origins, 24-32 missing per origin;
     `n_requested` 503/504, `n_available_train_and_test` 471-479;
     `confirmation/MANIFEST.json:availability`). This is **not** "37 per
-    origin": `--collect`/`--check` compare every origin's availability counts
-    and missing-ticker list in the cell manifests against the frozen
-    confirmation `per_origin` records (when the confirmation MANIFEST is
-    present) and report any mismatch naming the origin.
+    origin": `--collect`/`--check` compare every origin's availability against
+    the frozen confirmation records (when the confirmation MANIFEST is
+    present): `n_requested == per_origin.n_requested`,
+    `n_available_train_and_test == per_origin.n_available_train_and_test`, and
+    `len(missing_from_train_or_test) == per_origin.n_missing`; the union of
+    `missing_from_train_or_test` across the 24 origins equals
+    `availability.missing_tickers.list` (37 distinct tickers). Any mismatch is
+    reported naming the origin and stops collect/check.
 - **Smart-home cells (18 inputs):** configs `main`, `no_transfer` x split labels
   `primary`, `origin_apr`, `origin_jul` x `FINALIST_SEEDS`
   `(42, 20240816, 7)`; existing files
@@ -223,8 +227,9 @@ create no new cross-seed primary metric, ranking or selection input.
   empty. A failed cell may be retried by a resumed run (`run_cell` has no
   complete artifacts to skip); if a retry completes, `status = complete`,
   `n_failures = 0`, and the earlier raw failure log rows remain in
-  `failures.csv` with `superseded = True` (bundle columns: the recorded
-  `FAILURE_COLUMNS` plus `superseded`; header-only if zero rows). MANIFEST
+  `failures.csv` with `superseded = True` (bundle columns:
+  `study, stage, origin, config, seed, error, message, traceback, at` from
+  `common.record_failure` plus `superseded`; header-only if zero rows). MANIFEST
   reports `failures_rows_raw`, `cells_failed` and `superseded_failure_rows`;
   `n_failures` in `cells.csv` never double-counts superseded retries.
 - **S1 per-cell per-seed median:** `median_rel_mae` =
@@ -256,14 +261,21 @@ create no new cross-seed primary metric, ranking or selection input.
   `cell_median_range = max_seed median_rel_mae - min_seed median_rel_mae`
   across the 3 complete seed cells (blank if `n_seeds_complete < 3`).
   - `per_origin_summary.csv` has exactly **96 rows** (4 configs x 24 origins,
-    frozen order), including config-origin pairs with failed seeds (blank
-    per-seed medians/range and `n_failures` = number of failed seed cells).
+    frozen order), including config-origin pairs with failed seeds (failed
+    seeds' per-seed medians are blank while complete seeds' medians are
+    populated, and `n_failures` = number of failed seed cells).
     Columns: `config, origin, n_seeds_planned, n_seeds_complete,
     median_rel_mae_seed_42, median_rel_mae_seed_20240816,
     median_rel_mae_seed_7, median_rel_mae_min, median_rel_mae_max,
     median_rel_mae_range, n_units_multi_seed, n_units_excluded_any_seed,
-    n_units_missing_any_seed, unit_range_median, unit_range_max, n_failures`.
-    Min/max/range are computed only when `n_seeds_complete == 3`, else blank.
+    n_units_missing_any_seed, n_units_failed_any_seed, unit_range_median,
+    unit_range_max, n_failures`. When `n_seeds_complete < 3`,
+    `median_rel_mae_min/max/range`, `unit_range_median` and `unit_range_max`
+    are blank (not zero), the three complete-origin classification counts
+    (`n_units_multi_seed`, `n_units_excluded_any_seed`,
+    `n_units_missing_any_seed`) are 0, and `n_units_failed_any_seed` carries
+    the failed-origin unit-slot count defined in S2; min/max/range and range
+    summaries are populated only when `n_seeds_complete == 3`.
   - `summary_by_config.csv` has exactly **12 rows** (4 configs x 3 seeds, frozen
     order). Per-(config, seed) aggregate columns are
     `common.aggregate_rel_mae` over the **pooled non-excluded units of all
@@ -288,10 +300,13 @@ create no new cross-seed primary metric, ranking or selection input.
   (`n_requested`, `n_available_train_and_test`, `missing_from_train_or_test`)
   is recorded in the bundle MANIFEST and README; missing tickers are recorded,
   never dropped or replaced. If `confirmation/MANIFEST.json` is present,
-  `--collect`/`--check` assert per-origin equality of those three fields with
-  `availability.per_origin[origin]` (and equality of the union of
-  `missing_from_train_or_test` with `missing_tickers.list`), naming any origin
-  on mismatch.
+  `--collect`/`--check` assert per-origin `n_requested ==
+  per_origin.n_requested`, `n_available_train_and_test ==
+  per_origin.n_available_train_and_test`, and
+  `len(missing_from_train_or_test) == per_origin.n_missing`; the union of
+  `missing_from_train_or_test` across the 24 origins must equal
+  `availability.missing_tickers.list` (37 distinct tickers). Any mismatch
+  raises an error naming the origin (and the differing field).
 
 ### Smart home (18 existing finalist cells)
 
@@ -323,7 +338,8 @@ units_sha256, manifest_sha256`:
   `config, split, series, excluded_any, n_seeds, min_rel_mae, max_rel_mae,
   range_rel_mae`; `n_seeds` = number of seeds with a present non-excluded unit
   (3 expected); `min/max/range` computed over those non-excluded seed values
-  and blank if `excluded_any` is true (never counted as zero). (H2 range)
+  and blank if `excluded_any` is true or `n_seeds < 3` (never counted as
+  zero). (H2 range)
 - `row_type="config_split"` — **6 rows** (2 configs x 3 splits): `config, split,
   cells_n=3, cell_median_min, cell_median_max, cell_median_range` aggregating
   the 3 per-seed cell medians of that config/split (denominator `cells_n`).
@@ -370,8 +386,10 @@ naming the affected row/cell.
   behaviour is disclosed: the default initial point is seed-dependent, 27/96
   frozen confirmation cells were not optimizer-converged (all 24 `no_transfer`
   cells plus 3 `seasonal_reg_on` cells), `no_transfer` hit the
-  10,000-evaluation cap in 119 of its 120 multi-start runs, and 78/96 frozen
-  cells admitted a lower-objective distinct start (`README.md` §3.10;
+  10,000-evaluation cap in 119 of its 120 multi-start runs, and in 78/96
+  frozen cells a perturbed start reached a lower final training objective
+  (a lower objective at a distinct solution is not established for all 78;
+  `README.md` §3.10;
   `map_multistart/MULTISTART.md`). Across-seed ranges therefore measure
   seed-dependent initialization / optimizer-path variability, **not** model
   uncertainty and not a seed distribution; no convergence or optimality claim
