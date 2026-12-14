@@ -124,11 +124,16 @@ replaced with `<DURATION>` in every log.
 
 Note on the prefix: a stable file transitively pins the sha256 of the logs a
 row cites (D01-D03 cite the environment/install logs). Those logs carry no
-clock, host path or ref graph, so they are the same in every checkout of this
-commit **that runs the frozen CPython 3.14.7** (uv.lock is authoritative; the
-install probe's `uv venv` records the interpreter in the log). The observations
-below are the ones that are **not** reproducible off-machine; no stable row
-cites them.
+clock, host path or ref graph, and two runs into equally long `--out` paths on
+the frozen CPython 3.14.7 produced byte-identical logs (`uv.lock` is
+authoritative; the install probe's `uv venv` records the interpreter in the
+log). That is not a portability guarantee: the committed bytes describe the
+machine the attempt ran on and are pinned by sha256 in
+`MANIFEST.json`/`SHA256SUMS`, but `--check` does not compare them. One observed
+non-portability is uv's own line wrapping, which happens before the harness
+normalises the `<OUT>` prefix, so a different `--out` path length can re-wrap a
+line in `attempt/07` without changing any fact. The observations below are the
+ones that are **not** reproducible off-machine; no stable row cites them.
 
 Three observations are environment-dependent and are cited by no stable row,
 so `--check` never compares them:
@@ -187,7 +192,13 @@ study modules (D-038, D-039). T-028 resealed the five re-audit files with
 the one path, the reseal note names T-028, and `MANIFEST.json`, `manifest.json`
 and `SHA256SUMS` are recomputed. Nothing else moved: `audited_sha` stays
 `fd66d72a655124433441bc83dc31662ce3a2307b`, `FINDING_STATUS.json` is
-byte-identical, and `run_audit.py --check` replays 0 differences at this head.
+byte-identical, and `run_audit.py --check` reports `0 difference(s)` at the
+head it evaluates. The bundle's own text deliberately contains none of the
+three grep alternatives WS-H-001 searches for (the row's exact command is in
+`fixed_case_studies/reaudit/run_audit.py:575-590`);
+`tests/test_historical_provenance.py::test_reaudit_reseal_is_evidence_preserving`
+scans `fixed_case_studies/` outside `fixed_case_studies/reaudit/` and reds if
+any of them reappears, so a future edit cannot silently stale the row again.
 The citation is the only textual reference to this bundle outside the tests; it
 is not an import. This bundle's own manifest is frozen at the content commit,
 so the reseal commit changes no file recorded here. The reseal is authorized by
@@ -199,8 +210,8 @@ pre-existing cited digests.
 
 - no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed
 - no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit
-- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call, recorded in attempt/14_comparison_parse.log), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do
-- no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the per-series best configuration is chosen on the same window that scores it (fixed_case_studies/reaudit/FINDING_STATUS.md:22 WS-M-004, evidence in fixed_case_studies/reaudit/evidence/WS-M-004.txt), which is why no historical value is quoted as a performance result
+- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do
+- no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the best configuration for each series is chosen on the same window that scores it (fixed_case_studies/reaudit/FINDING_STATUS.md:22 WS-M-004, evidence in fixed_case_studies/reaudit/evidence/WS-M-004.txt), which is why no historical value is quoted as a performance result
 - the historical smart-home sweep is not a selection input for the frozen study: no study or selection path reads its CSVs into a computation (the re-audit's recorded pre-fix probe runs 'git show <commit>:<path> | head' on them and quotes the output in its evidence/, and nothing imports this harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and forecast 365 days from the same 2016-04-01 split (the frozen study has 4 appliance targets, never the Boston context as a target, and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep
 - the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted
 - P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md exists' and is stale until a human updates it

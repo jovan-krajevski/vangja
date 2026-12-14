@@ -89,15 +89,16 @@ NON_CLAIMS = [
     "quotable only as frozen quotes from their commit"),
     ("no cross-definition delta: the historical metrics are per-series "
     "MSE/RMSE/MAE/MAPE over the historical test window on the frame the "
-    "historical runner scores (its own case-study metric call, recorded in "
-    "attempt/14_comparison_parse.log), the current primary metric is "
+    "historical runner scores (its own case-study metric call; the metric "
+    "function, its commit and its blob sha256 are in comparison.csv's "
+    "definition columns), the current primary metric is "
     "Relative MAE vs persistence, "
     "and no subtraction, ratio or ranking across the two can be computed from "
     "these artifacts; a cross-definition delta would need ONE metric applied "
     "to both models on the same unit set, which this task does not do"),
     ("no historical row is a selection-free estimate: every row is a "
-    "fit-then-forecast evaluation, and the per-series best configuration is "
-    "chosen on the same window that scores it "
+    "fit-then-forecast evaluation, and the best configuration for each "
+    "series is chosen on the same window that scores it "
     "(fixed_case_studies/reaudit/FINDING_STATUS.md:22 WS-M-004, evidence in "
     "fixed_case_studies/reaudit/evidence/WS-M-004.txt), which is why no "
     "historical value is quoted as a performance result"),
@@ -436,8 +437,10 @@ class ProbeLog:
             "root (a linked worktree and its main worktree both normalise to "
             "<REPO>), <HOME> = the home directory, <DURATION> = a volatile "
             "tool resolution time; no other token is normalised"),
-            "clock: no wall-clock or date is recorded; volatile tool "
-            "durations are replaced with <DURATION>",
+            (
+                "clock: no wall-clock or date is recorded; volatile tool "
+                "durations are replaced with <DURATION>"
+            ),
         ]
         for note in RUNTIME_NOTES:
             lines.append(f"runtime: {normalise(note, out_dir)}")
@@ -2134,11 +2137,18 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"refusing --out={args.out}: directory is not empty")
     args.out.mkdir(parents=True, exist_ok=True)
     result = derive(args.out)
+    category_counts = {
+        category: sum(
+            1 for row in result["discrepancies"] if row["category"] == category
+        )
+        for category in DISCREPANCY_CATEGORIES
+    }
     print(
         f"wrote {args.out}: {len(result['anchors'])} anchors, "
         f"{len(result['logs'])} logs, "
         f"{result['comparison_summary']['verdict_counts']} comparison verdicts, "
-        f"{len(result['discrepancies'])} discrepancies"
+        f"{len(result['discrepancies'])} discrepancies "
+        f"by category {category_counts}"
     )
     return 0
 

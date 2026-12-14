@@ -36,6 +36,10 @@ CATEGORIES = {
     "release-artifact",
 }
 FORBIDDEN_COLUMNS = ("delta", "improvement", "worse", "rank", "better_by")
+# WS-H-001's command greps for these three alternatives over
+# fixed_case_studies/ with only reaudit/ excluded, so any literal occurrence in
+# this bundle's own text would stale that row's recorded (empty) match section.
+WS_H_001_TOKENS = ("best per-series", "per-series best", "ablation reference")
 HISTORICAL_PATH = re.compile(r"(?<!fixed_)case_studies/")
 HEX40 = re.compile(r"\b[0-9a-f]{40}\b")
 HEX64 = re.compile(r"\b[0-9a-f]{64}\b")
@@ -622,9 +626,12 @@ def test_reaudit_reseal_is_evidence_preserving():
     A new ``*.py`` under ``fixed_case_studies/`` reds the pre-existing WS-I-011
     search-space pin until the re-audit bundle cites it, so this task resealed
     five files under ``fixed_case_studies/reaudit/`` (the D-038/D-039 pattern).
-    The audited code, the finding status and the row's grep window must not
-    move; the harness holds none of the row's match tokens, so the recorded
-    grep output cannot change.
+    The audited code, the finding status and the replayed grep windows must not
+    move. WS-I-011 and WS-M-004 scan Python files, so the harness holds none of
+    their match tokens; WS-H-001 scans ``fixed_case_studies/`` with only
+    ``reaudit/`` excluded, so no file of this bundle outside that directory may
+    contain any of its three grep alternatives either, or the recorded empty
+    match section stops reproducing. Both properties are pinned here.
     """
     reaudit = REPO_ROOT / "fixed_case_studies" / "reaudit"
     reaudit_manifest = load_json(reaudit / "MANIFEST.json")
@@ -644,6 +651,22 @@ def test_reaudit_reseal_is_evidence_preserving():
         r"perf_counter|timeit|elapsed|import prophet",
         ATTEMPT.read_text(encoding="utf-8"),
     )
+    offenders = []
+    for path in (REPO_ROOT / "fixed_case_studies").rglob("*"):
+        if (
+            not path.is_file()
+            or "__pycache__" in path.parts
+            or path.suffix == ".pyc"
+        ):
+            continue
+        relative = path.relative_to(REPO_ROOT)
+        if len(relative.parts) > 1 and relative.parts[1] == "reaudit":
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for token in WS_H_001_TOKENS:
+            if token in text:
+                offenders.append(f"{relative.as_posix()}: {token!r}")
+    assert not offenders, offenders
 
 
 def test_sealed_bundle_sha256sums_are_green():
@@ -677,6 +700,9 @@ def test_attempt_runs_offline_and_is_deterministic(attempt_runs):
     committed = sorted(p.name for p in (BUNDLE / "attempt").glob("*.log"))
     assert logs_a == logs_b == committed
     assert len(logs_a) == 15
+    summary = runs[0].stdout + runs[0].stderr
+    for category in CATEGORIES:
+        assert f"'{category}':" in summary, (category, summary)
 
 
 def test_missing_anchor_object_stops_with_a_named_prerequisite(tmp_path):
