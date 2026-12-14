@@ -47,7 +47,7 @@ The two configs have identical model settings: `tune_method="prior_from_idata"`,
 source prior.** `runner.run_cell` calls `rescale_dataset(smp_train, ...)`
 (`runner.py:112-142`, called at `runner.py:362`), mapping every target into the
 context training window's min/max, and `fit_target` passes the source
-`t_scale_params` (`runner.py:271-276`). Swapping the context therefore also
+`t_scale_params` (`runner.py:288`). Swapping the context therefore also
 changes the target's numerical scaling, the time axis, and the effective
 prior/shrinkage strength, and the target MAP cell seed differs by arm
 (`seed_for(oi, 0)` vs `seed_for(oi, 1)`; source seeds are shared). The estimand
@@ -79,7 +79,9 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
   `TARGET_WINDOW_DAYS = 91`, context window `CONTEXT_WINDOW_DAYS = 1460`,
   `MIN_TRAIN_OBS = 50`, trading days only (`interpolate=False`), all inherited
   from `config.py`/`runner.py`. No `--horizon-days`, `--max-stocks` or other
-  override is implemented for this stage.
+  target/horizon override is implemented for this stage. The only
+  pilot/smoke selector is a plan-cell subset (`--origins`/`--configs` naming
+  planned cells); it can never subsample tickers or shorten the horizon.
 - **Targets:** the frozen `HIGH_WEIGHT_STOCKS` list of 12 tickers
   (`stocks/config.py:41-44`: `AAPL`, `MSFT`, `AMZN`, `NVDA`, `GOOGL`, `META`,
   `BRK-B`, `TSLA`, `AVGO`, `LLY`, `JPM`, `XOM`) intersected with each origin's
@@ -98,7 +100,7 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
 ## 4. Seeds, sources and cache isolation
 
 - **Seed policy (frozen):**
-  - `BASE_SEED = 42` (`common.py:48`).
+  - `BASE_SEED = 42` (`common.py:50`).
   - Origins are ordered ascending as in the frozen origins file; origin index
     `oi = 0..23`. Arms are ordered `transfer_gold` (`arm_index=0`),
     `transfer_gold_smp` (`arm_index=1`).
@@ -106,9 +108,12 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
     This is passed to `runner.run_cell(..., seed=cell_seed)` -> target MAP
     `random_seed`. It is recorded per cell in `plan.json` and `cells.csv`.
   - **Source seed** = `runner.source_seed_for(origin) = 42 + 1000*(year-2013)*12 + (month-1)`.
-    The same source seed is used at an origin in both arms, so the only
-    deliberate difference between arms is the context series (their posterior
-    draws are nevertheless different fits of different data).
+    The same source seed is used at an origin in both arms; the target MAP
+    cell seed differs by arm per the rule above, and context substitution also
+    changes the target rescaling/time scaling (section 2), so the contrast is
+    the frozen pipeline with the context substituted, not a pure source-prior
+    intervention (the posterior draws are likewise different fits of
+    different context data).
 - **Source method:** `source_method="nuts"` through `runner.run_cell` ->
   `runner.load_or_fit_source` -> `fit_source`: 2 chains, 500 tune + 500 draws,
   `nuts_sampler="nutpie"`, `target_accept=0.9` (frozen runner defaults; no
@@ -291,9 +296,10 @@ adjustment or significance claim:
   existing per-cell checkpoint rule (`manifest_<tag>.json` + `units_<tag>.csv`
   present -> cell skipped/reused). `--resume` is the default resume path.
   Writes only under `fixed_case_studies/stocks/results/negative_control/`
-  (gitignored results tree). Subset flags exist only for the pre-queue pilot
-  and resume smoke test; they cannot change plan cells, seeds, paths or
-  metrics, and the bundle requires all 48 cells.
+  (gitignored results tree). Plan-cell subset flags (`--origins`/`--configs`)
+  exist only for the pre-queue pilot and resume smoke test; they select whole
+  planned cells (never target or horizon subsampling), cannot change seeds,
+  paths or metrics, and the bundle requires all 48 cells.
 - **`--collect` / `--check`:** builds the thin committed bundle under
   `fixed_case_studies/negative_control/` (`README.md`, `DESIGN.md`,
   `DESIGN.sha256`, `cells.csv`, `availability.csv`, `summary_by_arm.csv`,
