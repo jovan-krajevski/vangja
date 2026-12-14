@@ -207,7 +207,7 @@ sensitivity of §3.6, confirmation origins, high-weight subset only; run by
   (24 cached `^GSPC` sources reused read-only; 24 new `GC=F` sources fitted
   in a separate cache). Committed thin bundle:
   `fixed_case_studies/negative_control/` (`MANIFEST.json` sha256
-  `c689723991bcd6134d683234cad6f49943425990cfeb95efd4d39b5d79bdc363`),
+  `5cbfe7243e3585a76b9979459fd626bd2c60f1bcb498cc34b72dcfe31ed8f59d`),
   tests in `tests/test_run_ablations.py`. Observed (48/48 cells, 288/288 units
   per arm, 0 exclusions, 0 failures, 288 paired units, 12/12 high-weight
   tickers in every origin universe; all numbers from the committed bundle at
@@ -219,14 +219,25 @@ sensitivity of §3.6, confirmation origins, high-weight subset only; run by
   `0.635417` (`GC=F` arm worse) and `prop_units_transfer_better` `0.364583`
   (`paired_gold_vs_smp.json`); per-stock paired medians range from `+0.016701`
   (`NVDA`) to `+0.451024` (`XOM`) (`per_stock_summary.csv`); per-block paired
-  medians `+0.121922` (2023-H1), `-0.123540` (2023-H2), `+0.113227` (2024-H1),
-  `+0.063020` (2024-H2) (`per_origin_block_summary.csv`). This is a descriptive
-  point-forecast sensitivity only: a single weakly-related context, an
-  approximate (not point-in-time) 12-stock high-weight list, four origin blocks
-  so the bootstrap interval is descriptive with no significance claim, no
-  selection or ranking, no §11 uncertainty/calibration/covariance claim, and
-  not a new confirmation claim. See the bundle `README.md` for the full tables,
-  source diagnostics and non-claims.
+  medians 3 positive and 1 negative: `+0.121922` (2023-H1), `-0.123540`
+  (2023-H2), `+0.113227` (2024-H1), `+0.063020` (2024-H2)
+  (`per_origin_block_summary.csv`). Applying the pre-registered reading: the
+  observed contrast meets neither pre-registered branch (the median shift is
+  moderate, about 6.1% of the smaller arm median; `negative_transfer_rate`
+  `0.635417` is not near 1; `prop_units_transfer_better` `0.364583` is not near
+  0.5; one of four blocks is negative; and the descriptive interval spans
+  zero). The sensitivity is therefore **descriptive and inconclusive** and
+  makes no S&P-overlap claim; the pre-registered thresholds are qualitative and
+  were not retro-fitted after results. Monthly origins within a half-year block
+  and across adjacent blocks share overlapping 365-day forecast windows, so the
+  288 units are strongly dependent and the collapsed-resampling bootstrap
+  interval is a descriptive summary only (no coverage or significance
+  interpretation). This is a descriptive point-forecast sensitivity only: a
+  single weakly-related context, an approximate (not point-in-time) 12-stock
+  high-weight list, no selection or ranking, no §11
+  uncertainty/calibration/covariance claim, and not a new confirmation claim.
+  See the bundle `README.md` for the full tables, reproduce commands, source
+  diagnostics and non-claims.
 - **Trading days only:** `load_stock_data(..., interpolate=False)`; no
   calendar-day invention, no cross-split interpolation (F-9).
 
@@ -652,12 +663,13 @@ sensitivity of §3.6 is implemented by
 `fixed_case_studies/stocks/05_run_ablations.py` (T-029; tests in
 `tests/test_run_ablations.py`; committed bundle
 `fixed_case_studies/negative_control/` at `MANIFEST.json` sha256
-`c689723991bcd6134d683234cad6f49943425990cfeb95efd4d39b5d79bdc363`). The
+`5cbfe7243e3585a76b9979459fd626bd2c60f1bcb498cc34b72dcfe31ed8f59d`; the
+bundle README carries the reproduce commands). The
 tail of the old list named `06_run_ablations.py`,
 `07_covariance_transfer.py` and `08_calibration.py`; the sections that plan
-the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
-`07_calibration.py` (§3.10, line 240), and the §5.5 table repeats those names
-in the F-15 and F-8 rows (lines 435/437). §6 is the list of manuscript
+the last two call them `06_covariance_transfer.py` (§3.9) and
+`07_calibration.py` (§3.10), and the §5.5 table repeats those names
+in the F-15 and F-8 rows. §6 is the list of manuscript
 corrections and says nothing about these scripts.
 
 `01_fetch_data.py` and `04_run_baselines.py` take `--origins`, the two model

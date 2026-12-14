@@ -34,7 +34,7 @@
   "bootstrap": {
     "block_column": "origin_block",
     "block_rule": "half-year calendar blocks via common.add_origin_block(block_by='half_year')",
-    "duplicate_collapse_note": "two_way_block_bootstrap draws with replacement then subsets via .isin, so duplicate multiplicities collapse (~63% unique subsample) and the interval understates spread; only four half-year blocks exist and 365-day horizons overlap across adjacent blocks",
+    "duplicate_collapse_note": "two_way_block_bootstrap draws with replacement then subsets via .isin, so duplicate multiplicities collapse (~63% unique subsample); only four half-year blocks exist and monthly origins within a block and across adjacent blocks share overlapping 365-day forecast windows, so the 288 units are strongly dependent and the interval is descriptive only",
     "interval": "percentile 2.5/97.5; descriptive intervals, not nominal 95% CIs",
     "iterations": 2000,
     "method": "common.two_way_block_bootstrap via common.paired_transfer_comparison",

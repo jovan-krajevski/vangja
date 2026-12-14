@@ -11,12 +11,27 @@ evidence about the `seasonal_reg_on` confirmation headline. No
 configuration is selected, ranked or re-scored; the frozen confirmation
 numbers are unchanged.
 
-MANIFEST.json sha256: `c689723991bcd6134d683234cad6f49943425990cfeb95efd4d39b5d79bdc363`. Every number below is recomputable from
+MANIFEST.json sha256: `5cbfe7243e3585a76b9979459fd626bd2c60f1bcb498cc34b72dcfe31ed8f59d`. Every number below is recomputable from
 the CSV/JSON tables in this directory and names its source file; the
 manifest records their digests. Because `MANIFEST.json` hashes the tables
 and not this README (this README cites the MANIFEST sha), `SHA256SUMS`
 covers every file including this README and `MANIFEST.json`; `--check`
 verifies the fixed point.
+
+## Reproduce
+
+From the repository root (the results tree under
+`fixed_case_studies/stocks/results/negative_control/` is needed to fit or
+recompute the tables; a clone verifies the committed tables, hashes and
+counts):
+
+```bash
+uv run python fixed_case_studies/stocks/05_run_ablations.py --preflight
+uv run python fixed_case_studies/stocks/05_run_ablations.py --plan
+uv run python fixed_case_studies/stocks/05_run_ablations.py --run --resume
+uv run python fixed_case_studies/stocks/05_run_ablations.py --collect
+uv run python fixed_case_studies/stocks/05_run_ablations.py --check
+```
 
 ## What was run
 
@@ -36,7 +51,7 @@ verifies the fixed point.
   seeds also differ (`seed_for(origin_index, arm_index)`).
 - Stage label `negative_control`; no PROTOCOL §11 uncertainty set was saved
   (`save_uncertainty=False`).
-- Design sha256: `a6f9f69707c2969b131765f67005f96a75adb2463022056638ebfdf0fc3a169b` (`DESIGN.md`); code head: `c3c4c3d1a745a56abda5ecc95e6f0acf9e6c886a`.
+- Design sha256: `a6f9f69707c2969b131765f67005f96a75adb2463022056638ebfdf0fc3a169b` (`DESIGN.md`); code head: `1931d726551cd414caf47e5a94269b316fb01bca`.
 
 ## Primary endpoint (per arm)
 
@@ -54,9 +69,12 @@ Source: `paired_gold_vs_smp.json` and `paired_gold_vs_smp.csv`.
 gold-context arm has lower Relative MAE. Two-way block bootstrap over
 series and half-year origin blocks: 2000 iterations, seed 0, 4 origin blocks (2023-H1, 2023-H2, 2024-H1, 2024-H2). **Descriptive
 only**: the helper draws with replacement then subsets via `.isin` so
-duplicates collapse (~63% unique subsample), horizons overlap across
-blocks, `ci_2p5`/`ci_97p5` are descriptive intervals not nominal 95% CIs,
-and `prop_diff_lt_0` is a replicate fraction, not a p-value. No formal
+duplicates collapse (~63% unique subsample); monthly origins within a
+half-year block and across adjacent blocks share overlapping 365-day
+forecast windows, so the 288 units are strongly dependent and the
+interval is a descriptive summary only (no coverage or significance
+interpretation); `ci_2p5`/`ci_97p5` are not nominal 95% CIs, and
+`prop_diff_lt_0` is a replicate fraction, not a p-value. No formal
 significance claim is made.
 
 - `n_paired_units`: 288 (expected 288 if complete and no exclusions)
@@ -76,6 +94,8 @@ contributing; a median near 0 with `prop_units_transfer_better` near 0.5
 and no systematic block direction means the overlap reading is not
 supported; neither outcome proves or disproves the effect (descriptive
 only).
+
+Observed application of the pre-registered reading (computed from the tables above; the pre-registered thresholds are qualitative and were not retro-fitted after results): `median_paired_diff` = 0.082479 (a moderate positive shift, about 6.1% of the smaller arm median), `negative_transfer_rate` = 0.635417 (not near 1), `prop_units_transfer_better` = 0.364583 (not near 0.5), per-block medians: 3 positive and 1 negative (2023-H1: 0.121922, 2023-H2: -0.123540, 2024-H1: 0.113227, 2024-H2: 0.063020), and the descriptive interval [-0.054014, 0.147611] spans zero. Neither pre-registered branch is cleanly met: the sensitivity is descriptive and inconclusive and makes no S&P-overlap claim.
 
 ## Secondary descriptive cuts
 
@@ -167,8 +187,11 @@ its diagnostics (no ^GSPC refit).
   contrast within this subset.
 - Single weakly-related/non-constituent context (`GC=F`), not proven
   unrelated; not exhaustive over alternative contexts.
-- Only four half-year origin blocks with overlapping 365-day horizons;
-  the two-way block bootstrap is descriptive (no significance claim).
+- Only four half-year origin blocks; monthly origins within each block
+  and across adjacent blocks share overlapping 365-day forecast windows,
+  so the 288 units are strongly dependent; the collapsed-resampling
+  two-way block bootstrap interval is a descriptive summary only (no
+  coverage or significance interpretation).
 - Targets are MAP point fits, single seed per arm, partial pooling over
   12 stocks; no posterior-predictive, calibration, coverage, PIT, CRPS,
   sharpness, covariance-preservation or uncertainty claim; no §11 set.

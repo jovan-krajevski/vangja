@@ -6,7 +6,7 @@
     "n_high_weight_frozen": 12,
     "rows": 24
   },
-  "code_head_sha": "c3c4c3d1a745a56abda5ecc95e6f0acf9e6c886a",
+  "code_head_sha": "1931d726551cd414caf47e5a94269b316fb01bca",
   "command": "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-029 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/stocks/05_run_ablations.py --run --resume --progress-file fixed_case_studies/stocks/results/negative_control/progress.json",
   "config_sha256": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
   "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
@@ -57,14 +57,14 @@
     "cells.csv": "27e93e7a96e00731ec9bda52a8f78f5a1d636ec3054a6caeeaf0ea1156542a1b",
     "failures.csv": "ae0bb8752bd2a04ac63226db3ddd2460033d60a158a50db4d7eae047ea127164",
     "paired_gold_vs_smp.csv": "1d178849cd8a5a7eab1eb0c94bfc853acc78e7dccfd7cd17d39c785a0fd5a923",
-    "paired_gold_vs_smp.json": "180b8167adeb2bc5a8c08cb68d2ea2d7a14464b117a0bd5ce6e092857c07d425",
+    "paired_gold_vs_smp.json": "8047b9f1e3dd7e8cca6ff24d7404174bb26458af6ef6d14d97488bf69bfe33b8",
     "per_origin_block_summary.csv": "1cdc2c50dc11c48ae40182b0ba2cf20fd81d3fc2ea6cf0a0be7cda1b267f5c64",
     "per_origin_summary.csv": "59d401efcb13f891f7924bac2fe17a7b159a3f9adcd0956cf5b461ad6b78bd9a",
     "per_stock_summary.csv": "b15f9ab6aa67172634a9ec192f143e79385b28e2411c7a7744f130b4fa414e69",
     "source_diagnostics.csv": "0fc25ee14c13115911f22056a6eba18a751a9e46532fd65972eaefa92b23ffd9",
     "summary_by_arm.csv": "e6abc4c0b9d081774ee5eb09272010a01a6c4f06b023ae51f3e5bdc0141a32cd"
   },
-  "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json hashes every committed file except README.md (which cites this MANIFEST's sha256), MANIFEST.json itself and SHA256SUMS. SHA256SUMS hashes every file in this directory except itself, including README.md and MANIFEST.json. A file cannot hash itself; re-running --check/--collect is the only way to detect a coordinated rewrite of MANIFEST.json + SHA256SUMS.",
+  "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json hashes every committed file except README.md (which cites this MANIFEST's sha256), MANIFEST.json itself and SHA256SUMS. SHA256SUMS hashes every file in this directory except itself, including README.md and MANIFEST.json. A file cannot hash itself. --check verifies the flat checksums, checks the DESIGN, config, origins, data input, labels, non-claims, seed policy and seed schedule, counts and, when the results tree is present, recomputes every table from the per-cell units and compares the MANIFEST payload and source-cache digests. It does not independently validate arbitrary free-form metadata such as environment or command strings, and it cannot detect a coordinated rewrite of MANIFEST.json + SHA256SUMS plus every table; re-running --collect from the results tree and diffing is the check for that.",
   "inputs": {
     "confirmation_origins": {
       "expected_sha256": "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0",
