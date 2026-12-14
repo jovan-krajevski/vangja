@@ -322,7 +322,7 @@ T-028, and `uv run python fixed_case_studies/reaudit/run_audit.py
 `audited_sha` stays `fd66d72a655124433441bc83dc31662ce3a2307b`,
 `FINDING_STATUS.json` stays byte-identical (sha256
 `0f4694ad77a16cb523817170ab9a44448a72e53fbbc31c08399496223875c006`),
-`run_audit.py --check` reports `0 difference(s) at a23d5414273299cb5192849fe9a3374fef3d828b` (the observed
+`run_audit.py --check` reports `0 difference(s) at bf6581cc984f7adbba0847dd9bc1c2d93ca8fee1` (the observed
 output at the citation-refresh commit; the only commit after it changes no
 cited byte, because it edits this file, which is not in any citation set), and the harness
 contains none of the row's grep tokens (`perf_counter`, `timeit`, `elapsed`,
@@ -337,10 +337,10 @@ scope verified at the PR head is 1 added citation path and 0 changed digests
 among the 211 pre-existing cited paths (212 after the addition); because the
 attempt-9 review corrections changed the harness bytes, the citation digest
 for that one added path was refreshed at
-`a23d5414273299cb5192849fe9a3374fef3d828b` (the other 64 `WS-I-011` digests
+`bf6581cc984f7adbba0847dd9bc1c2d93ca8fee1` (the other 64 `WS-I-011` digests
 and every other citation group already matched the tree), and
 `FINDING_STATUS.json` is byte-identical
-and `run_audit.py --check` reports `0 difference(s) at a23d5414273299cb5192849fe9a3374fef3d828b`.
+and `run_audit.py --check` reports `0 difference(s) at bf6581cc984f7adbba0847dd9bc1c2d93ca8fee1`.
 No further decision is
 requested for this reseal.
 
