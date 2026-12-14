@@ -108,9 +108,13 @@ NON_CLAIMS = [
     "historical classical table does contain persistence-type baselines "
     "(seasonal naive and rolling/global means), so a model-to-naive ratio is "
     "constructible within that one table, but none is computed here and it "
-    "would be 5 series including the Boston context as a target, one 365-day "
-    "split, no REL_MAE_EPSILON exclusion and per-series rather than per-unit "
-    "medians, so it must not be paired with PROGRESS.md or the frozen study"),
+    "would be 4 appliance series (no Boston context as a target), one split "
+    "from 2016-04-01 to the data end (the requested 365-day horizon is "
+    "truncated to the available test dates), no epsilon-based unit exclusion "
+    "(the current rule excludes persistence-MAE values below 1e-3), and the "
+    "committed classical_summary.csv is a per-model mean rather than a "
+    "per-unit median, so it must not be paired with PROGRESS.md or the frozen "
+    "study"),
     ("no historical row is a selection-free estimate: every row is a "
     "fit-then-forecast evaluation, and the best configuration for each "
     "series is chosen on the same window that scores it "
@@ -124,10 +128,13 @@ NON_CLAIMS = [
     "harness), the frozen "
     "smart-home configuration has no reference to the historical tree, the "
     "sweep's rows are 5 series labelled by the 2013/2014/2015 context start "
-    "and forecast 365 days from the same 2016-04-01 split (the frozen study "
-    "has 4 appliance targets, never the Boston context as a target, and a "
-    "260-day horizon), and the selection evidence that D-009 supersedes is "
-    "the T-008 development artifacts rather than this sweep"),
+    "and score one 2016-04-01 split on the dates up to the data end (the "
+    "requested 365-day horizon is truncated), whereas the frozen study has 4 "
+    "appliance targets, never the Boston context as a target, one 260-day "
+    "primary horizon plus two 2016 rolling origins; the sweep is pre-audit "
+    "historical evidence only, not the frozen study's selection evidence, and "
+    "the evidence D-009 supersedes is the T-008 development artifacts rather "
+    "than this sweep"),
     ("the historical trees' import probes succeed (the public API imports "
     "under the frozen interpreter) but that is not fit viability: the "
     "historical requires-python excludes this interpreter, the dependency "
@@ -269,8 +276,9 @@ ANCHORS = [
         "note": (
             "the selection evidence itself (results_hyperparams/*) is not "
             "committed at this commit; d7937e1 is the code/environment anchor, "
-            "not the commit that froze the selected values (its config.py still "
-            "carries the a-priori values that the later selection changed)"
+            "not the commit that froze the selected values (the selection is "
+            "frozen separately in fixed_case_studies/smart_home/"
+            "best_hyperparams.md; results_hyperparams/* is absent here)"
         ),
     },
 ]
@@ -1326,10 +1334,13 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
                     "This table does contain persistence-type baselines "
                     "(seasonal naive and rolling/global means), so a "
                     "model-to-naive ratio is constructible within it; none is "
-                    "computed here, and it would be 5 series including the "
-                    "Boston context as a target, one 365-day split, no "
-                    "epsilon exclusion and per-series medians, so it must not "
-                    "be paired with PROGRESS.md or the frozen study"
+                    "computed here, and it would be 4 appliance series (no "
+                    "Boston context as a target), one split from 2016-04-01 "
+                    "to the data end (the requested 365-day horizon is "
+                    "truncated), no epsilon-based unit exclusion, and the "
+                    "committed classical_summary.csv is a per-model mean "
+                    "rather than a per-unit median, so it must not be paired "
+                    "with PROGRESS.md or the frozen study"
                 ),
             }
         )
@@ -1349,7 +1360,9 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
                 "5 series per cell: 4 appliances plus the Boston temperature "
                 "context as a target; start_date in {2013-01-01, 2014-01-01, "
                 "2015-01-01} is the temperature-context start; one split "
-                "(train < 2016-04-01) with predict(horizon=365)"
+                "(train < 2016-04-01) scored on the test dates from "
+                "2016-04-01 to the 2016-12-16 data end (the requested "
+                "predict(horizon=365) is truncated to the available dates)"
             ),
             "historical_definition": (
                 "the historical sweep evaluates the context series as if it "
@@ -1357,8 +1370,8 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
             ),
             "current_definition": (
                 "4 appliance targets (SMART_HOME_COLUMNS); the Boston context is "
-                "never a target; PRIMARY_TRAIN_CUTOFF 2016-04-01 with "
-                "HORIZON_DAYS 260 and ROLLING_ORIGINS in 2016"
+                "never a target; 2016 splits: one primary train/test at "
+                "2016-04-01 (260 days to DATA_END) plus two ROLLING_ORIGINS"
             ),
             "current_artifacts": (
                 f"fixed_case_studies/smart_home/config.py="
@@ -1366,9 +1379,11 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
             ),
             "verdict": "not_comparable",
             "configuration_difference": (
-                "series set and evaluation windows differ; the historical "
-                "origin label is the temperature-context start, not the test "
-                "origin"
+                "series set and split structure differ: 5 series incl. the "
+                "Boston context as a target and one split vs 4 appliance "
+                "targets with one primary split plus two rolling origins; the "
+                "historical origin label is the temperature-context start, not "
+                "the test origin"
             ),
             "note": (
                 "no historical row is a unit of the frozen study; this row "
@@ -1433,22 +1448,27 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
             ),
             "verdict": "not_comparable",
             "configuration_difference": (
-                f"beta_sd {nearest_beta:g} (target seasonality prior, "
-                f"historical grid nearest) vs {config.beta_sd:g} (frozen main "
-                "configuration)"
+                f"target beta_sd {nearest_beta:g} (historical grid nearest) "
+                f"vs {config.beta_sd:g} (frozen main); the historical runner's "
+                "target weekly series_order is 3 vs 2, and its context "
+                "beta_sd is 1.5 vs 1.0"
             ),
             "note": (
-                "retrospective match only: the frozen beta_sd is not a grid "
+                "retrospective match only: the compared field is the target "
+                "seasonality prior. The frozen beta_sd is not a grid "
                 f"point of the historical sweep (beta_sd in "
                 f"{{{', '.join(f'{v:g}' for v in grid_beta)}}}), so the match "
-                "cannot be tuning evidence or a selection input; beta_sd is "
-                "compared as the target seasonality prior (assumed to play "
-                "that role in the historical runner, whose source needs the "
-                "git object to read); the frozen runner's separate context "
-                "prior is 1.0 and is not the compared value. The row stores "
-                "rmse/mae/mape, not relative MAE (see C-mse-metrics, "
-                "C-rmse-metrics, C-mae-metrics, C-mape-metrics); no value "
-                "comparison is made"
+                "cannot be tuning evidence or a selection input. The "
+                "historical runner hard-codes the target weekly "
+                "FourierSeasonality(period=7, series_order=3) and a context "
+                "FourierSeasonality(period=365.25, series_order=5, "
+                "beta_sd=1.5) at case_studies/smart_home/run.py:66,171-172, "
+                "while the frozen runner uses weekly_order=2 and a context "
+                "beta_sd=1.0 at fixed_case_studies/smart_home/runner.py:33, "
+                "so the row is nearest on the compared field, not a "
+                "full-configuration match. The row stores rmse/mae/mape, not "
+                "relative MAE (see C-mse-metrics, C-rmse-metrics, "
+                "C-mae-metrics, C-mape-metrics); no value comparison is made"
             ),
         }
     )
@@ -1644,10 +1664,12 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
             "expected": "the historical units match the frozen smart-home units",
             "observed": (
                 "historical rows cover 5 series including the Boston temperature "
-                "context as a target, labelled by the 2013/2014/2015 context start "
-                "with predict(horizon=365); the frozen study has 4 appliance "
-                "targets, never the Boston context as a target, 2016 origins "
-                "and horizon 260"
+                "context as a target, labelled by the 2013/2014/2015 context "
+                "start, with one split scored on the 2016-04-01..2016-12-16 test "
+                "dates (the requested 365-day horizon is truncated at the data "
+                "end); the frozen study has 4 appliance targets, never the "
+                "Boston context as a target, one primary split at 2016-04-01 "
+                "plus two 2016 rolling origins"
             ),
             "evidence_path": "comparison.csv",
             "consequence": (

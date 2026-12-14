@@ -32,8 +32,7 @@ exit_code: 1
 Using Python 3.14.7 environment at: <OUT>/venvs/stocks-74962f7
 Resolved 1 package in <DURATION>
    Building vangja @ file://<OUT>/trees/stocks-74962f7
-  × Failed to build `vangja @
-  │ file://<OUT>/trees/stocks-74962f7`
+  × Failed to build `vangja @ file://<OUT>/trees/stocks-74962f7`
   ├─▶ Failed to resolve requirements from `build-system.requires`
   ├─▶ No solution found when resolving: `setuptools>=80.10`
   ╰─▶ Because setuptools was not found in the provided package locations and
