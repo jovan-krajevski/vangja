@@ -310,9 +310,9 @@ T-028, and `uv run python fixed_case_studies/reaudit/run_audit.py
 `audited_sha` stays `fd66d72a655124433441bc83dc31662ce3a2307b`,
 `FINDING_STATUS.json` stays byte-identical (sha256
 `0f4694ad77a16cb523817170ab9a44448a72e53fbbc31c08399496223875c006`),
-`run_audit.py --check` reports `0 difference(s) at be578ce69775b3dda50de4ffc7152ead5239c1d7` (the observed
-output at the manifest-freeze commit; the prose commits after it change no
-cited byte), and the harness
+`run_audit.py --check` reports `0 difference(s) at 2bd10ee5fe5c153f28483f58aeb3f58cd1b87f8f` (the observed
+output at the citation-refresh commit; the only commit after it changes no
+cited byte, because it edits this file, which is not in any citation set), and the harness
 contains none of the row's grep tokens (`perf_counter`, `timeit`, `elapsed`,
 `import prophet`) nor any of WS-H-001's three grep alternatives, so the
 recorded grep windows cannot move; the token scan is enforced by
@@ -322,9 +322,13 @@ adding the harness to the WS-I-011 citation set, running
 `run_audit.py --write`/`--manifest-only`, refreshing
 `CITATIONS.json`/`MANIFEST.json`/`SHA256SUMS`, and documenting the reseal. The
 scope verified at the PR head is 1 added citation path and 0 changed digests
-among the 211 pre-existing cited paths (212 after the addition);
+among the 211 pre-existing cited paths (212 after the addition); because the
+attempt-9 review corrections changed the harness bytes, the citation digest
+for that one added path was refreshed at
+`2bd10ee5fe5c153f28483f58aeb3f58cd1b87f8f` (the other 64 `WS-I-011` digests
+and every other citation group already matched the tree), and
 `FINDING_STATUS.json` is byte-identical
-and `run_audit.py --check` reports `0 difference(s) at be578ce69775b3dda50de4ffc7152ead5239c1d7`.
+and `run_audit.py --check` reports `0 difference(s) at 2bd10ee5fe5c153f28483f58aeb3f58cd1b87f8f`.
 No further decision is
 requested for this reseal.
 
