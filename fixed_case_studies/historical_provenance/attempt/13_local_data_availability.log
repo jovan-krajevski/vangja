@@ -1,0 +1,14 @@
+log: local_data_availability
+description: machine-local data payloads against the tracked data manifests
+offline: UV_OFFLINE=1, PIP_NO_INDEX=1, PIP_DISABLE_PIP_VERSION_CHECK=1, GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0, HTTP_PROXY=http://127.0.0.1:9, HTTPS_PROXY=http://127.0.0.1:9, ALL_PROXY=http://127.0.0.1:9, http_proxy=http://127.0.0.1:9, https_proxy=http://127.0.0.1:9, all_proxy=http://127.0.0.1:9
+frozen_environment: fixed_case_studies/jss_paper/environment.json sha256 e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8
+normalisation: <OUT> = the --out directory, <REPO> = the repository root (a linked worktree and its main worktree both normalise to <REPO>), <HOME> = the home directory, <DURATION> = a volatile tool resolution time; no other token is normalised
+clock: no wall-clock or date is recorded; volatile tool durations are replaced with <DURATION>
+
+$ compare fixed_case_studies/smart_home/data_sha256.json at HEAD and at d7937e1 with the machine-local data/ directory
+note: the payloads are not in git; this check is machine-local and is recorded in the log only, never in the stable outputs
+exit_code: 0
+--- output tail ---
+boston_temp_until_20160401.csv: head_manifest_sha256=e89f9dbbea35f9ab91524b608114684548386d433619bee20f4432d13640c2e9 d7937e1_manifest_sha256=e89f9dbbea35f9ab91524b608114684548386d433619bee20f4432d13640c2e9 local_present=False local_sha256=None local_matches=not checked other_worktree=['<REPO>/fixed_case_studies/smart_home/data/boston_temp_until_20160401.csv sha256=e89f9dbbea35f9ab91524b608114684548386d433619bee20f4432d13640c2e9 matches=True']
+boston_temp_until_20160701.csv: head_manifest_sha256=0ae7bdbc8ea87eec17ed07b0011c3a321a09d338ee08f5dd052d9b4135dfe5c2 d7937e1_manifest_sha256=0ae7bdbc8ea87eec17ed07b0011c3a321a09d338ee08f5dd052d9b4135dfe5c2 local_present=False local_sha256=None local_matches=not checked other_worktree=['<REPO>/fixed_case_studies/smart_home/data/boston_temp_until_20160701.csv sha256=0ae7bdbc8ea87eec17ed07b0011c3a321a09d338ee08f5dd052d9b4135dfe5c2 matches=True']
+smart_home_daily.csv: head_manifest_sha256=8cfd2a6106a5dc26ddf97a7aa116db4dabb9c799409132f80c9d30e432e74abd d7937e1_manifest_sha256=8cfd2a6106a5dc26ddf97a7aa116db4dabb9c799409132f80c9d30e432e74abd local_present=False local_sha256=None local_matches=not checked other_worktree=['<REPO>/fixed_case_studies/smart_home/data/smart_home_daily.csv sha256=8cfd2a6106a5dc26ddf97a7aa116db4dabb9c799409132f80c9d30e432e74abd matches=True']

@@ -1,0 +1,295 @@
+log: anchor_resolution
+description: resolve every historical anchor, record its metadata and containment, and materialise each historical tree
+offline: UV_OFFLINE=1, PIP_NO_INDEX=1, PIP_DISABLE_PIP_VERSION_CHECK=1, GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0, HTTP_PROXY=http://127.0.0.1:9, HTTPS_PROXY=http://127.0.0.1:9, ALL_PROXY=http://127.0.0.1:9, http_proxy=http://127.0.0.1:9, https_proxy=http://127.0.0.1:9, all_proxy=http://127.0.0.1:9
+frozen_environment: fixed_case_studies/jss_paper/environment.json sha256 e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8
+normalisation: <OUT> = the --out directory, <REPO> = the repository root (a linked worktree and its main worktree both normalise to <REPO>), <HOME> = the home directory, <DURATION> = a volatile tool resolution time; no other token is normalised
+clock: no wall-clock or date is recorded; volatile tool durations are replaced with <DURATION>
+
+$ git rev-parse '8028c51^{commit}'
+exit_code: 0
+--- output tail ---
+8028c5108d926c58ec4e9b29f72842f2b9d8d095
+
+$ git cat-file -t 8028c5108d926c58ec4e9b29f72842f2b9d8d095
+exit_code: 0
+--- output tail ---
+commit
+
+$ git log -1 --format=%H%n%ad%n%s --date=iso-strict 8028c5108d926c58ec4e9b29f72842f2b9d8d095
+exit_code: 0
+--- output tail ---
+8028c5108d926c58ec4e9b29f72842f2b9d8d095
+2026-03-20T18:15:33+01:00
+Finish smart home (#14)
+
+$ git for-each-ref --contains 8028c5108d926c58ec4e9b29f72842f2b9d8d095 --format=%(refname)
+exit_code: 0
+--- output tail ---
+refs/heads/main
+refs/heads/update_pymc
+refs/heads/vangja_loop_20261018
+refs/heads/work/F10-local-attempt-key
+refs/heads/work/F11-watchdog-resume
+refs/heads/work/F12-progress-and-attempt
+refs/heads/work/F14-stale-review
+refs/heads/work/F7-review-bounce
+refs/heads/work/F7b-latest-pr
+refs/heads/work/F8-task-wallclock
+refs/heads/work/F9-post-fix-review
+refs/heads/work/T-003-b10-ci-verify-env
+refs/heads/work/T-004-dryrun-manifest
+refs/heads/work/T-005-b00-self-hosting
+refs/heads/work/T-006-noop-ok-true
+refs/heads/work/T-007-head-targeted-gate
+refs/heads/work/T-008-b01-full-pipeline
+refs/heads/work/T-009-b02-prior-selection
+refs/heads/work/T-010-b03-reaudit
+refs/heads/work/T-011-b04-readiness
+refs/heads/work/T-012-b04-confirmation
+refs/heads/work/T-013-reaudit-freshness
+refs/heads/work/T-014-hygiene-large-diff
+refs/heads/work/T-015-b07-stock-provenance
+refs/heads/work/T-016-b08-mechanism-study
+refs/heads/work/T-017-b11-provenance-gate
+refs/heads/work/T-018-reaudit-freshness
+refs/heads/work/T-019-b09-readiness-audit
+refs/heads/work/T-020-p015-uncertainty-artifacts
+refs/heads/work/T-021-p015b-section11-retention
+refs/heads/work/T-022-p015c-smart-home-retention
+refs/heads/work/T-023-p017-covariance-design
+refs/heads/work/T-024-p12-map-multistart
+refs/heads/work/T-025-repin-task-base
+refs/heads/work/T-026-paper-tables
+refs/heads/work/T-027-jss-examples
+refs/heads/work/T-028-p01-provenance
+refs/remotes/origin/HEAD
+refs/remotes/origin/main
+refs/remotes/origin/stocks_use_case
+refs/remotes/origin/update_pymc
+refs/remotes/origin/vangja_loop_20261018
+refs/tags/run/run-20261205005223-19d8fc9f/merge/1
+refs/tags/run/run-20261205005223-19d8fc9f/merge/10
+refs/tags/run/run-20261205005223-19d8fc9f/merge/11
+refs/tags/run/run-20261205005223-19d8fc9f/merge/12
+refs/tags/run/run-20261205005223-19d8fc9f/merge/13
+refs/tags/run/run-20261205005223-19d8fc9f/merge/14
+refs/tags/run/run-20261205005223-19d8fc9f/merge/15
+refs/tags/run/run-20261205005223-19d8fc9f/merge/16
+refs/tags/run/run-20261205005223-19d8fc9f/merge/17
+refs/tags/run/run-20261205005223-19d8fc9f/merge/18
+refs/tags/run/run-20261205005223-19d8fc9f/merge/19
+refs/tags/run/run-20261205005223-19d8fc9f/merge/2
+refs/tags/run/run-20261205005223-19d8fc9f/merge/20
+refs/tags/run/run-20261205005223-19d8fc9f/merge/21
+refs/tags/run/run-20261205005223-19d8fc9f/merge/22
+refs/tags/run/run-20261205005223-19d8fc9f/merge/23
+refs/tags/run/run-20261205005223-19d8fc9f/merge/24
+refs/tags/run/run-20261205005223-19d8fc9f/merge/25
+refs/tags/run/run-20261205005223-19d8fc9f/merge/3
+refs/tags/run/run-20261205005223-19d8fc9f/merge/4
+refs/tags/run/run-20261205005223-19d8fc9f/merge/5
+refs/tags/run/run-20261205005223-19d8fc9f/merge/6
+refs/tags/run/run-20261205005223-19d8fc9f/merge/7
+refs/tags/run/run-20261205005223-19d8fc9f/merge/8
+refs/tags/run/run-20261205005223-19d8fc9f/merge/9
+
+$ git archive 8028c5108d926c58ec4e9b29f72842f2b9d8d095 | tar -x -C <OUT>/trees/smart-home-main-8028c51
+note: git worktree add is deliberately not used: it writes under .git/
+exit_code: 0
+--- output tail ---
+materialised 36341760 tar bytes into <OUT>/trees/smart-home-main-8028c51
+
+$ containment
+note: the full ref lists above are an attempt snapshot, not part of the stable record: a clone has no refs/heads/main and need not carry origin/stocks_use_case, so anchors.json records the frozen classification and the refs that would reproduce it
+exit_code: 0
+--- output tail ---
+recorded_classification=local_branch
+live_local_branch_contains=True
+live_canonical_local_ref=refs/heads/main
+live_canonical_remote_ref=refs/remotes/origin/main
+live_local_branch_count=37
+live_remote_ref_count=5
+local_ref=refs/heads/main: present and contains 8028c5108d926c58ec4e9b29f72842f2b9d8d095
+remote_ref=refs/remotes/origin/main: present and contains 8028c5108d926c58ec4e9b29f72842f2b9d8d095
+
+$ git rev-parse '74962f7^{commit}'
+exit_code: 0
+--- output tail ---
+74962f7dde52e403770cb25a6d4f7101c539b288
+
+$ git cat-file -t 74962f7dde52e403770cb25a6d4f7101c539b288
+exit_code: 0
+--- output tail ---
+commit
+
+$ git log -1 --format=%H%n%ad%n%s --date=iso-strict 74962f7dde52e403770cb25a6d4f7101c539b288
+exit_code: 0
+--- output tail ---
+74962f7dde52e403770cb25a6d4f7101c539b288
+2026-05-01T21:09:00+02:00
+fix bug
+
+$ git for-each-ref --contains 74962f7dde52e403770cb25a6d4f7101c539b288 --format=%(refname)
+exit_code: 0
+--- output tail ---
+refs/remotes/origin/stocks_use_case
+
+$ git archive 74962f7dde52e403770cb25a6d4f7101c539b288 | tar -x -C <OUT>/trees/stocks-74962f7
+note: git worktree add is deliberately not used: it writes under .git/
+exit_code: 0
+--- output tail ---
+materialised 52316160 tar bytes into <OUT>/trees/stocks-74962f7
+
+$ containment
+note: the full ref lists above are an attempt snapshot, not part of the stable record: a clone has no refs/heads/main and need not carry origin/stocks_use_case, so anchors.json records the frozen classification and the refs that would reproduce it
+exit_code: 0
+--- output tail ---
+recorded_classification=remote_tracking_only
+live_local_branch_contains=False
+live_canonical_local_ref=None
+live_canonical_remote_ref=refs/remotes/origin/stocks_use_case
+live_local_branch_count=0
+live_remote_ref_count=1
+remote_ref=refs/remotes/origin/stocks_use_case: present and contains 74962f7dde52e403770cb25a6d4f7101c539b288
+
+$ git rev-parse '0.2.4^{commit}'
+exit_code: 0
+--- output tail ---
+ae258329ace5a4d5fb8295961587ca6bfc56a5e5
+
+$ git cat-file -t ae258329ace5a4d5fb8295961587ca6bfc56a5e5
+exit_code: 0
+--- output tail ---
+commit
+
+$ git log -1 --format=%H%n%ad%n%s --date=iso-strict ae258329ace5a4d5fb8295961587ca6bfc56a5e5
+exit_code: 0
+--- output tail ---
+ae258329ace5a4d5fb8295961587ca6bfc56a5e5
+2026-03-15T02:14:03+01:00
+fix urls
+
+$ git for-each-ref --contains ae258329ace5a4d5fb8295961587ca6bfc56a5e5 --format=%(refname)
+exit_code: 0
+--- output tail ---
+refs/heads/main
+refs/heads/update_pymc
+refs/heads/vangja_loop_20261018
+refs/heads/work/F10-local-attempt-key
+refs/heads/work/F11-watchdog-resume
+refs/heads/work/F12-progress-and-attempt
+refs/heads/work/F14-stale-review
+refs/heads/work/F7-review-bounce
+refs/heads/work/F7b-latest-pr
+refs/heads/work/F8-task-wallclock
+refs/heads/work/F9-post-fix-review
+refs/heads/work/T-003-b10-ci-verify-env
+refs/heads/work/T-004-dryrun-manifest
+refs/heads/work/T-005-b00-self-hosting
+refs/heads/work/T-006-noop-ok-true
+refs/heads/work/T-007-head-targeted-gate
+refs/heads/work/T-008-b01-full-pipeline
+refs/heads/work/T-009-b02-prior-selection
+refs/heads/work/T-010-b03-reaudit
+refs/heads/work/T-011-b04-readiness
+refs/heads/work/T-012-b04-confirmation
+refs/heads/work/T-013-reaudit-freshness
+refs/heads/work/T-014-hygiene-large-diff
+refs/heads/work/T-015-b07-stock-provenance
+refs/heads/work/T-016-b08-mechanism-study
+refs/heads/work/T-017-b11-provenance-gate
+refs/heads/work/T-018-reaudit-freshness
+refs/heads/work/T-019-b09-readiness-audit
+refs/heads/work/T-020-p015-uncertainty-artifacts
+refs/heads/work/T-021-p015b-section11-retention
+refs/heads/work/T-022-p015c-smart-home-retention
+refs/heads/work/T-023-p017-covariance-design
+refs/heads/work/T-024-p12-map-multistart
+refs/heads/work/T-025-repin-task-base
+refs/heads/work/T-026-paper-tables
+refs/heads/work/T-027-jss-examples
+refs/heads/work/T-028-p01-provenance
+refs/remotes/origin/HEAD
+refs/remotes/origin/main
+refs/remotes/origin/stocks_use_case
+refs/remotes/origin/update_pymc
+refs/remotes/origin/vangja_loop_20261018
+refs/tags/0.2.4
+refs/tags/run/run-20261205005223-19d8fc9f/merge/1
+refs/tags/run/run-20261205005223-19d8fc9f/merge/10
+refs/tags/run/run-20261205005223-19d8fc9f/merge/11
+refs/tags/run/run-20261205005223-19d8fc9f/merge/12
+refs/tags/run/run-20261205005223-19d8fc9f/merge/13
+refs/tags/run/run-20261205005223-19d8fc9f/merge/14
+refs/tags/run/run-20261205005223-19d8fc9f/merge/15
+refs/tags/run/run-20261205005223-19d8fc9f/merge/16
+refs/tags/run/run-20261205005223-19d8fc9f/merge/17
+refs/tags/run/run-20261205005223-19d8fc9f/merge/18
+refs/tags/run/run-20261205005223-19d8fc9f/merge/19
+refs/tags/run/run-20261205005223-19d8fc9f/merge/2
+refs/tags/run/run-20261205005223-19d8fc9f/merge/20
+refs/tags/run/run-20261205005223-19d8fc9f/merge/21
+refs/tags/run/run-20261205005223-19d8fc9f/merge/22
+refs/tags/run/run-20261205005223-19d8fc9f/merge/23
+refs/tags/run/run-20261205005223-19d8fc9f/merge/24
+refs/tags/run/run-20261205005223-19d8fc9f/merge/25
+refs/tags/run/run-20261205005223-19d8fc9f/merge/3
+refs/tags/run/run-20261205005223-19d8fc9f/merge/4
+refs/tags/run/run-20261205005223-19d8fc9f/merge/5
+refs/tags/run/run-20261205005223-19d8fc9f/merge/6
+refs/tags/run/run-20261205005223-19d8fc9f/merge/7
+refs/tags/run/run-20261205005223-19d8fc9f/merge/8
+refs/tags/run/run-20261205005223-19d8fc9f/merge/9
+
+$ containment
+note: the full ref lists above are an attempt snapshot, not part of the stable record: a clone has no refs/heads/main and need not carry origin/stocks_use_case, so anchors.json records the frozen classification and the refs that would reproduce it
+exit_code: 0
+--- output tail ---
+recorded_classification=local_branch
+live_local_branch_contains=True
+live_canonical_local_ref=refs/heads/main
+live_canonical_remote_ref=refs/remotes/origin/main
+live_local_branch_count=37
+live_remote_ref_count=5
+local_ref=refs/heads/main: present and contains ae258329ace5a4d5fb8295961587ca6bfc56a5e5
+remote_ref=refs/remotes/origin/main: present and contains ae258329ace5a4d5fb8295961587ca6bfc56a5e5
+
+$ git rev-parse 'd7937e1^{commit}'
+exit_code: 0
+--- output tail ---
+d7937e1c393808ecc219bab8eddbf593c4747c8b
+
+$ git cat-file -t d7937e1c393808ecc219bab8eddbf593c4747c8b
+exit_code: 0
+--- output tail ---
+commit
+
+$ git log -1 --format=%H%n%ad%n%s --date=iso-strict d7937e1c393808ecc219bab8eddbf593c4747c8b
+exit_code: 0
+--- output tail ---
+d7937e1c393808ecc219bab8eddbf593c4747c8b
+2026-08-26T17:30:04+02:00
+fix run issues
+
+$ git for-each-ref --contains d7937e1c393808ecc219bab8eddbf593c4747c8b --format=%(refname)
+exit_code: 0
+--- output tail ---
+refs/remotes/origin/update_pymc
+
+$ git archive d7937e1c393808ecc219bab8eddbf593c4747c8b | tar -x -C <OUT>/trees/smart-home-evidence-d7937e1
+note: git worktree add is deliberately not used: it writes under .git/
+exit_code: 0
+--- output tail ---
+materialised 49766400 tar bytes into <OUT>/trees/smart-home-evidence-d7937e1
+
+$ containment
+note: the full ref lists above are an attempt snapshot, not part of the stable record: a clone has no refs/heads/main and need not carry origin/stocks_use_case, so anchors.json records the frozen classification and the refs that would reproduce it
+exit_code: 0
+--- output tail ---
+recorded_classification=remote_tracking_only
+live_local_branch_contains=False
+live_canonical_local_ref=None
+live_canonical_remote_ref=refs/remotes/origin/update_pymc
+live_local_branch_count=0
+live_remote_ref_count=1
+remote_ref=refs/remotes/origin/update_pymc: present and contains d7937e1c393808ecc219bab8eddbf593c4747c8b

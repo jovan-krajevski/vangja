@@ -1,0 +1,37 @@
+log: env_smart-home-evidence-d7937e1
+description: environment probe of the tree smart-home-evidence-d7937e1
+offline: UV_OFFLINE=1, PIP_NO_INDEX=1, PIP_DISABLE_PIP_VERSION_CHECK=1, GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0, HTTP_PROXY=http://127.0.0.1:9, HTTPS_PROXY=http://127.0.0.1:9, ALL_PROXY=http://127.0.0.1:9, http_proxy=http://127.0.0.1:9, https_proxy=http://127.0.0.1:9, all_proxy=http://127.0.0.1:9
+frozen_environment: fixed_case_studies/jss_paper/environment.json sha256 e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8
+normalisation: <OUT> = the --out directory, <REPO> = the repository root (a linked worktree and its main worktree both normalise to <REPO>), <HOME> = the home directory, <DURATION> = a volatile tool resolution time; no other token is normalised
+clock: no wall-clock or date is recorded; volatile tool durations are replaced with <DURATION>
+
+$ python -c tomllib.load(<OUT>/trees/smart-home-evidence-d7937e1/pyproject.toml)
+exit_code: 0
+--- output tail ---
+name = 'vangja'
+version = '0.2.4'
+requires-python = '>=3.12'
+dependency = 'pymc[nutpie]~=6.2'
+dependency = 'scikit-learn~=1.9.0'
+dependency = 'pymc-extras~=0.14.0'
+dependency = 'blackjax~=1.6.2'
+dependency = 'numba>=0.66.0'
+dependency = 'numpy>=2.0,<2.5'
+
+$ compare the historical requires-python with the frozen interpreter
+exit_code: 0
+--- output tail ---
+historical requires-python = '>=3.12'
+frozen environment.json python = '3.14.7'
+harness interpreter = '3.14.7'
+frozen interpreter satisfies the historical requirement: True
+
+$ compare the historical dependency pins with the frozen distributions
+exit_code: 0
+--- output tail ---
+pymc: historical spec '~=6.2'; frozen installed '6.4.0'; satisfied=True
+scikit-learn: historical spec '~=1.9.0'; frozen installed '1.9.1'; satisfied=True
+pymc-extras: historical spec '~=0.14.0'; frozen installed '0.17.0'; satisfied=False
+blackjax: historical spec '~=1.6.2'; frozen installed None; satisfied=False
+numba: historical spec '>=0.66.0'; frozen installed '0.68.0'; satisfied=True
+numpy: historical spec '>=2.0,<2.5'; frozen installed '2.5.5'; satisfied=False

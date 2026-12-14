@@ -1,0 +1,119 @@
+log: entrypoint_stocks-74962f7
+description: timeboxed historical entry point of stocks-74962f7
+offline: UV_OFFLINE=1, PIP_NO_INDEX=1, PIP_DISABLE_PIP_VERSION_CHECK=1, GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0, HTTP_PROXY=http://127.0.0.1:9, HTTPS_PROXY=http://127.0.0.1:9, ALL_PROXY=http://127.0.0.1:9, http_proxy=http://127.0.0.1:9, https_proxy=http://127.0.0.1:9, all_proxy=http://127.0.0.1:9
+frozen_environment: fixed_case_studies/jss_paper/environment.json sha256 e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8
+normalisation: <OUT> = the --out directory, <REPO> = the repository root (a linked worktree and its main worktree both normalise to <REPO>), <HOME> = the home directory, <DURATION> = a volatile tool resolution time; no other token is normalised
+clock: no wall-clock or date is recorded; volatile tool durations are replaced with <DURATION>
+
+$ PYTHONPATH=<OUT>/trees/stocks-74962f7/src python case_studies/smart_home/run_vangja.py (cwd=<OUT>/trees/stocks-74962f7, timeout=120s)
+note: the historical entry point is timeboxed; it must die at data access long before any model is fitted, and it is killed otherwise
+exit_code: 1
+--- output tail ---
+Traceback (most recent call last):
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/connection.py", line 204, in _new_conn
+    sock = connection.create_connection(
+        (self._dns_host, self.port),
+    ...<2 lines>...
+        socket_options=self.socket_options,
+    )
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/util/connection.py", line 85, in create_connection
+    raise err
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/util/connection.py", line 73, in create_connection
+    sock.connect(sa)
+    ~~~~~~~~~~~~^^^^
+ConnectionRefusedError: [Errno 111] Connection refused
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/connectionpool.py", line 774, in urlopen
+    self._prepare_proxy(conn)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/connectionpool.py", line 1055, in _prepare_proxy
+    conn.connect()
+    ~~~~~~~~~~~~^^
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/connection.py", line 759, in connect
+    self.sock = sock = self._new_conn()
+                       ~~~~~~~~~~~~~~^^
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/connection.py", line 219, in _new_conn
+    raise NewConnectionError(
+        self, f"Failed to establish a new connection: {e}"
+    ) from e
+urllib3.exceptions.NewConnectionError: HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused
+
+The above exception was the direct cause of the following exception:
+
+urllib3.exceptions.ProxyError: ('Unable to connect to proxy', NewConnectionError("HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused"))
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<REPO>/.venv/lib/python3.14/site-packages/requests/adapters.py", line 696, in send
+    resp = conn.urlopen(
+        method=request.method,
+    ...<9 lines>...
+        chunked=chunked,
+    )
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/connectionpool.py", line 842, in urlopen
+    retries = retries.increment(
+        method, url, error=new_e, _pool=self, _stacktrace=sys.exc_info()[2]
+    )
+  File "<REPO>/.venv/lib/python3.14/site-packages/urllib3/util/retry.py", line 543, in increment
+    raise MaxRetryError(_pool, url, reason) from reason  # type: ignore[arg-type]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+urllib3.exceptions.MaxRetryError: HTTPSConnectionPool(host='api.kaggle.com', port=443): Max retries exceeded with url: /v1/datasets.DatasetApiService/GetDataset (Caused by ProxyError('Unable to connect to proxy', NewConnectionError("HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused")))
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<OUT>/trees/stocks-74962f7/case_studies/smart_home/run_vangja.py", line 22, in <module>
+    smart_home_df = load_smart_home_readings(
+        column=["Furnace 1 [kW]", "Furnace 2 [kW]", "Fridge [kW]", "Wine cellar [kW]"],
+        freq="D",
+    )
+  File "<OUT>/trees/stocks-74962f7/src/vangja/datasets/loaders.py", line 616, in load_smart_home_readings
+    path = kagglehub.dataset_download(
+        "taranvee/smart-home-dataset-with-weather-information",
+    )
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglehub/datasets.py", line 52, in dataset_download
+    resolved_path, _ = registry.dataset_resolver(
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~^
+        h,
+        ^^
+    ...<2 lines>...
+        output_dir=output_dir,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglehub/registry.py", line 28, in __call__
+    return impl(*args, **kwargs)
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglehub/resolver.py", line 35, in __call__
+    path, version = self._resolve(
+                    ~~~~~~~~~~~~~^
+        handle,
+        ^^^^^^^
+    ...<2 lines>...
+        output_dir=output_dir,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglehub/http_resolver.py", line 125, in _resolve
+    h = h.with_version(_get_current_version(api_client, h))
+                       ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglehub/http_resolver.py", line 364, in _get_current_version
+    dataset = handle_call(lambda: api_client.datasets.dataset_api_client.get_dataset(r))
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglehub/exceptions.py", line 67, in handle_call
+    return fn()
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglehub/http_resolver.py", line 364, in <lambda>
+    dataset = handle_call(lambda: api_client.datasets.dataset_api_client.get_dataset(r))
+                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglesdk/datasets/services/dataset_api_service.py", line 33, in get_dataset
+    return self._client.call("datasets.DatasetApiService", "GetDataset", request, ApiDataset)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<REPO>/.venv/lib/python3.14/site-packages/kagglesdk/kaggle_http_client.py", line 104, in call
+    http_response = self._session.send(http_request, **settings)
+  File "<REPO>/.venv/lib/python3.14/site-packages/requests/sessions.py", line 784, in send
+    r = adapter.send(request, **kwargs)
+  File "<REPO>/.venv/lib/python3.14/site-packages/requests/adapters.py", line 723, in send
+    raise ProxyError(e, request=request)
+requests.exceptions.ProxyError: HTTPSConnectionPool(host='api.kaggle.com', port=443): Max retries exceeded with url: /v1/datasets.DatasetApiService/GetDataset (Caused by ProxyError('Unable to connect to proxy', NewConnectionError("HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [Errno 111] Connection refused")))
