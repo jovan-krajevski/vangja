@@ -324,11 +324,12 @@ T-028, and `uv run python fixed_case_studies/reaudit/run_audit.py
 `audited_sha` stays `fd66d72a655124433441bc83dc31662ce3a2307b`,
 `FINDING_STATUS.json` stays byte-identical (sha256
 `0f4694ad77a16cb523817170ab9a44448a72e53fbbc31c08399496223875c006`),
-`run_audit.py --check` replays the row commands and reports 0 differences at
-the commit that carries these final harness bytes (the exact observed output
-is quoted in section 7's last paragraph once that commit is frozen; an earlier
-attempt-9 citation refresh printed `0 difference(s) at
-bf6581cc984f7adbba0847dd9bc1c2d93ca8fee1`), and the harness
+`run_audit.py --check` reports `0 difference(s) at
+8c3a5fe4f02c088271e52653f47527dc991cd507` (the observed output at the
+citation-refresh commit whose tree carries these final harness bytes; every
+later commit on this branch edits only this record, the bundle README,
+MANIFEST.json or SHA256SUMS, none of which is in any citation set), and the
+harness
 contains none of the row's grep tokens (`perf_counter`, `timeit`, `elapsed`,
 `import prophet`) nor any of WS-H-001's three grep alternatives, so the
 recorded grep windows cannot move; the token scan is enforced by
@@ -339,14 +340,15 @@ adding the harness to the WS-I-011 citation set, running
 `CITATIONS.json`/`MANIFEST.json`/`SHA256SUMS`, and documenting the reseal. The
 scope verified at the PR head is 1 added citation path and 0 changed digests
 among the 211 pre-existing cited paths (212 after the addition); because the
-attempt-9 review corrections changed the harness bytes, the citation digest
-for that one added path was refreshed at
-`bf6581cc984f7adbba0847dd9bc1c2d93ca8fee1` (the other 64 `WS-I-011` digests
+attempt-9 and attempt-11 review corrections changed the harness bytes, the
+citation digest for that one added path was refreshed at
+`8c3a5fe4f02c088271e52653f47527dc991cd507` (the other 64 `WS-I-011` digests
 and every other citation group already matched the tree), and
 `FINDING_STATUS.json` is byte-identical
-and `run_audit.py --check` reports 0 difference(s) at the citation-refresh
-commit whose tree contains these final bytes. No further decision is
-requested for this reseal.
+and `run_audit.py --check` reports `0 difference(s) at
+8c3a5fe4f02c088271e52653f47527dc991cd507` (the citation-refresh commit; later
+commits edit only uncited files). No further decision is requested for this
+reseal.
 
 ## 8. Re-run
 
