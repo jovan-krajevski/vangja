@@ -596,9 +596,9 @@ def write_plan(
 
 def _sealed_bundle_check() -> dict:
     base = Path(__file__).resolve().parents[1]
-    # The five sealed study bundles.  The historical-provenance directory name
-    # is assembled so this study module does not contain the literal substring
-    # that tests/test_historical_provenance.py restricts to the re-audit tuple.
+    # The five sealed study bundles.  The fifth directory name is assembled
+    # from two pieces so this study module does not contain the literal token
+    # that the provenance test restricts to its own bundle tuple.
     names = (
         "confirmation",
         "section11",
