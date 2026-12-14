@@ -90,20 +90,28 @@ NON_CLAIMS = [
     "MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a "
     "sweep input), the current primary metric is Relative MAE vs persistence, "
     "and no subtraction, ratio or ranking across the two can be computed from "
-    "these artifacts; it would need both definitions refitted on a common "
-    "unit set, which this task does not do"),
+    "these artifacts; a cross-definition delta would need ONE metric applied "
+    "to both models on the same unit set, which this task does not do"),
+    ("no historical row is an out-of-sample accuracy estimate: the "
+    "12,960-row grid's per-series best configuration was selected on its own "
+    "evaluation window (WS-M-004), which is why no historical value is quoted "
+    "as a performance result"),
     ("the historical smart-home sweep is not a selection input for the frozen "
-    "study: its 2013-2015 per-series design predates the frozen 2016-origin "
-    "study, the selection evidence that D-009 supersedes is the T-008 "
-    "development artifacts rather than this sweep, and no module under src/ "
-    "or fixed_case_studies/ reads the historical CSVs"),
+    "study: no module outside this bundle names its CSVs (nothing imports the "
+    "harness), the frozen smart-home configuration has no reference to the "
+    "historical tree, the sweep's rows are 5 series labelled by the 2013 "
+    "context start and forecast 365 days from the 2016-04-01 split (the "
+    "frozen study has 4 appliance targets, no context series and a 260-day "
+    "horizon), and the selection evidence that D-009 supersedes is the T-008 "
+    "development artifacts rather than this sweep"),
     ("the historical trees' import probes succeed (the public API imports "
     "under the frozen interpreter) but that is not fit viability: the "
     "historical requires-python excludes this interpreter, the dependency "
     "pins conflict, and no historical fit was attempted"),
     ("P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and "
     "the readiness verdict is unchanged; this PR does not edit "
-    "READINESS_AUDIT's P0-1 row, which stays a human bookkeeping update"),
+    "READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md "
+    "exists' and is stale until a human updates it"),
     ("the release 0.2.4 PyPI artifact was not fetched or verified; only the "
     "local tag object was resolved"),
 ]
@@ -350,6 +358,9 @@ def repo_roots() -> list[Path]:
     return sorted(roots, key=lambda p: len(str(p)), reverse=True)
 
 
+UV_RESOLVED = re.compile(r"(Resolved \d+ packages?) in [0-9.]+(?:ns|µs|ms|s)\b")
+
+
 def normalise(text: str, out_dir: Path) -> str:
     # Replace the out dir first: it may share a prefix with the repository root
     # (e.g. a sibling directory), and replacing the root first would mangle it
@@ -362,6 +373,9 @@ def normalise(text: str, out_dir: Path) -> str:
             continue
         text = text.replace(root_text, "<REPO>")
     text = text.replace(str(Path.home()), "<HOME>")
+    # uv prints a wall-clock resolution time; it is load-dependent, so it can
+    # never enter a log whose sha256 is cited as evidence.
+    text = UV_RESOLVED.sub(r"\1 in <DURATION>", text)
     return text
 
 
@@ -413,7 +427,8 @@ class ProbeLog:
             ("normalisation: <OUT> = the --out directory, <REPO> = the repository "
             "root (a linked worktree and its main worktree both normalise to "
             "<REPO>), <HOME> = the home directory; no other token is normalised"),
-            "clock: no wall-clock or duration is recorded in this log",
+            "clock: no wall-clock or date is recorded; volatile tool "
+            "durations are replaced with <DURATION>",
         ]
         for note in RUNTIME_NOTES:
             lines.append(f"runtime: {normalise(note, out_dir)}")
@@ -560,8 +575,8 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
                     "the live enumeration above is the authoring snapshot)"
                 )
                 continue
-            code, _ = try_git("merge-base", "--is-ancestor", commit, ref)
-            if code != 0:
+            code, output = try_git("merge-base", "--is-ancestor", commit, ref)
+            if code == 1:
                 # A clone re-creates refs from the source's local branches, so
                 # a same-named ref can carry a different value here. The
                 # classification is the authoring-checkout fact; record the
@@ -571,6 +586,12 @@ def resolve_anchors(log: ProbeLog) -> list[dict]:
                     f"{run_git('rev-parse', ref).strip()} but does not contain "
                     f"{commit} (ref re-created by a clone or moved since the "
                     "record; the recorded classification stands)"
+                )
+                continue
+            if code != 0:
+                checks.append(
+                    f"{key}={ref}: merge-base --is-ancestor failed "
+                    f"(exit {code}): {output}"
                 )
                 continue
             checks.append(f"{key}={ref}: present and contains {commit}")
@@ -693,7 +714,7 @@ def loader_facts(commit: str, path: str) -> dict:
         "path": path,
         "blob_sha256": sha256_bytes(payload),
         "dataset_download_calls": calls,
-        "network_only": bool(calls),
+        "requires_network_call": bool(calls),
     }
 
 
@@ -1223,8 +1244,16 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
                 "verdict": "definitional_mismatch",
                 "configuration_difference": "",
                 "note": (
-                    "a scale-dependent per-series error cannot be mapped to a "
-                    "ratio against persistence; no delta is computed"
+                    "MAPE is scale-free, but per-observation |error|/|y_true| "
+                    "is undefined or degenerate near zero (the historical "
+                    "Furnace MAPEs are 85-391%) and the aggregation and unit "
+                    "sets differ; no delta is computed"
+                    if metric == "mape"
+                    else (
+                        "a scale-dependent per-series error on the "
+                        "scaler-transformed target cannot be mapped to a ratio "
+                        "against persistence; no delta is computed"
+                    )
                 ),
             }
         )
@@ -1356,15 +1385,20 @@ def comparison_rows(anchors: list[dict]) -> tuple[list[dict], dict]:
             ),
             "verdict": "not_comparable",
             "configuration_difference": (
-                f"beta_sd {nearest_beta:g} (historical grid nearest) vs "
-                f"{config.beta_sd:g} (frozen main configuration)"
+                f"beta_sd {nearest_beta:g} (target seasonality prior, "
+                f"historical grid nearest) vs {config.beta_sd:g} (frozen main "
+                "configuration)"
             ),
             "note": (
                 "retrospective match only: the frozen beta_sd is not a grid "
                 f"point of the historical sweep (beta_sd in "
                 f"{{{', '.join(f'{v:g}' for v in grid_beta)}}}), so the match "
-                "cannot be tuning evidence or a selection input; the row "
-                "stores rmse/mae/mape, not relative MAE (see C-mse-metrics, "
+                "cannot be tuning evidence or a selection input; beta_sd is "
+                "compared as the target seasonality prior (assumed to play "
+                "that role in the historical runner, whose source needs the "
+                "git object to read); the frozen runner's separate context "
+                "prior is 1.0 and is not the compared value. The row stores "
+                "rmse/mae/mape, not relative MAE (see C-mse-metrics, "
                 "C-rmse-metrics, C-mae-metrics, C-mape-metrics); no value "
                 "comparison is made"
             ),
@@ -1545,9 +1579,10 @@ def discrepancy_rows(anchors: list[dict], log_paths: dict):
             "evidence_path": "comparison.csv",
             "consequence": (
                 "no delta, ratio, ranking or 'improvement' between the two "
-                "definitions can be computed from these artifacts (that would "
-                "need both refitted on a common unit set); historical values "
-                "are frozen quotes only"
+                "definitions can be computed from these artifacts (a "
+                "cross-definition delta would need ONE metric applied to both "
+                "models on the same unit set, which this task does not do); "
+                "historical values are frozen quotes only"
             ),
         },
         {
@@ -1861,7 +1896,26 @@ def freeze_manifest() -> dict:
             "refusing to freeze: the bundle has uncommitted changes, so the "
             f"recorded code head would not contain them:\n{dirty}"
         )
-    base_sha = run_git("merge-base", "HEAD", "vangja_loop_20261018").strip()
+    code_head = run_git("rev-parse", "HEAD").strip()
+    base_ref = None
+    base_sha = None
+    for candidate in (
+        "vangja_loop_20261018",
+        "origin/vangja_loop_20261018",
+        "main",
+        "origin/main",
+        "HEAD",
+    ):
+        code, output = try_git("merge-base", "HEAD", candidate)
+        if code == 0:
+            base_ref = candidate
+            base_sha = output.splitlines()[0].strip()
+            break
+    if base_sha is None:
+        raise SystemExit(
+            "refusing to freeze: no base ref (vangja_loop_20261018, main or "
+            "HEAD) is resolvable in this checkout"
+        )
     code_head = run_git("rev-parse", "HEAD").strip()
     anchors_doc = json.loads((PKG / "anchors.json").read_text(encoding="utf-8"))
     discrepancies = read_csv_bytes((PKG / "discrepancies.csv").read_bytes())
@@ -1893,6 +1947,7 @@ def freeze_manifest() -> dict:
         "origin": "REVIEW:P0-1",
         "plan_item": "P0-1",
         "base_sha": base_sha,
+        "base_ref": base_ref,
         "code_head": code_head,
         "code_head_sha": code_head,
         "code_head_semantics": (

@@ -42,7 +42,7 @@ below).
 | anchor resolution | `git rev-parse`, `git cat-file`, `git log -1`, `git for-each-ref --contains`, `git archive \| tar -x` | 4/4 anchors resolve; the authoring checkout classified 74962f7 and d7937e1 as remote-tracking only; every tree materialises | `attempt/01_anchor_resolution.log` |
 | frozen environment | `python -VV`, `uv --version`, `importlib.metadata.version` | CPython 3.14.7, uv 0.12.12, pymc 6.4.0, pymc-extras 0.17.0, blackjax absent; `uv.lock` sha256 5b314d92… | `attempt/00_frozen_environment.log` |
 | historical environment | parse each tree's `pyproject.toml` and compare with the frozen one | 8028c51: `requires-python >=3.12,<3.14` and `pymc-extras==0.7.0`, `blackjax==1.3`; d7937e1: `requires-python >=3.12`, `pymc[nutpie]~=6.2`, `pymc-extras~=0.14.0`, `blackjax~=1.6.2` | `attempt/02_env_*.log`, `attempt/06_env_*.log`, `attempt/10_env_*.log` |
-| offline install | `uv venv --offline` + `uv pip install --offline --no-index [--no-deps] <tree>` | **fails** both ways: runtime pins are not in any offline location; `--no-deps` fails on `setuptools>=80.10` | `attempt/03_install_*.log`, `attempt/07_install_*.log`, `attempt/11_install_*.log` |
+| offline install | `uv venv --offline` + `uv pip install --offline --no-index [--no-deps] <tree>` | **fails** both ways: runtime pins are not in any offline location; `--no-deps` fails on `setuptools>=80.10`. These logs are cited by D01-D03, so uv's load-dependent resolution duration is normalised to `<DURATION>` | `attempt/03_install_*.log`, `attempt/07_install_*.log`, `attempt/11_install_*.log` |
 | import | `PYTHONPATH=<tree>/src python -c '<public API>'` | **succeeds** for every tree: the historical package imports under the frozen interpreter; no model is constructed | `attempt/04_import_*.log`, `attempt/08_import_*.log`, `attempt/12_import_*.log` |
 | entry point | `PYTHONPATH=<tree>/src python case_studies/smart_home/run.py` (timeout 120 s) | **fails at data access**: `requests.exceptions.ProxyError` on `api.kaggle.com` inside `kagglehub.dataset_download` in the authoring environment; the warm kagglehub cache is not sufficient because the resolver still calls the version API. 74962f7's renamed `run_vangja.py` fails the same way. The exact failure depends on the interpreter's installed extras, so the stable evidence for "the loaders are network-only" is the committed loader source (`network_loaders` in `anchors.json`), not this transcript | `attempt/05_entrypoint_*.log`, `attempt/09_entrypoint_*.log` |
 | comparison | parse the committed CSVs from `git cat-file blob` | 12,960 × 15 metrics rows (5 series incl. the Boston context, 3 context starts), 17 classical rows; 15 rows match the frozen main configuration apart from `beta_sd`; 7 `definitional_mismatch`, 2 `not_comparable`, 0 `exact_match` | `attempt/14_comparison_parse.log` + `comparison.csv` |
@@ -118,9 +118,15 @@ Two runs into separate temporary directories are byte-identical for
 `anchors.json`, `comparison.csv` and `discrepancies.csv`, and equal to the
 committed bytes. The three stable outputs are derived from git objects (the
 anchor commits and the committed files at HEAD), so `--check` is green in any
-checkout that has the four anchor objects — including a fresh `git clone` of
-this branch on another machine. Nothing in a stable file records a wall-clock,
-a duration, a host path or the live ref graph.
+checkout that has the four anchor objects. Nothing in a stable file records a
+wall-clock, a host path or the live ref graph; uv's own resolution duration is
+replaced with `<DURATION>` in every log.
+
+Note on the prefix: a stable file transitively pins the sha256 of the logs a
+row cites (D01-D03 cite the environment/install logs). Those logs carry no
+clock, host path or ref graph, so they are the same in every checkout of this
+commit. The observations below are the ones that are **not** reproducible
+off-machine; no stable row cites them.
 
 Three observations are environment-dependent and therefore live in the logs
 only, never in a stable output:
@@ -133,7 +139,7 @@ only, never in a stable output:
 
 The committed sha256 of those logs describes the machine they were produced
 on; re-running the harness elsewhere may change them, and `--check` does not
-compare a log. The stable record of the same facts is object-based: the
+compare them. The stable record of the same facts is object-based: the
 containment classification plus `reproduce_requires` in `anchors.json`; the
 `data_manifest`/`tree_inventory` blocks (built with `git cat-file blob` and
 `git ls-tree` at HEAD and at the evidence commit); and `network_loaders`
@@ -143,16 +149,24 @@ containment classification plus `reproduce_requires` in `anchors.json`; the
 ### Prerequisites
 
 To reproduce the attempt you need: this repository with the four anchor
-objects present (`git cat-file -e` for each commit in `anchors.json`; a clone
-of this branch has them, a single-branch fetch may not), `uv` and a Python
-interpreter, and no network. The live containment lines of
-`attempt/01_anchor_resolution.log` additionally require `refs/heads/main`
-containing `8028c51`/`ae25832`, `refs/remotes/origin/update_pymc` containing
-`d7937e1` and `refs/remotes/origin/stocks_use_case` containing `74962f7`; where
-a recorded ref is absent (or re-created with a different value, as a clone
-does), the harness says so in that log line instead of changing the stable
-record. If an anchor object itself is missing the harness stops with a message
-naming the ref rather than writing a partial bundle.
+objects present (`git cat-file -e` for each commit in `anchors.json`), `uv`, a
+Python interpreter and no network. A `git clone --local` of a repository that
+has the objects satisfies this, as does a clone that also fetches the two
+branches containing `74962f7` and `d7937e1`; a **network clone of this branch
+alone does not**, because those two commits are reachable only from
+remote-tracking refs that upload-pack does not advertise. The live containment
+lines of `attempt/01_anchor_resolution.log` additionally require
+`refs/heads/main` containing `8028c51`/`ae25832`,
+`refs/remotes/origin/update_pymc` containing `d7937e1` and
+`refs/remotes/origin/stocks_use_case` containing `74962f7`; where a recorded
+ref is absent (or re-created with a different value, as a clone does), the
+harness says so in that log line instead of changing the stable record. If an
+anchor object itself is missing the harness stops with a message naming the
+ref rather than writing a partial bundle
+(`test_missing_anchor_object_stops_with_a_named_prerequisite`).
+`--freeze-manifest` is the one in-repo write and takes its `base_sha` from the
+first resolvable of `vangja_loop_20261018`, `origin/vangja_loop_20261018`,
+`main`, `origin/main`, `HEAD`.
 
 ## Re-audit reseal (test-forced, one citation path)
 
@@ -183,19 +197,26 @@ pre-existing cited digests.
   MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a sweep
   input), the current primary metric is Relative MAE vs persistence, and no
   subtraction, ratio or ranking across the two can be computed from these
-  artifacts; it would need both definitions refitted on a common unit set,
-  which this task does not do.
+  artifacts; a cross-definition delta would need ONE metric applied to both
+  models on the same unit set, which this task does not do.
+- No historical row is an out-of-sample accuracy estimate: the 12,960-row
+  grid's per-series best configuration was selected on its own evaluation
+  window (WS-M-004), which is why no historical value is quoted as a
+  performance result.
 - The historical smart-home sweep is not a selection input for the frozen
-  study: its 2013-2015 per-series design predates the frozen 2016-origin study,
-  the selection evidence that D-009 supersedes is the T-008 development
-  artifacts rather than this sweep, and no module under `src/` or
-  `fixed_case_studies/` reads the historical CSVs.
+  study: no module outside this bundle names its CSVs (nothing imports the
+  harness), the frozen smart-home configuration has no reference to the
+  historical tree, the sweep's rows are 5 series labelled by the 2013 context
+  start and forecast 365 days from the 2016-04-01 split (the frozen study has
+  4 appliance targets, no context series and a 260-day horizon), and the
+  selection evidence that D-009 supersedes is the T-008 development artifacts
+  rather than this sweep.
 - The historical trees' import probes succeed (the public API imports under the
   frozen interpreter) but that is not fit viability: the historical
   `requires-python` excludes this interpreter, the dependency pins conflict, and
   no historical fit was attempted.
 - P0-6, P0-15 and P0-17 remain partial and the readiness verdict is unchanged;
-  this PR does not edit `READINESS_AUDIT`'s P0-1 row, which stays a human
-  bookkeeping update.
+  this PR does not edit `READINESS_AUDIT`'s P0-1 row, so that row still reads
+  "no PROVENANCE.md exists" and is stale until a human updates it.
 - The release 0.2.4 PyPI artifact was not fetched or verified; only the local
   tag object was resolved.

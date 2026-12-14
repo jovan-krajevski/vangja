@@ -37,8 +37,8 @@
             "line": 611
           }
         ],
-        "network_only": true,
-        "path": "src/vangja/datasets/loaders.py"
+        "path": "src/vangja/datasets/loaders.py",
+        "requires_network_call": true
       },
       "note": "the pre-audit-fix main snapshot used as the historical baseline in fixed_case_studies/reaudit/README.md:99-110; reachable from local main as well as update_pymc and vangja_loop_20261018",
       "object_command": "git cat-file -e 8028c5108d926c58ec4e9b29f72842f2b9d8d095",
@@ -138,8 +138,8 @@
             "line": 616
           }
         ],
-        "network_only": true,
-        "path": "src/vangja/datasets/loaders.py"
+        "path": "src/vangja/datasets/loaders.py",
+        "requires_network_call": true
       },
       "note": "reachable only from refs/remotes/origin/stocks_use_case; no result payload for the stocks study is committed at this commit (git ls-tree finds only scripts), so the stocks numbers are not recoverable from git",
       "object_command": "git cat-file -e 74962f7dde52e403770cb25a6d4f7101c539b288",
@@ -426,10 +426,11 @@
   "non_claims": [
     "no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed",
     "no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit",
-    "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a sweep input), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; it would need both definitions refitted on a common unit set, which this task does not do",
-    "the historical smart-home sweep is not a selection input for the frozen study: its 2013-2015 per-series design predates the frozen 2016-origin study, the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep, and no module under src/ or fixed_case_studies/ reads the historical CSVs",
+    "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE on the scaler-transformed target (the scaler is a sweep input), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do",
+    "no historical row is an out-of-sample accuracy estimate: the 12,960-row grid's per-series best configuration was selected on its own evaluation window (WS-M-004), which is why no historical value is quoted as a performance result",
+    "the historical smart-home sweep is not a selection input for the frozen study: no module outside this bundle names its CSVs (nothing imports the harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013 context start and forecast 365 days from the 2016-04-01 split (the frozen study has 4 appliance targets, no context series and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep",
     "the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted",
-    "P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, which stays a human bookkeeping update",
+    "P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md exists' and is stale until a human updates it",
     "the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved"
   ],
   "note": "Machine-readable anchor set rendered by PROVENANCE.md. Every resolved_commit is reproduced by 'git rev-parse <ref>^{commit}' and checked with 'git cat-file -e' by tests/test_historical_provenance.py; no commit id in this file was copied by hand. The containment classification is the authoring-checkout fact; the live per-ref enumeration is environment-dependent and is recorded in attempt/01_anchor_resolution.log only.",

@@ -12,6 +12,7 @@ import collections
 import csv
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -80,6 +81,16 @@ def load_json(path: Path):
 def load_csv(path: Path) -> list[dict]:
     with open(path, newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
+
+
+def git_returncode(*args: str) -> int:
+    return subprocess.run(
+        ["git", "-C", str(REPO_ROOT), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    ).returncode
 
 
 @pytest.fixture(scope="module")
@@ -229,6 +240,39 @@ def test_anchor_schema_and_resolution(anchors_doc):
             # present-with-a-different-value. That line is the documented
             # fallback when a clone does not carry the ref.
             assert f"{key}={ref}:" in anchor_log, (anchor["id"], key, ref)
+        # Re-derive the classification from the live refs where they exist:
+        # the frozen value must still describe the checkout that has them.
+        local_ref, remote_ref = containment["local_ref"], containment["remote_ref"]
+        local_live = (
+            local_ref is not None
+            and git_returncode("rev-parse", "--verify", "--quiet", local_ref) == 0
+            and git_returncode(
+                "merge-base", "--is-ancestor", anchor["resolved_commit"], local_ref
+            )
+            == 0
+        )
+        remote_live = (
+            remote_ref is not None
+            and git_returncode("rev-parse", "--verify", "--quiet", remote_ref) == 0
+            and git_returncode(
+                "merge-base", "--is-ancestor", anchor["resolved_commit"], remote_ref
+            )
+            == 0
+        )
+        if local_live:
+            assert containment["classification"] == "local_branch", anchor["id"]
+        elif remote_live:
+            assert containment["classification"] == "remote_tracking_only", (
+                anchor["id"]
+            )
+        for entry in anchor["tree_inventory"]:
+            listing = git(
+                "ls-tree", "-r", "--name-only", anchor["resolved_commit"],
+                "--", entry["path"],
+            )
+            assert entry["entries"] == len(
+                [line for line in listing.splitlines() if line]
+            ), (anchor["id"], entry["path"])
         assert (
             f"git for-each-ref --contains {anchor['resolved_commit']}"
             in anchor_log
@@ -240,7 +284,7 @@ def test_anchor_schema_and_resolution(anchors_doc):
         if anchor["id"] in {"smart_home-main", "stocks-stocks_use_case"}:
             loaders = anchor["network_loaders"]
             assert loaders["path"] == "src/vangja/datasets/loaders.py", anchor["id"]
-            assert loaders["network_only"] is True, anchor["id"]
+            assert loaders["requires_network_call"] is True, anchor["id"]
             calls = loaders["dataset_download_calls"]
             assert calls, anchor["id"]
             assert {call["function"] for call in calls} == {
@@ -253,6 +297,21 @@ def test_anchor_schema_and_resolution(anchors_doc):
             assert sha256_bytes(
                 blob(anchor["resolved_commit"], loaders["path"])
             ) == loaders["blob_sha256"], anchor["id"]
+    manifest = anchors_doc["data_manifest"]
+    assert manifest["path"] == "fixed_case_studies/smart_home/data_sha256.json"
+    for key in ("head", "evidence"):
+        entry = manifest[key]
+        commit = entry.get("commit", "HEAD")
+        payload = blob(commit, manifest["path"])
+        assert sha256_bytes(payload) == entry["blob_sha256"], key
+        assert {
+            name: value
+            for name, value in json.loads(payload.decode("utf-8"))["files"].items()
+        } == entry["file_sha256"], key
+    assert manifest["identical_file_shas"] is (
+        manifest["head"]["file_sha256"] == manifest["evidence"]["file_sha256"]
+    )
+    assert manifest["payloads_in_git"] is False
 
 
 def test_anchors_match_provenance_rows(anchors_doc, provenance_sections):
@@ -546,10 +605,11 @@ def test_historical_sweep_is_not_a_selection_input():
             if any(needle in text for needle in needles):
                 readers.append(path.relative_to(REPO_ROOT).as_posix())
     assert readers == ["fixed_case_studies/reaudit/run_audit.py"], readers
+    historical_path = re.compile(r"(?<![\w])case_studies/smart_home")
     for name in ("config.py", "runner.py"):
         path = REPO_ROOT / "fixed_case_studies" / "smart_home" / name
         text = path.read_text(encoding="utf-8")
-        assert "case_studies/smart_home" not in text, name
+        assert not historical_path.search(text), name
 
 
 def test_reaudit_reseal_is_evidence_preserving():
@@ -613,6 +673,38 @@ def test_attempt_runs_offline_and_is_deterministic(attempt_runs):
     committed = sorted(p.name for p in (BUNDLE / "attempt").glob("*.log"))
     assert logs_a == logs_b == committed
     assert len(logs_a) == 15
+
+
+def test_missing_anchor_object_stops_with_a_named_prerequisite(tmp_path):
+    """A checkout without the anchor objects must fail loudly, not write a bundle.
+
+    A network clone of this branch alone does not carry the two commits that
+    live only on remote-tracking refs; the harness then stops with the
+    documented prerequisite instead of writing a partial record.
+    """
+    empty = tmp_path / "empty-objects"
+    empty.mkdir()
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key != "GIT_ALTERNATE_OBJECT_DIRECTORIES"
+    }
+    env["GIT_OBJECT_DIRECTORY"] = str(empty)
+    proc = subprocess.run(
+        [sys.executable, str(ATTEMPT), "--check"],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+        env=env,
+        cwd=str(REPO_ROOT),
+    )
+    combined = proc.stdout + proc.stderr
+    assert proc.returncode != 0, combined
+    assert "cannot resolve" in combined, combined
+    assert "prerequisite" in combined, combined
+    assert "8028c51" in combined, combined
+    assert not (BUNDLE / "anchors.json.tmp").exists()
 
 
 def test_check_is_green_at_this_head():
