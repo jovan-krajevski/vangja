@@ -774,6 +774,81 @@ class TestIsolationAndCheckpoints:
         with pytest.raises(SystemExit, match="partial checkpoint"):
             STAGE.run(run_root, origins=[cell["origin"]], configs=[cell["config"]])
 
+    def test_run_enforces_gcf_gate_without_patching_preflight(self, tmp_path, monkeypatch):
+        """run() passes the GC=F isolation gate through the real run_preflight."""
+        data_dir = _make_data_dir(tmp_path)
+        tickers_dir = data_dir / "tickers"
+        tickers_dir.mkdir(parents=True, exist_ok=True)
+        for ticker in (
+            [stock_config.NEGATIVE_CONTROL_TICKER, stock_config.CONTEXT_TICKER]
+            + list(stock_config.HIGH_WEIGHT_STOCKS)
+        ):
+            (tickers_dir / STAGE._safe_filename(ticker)).write_text("ds,typical_price\n")
+        (data_dir / "data_sha256.json").write_text(json.dumps({"files": {}}))
+        _patch_env(monkeypatch, tmp_path, data_dir)
+        tree = STAGE._data_tree(data_dir)
+        monkeypatch.setattr(STAGE, "FROZEN_DATA_FILES", tree["files"])
+        monkeypatch.setattr(STAGE, "FROZEN_DATA_BYTES", tree["bytes"])
+        monkeypatch.setattr(STAGE, "FROZEN_DATA_DIGEST", tree["digest"])
+        run_root = tmp_path / "results" / "negative_control"
+        plan = STAGE.build_plan(run_root)
+        gspc_cache = STAGE.arm_dir(run_root, "transfer_gold_smp") / "source_cache"
+        gcf_cache = STAGE.arm_dir(run_root, "transfer_gold") / "source_cache"
+        gspc_cache.mkdir(parents=True)
+        frozen = {}
+        for origin in plan["origins"]:
+            seed = int(runner.source_seed_for(origin))
+            paths = STAGE._source_cache_paths(gspc_cache, origin, seed)
+            paths["pkl"].write_bytes(f"gspc-pkl-{origin}".encode())
+            paths["json"].write_text(json.dumps({"origin": origin}))
+            paths["fit_info"].write_text(json.dumps({"method": "nuts", "origin": origin}))
+            frozen[origin] = {
+                "fit_info_sha256": STAGE._sha256(paths["fit_info"]),
+                "seed": seed,
+            }
+        monkeypatch.setattr(STAGE, "_confirmation_source_fit_map", lambda: frozen)
+        gold_cells = [c for c in plan["cells"] if c["config"] == "transfer_gold"]
+        first, second = gold_cells[0], gold_cells[1]
+        first_paths = STAGE._source_cache_paths(
+            gcf_cache, first["origin"], int(first["source_seed"])
+        )
+        # (a) A stale GC=F triple with no completed gold cell is refused by the
+        # real preflight gate (fresh run must start from an empty GC=F cache).
+        gcf_cache.mkdir(parents=True, exist_ok=True)
+        first_paths["pkl"].write_bytes(b"stale-gold-pkl")
+        first_paths["json"].write_text(json.dumps({"origin": first["origin"]}))
+        first_paths["fit_info"].write_text(
+            json.dumps({"method": "nuts", "origin": first["origin"]})
+        )
+        with pytest.raises(SystemExit, match="GC=F source cache must be empty"):
+            STAGE.run(run_root, max_new_cells=0)
+        # (b) With one completed gold cell, a triple for a different origin with
+        # no completed cell is still refused by run()'s stray-triple gate.
+        out_dir = STAGE.arm_dir(run_root, first["config"])
+        out_dir.mkdir(parents=True, exist_ok=True)
+        paths = STAGE.cell_paths(out_dir, first["tag"])
+        common.save_json(
+            paths["manifest"],
+            {
+                "stage": STAGE.STAGE,
+                "config": first["config"],
+                "origin": first["origin"],
+                "seed": int(first["seed"]),
+                "extra": {"context": STAGE.CONTEXTS[first["config"]]},
+            },
+        )
+        paths["units"].write_text("series,origin,config\n")
+        paths["forecasts"].write_text("ds,yhat_0\n")
+        second_paths = STAGE._source_cache_paths(
+            gcf_cache, second["origin"], int(second["source_seed"])
+        )
+        second_paths["pkl"].write_bytes(b"stray-gold-pkl")
+        with pytest.raises(SystemExit, match="incomplete GC=F source cache without a completed cell"):
+            STAGE.run(run_root, max_new_cells=0)
+        # (c) Resume accepts only with the completed cell's own triple present.
+        second_paths["pkl"].unlink()
+        assert STAGE.run(run_root, max_new_cells=0) == 0
+
 
 # ---------------------------------------------------------------------------
 # Collect / check fixed point and tamper rejection
@@ -853,9 +928,11 @@ class TestCollectCheck:
         assert "README.md" not in manifest["files"]
         assert "MANIFEST.json" not in manifest["files"]
         manifest_sha = STAGE._sha256(bundle_dir / "MANIFEST.json")
-        assert f"MANIFEST.json sha256: `{manifest_sha}`" in (
-            bundle_dir / "README.md"
-        ).read_text()
+        readme = (bundle_dir / "README.md").read_text()
+        assert f"MANIFEST.json sha256: `{manifest_sha}`" in readme
+        assert "## Reproduce" in readme
+        assert "Neither pre-registered branch is cleanly met" in readme
+        assert "the 288 units are strongly dependent" in readme
         result = STAGE.check(bundle_dir, env["run_root"])
         assert result["manifest_sha256"] == manifest_sha
         assert result["results_tree_present"] is True
@@ -900,6 +977,26 @@ class TestCollectCheck:
             STAGE.check(bundle_dir, bundle_env["run_root"])
         assert "paired_gold_vs_smp.json" in str(excinfo.value)
         assert "ci_2p5" in str(excinfo.value)
+
+    def test_check_rejects_tampered_manifest_non_claims_after_reseal(self, bundle_env):
+        bundle_dir = bundle_env["bundle_dir"]
+        manifest_path = bundle_dir / "MANIFEST.json"
+        manifest = common.load_json(manifest_path)
+        manifest["non_claims"] = ["TAMPERED NON-CLAIM"] + manifest["non_claims"][1:]
+        STAGE._atomic_write_json(manifest_path, manifest)
+        _resync_bundle_seal(bundle_dir)
+        with pytest.raises(SystemExit, match="non_claims changed"):
+            STAGE.check(bundle_dir, bundle_env["run_root"])
+
+    def test_check_rejects_tampered_manifest_labels_after_reseal(self, bundle_env):
+        bundle_dir = bundle_env["bundle_dir"]
+        manifest_path = bundle_dir / "MANIFEST.json"
+        manifest = common.load_json(manifest_path)
+        manifest["labels"]["new_confirmation_claim"] = True
+        STAGE._atomic_write_json(manifest_path, manifest)
+        _resync_bundle_seal(bundle_dir)
+        with pytest.raises(SystemExit, match="MANIFEST label new_confirmation_claim"):
+            STAGE.check(bundle_dir, bundle_env["run_root"])
 
     def test_check_rejects_uncoordinated_fixed_point_tamper(self, bundle_env):
         bundle_dir = bundle_env["bundle_dir"]

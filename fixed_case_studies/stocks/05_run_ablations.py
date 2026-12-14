@@ -877,6 +877,7 @@ def run_preflight(
     record("sealed_bundles", all(v["ok"] for v in sealed.values()), sealed)
 
     status = "ok" if not errors else "failed"
+    gspc_detail = checks.get("source_cache_gspc", {}).get("detail")
     payload = {
         "schema": "vangja-negative-control-preflight-1.0",
         "task_id": TASK_ID,
@@ -887,7 +888,9 @@ def run_preflight(
         "checks": checks,
         "errors": errors,
         "availability_preview": availability_preview,
-        "source_cache_snapshot": checks.get("source_cache_gspc", {}).get("detail", {}).get("origins"),
+        "source_cache_snapshot": (
+            gspc_detail.get("origins") if isinstance(gspc_detail, dict) else None
+        ),
     }
     if out_path is not None and write:
         _atomic_write_json(Path(out_path), payload)
@@ -964,17 +967,65 @@ def run(
 ) -> int:
     root = Path(results_root) if results_root is not None else default_results_root()
     root.mkdir(parents=True, exist_ok=True)
-    arm_dir(root, "transfer_gold_smp") / "source_cache"
-    arm_dir(root, "transfer_gold") / "source_cache"
+    plan = build_plan(root)
+    gold_cells = [cell for cell in plan["cells"] if cell["config"] == "transfer_gold"]
+    completed_gold = sum(
+        1
+        for cell in gold_cells
+        if cell_complete(arm_dir(root, cell["config"]), cell["tag"])
+    )
     # Hard gate: design sidecar, frozen data/config/origins, all 24 ^GSPC
-    # triples digest-matched, GC=F cache isolated (empty before first fit).
+    # triples digest-matched, and GC=F cache isolation.  A fresh run (no
+    # completed transfer_gold cell) must start from an empty GC=F cache; only
+    # a genuine resume with at least one completed gold cell may reuse a
+    # non-empty GC=F cache.
     run_preflight(
         out_path=None,
         results_root=root,
-        require_gcf_empty=False,
+        require_gcf_empty=(completed_gold == 0),
         write=False,
     )
-    plan = build_plan(root)
+    gcf_cache = arm_dir(root, "transfer_gold") / "source_cache"
+    if gcf_cache.exists():
+        expected_names = set()
+        for cell in gold_cells:
+            paths = _source_cache_paths(
+                gcf_cache, cell["origin"], int(cell["source_seed"])
+            )
+            expected_names.update(
+                paths[key].name for key in ("pkl", "json", "fit_info")
+            )
+        present_gold = {p.name for p in gcf_cache.iterdir() if p.is_file()}
+        extras = sorted(present_gold - expected_names)
+        if extras:
+            raise SystemExit(
+                "Refusing to run: unexpected file(s) in the GC=F source cache: "
+                + ", ".join(extras[:6])
+            )
+        stray = []
+        for cell in gold_cells:
+            paths = _source_cache_paths(
+                gcf_cache, cell["origin"], int(cell["source_seed"])
+            )
+            present = [
+                paths[key].name
+                for key in ("pkl", "json", "fit_info")
+                if paths[key].exists()
+            ]
+            if present and not cell_complete(
+                arm_dir(root, cell["config"]), cell["tag"]
+            ):
+                stray.append(
+                    f"{cell['origin']} (seed {cell['source_seed']}): "
+                    + ", ".join(present)
+                )
+        if stray:
+            raise SystemExit(
+                "Refusing to run: incomplete GC=F source cache without a "
+                "completed cell: "
+                + "; ".join(stray[:6])
+                + ". Remove the incomplete checkpoint explicitly before resuming."
+            )
     selected_origins = list(origins) if origins else list(plan["origins"])
     selected_configs = list(configs) if configs else list(ARMS)
     unknown_origins = sorted(set(selected_origins) - set(plan["origins"]))
@@ -1250,9 +1301,10 @@ def build_reports(
                 "interval": "percentile 2.5/97.5; descriptive intervals, not nominal 95% CIs",
                 "duplicate_collapse_note": (
                     "two_way_block_bootstrap draws with replacement then subsets via .isin, "
-                    "so duplicate multiplicities collapse (~63% unique subsample) and the "
-                    "interval understates spread; only four half-year blocks exist and "
-                    "365-day horizons overlap across adjacent blocks"
+                    "so duplicate multiplicities collapse (~63% unique subsample); only four "
+                    "half-year blocks exist and monthly origins within a block and across "
+                    "adjacent blocks share overlapping 365-day forecast windows, so the 288 "
+                    "units are strongly dependent and the interval is descriptive only"
                 ),
                 "prop_diff_lt_0_note": "replicate fraction, not a p-value",
             },
@@ -1733,6 +1785,22 @@ def _readme_text(
     stocks = tables["per_stock_summary"]
     origins = tables["per_origin_summary"]
     sha = manifest_sha
+    median_paired = float(paired_summary.get("median_paired_diff"))
+    smaller_arm_median = min(
+        float(paired_summary["arm_level_medians"]["transfer_gold"]),
+        float(paired_summary["arm_level_medians"]["transfer_gold_smp"]),
+    )
+    pct_of_arm = (
+        100.0 * abs(median_paired) / smaller_arm_median
+        if smaller_arm_median
+        else float("nan")
+    )
+    block_pos = int((blocks["median_paired_diff"].astype(float) > 0).sum())
+    block_neg = int((blocks["median_paired_diff"].astype(float) < 0).sum())
+    block_text = ", ".join(
+        f"{row['origin_block']}: {_fmt(row['median_paired_diff'])}"
+        for _, row in blocks.iterrows()
+    )
     lines = [
         "# Negative-control sensitivity — stocks (T-029 / PLAN P1-9)",
         "",
@@ -1753,6 +1821,21 @@ def _readme_text(
         "and not this README (this README cites the MANIFEST sha), `SHA256SUMS`",
         "covers every file including this README and `MANIFEST.json`; `--check`",
         "verifies the fixed point.",
+        "",
+        "## Reproduce",
+        "",
+        "From the repository root (the results tree under",
+        "`fixed_case_studies/stocks/results/negative_control/` is needed to fit or",
+        "recompute the tables; a clone verifies the committed tables, hashes and",
+        "counts):",
+        "",
+        "```bash",
+        "uv run python fixed_case_studies/stocks/05_run_ablations.py --preflight",
+        "uv run python fixed_case_studies/stocks/05_run_ablations.py --plan",
+        "uv run python fixed_case_studies/stocks/05_run_ablations.py --run --resume",
+        "uv run python fixed_case_studies/stocks/05_run_ablations.py --collect",
+        "uv run python fixed_case_studies/stocks/05_run_ablations.py --check",
+        "```",
         "",
         "## What was run",
         "",
@@ -1804,9 +1887,12 @@ def _readme_text(
         f"{int(paired_summary['bootstrap']['n_origin_blocks'])} origin blocks "
         f"({', '.join(paired_summary['bootstrap']['origin_blocks'])}). **Descriptive"),
         "only**: the helper draws with replacement then subsets via `.isin` so",
-        "duplicates collapse (~63% unique subsample), horizons overlap across",
-        "blocks, `ci_2p5`/`ci_97p5` are descriptive intervals not nominal 95% CIs,",
-        "and `prop_diff_lt_0` is a replicate fraction, not a p-value. No formal",
+        "duplicates collapse (~63% unique subsample); monthly origins within a",
+        "half-year block and across adjacent blocks share overlapping 365-day",
+        "forecast windows, so the 288 units are strongly dependent and the",
+        "interval is a descriptive summary only (no coverage or significance",
+        "interpretation); `ci_2p5`/`ci_97p5` are not nominal 95% CIs, and",
+        "`prop_diff_lt_0` is a replicate fraction, not a p-value. No formal",
         "significance claim is made.",
         "",
         (f"- `n_paired_units`: {paired_summary.get('n_paired_units')} "
@@ -1837,6 +1923,22 @@ def _readme_text(
         "and no systematic block direction means the overlap reading is not",
         "supported; neither outcome proves or disproves the effect (descriptive",
         "only).",
+        "",
+        (f"Observed application of the pre-registered reading (computed from the "
+         f"tables above; the pre-registered thresholds are qualitative and were "
+         f"not retro-fitted after results): `median_paired_diff` = "
+         f"{_fmt(paired_summary.get('median_paired_diff'))} (a moderate positive "
+         f"shift, about {pct_of_arm:.1f}% of the smaller arm median), "
+         f"`negative_transfer_rate` = "
+         f"{_fmt(paired_summary.get('negative_transfer_rate'))} (not near 1), "
+         f"`prop_units_transfer_better` = "
+         f"{_fmt(paired_summary.get('prop_units_transfer_better'))} (not near "
+         f"0.5), per-block medians: {block_pos} positive and {block_neg} negative "
+         f"({block_text}), and the descriptive interval "
+         f"[{_fmt(paired_summary.get('ci_2p5'))}, "
+         f"{_fmt(paired_summary.get('ci_97p5'))}] spans zero. Neither "
+         f"pre-registered branch is cleanly met: the sensitivity is descriptive "
+         f"and inconclusive and makes no S&P-overlap claim."),
         "",
         "## Secondary descriptive cuts",
         "",
@@ -1942,8 +2044,11 @@ def _readme_text(
         "  contrast within this subset.",
         "- Single weakly-related/non-constituent context (`GC=F`), not proven",
         "  unrelated; not exhaustive over alternative contexts.",
-        "- Only four half-year origin blocks with overlapping 365-day horizons;",
-        "  the two-way block bootstrap is descriptive (no significance claim).",
+        "- Only four half-year origin blocks; monthly origins within each block",
+        "  and across adjacent blocks share overlapping 365-day forecast windows,",
+        "  so the 288 units are strongly dependent; the collapsed-resampling",
+        "  two-way block bootstrap interval is a descriptive summary only (no",
+        "  coverage or significance interpretation).",
         "- Targets are MAP point fits, single seed per arm, partial pooling over",
         "  12 stocks; no posterior-predictive, calibration, coverage, PIT, CRPS,",
         "  sharpness, covariance-preservation or uncertainty claim; no §11 set.",
@@ -2184,8 +2289,15 @@ def collect(
             "except README.md (which cites this MANIFEST's sha256), MANIFEST.json "
             "itself and SHA256SUMS. SHA256SUMS hashes every file in this directory "
             "except itself, including README.md and MANIFEST.json. A file cannot "
-            "hash itself; re-running --check/--collect is the only way to detect a "
-            "coordinated rewrite of MANIFEST.json + SHA256SUMS."
+            "hash itself. --check verifies the flat checksums, checks the DESIGN, "
+            "config, origins, data input, labels, non-claims, seed policy and seed "
+            "schedule, counts and, when the results tree is present, recomputes "
+            "every table from the per-cell units and compares the MANIFEST payload "
+            "and source-cache digests. It does not independently validate arbitrary "
+            "free-form metadata such as environment or command strings, and it "
+            "cannot detect a coordinated rewrite of MANIFEST.json + SHA256SUMS plus "
+            "every table; re-running --collect from the results tree and diffing is "
+            "the check for that."
         ),
     }
     # Files hashed by MANIFEST: everything currently in out_dir except README,
@@ -2360,6 +2472,68 @@ def check(
         raise SystemExit("Refusing to check: MANIFEST expected config sha256 mismatch")
     if manifest.get("inputs", {}).get("confirmation_origins", {}).get("sha256") != FROZEN_ORIGINS_SHA:
         raise SystemExit("Refusing to check: MANIFEST confirmation origins sha256 mismatch")
+    expected_labels = {
+        "descriptive_only": True,
+        "stage": STAGE,
+        "new_confirmation_claim": False,
+        "selection_or_ranking": False,
+        "formal_significance_claim": False,
+        "uncertainty_or_calibration_claim": False,
+        "protocol_amendment": False,
+        "arms": list(ARMS),
+        "contexts": dict(CONTEXTS),
+        "main_style_pair_not_selected_config": True,
+        "high_weight_list_not_point_in_time": True,
+        "inherited_source_under_mixing": True,
+        "save_uncertainty": False,
+    }
+    labels = manifest.get("labels")
+    if not isinstance(labels, dict):
+        raise SystemExit("Refusing to check: MANIFEST labels missing")
+    for key, expected in expected_labels.items():
+        if labels.get(key) != expected:
+            raise SystemExit(
+                f"Refusing to check: MANIFEST label {key} mismatch "
+                f"(committed={labels.get(key)!r} expected={expected!r})"
+            )
+    if manifest.get("non_claims") != NON_CLAIMS:
+        raise SystemExit("Refusing to check: MANIFEST non_claims changed")
+    expected_seed_policy = {
+        "base_seed": int(common.BASE_SEED),
+        "origin_order": "ascending as in frozen CONFIRMATION_ORIGINS.csv",
+        "arm_order": list(ARMS),
+        "cell_seed": "seed_for(origin_index, arm_index) = 42 + 100*origin_index + arm_index",
+        "source_seed": "source_seed_for(origin) = 42 + 1000*(year-2013)*12 + (month-1)",
+    }
+    if manifest.get("seed_policy") != expected_seed_policy:
+        raise SystemExit("Refusing to check: MANIFEST seed_policy changed")
+    expected_seed_cells = []
+    for arm_index, arm in enumerate(ARMS):
+        for origin_index, origin in enumerate(origins):
+            expected_seed_cells.append(
+                {
+                    "config": arm,
+                    "origin": origin,
+                    "seed": int(runner.seed_for(origin_index, arm_index)),
+                    "source_seed": int(runner.source_seed_for(origin)),
+                    "context": CONTEXTS[arm],
+                }
+            )
+    if manifest.get("seed_cells") != expected_seed_cells:
+        raise SystemExit("Refusing to check: MANIFEST seed_cells changed")
+    inputs = manifest.get("inputs") or {}
+    if inputs.get("high_weight_stocks") != list(stock_config.HIGH_WEIGHT_STOCKS):
+        raise SystemExit("Refusing to check: MANIFEST high_weight_stocks changed")
+    if inputs.get("contexts") != dict(CONTEXTS):
+        raise SystemExit("Refusing to check: MANIFEST contexts changed")
+    data_inputs = inputs.get("data") or {}
+    if (
+        data_inputs.get("digest") != FROZEN_DATA_DIGEST
+        or data_inputs.get("expected_digest") != FROZEN_DATA_DIGEST
+        or int(data_inputs.get("files", -1)) != FROZEN_DATA_FILES
+        or int(data_inputs.get("bytes", -1)) != FROZEN_DATA_BYTES
+    ):
+        raise SystemExit("Refusing to check: MANIFEST data input digest/counts changed")
 
     # Committed table shapes / counts / labels.
     cells = pd.read_csv(out / "cells.csv")
