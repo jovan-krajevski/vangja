@@ -35,9 +35,9 @@
   ],
   "base_ref": "vangja_loop_20261018",
   "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
-  "code_head": "95305ec66c61b9287c7f12a60361c16b876909ba",
+  "code_head": "dd7f1e5d738cbb957dd186ed81b553f449d8fa73",
   "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
-  "code_head_sha": "95305ec66c61b9287c7f12a60361c16b876909ba",
+  "code_head_sha": "dd7f1e5d738cbb957dd186ed81b553f449d8fa73",
   "commands": {
     "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
     "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
@@ -103,16 +103,16 @@
   },
   "files": {
     "README.md": {
-      "bytes": 20688,
-      "sha256": "8b6f45124ae48ba01b825e2742b500daca8e14007ff71ba96c3271294e247a25"
+      "bytes": 20803,
+      "sha256": "ef7b7fe7cfd6660a70b942680afee3facdc7627bdf6d2fb06f215966581ac8a1"
     },
     "anchors.json": {
-      "bytes": 22296,
-      "sha256": "e62fbded1910d6b676c7519902f225d8b1894a7b75ec75f464e7b80af9c62a09"
+      "bytes": 22335,
+      "sha256": "40eddb63bf84c14c92a8bb5e72224e6ed414f9b36ab35167d02704f9456916be"
     },
     "attempt_reproduction.py": {
-      "bytes": 91693,
-      "sha256": "8fca22cb654807d2d42f2640ab316953627686de98ee70f01aee62718594f89d"
+      "bytes": 91739,
+      "sha256": "59b871d10fa9fe979a279ddb14b41f5b5d4ea1fb2bd3661869a0b9d07c0699a0"
     },
     "comparison.csv": {
       "bytes": 15505,
@@ -120,7 +120,7 @@
     },
     "discrepancies.csv": {
       "bytes": 6737,
-      "sha256": "c0a5b27fc2fdda640d57630cf8d358382925be8ae492e3a5141ed2588c76d978"
+      "sha256": "215af3ba92c64d15d26e464f7b21827ac4f68fb1897904d52371929afa1f8f8d"
     }
   },
   "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own hash; SHA256SUMS covers every bundle file including MANIFEST.json and excluding SHA256SUMS itself (the sibling bundles differ in whether their SHA256SUMS covers their MANIFEST.json; this one does)",
@@ -187,7 +187,7 @@
     }
   },
   "non_claims": [
-    "no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical metric was recomputed from data (the only derived historical statistics are the min/median/max of the committed mape column and the row/model counts, quoted as descriptive properties of that committed column and compared to nothing)",
+    "no bit-for-bit reproduction: no historical seed or installable environment was recovered and the historical scoring frame is left open, and no historical metric was recomputed from data (the only derived historical statistics are the min/median/max of the committed mape column and the row/model counts, quoted as descriptive properties of that committed column and compared to nothing)",
     "the anchor commit is where a historical number is committed, not a commit evidenced to have generated each row: the committed smart-home CSVs have no commit, seed, timestamp or environment column (the column list is in attempt/14_comparison_parse.log), so no historical row can be tied to a run, and 'produced' in this record means 'the tree at this commit contains the committed output'",
     "no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit",
     "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do; the historical classical table does contain persistence-type baselines (seasonal naive and rolling/global means), so a model-to-naive ratio is constructible within that one table, but none is computed here and it would be 4 appliance series (no Boston context as a target), one split from 2016-04-01 to the 2016-12-16 data end (it forecasts the whole test window, horizon = len(test_y); the 365-day request and its truncation belong to the sweep runner, `case_studies/smart_home/run.py` at `8028c5108d926c58ec4e9b29f72842f2b9d8d095` (blob sha256 `1ffbccb5c8a27d7b2e87f24d30490d192ed0d52b18522432d127dc578632259d`, predict(horizon=365) at line 191), not to this table), no epsilon-based unit exclusion (the current rule excludes persistence-MAE values below 1e-3), and the committed classical_summary.csv is a per-model mean rather than a per-unit median, so it must not be paired with PROGRESS.md or the frozen study",
