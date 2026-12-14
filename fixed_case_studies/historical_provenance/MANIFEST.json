@@ -35,9 +35,9 @@
   ],
   "base_ref": "vangja_loop_20261018",
   "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
-  "code_head": "2bfc9d3e316621c95a3042bb4f1de13128b28c7a",
+  "code_head": "e2c1a07da3bef4fbcd2f64b9a3ba357fd63d8e5a",
   "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
-  "code_head_sha": "2bfc9d3e316621c95a3042bb4f1de13128b28c7a",
+  "code_head_sha": "e2c1a07da3bef4fbcd2f64b9a3ba357fd63d8e5a",
   "commands": {
     "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
     "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
@@ -103,8 +103,8 @@
   },
   "files": {
     "README.md": {
-      "bytes": 16464,
-      "sha256": "24b9e1e503c57f1e17000d21264c89d669320d7f562b2e9dca6cf1c018e52acf"
+      "bytes": 16647,
+      "sha256": "930b4335f7b628cf1ba4bd51e6fb558eecd4e2d911f2793873f45e046372cf7a"
     },
     "anchors.json": {
       "bytes": 19982,
