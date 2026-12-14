@@ -118,7 +118,7 @@ Two runs into separate temporary directories are byte-identical for
 `anchors.json`, `comparison.csv` and `discrepancies.csv`, and equal to the
 committed bytes. The three stable outputs are derived from git objects (the
 anchor commits and the committed files at HEAD), so `--check` is green in any
-checkout that has the four anchor objects. Nothing in a stable file records a
+checkout that has the four anchor objects *and* runs the frozen CPython 3.14.7. Nothing in a stable file records a
 wall-clock, a host path or the live ref graph; uv's own resolution duration is
 replaced with `<DURATION>` in every log.
 
@@ -130,15 +130,20 @@ install probe's `uv venv` records the interpreter in the log). The observations
 below are the ones that are **not** reproducible off-machine; no stable row
 cites them.
 
-Four observations are environment-dependent and therefore live in the logs
-only, never in a stable output:
+Three observations are environment-dependent and are cited by no stable row,
+so `--check` never compares them:
 
 | observation | why it is not portable | where it is recorded |
 |---|---|---|
 | `git for-each-ref --contains` per anchor | a clone has no `refs/heads/main` and re-creates `origin/*` from the source's local branches, so the same commit shows different refs | `attempt/01_anchor_resolution.log` |
 | the data payloads of a sibling worktree | the payloads are gitignored; a clone has none | `attempt/13_local_data_availability.log` |
 | the entry-point probes' exact failure | it depends on which extras the interpreter has installed (the authoring environment reached the HTTP call, a leaner one dies at import) | `attempt/05`, `attempt/09` |
-| the interpreter version line of the pinned install logs | `uv venv --offline` records `Using CPython 3.14.7`; a different interpreter changes `attempt/03`, `attempt/07`, `attempt/11` and therefore D01-D03 | `attempt/03`, `attempt/07`, `attempt/11` |
+The interpreter version is different in kind: it is **not** normalised,
+because the pinned install logs record `Using CPython 3.14.7` (and an absolute
+interpreter path) and those logs are D01/D02's evidence. `--check` is therefore
+green for the frozen interpreter only; under another interpreter `attempt/03`
+and `attempt/07` change and `--check` fails with a `discrepancies.csv` sha
+mismatch.
 
 The committed sha256 of those logs describes the machine they were produced
 on; re-running the harness elsewhere may change them, and `--check` does not
