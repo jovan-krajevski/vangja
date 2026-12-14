@@ -261,10 +261,14 @@ def test_anchor_schema_and_resolution(anchors_doc):
         )
         if local_live:
             assert containment["classification"] == "local_branch", anchor["id"]
-        elif remote_live:
+        elif local_ref is None and remote_live:
             assert containment["classification"] == "remote_tracking_only", (
                 anchor["id"]
             )
+        # Otherwise the recorded local ref is absent in this checkout (a clone
+        # has no refs/heads/main while origin/main still contains the commit),
+        # so the live ref graph cannot falsify the record; the transcript line
+        # asserted above is the documented fallback.
         for entry in anchor["tree_inventory"]:
             listing = git(
                 "ls-tree", "-r", "--name-only", anchor["resolved_commit"],
