@@ -158,11 +158,12 @@ confirmation-stage selection input.
 | `seasonal_reg_on` / `uniform_constant_off` | φ_seasonal = 1 | uniform constant off | seasonal cap / sign-flipping factor |
 | `tight_fs_shrinkage` / `shrinkage_10` | seasonal shrinkage 10000 | shrinkage 10 | shrinkage strength |
 
-Two further targeted analyses are planned to run separately, never on the full matrix:
+Two further targeted analyses run separately, never on the full matrix:
 `combined` (transfer + context-as-group, development origins only — it
 reproduces the former headline design but, per F-16, is *not* used for
 attribution), and `transfer_gold`/`transfer_gold_smp` (the negative-control
-sensitivity of §3.6, confirmation origins, high-weight subset only).
+sensitivity of §3.6, confirmation origins, high-weight subset only; run by
+`stocks/05_run_ablations.py` in T-029 — see §3.6 and §5.1).
 
 ### 3.5 Baselines (P0-14)
 
@@ -196,11 +197,36 @@ sensitivity of §3.6, confirmation origins, high-weight subset only).
   `stocks/data/universe/universe_<origin>.csv`; every cached price file gets
   a SHA-256 sidecar.
 - **S&P 500 mechanically contains the targets** (overlap, not future-data
-  leakage — only historical index values at the cutoff are used). This is
-  disclosed, and would be probed by the **negative-control sensitivity**: transfer
-  from gold futures (`GC=F`, unrelated to the constituents) on a frozen
-  high-weight mega-cap subset, compared with S&P-transfer on the same subset
-  (not implemented as a script; see §5.1 on the targeted analyses).
+  leakage — only historical index values at the cutoff are used). This was
+  probed by the **negative-control sensitivity** implemented in
+  `fixed_case_studies/stocks/05_run_ablations.py` (T-029): transfer from gold
+  futures (`GC=F`, weakly related and non-constituent) vs S&P 500 (`^GSPC`)
+  transfer on the frozen 12-ticker high-weight mega-cap subset at the 24 frozen
+  confirmation origins, 365-day horizon, both arms MAP targets
+  (`fs_loss_factor=0.0`, main-style, not `seasonal_reg_on`) with NUTS sources
+  (24 cached `^GSPC` sources reused read-only; 24 new `GC=F` sources fitted
+  in a separate cache). Committed thin bundle:
+  `fixed_case_studies/negative_control/` (`MANIFEST.json` sha256
+  `c689723991bcd6134d683234cad6f49943425990cfeb95efd4d39b5d79bdc363`),
+  tests in `tests/test_run_ablations.py`. Observed (48/48 cells, 288/288 units
+  per arm, 0 exclusions, 0 failures, 288 paired units, 12/12 high-weight
+  tickers in every origin universe; all numbers from the committed bundle at
+  that `MANIFEST.json` sha256): median Relative MAE `1.394210` (`GC=F`) vs
+  `1.355077` (`^GSPC`) (`summary_by_arm.csv`); median paired difference
+  `0.082479` (gold minus S&P, descriptive 2000-iteration two-way block
+  bootstrap over 12 series and 4 half-year origin blocks, seed 0:
+  `[-0.054014, 0.147611]`, `paired_gold_vs_smp.json`); negative-transfer rate
+  `0.635417` (`GC=F` arm worse) and `prop_units_transfer_better` `0.364583`
+  (`paired_gold_vs_smp.json`); per-stock paired medians range from `+0.016701`
+  (`NVDA`) to `+0.451024` (`XOM`) (`per_stock_summary.csv`); per-block paired
+  medians `+0.121922` (2023-H1), `-0.123540` (2023-H2), `+0.113227` (2024-H1),
+  `+0.063020` (2024-H2) (`per_origin_block_summary.csv`). This is a descriptive
+  point-forecast sensitivity only: a single weakly-related context, an
+  approximate (not point-in-time) 12-stock high-weight list, four origin blocks
+  so the bootstrap interval is descriptive with no significance claim, no
+  selection or ranking, no §11 uncertainty/calibration/covariance claim, and
+  not a new confirmation claim. See the bundle `README.md` for the full tables,
+  source diagnostics and non-claims.
 - **Trading days only:** `load_stock_data(..., interpolate=False)`; no
   calendar-day invention, no cross-split interpolation (F-9).
 
@@ -608,13 +634,26 @@ python fixed_case_studies/stocks/04_run_baselines.py --stage development
 #    comparison
 python fixed_case_studies/stocks/05_report.py
 python fixed_case_studies/leaderboard.py
+
+# 6. Negative-control sensitivity (T-029): 48 cells = 24 frozen confirmation
+#    origins x 2 arms (GC=F vs ^GSPC context) on the frozen high-weight subset;
+#    resumable with per-arm isolated source caches; builds/checks the bundle
+python fixed_case_studies/stocks/05_run_ablations.py --run --resume
+python fixed_case_studies/stocks/05_run_ablations.py --collect
+python fixed_case_studies/stocks/05_run_ablations.py --check
 ```
 
 Script names corrected by **T-011 (B-04a)**: this list previously named
 `02_select_hyperparams.py` ... `09_report.py`, none of which exist. The
 stock hyperparameter selection is `fixed_case_studies/prior_selection/run.py
 --study stocks` (NUTS verification is on by default; `--no-verify` skips it
-— see §5.3); the targeted analyses are **not implemented as scripts**. The
+— see §5.3); the remaining targeted analyses (`combined`, covariance,
+calibration) are **not implemented as scripts**. The negative-control
+sensitivity of §3.6 is implemented by
+`fixed_case_studies/stocks/05_run_ablations.py` (T-029; tests in
+`tests/test_run_ablations.py`; committed bundle
+`fixed_case_studies/negative_control/` at `MANIFEST.json` sha256
+`c689723991bcd6134d683234cad6f49943425990cfeb95efd4d39b5d79bdc363`). The
 tail of the old list named `06_run_ablations.py`,
 `07_covariance_transfer.py` and `08_calibration.py`; the sections that plan
 the last two call them `06_covariance_transfer.py` (§3.9, line 231) and
