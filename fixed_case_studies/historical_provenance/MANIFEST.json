@@ -35,9 +35,9 @@
   ],
   "base_ref": "vangja_loop_20261018",
   "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
-  "code_head": "c43a9fe4eec35ca53313a71c8b3475f6e9c4e999",
+  "code_head": "2bfc9d3e316621c95a3042bb4f1de13128b28c7a",
   "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
-  "code_head_sha": "c43a9fe4eec35ca53313a71c8b3475f6e9c4e999",
+  "code_head_sha": "2bfc9d3e316621c95a3042bb4f1de13128b28c7a",
   "commands": {
     "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
     "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
@@ -103,24 +103,24 @@
   },
   "files": {
     "README.md": {
-      "bytes": 16330,
-      "sha256": "adb64ff80cb7ff5dbc78c7aec999db81ad887dec280a19d6e20e831f5d2db670"
+      "bytes": 16464,
+      "sha256": "24b9e1e503c57f1e17000d21264c89d669320d7f562b2e9dca6cf1c018e52acf"
     },
     "anchors.json": {
-      "bytes": 19848,
-      "sha256": "c6b1f39291539ec05ad790bb57cdbd9fb6b16ca6df1f12c7829fc6f75fd478ac"
+      "bytes": 19982,
+      "sha256": "fe89b9dce98025da0f4d113d346c60492f6e5102f7e69963f8661cddde1cb4ad"
     },
     "attempt_reproduction.py": {
-      "bytes": 86628,
-      "sha256": "9b5213d6f269a8405672ac159bad09e05829f8ef262f034958326ef400168161"
+      "bytes": 86733,
+      "sha256": "9be697c0d28037f8a0be5e4d9b0bf3c998b0a06ac4f31049d7914656a77c023b"
     },
     "comparison.csv": {
-      "bytes": 13130,
-      "sha256": "0529b04bc6246f6b2e4bfd9cad4ecf9fdb671419e759aee0d4f8a4d9284f798c"
+      "bytes": 12950,
+      "sha256": "4ff06ccf85382e4cd4a9e54f1f36095fa65f0ada26d1922d5f6f046d0f5e0418"
     },
     "discrepancies.csv": {
       "bytes": 6605,
-      "sha256": "3a6fed443c6af0c7279d229382cd5a176ebcf7e6637d18806700113656100821"
+      "sha256": "57d33107fddc79cea646c11555a3fb90398a77c5e832e7409f46e9ae967383a7"
     }
   },
   "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own hash; SHA256SUMS covers every bundle file including MANIFEST.json and excluding SHA256SUMS itself (the sibling bundles differ in whether their SHA256SUMS covers their MANIFEST.json; this one does)",
@@ -190,8 +190,8 @@
     "no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical number was recomputed",
     "no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit",
     "no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call, recorded in attempt/14_comparison_parse.log), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do",
-    "no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the per-series best configuration is chosen on the same window that scores it (WS-M-004), which is why no historical value is quoted as a performance result",
-    "the historical smart-home sweep is not a selection input for the frozen study: no module outside this bundle reads its CSVs (the re-audit quotes their paths in recorded probe text and this bundle's test names them to assert that no reader exists; nothing imports the harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and forecast 365 days from the same 2016-04-01 split (the frozen study has 4 appliance targets, never the Boston context as a target, and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep",
+    "no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the per-series best configuration is chosen on the same window that scores it (fixed_case_studies/reaudit/FINDING_STATUS.md:22 WS-M-004, evidence in fixed_case_studies/reaudit/evidence/WS-M-004.txt), which is why no historical value is quoted as a performance result",
+    "the historical smart-home sweep is not a selection input for the frozen study: no study or selection path reads its CSVs into a computation (the re-audit's recorded pre-fix probe runs 'git show <commit>:<path> | head' on them and quotes the output in its evidence/, and nothing imports this harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and forecast 365 days from the same 2016-04-01 split (the frozen study has 4 appliance targets, never the Boston context as a target, and a 260-day horizon), and the selection evidence that D-009 supersedes is the T-008 development artifacts rather than this sweep",
     "the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted",
     "P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and the readiness verdict is unchanged; this PR does not edit READINESS_AUDIT's P0-1 row, so that row still reads 'no PROVENANCE.md exists' and is stale until a human updates it",
     "the release 0.2.4 PyPI artifact was not fetched or verified; only the local tag object was resolved"
