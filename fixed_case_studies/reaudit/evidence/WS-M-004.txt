@@ -2,7 +2,7 @@
 # title: Smart-home headlines from per-series test-set selection; best configs differ
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: d511f335b4ae90d4b1fd67298368fa230eca8f97
+# audited_sha: fe9e0bea162f600f3a08757919fc24badecb6a96
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-029-p19-negative-control
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-029
