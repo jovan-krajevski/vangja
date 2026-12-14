@@ -231,14 +231,21 @@ degenerate near zero and the aggregation and unit sets differ. The classical
 rows additionally expose persistence-type baselines (seasonal naive, rolling
 and global means), so a model-to-naive ratio is constructible inside that
 historical table; none is computed here, and it would be 4 appliance series
-(no Boston context as a target), one split from 2016-04-01 to the data end
-(the requested 365-day horizon is truncated to the available test dates), no
-epsilon-based unit exclusion, and the committed `classical_summary.csv` is a
-per-model mean rather than a per-unit median, so it must not be paired with
-PROGRESS.md or the frozen study.
+(no Boston context as a target), one split from 2016-04-01 to the 2016-12-16
+data end (it forecasts the whole test window, horizon = len(test_y); the
+365-day request and its truncation belong to the sweep runner,
+case_studies/smart_home/run.py:191, not to this table), no epsilon-based unit
+exclusion, and the committed `classical_summary.csv` is a per-model mean
+rather than a per-unit median, so it must not be paired with PROGRESS.md or
+the frozen study.
 
-The frozen `CONFIGS['main']` values are read from
-`fixed_case_studies/smart_home/config.py:74-92` at run time (never typed).
+The frozen `CONFIGS['main']` fields the match compares — `tune_method`,
+`tune_loss_factor`, `shrinkage_strength`, `uniform_constant`, `hierarchical`,
+`intercept_sd`, `beta_sd` and the runner's scaler literal — are read from
+`fixed_case_studies/smart_home/config.py:74-92` and `runner.py` at run time
+(never typed); the two order/context facts below are quoted from
+`config.py:90` and `runner.py:33`, because the historical CSV has no column
+for them.
 The historical facts below come from the H1 metrics file at commit
 `8028c5108d926c58ec4e9b29f72842f2b9d8d095` (blob sha256
 `f473f23080ec73005c7d18eaa8b5382e7d117c3f9a41d4707571fd6989d790ae`). The
@@ -260,15 +267,21 @@ and cannot be a
 selection input: 0.25 is not a grid point of the historical sweep
 (`beta_sd` in {0.5, 1, 1.5}), no module under `src/` or `fixed_case_studies/`
 reads the historical CSVs into a computation (nothing imports the harness; the
-only other mentions are the re-audit's recorded `git show ... | head` probe and
-a pre-existing documentation notebook,
-`docs/source/notebooks/01_case_study_smart_home.ipynb:1999`, which names the
-path but is not a study or selection path), the frozen
+only other reader is the re-audit's recorded `git show ... | head` probe and a
+pre-existing documentation notebook,
+`docs/source/notebooks/01_case_study_smart_home.ipynb:1999-2001`, which loads
+the committed CSV and prints a per-series minimum table under a "best Vangja
+model vs Prophet" heading — a documentation illustration that no frozen
+config, runner or selection path consumes), the frozen
 smart-home config carries no reference to the historical tree, and the frozen
 config is read from the file, never chosen here. Code-level non-use is what is
-proven; whether a human consulted the sweep is not observable, and the seven
-fields the match holds fixed are historical grid points of a full factorial,
-so grid membership is no evidence either way. The
+proven; whether a human consulted the sweep is not observable, and the sweep
+is not a full factorial: `use_temp_df` and `hierarchical` are tied to
+`shrinkage_strength` (`case_studies/smart_home/run.py:92-112`: `shs==0` runs
+only `without_temp_df`/`individual`, `shs!=0` only `with_temp_df`/`partial`),
+so the committed sweep executes 2,592 of the 10,368 cells of the marginal
+product and 288 of the 576 seven-field combinations; a retrospective field
+match on that partial grid is no evidence of selection either way. The
 historical numbers are still per-series `rmse`/`mae`/`mape` on the historical
 runner's own scoring frame, not Relative MAE vs persistence, so no value
 comparison is made. The evaluation stratum differs as well: the historical rows include
@@ -278,16 +291,16 @@ test dates up to the 2016-12-16 data end (the requested 365-day horizon is
 truncated), while the frozen study has four appliance targets, never the
 Boston context as a target, one primary 260-day split plus two 2016 rolling
 origins (`fixed_case_studies/smart_home/config.py:39`,
-`fixed_case_studies/smart_home/config.py:45`).
+`fixed_case_studies/smart_home/config.py:41-46`).
 
 ## 6. Non-claims
 
 - no bit-for-bit reproduction: no historical seed, environment or metric definition was recovered, and no historical metric was recomputed from data (the only derived historical statistics are the min/median/max of the committed mape column and the row/model counts, quoted as descriptive properties of that committed column and compared to nothing)
 - the anchor commit is where a historical number is committed, not a commit evidenced to have generated each row: the committed smart-home CSVs have no commit, seed, timestamp or environment column (the column list is in attempt/14_comparison_parse.log), so no historical row can be tied to a run, and 'produced' in this record means 'the tree at this commit contains the committed output'
 - no accuracy, calibration or covariance claim: the historical values are quotable only as frozen quotes from their commit
-- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do; the historical classical table does contain persistence-type baselines (seasonal naive and rolling/global means), so a model-to-naive ratio is constructible within that one table, but none is computed here and it would be 4 appliance series (no Boston context as a target), one split from 2016-04-01 to the data end (the requested 365-day horizon is truncated to the available test dates), no epsilon-based unit exclusion (the current rule excludes persistence-MAE values below 1e-3), and the committed classical_summary.csv is a per-model mean rather than a per-unit median, so it must not be paired with PROGRESS.md or the frozen study
+- no cross-definition delta: the historical metrics are per-series MSE/RMSE/MAE/MAPE over the historical test window on the frame the historical runner scores (its own case-study metric call; the metric function, its commit and its blob sha256 are in comparison.csv's definition columns), the current primary metric is Relative MAE vs persistence, and no subtraction, ratio or ranking across the two can be computed from these artifacts; a cross-definition delta would need ONE metric applied to both models on the same unit set, which this task does not do; the historical classical table does contain persistence-type baselines (seasonal naive and rolling/global means), so a model-to-naive ratio is constructible within that one table, but none is computed here and it would be 4 appliance series (no Boston context as a target), one split from 2016-04-01 to the 2016-12-16 data end (it forecasts the whole test window, horizon = len(test_y); the 365-day request and its truncation belong to the sweep runner, case_studies/smart_home/run.py:191, not to this table), no epsilon-based unit exclusion (the current rule excludes persistence-MAE values below 1e-3), and the committed classical_summary.csv is a per-model mean rather than a per-unit median, so it must not be paired with PROGRESS.md or the frozen study
 - no historical row is a selection-free estimate: every row is a fit-then-forecast evaluation, and the best configuration for each series is chosen on the same window that scores it (fixed_case_studies/reaudit/FINDING_STATUS.md:22 WS-M-004, evidence in fixed_case_studies/reaudit/evidence/WS-M-004.txt), which is why no historical value is quoted as a performance result
-- the historical smart-home sweep is not a selection input for the frozen study: no study or selection path reads its CSVs into a computation (the re-audit's recorded pre-fix probe runs 'git show <commit>:<path> | head' on them and quotes the output in its evidence/, and nothing imports this harness), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and score one 2016-04-01 split on the dates up to the data end (the requested 365-day horizon is truncated), whereas the frozen study has 4 appliance targets, never the Boston context as a target, one 260-day primary horizon plus two 2016 rolling origins; the sweep is pre-audit historical evidence only, not the frozen study's selection evidence, and the evidence D-009 supersedes is the T-008 development artifacts rather than this sweep
+- the historical smart-home sweep is not a selection input for the frozen study: no study or selection path reads its CSVs into a computation (the re-audit's recorded pre-fix probe runs 'git show <commit>:<path> | head' on them and quotes the output in its evidence/, nothing imports this harness, and the only other reader is a documentation notebook, docs/source/notebooks/01_case_study_smart_home.ipynb:1999-2001, which reads the committed CSV to print a per-series minimum table under a 'best Vangja model vs Prophet' heading; no frozen config, runner or selection path consumes it), the frozen smart-home configuration has no reference to the historical tree, the sweep's rows are 5 series labelled by the 2013/2014/2015 context start and score one 2016-04-01 split on the dates up to the data end (the requested 365-day horizon is truncated), whereas the frozen study has 4 appliance targets, never the Boston context as a target, one 260-day primary horizon plus two 2016 rolling origins; the sweep is pre-audit historical evidence only, not the frozen study's selection evidence, and the evidence D-009 supersedes is the T-008 development artifacts rather than this sweep
 - the historical trees' import probes succeed (the public API imports under the frozen interpreter) but that is not fit viability: the historical requires-python excludes this interpreter, the dependency pins conflict, and no historical fit was attempted
 - P0-6 (both studies from one commit), P0-15 and P0-17 remain partial and this record does not re-score readiness; READINESS_AUDIT's committed P0-1 row still reads 'no PROVENANCE.md exists' and is stale until a human updates it, so no readiness verdict follows from closing P0-1
 - no transcription check: this record does not verify how any draft or published table transcribed the historical values; it records where the committed files are and what columns they contain
