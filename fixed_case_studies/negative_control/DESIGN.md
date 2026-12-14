@@ -11,15 +11,21 @@
 ## 1. Question and scope
 
 The S&P 500 mechanically contains many of the stocks it is used to forecast:
-transfer from `^GSPC` to a constituent is not transfer from an unrelated series.
-P1-9 asks whether the S&P-transfer result is sensitive to that overlap by
-comparing transfer from an unrelated context series, gold futures (`GC=F`),
-with S&P-transfer on the same target subset and the same origins.
+transfer from `^GSPC` to a constituent is not transfer from a non-constituent
+series. P1-9 asks whether the S&P-transfer result is sensitive to that overlap
+by comparing transfer from a weakly-related, non-constituent context series,
+gold futures (`GC=F`), with S&P-transfer on the same target subset and the same
+origins. `GC=F` is a weakly-related/non-constituent context, not proven
+"unrelated".
 
 This design is a **descriptive negative-control sensitivity**. It does not
 select, rank or re-score a configuration, does not change the frozen
 confirmation panel or its reported numbers, and does not make a new
 confirmation, significance, calibration, covariance or uncertainty claim.
+Both arms are `main`-style configurations (`fs_loss_factor=0.0`), not the
+selected `seasonal_reg_on` configuration (`fs_loss_factor=1.0`); the result
+characterises only this frozen matched context-swap pair and cannot be cited
+as evidence about the `seasonal_reg_on` confirmation headline.
 
 ## 2. Arms and context substitution (frozen registry, read-only)
 
@@ -34,10 +40,23 @@ Exactly two arms, both already frozen in
 The two configs have identical model settings: `tune_method="prior_from_idata"`,
 `lt_loss_factor=1.0`, `fs_loss_factor=0.0`, `lt_pool="partial"`,
 `fs_pool="partial"`, `lt_shrinkage=100`, `fs_shrinkage=100`,
-`include_context_group=False`, `n_changepoints=25`. The only substantive
-difference is the context series swapped by `runner.load_origin_data`
-(`negative_control=True` selects `GC=F`; `False` selects `^GSPC`). Both arms
-are MAP targets (`method="mapx"`) with NUTS context/source fits.
+`include_context_group=False`, `n_changepoints=25`. Both arms are MAP targets
+(`method="mapx"`) with NUTS context/source fits.
+
+**What differs is the frozen pipeline with the context substituted, not only a
+source prior.** `runner.run_cell` calls `rescale_dataset(smp_train, ...)`
+(`runner.py:112-142`, called at `runner.py:362`), mapping every target into the
+context training window's min/max, and `fit_target` passes the source
+`t_scale_params` (`runner.py:271-276`). Swapping the context therefore also
+changes the target's numerical scaling, the time axis, and the effective
+prior/shrinkage strength, and the target MAP cell seed differs by arm
+(`seed_for(oi, 0)` vs `seed_for(oi, 1)`; source seeds are shared). The estimand
+is the contrast between the frozen pipeline using `GC=F` as context (GC=F
+source + GC=F-range target rescale) and the frozen pipeline using `^GSPC`
+(^GSPC source + ^GSPC-range target rescale). The coupling is inherited from the
+frozen `runner.py` and cannot be removed without editing it (prohibited). To
+make the coupling auditable, `availability.csv` records each origin/arm context
+training-window min/max (`context_train_min_*` / `context_train_max_*`).
 
 The stage label is `negative_control` everywhere (`common.unit_metrics`,
 `record_artifact`, `record_failure`), never `confirmation`. `SELECTED_CONFIG`
@@ -70,9 +89,11 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
   an origin's universe or absent from that origin's train/test data is
   recorded in `availability.csv` (`missing_from_universe`,
   `missing_from_train_or_test`), never silently dropped and never replaced.
-  The high-weight list is a frozen approximation of index importance, not a
-  point-in-time weight table; this limitation is disclosed in the bundle
-  README.
+  The high-weight list is a frozen approximation of index importance
+  reflecting full-period mega-cap knowledge, not a point-in-time weight table;
+  its level, and any population overlap effect, are not interpretable — only
+  the paired contrast within this subset is. This limitation is disclosed in
+  the bundle README.
 
 ## 4. Seeds, sources and cache isolation
 
@@ -92,6 +113,16 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
   `runner.load_or_fit_source` -> `fit_source`: 2 chains, 500 tune + 500 draws,
   `nuts_sampler="nutpie"`, `target_accept=0.9` (frozen runner defaults; no
   change to `runner.py`).
+- **Inherited source under-mixing (disclosed, not repaired):** the frozen
+  `confirmation/MANIFEST.json:source_fits` records that all 24 `^GSPC` NUTS
+  source fits are under-mixed (max R-hat 1.074-1.459, min ESS-bulk 4.35-37.7,
+  974-992/1000 max-tree-depth hits, 0 divergences). The new `GC=F` sources use
+  the same frozen 2 x 500 settings and are likewise not convergence-gated.
+  Source diagnostics for both arms are reported in the bundle
+  (`source_diagnostics.csv`), MANIFEST and README. No convergence,
+  prior-uncertainty or posterior-stability claim is made, and no source is
+  refit or selected on the basis of its diagnostics (in particular no `^GSPC`
+  refit).
 - **`^GSPC` source cache reuse:** the 24 frozen cached NUTS triples
   (`source__<origin>__nuts__seed<seed>.pkl`, `.json`, `.fit_info.json`) are
   copied read-only into the comparison arm's cache directory
@@ -103,14 +134,20 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
   `fixed_case_studies/stocks/results/negative_control/transfer_gold/source_cache/`
   starts empty; running the 24 `transfer_gold` cells fits 24 new NUTS sources
   on `GC=F` (same frozen `fit_source` configuration and source seed rule).
-- **Cache isolation (critical):** `runner.load_or_fit_source` caches by
-  `source__<origin>__<method>__seed<seed>` and does **not** include the context
-  ticker. Each arm therefore has its own `out_dir` and `source_cache`:
+- **Cache isolation (critical, hard pre-run gate):** `runner.load_or_fit_source`
+  caches by `source__<origin>__<method>__seed<seed>` and does **not** include
+  the context ticker. Each arm therefore has its own `out_dir` and
+  `source_cache`:
   - `fixed_case_studies/stocks/results/negative_control/transfer_gold/` and
     `.../transfer_gold/source_cache/` (GC=F arm);
   - `fixed_case_studies/stocks/results/negative_control/transfer_gold_smp/` and
     `.../transfer_gold_smp/source_cache/` (^GSPC arm).
-  The two arms never share an output or cache directory.
+  The two arms never share an output or cache directory. `--run` refuses to
+  start any cell unless the DESIGN sidecar matches and preflight verifies all
+  24 `^GSPC` cache triples are present and digest-matched to
+  `confirmation/MANIFEST.json` (and the `GC=F` cache is empty before the first
+  `GC=F` fit); without this gate a missing `^GSPC` triple would trigger a
+  `^GSPC` refit/overwrite under the context-blind cache tag.
 - **Isolation proof (required before collecting):** the sha256 of all 24
   `^GSPC` cache triples is identical before and after the run; the 24 new
   `GC=F` triples exist and their digests are disjoint from the `^GSPC` cache
@@ -128,8 +165,14 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
   `< REL_MAE_EPSILON = 1e-3` is excluded from the relative-MAE aggregate,
   counted in `n_excluded`, and never clipped or silently dropped.
   Per-unit metrics come from `common.unit_metrics` via `runner.run_cell`;
-  persistence is the last training value carried forward; context series never
-  enter any target aggregate.
+  persistence is the last training value carried forward. Because the target
+  scaling is context-dependent (section 2), the epsilon rule is evaluated in
+  each arm's scaled space and exclusions need not be arm-invariant. Context
+  series never enter any target aggregate: `common.CONTEXT_SERIES` only lists
+  `{"source", "^GSPC"}`, not `GC=F`, so `--plan/--run/--collect/--check`
+  explicitly assert that the target set excludes both `GC=F` and `^GSPC`, and
+  reject/flag any units row containing either context series (covered by a
+  test).
 - **Primary endpoint (per arm):** median Relative MAE across all target ×
   origin units of that arm, computed by `common.aggregate_rel_mae` together
   with mean, q1, q3 (IQR), `prop_below_1`, `n_units`, `n_excluded`, and the
@@ -137,13 +180,21 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
 - **Primary contrast:** the paired per-unit difference
   **`diff_rel_mae = transfer_gold - transfer_gold_smp`** (gold-context arm
   minus S&P-context arm; negative means the gold-context arm has lower
-  Relative MAE), on the inner-joined set of units present and non-excluded in
-  both arms. It is computed by
-  `common.paired_transfer_comparison(units, "transfer_gold", "transfer_gold_smp", n_iter=2000, seed=0)`:
+  Relative MAE, positive means it has higher Relative MAE), on the
+  inner-joined set of units present and non-excluded in both arms, using
+  `stage_filter="negative_control"`. It is computed by
+  `common.paired_transfer_comparison(units, "transfer_gold", "transfer_gold_smp", stage_filter="negative_control", n_iter=2000, seed=0)`:
   - paired rows in `paired_gold_vs_smp.csv` with
     `transfer_rel_mae` = `transfer_gold` and `no_transfer_rel_mae` =
     `transfer_gold_smp` (the shared helper's column names; the JSON records
     the concrete arm mapping and the direction);
+  - **paired-unit accounting (pre-specified because the helper inner-joins and
+    `dropna()`s):** `paired_gold_vs_smp.json` reports per-arm `n_units`,
+    `n_excluded`, `n_failures` (overall and paired-subset arm medians
+    alongside the arm-level medians), `n_paired_units` (expected 288 = 12
+    stocks × 24 origins if complete and no exclusions) and
+    `n_dropped_unpaired` (units present/non-excluded in only one arm), so
+    dropped/unpaired units are counted, never silent;
   - **two-way block bootstrap** over stocks and origin blocks: resample the
     unique series (stocks) with replacement and the unique half-year origin
     blocks (`common.add_origin_block(block_by="half_year")`: 2023-H1,
@@ -152,17 +203,30 @@ remains `seasonal_reg_on`; `MAIN_MATRIX`, `CONFIRMATION_CONFIGS`,
     difference; report the percentile 2.5% and 97.5% interval (`ci_2p5`,
     `ci_97p5`), the bootstrap median (`median_diff`), `n_iter`,
     `prop_diff_lt_0`;
-  - report the observed `median_paired_diff`, `n_paired_units` (expected
-    288 = 12 stocks × 24 origins if complete and no exclusions),
-    `prop_units_transfer_better` (share of pairs with diff < 0, i.e. the
-    gold-context arm has lower Relative MAE than the S&P-context arm), and
-    `negative_transfer_rate` (share with diff > 0).
+  - **exact helper semantics:** `common.two_way_block_bootstrap` draws
+    series/blocks with replacement and then subsets via `.isin`, so duplicate
+    multiplicities collapse (~63% unique subsample) and the interval
+    understates spread; the 365-day horizons overlap across adjacent blocks.
+    `ci_2p5`/`ci_97p5` are therefore labelled **descriptive intervals**, not
+    95% confidence intervals, and `prop_diff_lt_0` is a replicate fraction,
+    not a p-value. `negative_transfer_rate` is the share of paired units with
+    `diff_rel_mae > 0` (gold-context arm has higher Relative MAE than the
+    S&P-context arm); `prop_units_transfer_better` is the share with
+    `diff_rel_mae < 0`;
   - **Labelling:** descriptive only. With only four half-year origin blocks,
     the block bootstrap has coarse resolution; no p-value, no formal
     significance claim, no confidence-level claim that a difference is
     non-zero, and no configuration selection or ranking is made. The JSON
-    records `"label": "descriptive_only"` and
-    `"formal_significance_claim": false`.
+    records `"label": "descriptive_only"`,
+    `"formal_significance_claim": false`, the exact bootstrap parameters and
+    the paired-unit accounting.
+  - **Pre-registered falsifier/reading:** if `median_paired_diff` is
+    approximately 0 with `prop_units_transfer_better` approximately 0.5 and no
+    systematic block direction, the reading that S&P-transfer accuracy is
+    driven by mechanical S&P overlap is **not supported** by this sensitivity;
+    a large positive median paired diff with `negative_transfer_rate` near 1
+    is **consistent with** overlap contributing. Neither outcome proves or
+    disproves the overlap effect (descriptive only).
 
 ## 6. Secondary descriptive cuts (pre-specified, secondary only)
 
@@ -186,8 +250,12 @@ adjustment or significance claim:
 
 - **Availability** (`availability.csv`, one row per origin): `universe_size`,
   `n_high_weight_frozen` (= 12), `n_in_universe`, `n_requested`,
-  `n_used`, `n_missing` and the missing ticker lists
-  (`missing_from_universe`, `missing_from_train_or_test`). Missing tickers
+  `n_used`, `n_missing`, the missing ticker lists
+  (`missing_from_universe`, `missing_from_train_or_test`) and the
+  context training-window min/max per arm
+  (`context_train_min_transfer_gold`, `context_train_max_transfer_gold`,
+  `context_train_min_transfer_gold_smp`, `context_train_max_transfer_gold_smp`)
+  so the context-dependent rescaling coupling is auditable. Missing tickers
   are recorded and reported; they are never silently dropped and never
   replaced. Target availability is recorded from the cell manifests' frozen
   `availability` block (the runner's `n_available_train_and_test`,
@@ -231,9 +299,12 @@ adjustment or significance claim:
   `DESIGN.sha256`, `cells.csv`, `availability.csv`, `summary_by_arm.csv`,
   `paired_gold_vs_smp.csv`, `paired_gold_vs_smp.json`,
   `per_origin_summary.csv`, `per_origin_block_summary.csv`,
-  `per_stock_summary.csv`, `failures.csv`, `MANIFEST.json`, `SHA256SUMS`).
-  No raw per-cell payload, units file, forecast file or source pickle is
-  committed. `--check` verifies file digests, counts, DESIGN sidecar, context
+  `per_stock_summary.csv`, `source_diagnostics.csv`, `failures.csv`,
+  `MANIFEST.json`, `SHA256SUMS`). `source_diagnostics.csv` reports the
+  recorded `fit_info.mcmc_diagnostics` for the 24 `^GSPC` and 24 `GC=F` source
+  fits (per arm and origin), with the inherited under-mixing disclosed, never
+  used to refit/select. No raw per-cell payload, units file, forecast file or
+  source pickle is committed. `--check` verifies file digests, counts, DESIGN sidecar, context
   and cache isolation, and — when the results tree is present — recomputes the
   tables from the per-cell units via `common.aggregate_rel_mae` and
   `common.paired_transfer_comparison`, exiting non-zero and naming the row on
@@ -247,15 +318,20 @@ adjustment or significance claim:
 
 **Non-claims.** This analysis makes no claim of: configuration selection,
 ranking or improved accuracy; a new confirmation result or a change to the
-frozen confirmation numbers; that the S&P-overlap effect is proved or
-disproved beyond this 12-stock subset; generality to the full S&P 500 panel or
-to other unrelated contexts; formal statistical significance or a calibrated
-confidence level (only four origin blocks, descriptive bootstrap);
-posterior-predictive, calibration, coverage, PIT, CRPS, sharpness,
-covariance-preservation or uncertainty claims (the targets are MAP point
-fits, and no PROTOCOL §11 uncertainty set is saved for these cells); seed
-stability or a variance estimate; or any result on development origins. It
-does not edit `paper/**`, `CLAIMS.json`, `AGENTS.md`, any frozen config,
+frozen confirmation numbers; evidence about the `seasonal_reg_on`
+confirmation headline or any other configuration; that the S&P-overlap effect
+is proved or disproved beyond this 12-stock subset; generality to the full
+S&P 500 panel or to other weakly-related/non-constituent contexts; the level
+of the frozen 12-name subset (not point-in-time weights) or a population
+overlap effect; formal statistical significance or a calibrated confidence
+level (descriptive bootstrap intervals only, four collapsed-resampling origin
+blocks); convergence, prior-uncertainty or posterior-stability of the NUTS
+source fits (inherited and new sources are under-mixed and not
+convergence-gated); posterior-predictive, calibration, coverage, PIT, CRPS,
+sharpness, covariance-preservation or uncertainty claims (the targets are MAP
+point fits, and no PROTOCOL §11 uncertainty set is saved for these cells);
+seed stability or a variance estimate; or any result on development origins.
+It does not edit `paper/**`, `CLAIMS.json`, `AGENTS.md`, any frozen config,
 protocol, sealed bundle or `runner.py`/`common.py`/`config.py`, and it does
 not fetch data, use the network, GPU or HPC.
 
