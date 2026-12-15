@@ -799,7 +799,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   at `5791f81`, before the stage commit `d0276f6` and the single local
   experiment E-0019). Stage `fixed_case_studies/stocks/12_four_arm.py`; tests
   `tests/test_four_arm.py`; committed thin bundle `four_arm/` at `MANIFEST.json`
-  sha256 `5eb52a8fdadfa3e5891559a4eb3e5102707b4e3c44f1b54adae86c4cda02dda1`
+  sha256 `a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1`
   (reproduce commands in the bundle `README.md`). No confirmation-origin fit,
   no NUTS source fit, no data fetch/network, no GPU/HPC, no selection, ranking
   or re-scoring, no refit of arms 1-3, and no `paper/**` or `CLAIMS.json` edit.
@@ -861,9 +861,13 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   parametric-sensitivity (P1-11) claim, and no paper/CLAIMS.json entry. Raw
   units/forecasts and both results trees are gitignored/machine-local; clone
   verification is limited to the committed tables, hashes, inputs and fixed
-  point (disclosed fixed-point ceiling). This replaces the former "combined
-  not run / no attribution report" residual with exactly this descriptive
-  four-arm table and its disclosed non-factorial confounds.
+  point (disclosed fixed-point ceiling). MAP targets use the frozen optimizer
+  settings; per-cell `fit_info`/`map_diagnostics` are recorded in the
+  gitignored cell manifests and some cells do not report optimizer success
+  (evaluation-limit or callback termination), so no optimizer-convergence or
+  posterior-validity claim is made. This replaces the former "combined run /
+  no attribution report" wording with exactly this descriptive four-arm table
+  and its disclosed non-factorial confounds.
 
 ---
 
@@ -1023,7 +1027,7 @@ heterogeneity/calibration/covariance/seed/§11/new confirmation claim
 implemented by `fixed_case_studies/stocks/12_four_arm.py` (tests in
 `tests/test_four_arm.py`; committed bundle `fixed_case_studies/four_arm/` at
 `MANIFEST.json` sha256
-`5eb52a8fdadfa3e5891559a4eb3e5102707b4e3c44f1b54adae86c4cda02dda1`; the bundle
+`a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1`; the bundle
 README carries the reproduce commands). It fits the 24 missing `combined` cells
 on the frozen retrospective development origins (MAP targets,
 `source_method=advi` reusing the 24 frozen ADVI source triples read-only) and
@@ -1131,7 +1135,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | calibrated uncertainty (F-15) | §3.10 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`; no calibration/coverage claim) + planned `07_calibration.py` (not yet implemented) |
 | posterior-predictive finalists (P1-4) | §3.10 + `posterior_predictive/` (MANIFEST sha256 `3238524c...`; 10/10 grid cells = 4 stocks at `2023-01-01` + 6 smart-home seed 42, the latter four distinct data/config prediction sets; categories 1/2/4/5 partial, 3/6 absent; mean-field ADVI, no convergence/calibration/covariance claim) |
 | negative-transfer regimes (P1-6) | §3.12 + `negative_transfer/` (MANIFEST sha256 `0b24a4cc...`; post-hoc descriptive analysis of the two frozen finalist pairs from committed paired CSVs, 11,421 units/pair, 0 exclusions/drops, rates 0.089572 / 0.793976, three pre-declared outcome-blind regime dimensions; no significance/CI/heterogeneity/calibration/covariance/seed/§11/new confirmation claim; dependence-aware inference remains P1-7) |
-| transfer vs hierarchy attribution (F-16) | §3.4 + §3.13 + `four_arm/` (MANIFEST sha256 `5eb52a8f...`; post-hoc descriptive four-arm ablation on 24 retrospective development origins: 24 new `combined` MAP cells + 72 frozen arms 1-3 reused read-only, 8,925 units/arm, 0 exclusions/failures, medians target_only 1.304893 / transfer_only 1.225978 / context_group 4.424018 / combined 1.251452; non-factorial frozen config disclosed, descriptive contrasts only, no significance/CI/causal/confirmation/selection/ranking/re-scoring/seed/§11/paper claim) |
+| transfer vs hierarchy attribution (F-16) | §3.4 + §3.13 + `four_arm/` (MANIFEST sha256 `a08e3946...`; post-hoc descriptive four-arm ablation on 24 retrospective development origins: 24 new `combined` MAP cells + 72 frozen arms 1-3 reused read-only, 8,925 units/arm, 0 exclusions/failures, medians target_only 1.304893 / transfer_only 1.225978 / context_group 4.424018 / combined 1.251452; non-factorial frozen config disclosed, descriptive contrasts only, no significance/CI/causal/confirmation/selection/ranking/re-scoring/seed/§11/paper claim) |
 | four-arm attribution stage (P1-5) | §3.13 + `stocks/12_four_arm.py` + tests/test_four_arm.py |
 | covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + frozen `covariance_comparison/DESIGN.md` (design and planner only; the 48 marginal fits are P1-3) |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
