@@ -713,6 +713,74 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 - Everything is checkpointed: completed cells are skipped on restart, so
   HPC jobs can be resubmitted.
 
+### 3.12 Negative-transfer regimes (P1-6, T-032)
+
+- **What this is.** A **post-hoc descriptive** analysis of the two frozen
+  confirmation finalist pairs from the committed paired CSVs (confirmation
+  outcomes were already observed at T-012; the pre-declared outcome-blind
+  regime rules in `negative_transfer/DESIGN.md` + `DESIGN.sha256`, sha256
+  `40e01a9bc904b0c5802d7d09675157f17cc980e867e2867225fb8b2a36964ed0`, were
+  fixed and committed before this task's computation and never changed after).
+  No new fit/refit, sampler, data fetch, network, GPU/HPC, experiment queue,
+  results tree, re-scoring, selection or ranking; frozen files are unchanged
+  and no new confirmation/calibration/coverage/CRPS/PIT/sharpness/covariance/
+  seed/§11/paper claim is made.
+- **Pairs / definition.** Exactly `config.py:254-257` `FINALIST_PAIRS`:
+  `pair_0` = `seasonal_reg_on` (transfer) vs `no_transfer` (comparator), and
+  `pair_1` = `transfer_only` (transfer) vs `target_only` (comparator).
+  `diff_rel_mae = transfer_rel_mae - comparator_rel_mae`; negative transfer is
+  `diff > 0`, transfer better is `diff < 0`, ties `diff == 0` are neither
+  (`common.paired_transfer_comparison:696`). Sources: `negative_transfer/`
+  `summary_by_pair.csv`, `accounting.csv`, `regime_summary.csv`,
+  `per_origin_summary.csv`, `subgroup_summary.csv`,
+  `high_weight_availability.csv`, `MANIFEST.json` sha256
+  `0b24a4cc15afbdff15548e8f20f42dd8fda6ffeb035678c8020b3df4fc870fc3`
+  (reproduce commands in the bundle `README.md`).
+- **Observed pair rates** (`summary_by_pair.csv`, 11,421 paired units each;
+  498 series, 24 origins, 4 half-year origin blocks, 0 exclusions/drops/ties/
+  duplicate keys/missing values/context rows; joined rates reproduce both
+  sealed JSONs to `<= 1e-12` in `accounting.csv`):
+  - `pair_0`: negative-transfer rate **0.089572** (1,023/11,421), transfer
+    better 0.910428, diff median -1.1957 (Q25-Q75 -2.3310 to -0.5378, IQR
+    1.7932, tail-sensitive mean -1.9767), transfer median Rel-MAE 1.5535 vs
+    comparator median 2.8728.
+  - `pair_1`: negative-transfer rate **0.793976** (9,068/11,421), transfer
+    better 0.206024, diff median +0.7168 (Q25-Q75 +0.0918 to +1.6864, IQR
+    1.5946, tail-sensitive mean +1.1020), transfer median Rel-MAE 2.2071 vs
+    comparator median 1.3340.
+- **Observed regimes** (`regime_summary.csv`; three pre-declared post-hoc
+  outcome-blind dimensions fixed in DESIGN before computation — no
+  outcome-derived strata or post-hoc thresholds):
+  - `origin_block` (four frozen half-year blocks; `pair_0` rates
+    2023-H1 0.027484, 2023-H2 0.017882, 2024-H1 0.174187, 2024-H2 0.137883;
+    `pair_1` rates 0.866103, 0.707223, 0.835957, 0.767061).
+  - `coverage_stratum` (from committed `cells.csv` per-origin n_units 471-479;
+    even-n median 476 gives 11 `below_median` vs 13 `at_or_above_median`
+    origins): `pair_0` 0.024362 vs 0.144330; `pair_1` 0.789181 vs 0.798003.
+  - `high_weight_subgroup` (frozen 12-ticker `HIGH_WEIGHT_STOCKS` vs
+    complement; 12/12 tickers present at every origin, 0 missing slots across
+    48 pair x origin rows recorded in `high_weight_availability.csv`, never
+    dropped/imputed): `pair_0` high-weight 0.059028 (n=288, 12 series) vs
+    other 0.090362 (n=11,133, 486 series); `pair_1` high-weight 0.711806 vs
+    other 0.796102 (`subgroup_summary.csv`).
+- **Limits / exact residual.** The analysis is descriptive after outcomes were
+  observed: the 11,421 units per pair are dependent (498 repeated series, 24
+  monthly origins with overlapping 365-day horizons, 4 half-year blocks), so
+  no significance test, nominal-coverage CI, multiplicity claim, causal regime
+  claim, between-regime contrast, difference-in-rates or heterogeneity test is
+  made (dependence-aware inference remains P1-7); `diff_mean` is tail-sensitive
+  and median/IQR are primary. The high-weight list is an approximate,
+  non-point-in-time proxy and not a population overlap/causal effect; the
+  coverage stratum is a coarse availability split, not a coverage gradient;
+  `pair_0` vs `pair_1` confounds pooling with the seasonal cap (inherited
+  disclosure). The 37 frozen unavailable tickers remain excluded from the
+  scored panel and the unresolved B-07 cause is not adjudicated here; no
+  categories/claims, other regimes, or paper/CLAIMS.json entries were
+  changed. This replaces the former "real-data negative-transfer regimes
+  absent" residual with exactly these three pre-declared dimensions; the
+  synthetic mechanism regimes remain separate and are never pooled with this
+  panel.
+
 ---
 
 ## 4. Frozen configurations and why (the a priori choices)
@@ -851,7 +919,22 @@ traces read-only (no source or smart-home refit). It is a separate
 `posterior_predictive` panel, never pooled with or substituted for the
 confirmation panel; no selection, ranking or re-scoring; no calibration,
 covariance or new confirmation claim; §11 categories 1/2/4/5 partial,
-3/6 absent (§3.10); no `paper/**` or `CLAIMS.json` edit. `07_calibration.py`
+3/6 absent (§3.10); no `paper/**` or `CLAIMS.json` edit. The negative-transfer
+regime analysis (T-032, P1-6) is implemented by
+`fixed_case_studies/stocks/11_negative_transfer.py` (tests in
+`tests/test_negative_transfer.py`; committed bundle
+`fixed_case_studies/negative_transfer/` at `MANIFEST.json` sha256
+`0b24a4cc15afbdff15548e8f20f42dd8fda6ffeb035678c8020b3df4fc870fc3`; the
+bundle README carries the reproduce commands). It is a pure offline
+deterministic post-hoc descriptive analysis of the committed frozen paired
+CSVs/JSONs (the two frozen finalist pairs `seasonal_reg_on` vs `no_transfer`
+and `transfer_only` vs `target_only`), `cells.csv`, origins and registry: no
+new fit/refit, sampler, data fetch, network, GPU/HPC, results tree, selection,
+ranking or re-scoring; three pre-declared outcome-blind regime dimensions
+(origin block, coverage stratum, frozen high-weight subgroup) with no
+outcome-derived strata or post-hoc thresholds; no significance/CI/multiplicity/
+heterogeneity/calibration/covariance/seed/§11/new confirmation claim
+(§3.12). `07_calibration.py`
 remains unimplemented and the §5.1 code block above stays at the six pinned
 commands (G1). The
 tail of the old list named `06_run_ablations.py`,
@@ -951,6 +1034,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | honest baselines (F-14) | §3.4, §3.5 — relabelled arms; no Prophet claim |
 | calibrated uncertainty (F-15) | §3.10 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`; no calibration/coverage claim) + planned `07_calibration.py` (not yet implemented) |
 | posterior-predictive finalists (P1-4) | §3.10 + `posterior_predictive/` (MANIFEST sha256 `3238524c...`; 10/10 grid cells = 4 stocks at `2023-01-01` + 6 smart-home seed 42, the latter four distinct data/config prediction sets; categories 1/2/4/5 partial, 3/6 absent; mean-field ADVI, no convergence/calibration/covariance claim) |
+| negative-transfer regimes (P1-6) | §3.12 + `negative_transfer/` (MANIFEST sha256 `0b24a4cc...`; post-hoc descriptive analysis of the two frozen finalist pairs from committed paired CSVs, 11,421 units/pair, 0 exclusions/drops, rates 0.089572 / 0.793976, three pre-declared outcome-blind regime dimensions; no significance/CI/heterogeneity/calibration/covariance/seed/§11/new confirmation claim; dependence-aware inference remains P1-7) |
 | transfer vs hierarchy attribution (F-16) | §3.4 four-arm design |
 | covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + frozen `covariance_comparison/DESIGN.md` (design and planner only; the 48 marginal fits are P1-3) |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |

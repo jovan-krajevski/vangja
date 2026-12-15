@@ -3,9 +3,9 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "13f67dff54208b299e683a42a74866de4b4a376b",
+  "commit_sha": "c47fc4275f421f97b5369b379cdac088418ed9b6",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "branch": "work/T-031-p14-posterior-predictive",
+  "branch": "work/T-032-p16-negative-transfer",
   "seeds": {
     "base_seed": null,
     "used": false,
