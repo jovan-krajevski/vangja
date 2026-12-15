@@ -2,7 +2,7 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 30cdc1096aacf4f2bf586d3be929bfd4a753679f
+# audited_sha: 8ca712d442c260070d77aa504e97470f2f0692b2
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-030-p110-repeated-seeds
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-030
@@ -25,7 +25,7 @@ fixed_case_studies/README.md:114:- **Secondary metrics** (continuity only): MAE,
 fixed_case_studies/README.md:205:  confirmation origins, 365-day horizon, both arms MAP targets
 fixed_case_studies/README.md:306:  fits buy only a descriptive forecast contrast. Because every target is MAP
 fixed_case_studies/README.md:359:  MAP, so the moments document the prior each target fit was given, and
-fixed_case_studies/README.md:375:  `section11_smart_home/reproduction.csv`). Stocks: 288 new target MAP cells =
+fixed_case_studies/README.md:377:  `section11_smart_home/reproduction.csv`). Stocks: 288 new target MAP cells =
 
 # --- discrimination transcript ---
 # WS-S-001 paper-vs-code comparison (no src fix; paper is B-05)
