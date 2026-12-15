@@ -3,9 +3,9 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "f99b4216f7ca41bfb57d5d176d643389d4f5ed57",
+  "commit_sha": "30cdc1096aacf4f2bf586d3be929bfd4a753679f",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "branch": "work/T-029-p19-negative-control",
+  "branch": "work/T-030-p110-repeated-seeds",
   "seeds": {
     "base_seed": null,
     "used": false,
