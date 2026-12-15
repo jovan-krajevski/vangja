@@ -362,6 +362,50 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 ### 3.10 Uncertainty & calibration (F-15, P1-2, P1-4)
 
+- **Repeated-seed robustness (P1-10, T-030).** The thin bundle
+  `repeated_seeds/` (`MANIFEST.json` sha256
+  `f0192e459f4885ebfbf0294be4e27a7a20366256d4ab42a38c40ca09669690a3`, design
+  sha256
+  `10f0996772771fbc880e85c86c3ddf8512af53431ab65987275403fc62638c3b`, fit
+  run head `02acc76bf65b0ca65bd1e604f39c539482b13c30` recorded in all 288
+  cell manifests, bundle/check code head
+  `77cc3583769f5c370eb5162aba9185e263c80671`, stage label
+  `seed_robustness`) covers all frozen finalists. Smart home: the 18 existing
+  T-022 finalist cells (`main`/`no_transfer` x `primary`/`origin_apr`/
+  `origin_jul` x `FINALIST_SEEDS=(42, 20240816, 7)`) were read-only inputs (no
+  refit; 33/33 units sha256 match
+  `section11_smart_home/reproduction.csv`). Stocks: 288 new target MAP cells =
+  the four frozen finalists (`seasonal_reg_on`, `no_transfer`, `transfer_only`,
+  `target_only`) x 24 frozen confirmation origins x the same three
+  `FINALIST_SEEDS`, with the 24 cached `^GSPC` NUTS sources copied read-only
+  (pre/post snapshots identical, no source fit) and `save_uncertainty=False`.
+  All 288 cells completed, 0 failed (`failures.csv` header-only), 137052 scored
+  units, 0 excluded by `REL_MAE_EPSILON=1e-3`; availability matches the frozen
+  panel (37 distinct missing tickers; 24-32 per origin; `n_requested` 503/504,
+  `n_available_train_and_test` 471-479). **Observed seed variability is zero:**
+  across the three seeds the 288 forecasts are byte-identical, every config's
+  pooled per-seed median is identical (`seasonal_reg_on` 1.553483,
+  `no_transfer` 2.872770, `transfer_only` 2.207114, `target_only` 1.334001;
+  `summary_by_config.csv`), and every per-unit and per-cell across-seed range
+  is 0.0 (`per_origin_summary.csv`); the smart-home across-seed ranges are
+  also 0.0 (`smart_home_seed_variability.csv`; blank-padded integer columns
+  serialize as floats such as `42.0`, values unchanged). The observed zero
+  ranges are a determinism/plumbing result by construction: single-start MAP
+  passes the analytic initvals keyed by PyMC RV objects, but
+  `pmx.find_MAP(freeze_model=True)` drops those keys when it clones the model,
+  so the effective start is the deterministic `model.initial_point()` and
+  `random_seed` enters only the recorded `fit_info`/labels
+  (`src/vangja/time_series.py:113-140`;
+  `map_multistart/MULTISTART.md:26-29`). The pre-registered `DESIGN.md` phrase
+  "seed-dependent default initial point" is recorded as an erratum/limitation
+  and the frozen design is not edited; these counts are not evidence on
+  seed-dependent initialization, optimizer-path variability, seed stability or
+  seed distribution, and not a seed-distribution, stability or model-uncertainty
+  estimate, and no configuration is selected, ranked or re-scored. The stocks `seed_robustness`
+  cells use the `FINALIST_SEEDS` value verbatim (not `seed_for`) and are a
+  separate descriptive panel, never pooled with or substituted for the frozen
+  confirmation panel; no new confirmation, §11, calibration or covariance
+  claim is made.
 - MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
   four frozen stocks finalists: `stocks/08_map_multistart.py` fits the frozen
   4 configs x 24 frozen confirmation origins x 5 seeded starts (480 target MAP
@@ -432,8 +476,14 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 - Seeds: `BASE_SEED=42`; per-cell seeds `seed_for(origin_idx, config_idx)`;
   one context seed per origin, so all configs of an origin transfer the
-  identical source posterior; `FINALIST_SEEDS = (42, 20240816, 7)` is the
-  smart-home finalist facility, and every stocks cell gets one seed (§5.4).
+  identical source posterior. The frozen `FINALIST_SEEDS = (42, 20240816, 7)`
+  is applied to the smart-home finalists (`smart_home/03_run_main.py:74-79`)
+  and, in the separate descriptive `seed_robustness` panel of T-030
+  (`stocks/09_repeated_seeds.py`), verbatim to the four frozen stocks
+  finalists; the frozen confirmation cells keep the one-seed `seed_for` rule
+  (`stocks/runner.py:487-489`) and are never pooled with the repeated-seed
+  panel (the rules coincide only at `seasonal_reg_on` / 2023-01-01, seed 42;
+  §3.10, §5.1, §5.4).
 - Every artifact bundle (`manifest_*.json` + `units_*.csv` +
   `forecasts_*.csv`) records: commit SHA, package versions, seeds,
   `fit_info` (incl. MAP optimizer diagnostics), the aggregate, availability
@@ -524,25 +574,30 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   (`student_t_residual_calibrated`, `includes_observation_noise=false`,
   `usable_for_interval_scores=false`), because the frozen targets are MAP
   (`smart_home/runner.py:169-190`). The repeated seeds are a frozen
-  reproducibility device (they are part of the baseline), not a
-  seed-variability estimate: every numeric result is seed-invariant
-  (identical forecasts and byte-identical `per_horizon_errors` files,
-  identical objective/gradient and medians, and element-identical `.npz`
-  `draws` arrays). Only seed labels and file-identity metadata differ: the
-  `seed` column in `units_*.csv`, the `.npz` `fit_seed` field, and per-cell
-  tag/filename, timestamps and pointer hashes (e.g.
+  reproducibility device (they are part of the baseline): every numeric result
+  is seed-invariant (identical forecasts and byte-identical
+  `per_horizon_errors` files, identical objective/gradient and medians, and
+  element-identical `.npz` `draws` arrays). Only seed labels and file-identity
+  metadata differ: the `seed` column in `units_*.csv`, the `.npz` `fit_seed`
+  field, and per-cell tag/filename, timestamps and pointer hashes (e.g.
   `source_posterior_sha256`); hence the file sha256. So the 18 finalist cells
-  are a plumbing check, not replication.
+  are a plumbing check, not replication. The emitted
+  `repeated_seeds/smart_home_seed_variability.csv` table (`MANIFEST.json`
+  sha256 `f0192e45...`) reports the 18 cells, 72 series-seed rows, 24
+  series-range rows and the config/split summaries verbatim, with observed
+  across-seed ranges of 0.0; it is descriptive only.
 - **P0-15 stays PARTIAL.** Still absent: real posterior-predictive draws for
   the six §11 categories (P1-4, NUTS target refits), category 6 /
-  joint-vs-marginal (P0-17), repeated-seed stocks finalists (P1-10) and §11
-  categories 3/4/5 (the frozen baseline artifacts are point forecasts only;
-  any representative-case rule written now would post-date the observed 2016
-  outcomes and could not be established as outcome-blind).
-  B-15c (the smart-home §11 set) is now present; the stocks bundle
-  `section11/README.md` still lists it as absent because that frozen file
-  predates this run. No calibration, coverage, CRPS, PIT, sharpness,
-  covariance-preservation or seed-variability claim is made.
+  joint-vs-marginal (P0-17), and §11 categories 3/4/5 (the frozen baseline
+  artifacts are point forecasts only; any representative-case rule written now
+  would post-date the observed 2016 outcomes and could not be established as
+  outcome-blind). The repeated-seed stocks finalists (P1-10) are now present
+  as the descriptive `repeated_seeds/` bundle (§3.10), which makes no §11
+  uncertainty, calibration or covariance claim. B-15c (the smart-home §11 set)
+  is now present; the stocks bundle `section11/README.md` still lists it as
+  absent because that frozen file predates this run. No calibration, coverage,
+  CRPS, PIT, sharpness, covariance-preservation or inferential seed-variability
+  claim is made.
 - Reproduce/verify the index:
   `uv run python fixed_case_studies/section11/build_index.py --check`
   (re-hashes every referenced artifact when the gitignored results tree is
@@ -664,7 +719,19 @@ sensitivity of §3.6 is implemented by
 `tests/test_run_ablations.py`; committed bundle
 `fixed_case_studies/negative_control/` at `MANIFEST.json` sha256
 `5cbfe7243e3585a76b9979459fd626bd2c60f1bcb498cc34b72dcfe31ed8f59d`; the
-bundle README carries the reproduce commands). The
+bundle README carries the reproduce commands). The repeated-seed robustness
+stage (T-030, P1-10) is implemented by
+`fixed_case_studies/stocks/09_repeated_seeds.py` (tests in
+`tests/test_repeated_seeds.py`; committed bundle
+`fixed_case_studies/repeated_seeds/` at `MANIFEST.json` sha256
+`f0192e459f4885ebfbf0294be4e27a7a20366256d4ab42a38c40ca09669690a3`; the
+bundle README carries the reproduce commands). It is a separate targeted
+analysis like `05_run_ablations.py` and `08_map_multistart.py`: 288 new MAP
+target cells = 4 frozen stocks finalists x 24 frozen confirmation origins x 3
+`FINALIST_SEEDS`, with the 24 cached `^GSPC` NUTS sources read-only (no source
+fit) and the 18 existing smart-home finalist cells reused read-only (no
+refit); stage label `seed_robustness`; no selection, ranking or re-scoring and
+no `paper/**` or `CLAIMS.json` edit. The
 tail of the old list named `06_run_ablations.py`,
 `07_covariance_transfer.py` and `08_calibration.py`; the sections that plan
 the last two call them `06_covariance_transfer.py` (§3.9) and
@@ -730,9 +797,11 @@ above. Expected scale: the confirmation stage is the heavy part (per origin:
 one NUTS context fit, reused across configs of that origin via the source
 cache, plus one MAP target fit per configuration). T-011 (B-04a) corrected
 "finalists x 3 seeds" here: `03_run_confirmation.py` draws exactly one
-deterministic seed per (origin, config) cell; the repeated-seed robustness
-runs are a smart-home facility (`common.FINALIST_SEEDS` is read only by the
-smart-home runner and its stage planner in `run_pipeline.py`). The measured cost of both candidate config sets
+deterministic seed per (origin, config) cell; the smart-home finalists run the
+three frozen `FINALIST_SEEDS`, and the stocks finalists' repeated-seed
+robustness is the separate local MAP-target `seed_robustness` panel of T-030
+(`stocks/09_repeated_seeds.py`, 288 cells; never part of the frozen
+confirmation scoring run; §3.10, §5.1). The measured cost of both candidate config sets
 is in `fixed_case_studies/confirmation_readiness/READINESS.md`. The approved
 set is fixed by D-012 (option 2c): `seasonal_reg_on`, `no_transfer`,
 `transfer_only`, `target_only` on the 24 frozen origins = 96 target cells,

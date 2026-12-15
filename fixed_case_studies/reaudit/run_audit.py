@@ -1029,6 +1029,7 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/stocks/05_report.py",
         "fixed_case_studies/stocks/05_run_ablations.py",
         "fixed_case_studies/stocks/08_map_multistart.py",
+        "fixed_case_studies/stocks/09_repeated_seeds.py",
         "fixed_case_studies/stocks/__init__.py",
         "fixed_case_studies/stocks/config.py",
         "fixed_case_studies/stocks/runner.py",
@@ -1934,7 +1935,7 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "manifest.json (lowercase) is the provenance manifest the pre-merge "
             "gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
             "Reseal provenance: `branch` and `generated_at` name the commit that "
-            "resealed this manifest (work/T-029-p19-negative-control), not the "
+            "resealed this manifest (work/T-030-p110-repeated-seeds), not the "
             "T-010 run. Reseals so far: T-026 added the two "
             "fixed_case_studies/paper_tables/*.py paths to CITATIONS.json and to "
             "WS-I-011's search-space tuple in run_audit.py; T-027 added "
@@ -1943,7 +1944,10 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "to the same two places; T-029 added "
             "fixed_case_studies/stocks/05_run_ablations.py to the WS-I-011 "
             "citation set and refreshed this bundle with run_audit.py --write "
-            "after the cited fixed_case_studies/README.md was updated. All were "
+            "after the cited fixed_case_studies/README.md was updated; T-030 "
+            "added fixed_case_studies/stocks/09_repeated_seeds.py to the same "
+            "WS-I-011 citation set and refreshed this bundle with run_audit.py "
+            "--write after the cited fixed_case_studies/README.md was updated. All were "
             "forced by "
             "tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space "
             "or the cited-path pin; no finding status or MANIFEST.logs count "
