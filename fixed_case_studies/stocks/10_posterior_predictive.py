@@ -315,9 +315,12 @@ NON_CLAIMS = [
     ),
     (
         "Categories 1 and 2 are partial (4/96 frozen stocks finalist cells at "
-        "one fixed origin; 6/18 smart-home finalist cells at seed 42 only; 23/24 "
-        "stocks origins and 2/3 smart-home finalist seeds remain MAP-only); no "
-        "full-panel posterior-predictive claim is made."
+        "one fixed origin; 6/18 smart-home frozen-grid cells at seed 42 only, "
+        "where primary and origin_apr are the identical frozen split so the six "
+        "smart-home cells are four distinct data/config prediction sets, not "
+        "independent replicates; 23/24 stocks origins and 2/3 smart-home "
+        "finalist seeds remain MAP-only); no full-panel posterior-predictive "
+        "claim is made."
     ),
     (
         "Category 3 is absent (frozen baselines are point forecasts only; no "
@@ -358,11 +361,25 @@ NON_CLAIMS = [
         "fit_info sidecar."
     ),
     (
+        "MANIFEST.json payloads.*.aggregate median Relative MAE values are "
+        "point-forecast errors of the coarse ADVI posterior mean, not "
+        "posterior-predictive scores, calibration evidence or accuracy/ranking "
+        "evidence, and are not compared with the frozen confirmation MAP "
+        "scores; no cross-cell accuracy or ranking comparison is made."
+    ),
+    (
         "Smart home is retrospective/illustrative (PROTOCOL section 3); primary "
-        "and origin_apr share a training window. No data fetch, network, GPU or "
-        "HPC, no source refit, no smart-home refit, no paper/CLAIMS.json edit, "
-        "no edit to frozen runner/common/config/run_pipeline/protocol or any "
-        "sealed section11 bundle."
+        "and origin_apr are the identical frozen split (same 2016-04-01 train "
+        "cutoff, same 2016-04-01..2016-12-16 test window and 260-day horizon), "
+        "so their payloads are byte-identical per config and the six smart-home "
+        "grid cells are four distinct data/config prediction sets, not six "
+        "independent replicates. No intentional data fetch or network (the "
+        "frozen loader attempts yfinance for the 31 missing tickers as in "
+        "T-021/T-030; no bytes are written and the read-only data digest is "
+        "unchanged), no GPU or HPC, no source refit, no smart-home refit, no "
+        "paper/CLAIMS.json edit, no edit to frozen "
+        "runner/common/config/run_pipeline/protocol or any sealed section11 "
+        "bundle."
     ),
 ]
 
@@ -2205,8 +2222,8 @@ def _categories_rows() -> list[dict]:
             "requirement": "1. the selected transfer model",
             "quote": "1. the selected transfer model;",
             "status": "partial",
-            "n_cells": 4,
-            "n_cases": 4,
+            "n_cells": 5,
+            "n_cases": "",
             "cells_or_cases": (
                 "stocks seasonal_reg_on/2023-01-01/seed42 + transfer_only/2023-01-01/seed44; "
                 "smart_home main/primary/origin_apr/origin_jul seed42"
@@ -2215,8 +2232,10 @@ def _categories_rows() -> list[dict]:
                 "Posterior-predictive draws (posterior_predictive, vi_meanfield, mean-field "
                 "ADVI) are emitted for 4/96 frozen stocks finalist cells (one fixed origin x "
                 "all four configs; 23/24 origins remain MAP-only) and 6/18 smart-home "
-                "finalist cells (seed 42 only; seeds 20240816 and 7 remain MAP-only). "
-                "No full-panel claim; no convergence/calibration claim."
+                "frozen-grid cells (seed 42 only; seeds 20240816 and 7 remain MAP-only; "
+                "primary and origin_apr are the identical frozen split, so the six grid "
+                "cells are four distinct data/config prediction sets, not independent "
+                "replicates). No full-panel claim; no convergence/calibration claim."
             ),
             "evidence": (
                 "index.csv rows for seasonal_reg_on, transfer_only, main; diagnostics.csv; "
@@ -2228,17 +2247,20 @@ def _categories_rows() -> list[dict]:
             "requirement": "2. the selected non-transfer Vangja model",
             "quote": "2. the selected non-transfer Vangja model;",
             "status": "partial",
-            "n_cells": 4,
-            "n_cases": 4,
+            "n_cells": 5,
+            "n_cases": "",
             "cells_or_cases": (
                 "stocks no_transfer/2023-01-01/seed43 + target_only/2023-01-01/seed45; "
                 "smart_home no_transfer/primary/origin_apr/origin_jul seed42"
             ),
             "reason": (
                 "Posterior-predictive draws are emitted for 4/96 frozen stocks finalist "
-                "cells and 6/18 smart-home finalist cells (same coverage as category 1; "
-                "structural transferred_prior gap for no_transfer/target_only). 23/24 "
-                "stocks origins and 2/3 smart-home finalist seeds remain MAP-only."
+                "cells and 6/18 smart-home frozen-grid cells (same coverage as category 1; "
+                "primary and origin_apr are the identical frozen split, so the six grid "
+                "cells are four distinct data/config prediction sets, not independent "
+                "replicates; structural transferred_prior gap for "
+                "no_transfer/target_only). 23/24 stocks origins and 2/3 smart-home "
+                "finalist seeds remain MAP-only."
             ),
             "evidence": (
                 "index.csv rows for no_transfer, target_only; diagnostics.csv; "
@@ -2921,8 +2943,12 @@ def _readme_text(
         f"x frozen splits {', '.join(manifest['seeds']['smart_home_splits'])}, target "
         f"seed `{manifest['seeds']['smart_home_target_seed']}` and reused temperature "
         f"source seed `{manifest['seeds']['smart_home_source_seed']}`; retrospective/"
-        "illustrative; `primary` and `origin_apr` share the 2016-01-01..2016-04-01 "
-        "training window (recorded, not changed).",
+        "illustrative; `primary` and `origin_apr` are the identical frozen split (same "
+        "2016-04-01 train cutoff, same 2016-04-01..2016-12-16 test window and 260-day "
+        "horizon), so their payloads are byte-identical per config "
+        "(see `index.csv`) and the six smart-home grid cells are four distinct "
+        "data/config prediction sets, not six independent replicates; `6/18` counts "
+        "frozen-grid cells with no independence or replication claim.",
         f"- Target inference: `method={inference['method']}` (mean-field ADVI), "
         f"n={inference['n']}, samples={inference['samples']}, cores={inference['cores']}, "
         f"n_predictive_draws={inference['n_predictive_draws']}, no chains/tune/"
@@ -2937,7 +2963,9 @@ def _readme_text(
         "`confirmation`/`seed_robustness`/`retrospective`); separate results tree; the "
         "24 `^GSPC` source triples and 3 temperature traces were copied read-only and "
         "gated before the first fit (no source/temperature refit; no new source file); "
-        "no data fetch, network, GPU or HPC.",
+        "no intentional data fetch or network (the frozen loader attempts yfinance "
+        "for the 31 missing tickers as in T-021/T-030; no bytes are written and the "
+        "read-only data digest is unchanged); no GPU or HPC.",
         f"- Design sha256: `{manifest['design']['sha256']}`; code head: "
         f"`{manifest['code_head_sha']}`; fit-run commits: "
         f"{', '.join(manifest['fit_run_commits'])}.",
@@ -2956,6 +2984,17 @@ def _readme_text(
             f"{row['n_cases']} | {row['reason']} |"
         )
     lines += [
+        "",
+        "`categories.csv` keeps the seven frozen DESIGN §5 fields "
+        "(`category, requirement, quote, status, cells_or_cases, reason, evidence`) "
+        "and adds two reporting count columns: `n_cells` = pre-registered "
+        "posterior-predictive cells assigned to the category (5 each for categories "
+        "1/2 = 2 stocks config cells + 3 smart-home config cells; 2 each for "
+        "categories 4/5; 0 for absent categories 3/6), and `n_cases` = pinned "
+        "illustrative series cases (5 each for categories 4/5 = 3 stock tickers + 2 "
+        "smart-home appliances; blank for categories 1-3/6 where no "
+        "representative-case subset applies). The additive columns change no "
+        "status, rule or category mapping.",
         "",
         "`index.csv` (one row per posterior-predictive payload; "
         f"{len(index_rows)} rows):",
@@ -2983,6 +3022,30 @@ def _readme_text(
             f"{row['n_posterior_chains']} x {row['n_posterior_draws']} | "
             f"{row['n_predictive_draws']} | {row['source_note']} |"
         )
+    stock_medians = []
+    smart_medians = []
+    for row in index_rows:
+        aggregate = manifest.get("payloads", {}).get(row["tag"], {}).get("aggregate", {})
+        median = aggregate.get("median")
+        value = f"{float(median):.6f}" if isinstance(median, (int, float)) else "na"
+        item = f"`{row['config']}/{row['origin_or_split']}` {value}"
+        if row["study"] == "stocks":
+            stock_medians.append(item)
+        else:
+            smart_medians.append(item)
+    lines += [
+        "",
+        "`MANIFEST.json:payloads.*.aggregate` records the cell point-forecast median "
+        "Relative MAE of the ADVI posterior mean: stocks "
+        + ", ".join(stock_medians)
+        + "; smart-home "
+        + ", ".join(smart_medians)
+        + ". These are point-forecast errors of the coarse ADVI mean, not "
+        "posterior-predictive scores, calibration evidence or accuracy/ranking "
+        "evidence; they are not compared with the frozen confirmation MAP scores "
+        "(`confirmation/cells.csv`) and must not enter any cross-cell accuracy or "
+        "ranking comparison.",
+    ]
     avail = manifest["availability"]
     lines += [
         "",
@@ -3134,6 +3197,8 @@ def _validate_bundle_tables(
         5: "partial",
         6: "absent",
     }
+    expected_n_cells = {1: "5", 2: "5", 3: "0", 4: "2", 5: "2", 6: "0"}
+    expected_n_cases = {1: "", 2: "", 3: "0", 4: "5", 5: "5", 6: "0"}
     for row in categories:
         try:
             category = int(float(row.get("category", "-1")))
@@ -3144,6 +3209,14 @@ def _validate_bundle_tables(
         if expected_status.get(category) != status:
             errors.append(
                 f"categories.csv row {category}: status {status!r} != {expected_status.get(category)!r}"
+            )
+        if str(row.get("n_cells", "")) != expected_n_cells.get(category):
+            errors.append(
+                f"categories.csv row {category}: n_cells {row.get('n_cells')!r} != {expected_n_cells.get(category)!r}"
+            )
+        if str(row.get("n_cases", "")) != expected_n_cases.get(category):
+            errors.append(
+                f"categories.csv row {category}: n_cases {row.get('n_cases')!r} != {expected_n_cases.get(category)!r}"
             )
         for column in ("requirement", "quote", "cells_or_cases", "reason", "evidence"):
             if not str(row.get(column, "")).strip():

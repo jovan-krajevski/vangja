@@ -457,19 +457,37 @@ def test_six_category_mapping_and_verdicts(tmp_path, monkeypatch):
     ]
     row1 = categories.iloc[0]
     assert "4/96" in row1["reason"] and "6/18" in row1["reason"]
+    assert "identical frozen split" in row1["reason"]
+    assert int(row1["n_cells"]) == 5 and pd.isna(row1["n_cases"])
     row2 = categories.iloc[1]
     assert "4/96" in row2["reason"] and "6/18" in row2["reason"]
+    assert "identical frozen split" in row2["reason"]
+    assert int(row2["n_cells"]) == 5 and pd.isna(row2["n_cases"])
     row3 = categories.iloc[2]
     assert "protocol amendment" in row3["reason"]
+    assert int(row3["n_cells"]) == 0
     row4 = categories.iloc[3]
     for token in ("A", "AAL", "AAP", "Furnace 1 [kW]", "Furnace 2 [kW]", "illustrative"):
         assert token in row4["cells_or_cases"] + row4["reason"]
+    assert int(row4["n_cells"]) == 2 and int(row4["n_cases"]) == 5
     row5 = categories.iloc[4]
     for token in ("ZBRA", "ZION", "ZTS", "Fridge [kW]", "Wine cellar [kW]", "illustrative"):
         assert token in row5["cells_or_cases"] + row5["reason"]
+    assert int(row5["n_cells"]) == 2 and int(row5["n_cases"]) == 5
     row6 = categories.iloc[5]
     assert "attempted; no source posterior meets the usability gate" in row6["reason"]
     assert "covariance-preservation" in row6["reason"]
+    assert int(row6["n_cells"]) == 0
+    readme = (bundle / "README.md").read_text()
+    for token in (
+        "two reporting count columns",
+        "identical frozen split",
+        "four distinct data/config prediction sets",
+        "point-forecast errors of the coarse ADVI mean",
+        "not posterior-predictive scores",
+        "attempts yfinance for the 31 missing tickers",
+    ):
+        assert token in readme
 
 
 def test_source_and_temp_cache_gates_refuse_bad_inputs(tmp_path, monkeypatch):
