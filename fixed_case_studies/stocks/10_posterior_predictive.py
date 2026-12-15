@@ -2138,6 +2138,7 @@ def run(
             _run_cell(cell, root, design_sha)
         except Exception as err:  # noqa: BLE001 - failure was recorded by _run_cell
             failed += 1
+            common.progress_tick(cell["tag"], last_error=type(err).__name__)
             print(
                 f"[posterior_predictive] FAILED {cell['study']} / {cell['config']} / "
                 f"{cell['origin_or_split']} / seed {cell['target_seed']}: "
@@ -2150,6 +2151,7 @@ def run(
                 raise SystemExit(
                     f"Refusing to run: artifacts incomplete after fit for {cell['tag']}"
                 )
+            common.progress_tick(cell["tag"])
             new_cells += 1
             print(
                 f"[posterior_predictive] {cell['study']} / {cell['config']} / "
