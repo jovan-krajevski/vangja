@@ -1,4 +1,4 @@
-# Negative-transfer regime analysis — frozen outcome-blind regime rules (T-032 / PLAN P1-6)
+# Negative-transfer regime analysis — pre-declared post-hoc outcome-blind regime rules (T-032 / PLAN P1-6)
 
 - **Task:** T-032 (P1-6), plan item `Vangja-project/REVIEW/PLAN.md:275-279`
   ("Report the fraction of target-origin units where transfer worsens Relative
@@ -32,7 +32,7 @@ frozen finalist pairs** from the committed paired CSVs.
 - **Estimand (descriptive, finite panel):** for each frozen finalist pair, over
   the 11,421 paired target × origin units in the committed paired CSV, the
   empirical fraction with `diff_rel_mae > 0` (negative transfer), and the same
-  empirical summary within pre-registered outcome-blind regime levels
+  empirical summary within pre-declared post-hoc outcome-blind regime levels
   (§3–§4). No super-population, causal, significance or uncertainty claim is
   attached.
 - **Claim supported:** a finite-panel description of the observed frozen
@@ -95,6 +95,17 @@ Matching `fixed_case_studies/common.py:633-697`:
 - **Ties:** `diff_rel_mae == 0` is neither negative nor better (matching
   `common.paired_transfer_comparison:696`); `prop_tie = mean(diff == 0)` is
   reported and `negative_transfer_rate + prop_transfer_better + prop_tie = 1`.
+- **Canonical-difference rule:** classification uses the stored
+  `diff_rel_mae` with exact `> 0`, `< 0`, `== 0` comparisons (matching
+  `common.py:694-696`). The `1e-12` tolerance is used only to validate that the
+  stored `diff_rel_mae` equals `transfer_rel_mae - comparator_rel_mae`; it is
+  never used to reclassify near-zero rows as ties or non-ties.
+- **Frozen bootstrap outputs:** the sealed JSON fields `median_diff`, `ci_2p5`,
+  `ci_97p5` and `prop_diff_lt_0` are frozen two-way block-bootstrap outputs and
+  are neither recomputed nor claimed here. The join cross-checks are only
+  `n_paired_units`, `negative_transfer_rate`, `prop_units_transfer_better` and
+  `median_paired_diff`; the raw table column `diff_median` is kept distinct
+  from the JSON bootstrap field `median_diff`.
 - Summary statistics for every table row: `n_units`, `n_origins` (for regime
   and subgroup rows; distinct origins represented), `n_series` (distinct series
   represented), `n_negative_transfer`, `n_transfer_better`, `n_ties`,
@@ -114,9 +125,11 @@ Matching `fixed_case_studies/common.py:633-697`:
   pair JSON exactly to `1e-12`: pair 0 `n_paired_units = 11421`,
   `negative_transfer_rate = 0.08957184134489099`; pair 1
   `n_paired_units = 11421`, `negative_transfer_rate = 0.7939760091060327`.
-  As additional internal cross-checks the same tolerance applies to
-  `prop_units_transfer_better` and `median_paired_diff` in each committed JSON.
-  **Any mismatch STOPS: fail with a named error and do not write tables/PR.**
+  As additional join cross-checks the same tolerance applies to
+  `prop_units_transfer_better` and `median_paired_diff` in each committed JSON
+  (the JSON `median_diff`/`ci_2p5`/`ci_97p5`/`prop_diff_lt_0` bootstrap fields
+  are frozen outputs, not recomputed or claimed here). **Any mismatch STOPS:
+  fail with a named error and do not write tables/PR.**
 - **Cells join:** `confirmation/cells.csv` has 96 rows = 24 origins × 4 configs;
   all four configs report the same `n_units` per origin (471–479); for every
   origin and pair, the paired CSV row count equals that origin's `n_units` for
@@ -126,13 +139,20 @@ Matching `fixed_case_studies/common.py:633-697`:
   `2023-H1`, `2023-H2`, `2024-H1`, `2024-H2` and equal the deterministic mapping
   month 01–06 → H1, 07–12 → H2 for the committed origin dates; both pairs share
   identical `(series, origin)` keys and blocks.
+- **Partition gate:** for each pair and each of the three dimensions in §4, the
+  level `n_units` must sum to 11,421; in every table/level/row
+  `n_negative_transfer + n_transfer_better + n_ties = n_units`; overall pair
+  rows must equal the level sums; both pairs must share identical
+  `(series, origin)` keys; and per-origin paired rows must equal `cells.csv`
+  `n_units` for both arms. Any mismatch fails naming the row/cell. This turns
+  the "exactly one level" rule into an enforced no-drop gate.
 - **Context exclusion:** no context series (`^GSPC`, `source`, `GC=F`) may
   appear in the paired units; any occurrence fails naming the row.
 - **No silent drops:** a missing/extra/tampered row, digest or JSON value fails
   naming the row/cell; `failures.csv` is header-only when there are zero
   failures. No row is dropped or substituted at any stage.
 
-## 4. Pre-registered outcome-blind regime dimensions (fixed before computing)
+## 4. Pre-declared post-hoc outcome-blind regime dimensions (fixed before this task's computation)
 
 Only the three dimensions below are used. Their levels, sources and rules are
 fixed now and are not derived from outcome values (`diff_rel_mae`,
@@ -183,6 +203,17 @@ so every summary is descriptive.
   `subgroup_summary.csv` and `per_origin_summary.csv` with the full per-origin
   list in `high_weight_availability.csv`. A high-weight series absent from the
   paired panel stays counted in the missing accounting and is never imputed.
+- **Fixed accounting schema/denominators:** per pair × origin
+  `high_weight_availability.csv` records `n_high_weight_frozen` (12),
+  `n_high_weight_present`, `n_high_weight_missing`, sorted `present_tickers`
+  and sorted `missing_tickers`; `subgroup_summary.csv` records pair-level
+  distinct present/absent counts and total missing origin × ticker slots
+  (`n_high_weight_missing_slots`). `subgroup_summary.csv` high-weight
+  `n_units`/`n_series` count only the observed units/series in the paired
+  panel; missing tickers are reported separately and are never added, imputed
+  or dropped. `high_weight_availability.csv` has 2 pairs × 24 origins = 48 rows
+  (duplicated across pairs because the key sets are identical and each pair is
+  checked independently).
 - **Caveat:** the frozen 12-ticker list is an approximate, not point-in-time
   mega-cap membership proxy (historical index weights are unavailable); the
   subgroup contrast describes only this frozen approximation and is not a
@@ -204,10 +235,13 @@ no payload copies, no results tree):
    order), with origin block, coverage stratum, §3.2 statistics, high-weight
    counts and missing high-weight tickers per origin.
 5. `subgroup_summary.csv` — 4 rows = 2 pairs × (`high_weight`, `other`), with
-   §3.2 statistics and the overall missing-ticker accounting.
-6. `high_weight_availability.csv` — 48 rows = 2 pairs × 24 origins: frozen
-   ticker count, present ticker count, missing ticker count, sorted present and
-   missing ticker lists.
+   §3.2 statistics and the fixed missing-ticker accounting schema of §4(c)
+   (pair-level distinct present/absent counts and total missing origin × ticker
+   slots; observed units/series only; missing reported separately, never added/
+   imputed/dropped).
+6. `high_weight_availability.csv` — 48 rows = 2 pairs × 24 origins:
+   `n_high_weight_frozen`, `n_high_weight_present`, `n_high_weight_missing`,
+   sorted `present_tickers` and sorted `missing_tickers`.
 7. `accounting.csv` — 2 rows (one per pair) documenting all §3.3 counts, join
    checks and exclusions/drops (`accounting_pass` must be true for each row).
 8. `failures.csv` — declared header; header-only when zero rows.
@@ -234,15 +268,32 @@ path and no results-tree write. Two build runs must be byte-identical.
 
 ## 6. Dependence, descriptive stance and explicit non-claims
 
-- **Dependence:** the 11,421 paired units per pair are dependent — 498 series
-  repeated across 24 monthly origins whose 365-day forecast horizons overlap
-  (four half-year blocks). No independence assumption is made; no standard
-  error, p-value, confidence interval, significance test, multiplicity
-  adjustment or causal regime claim is computed or implied. Every rate/median/
-  IQR/mean is a finite-panel descriptive statistic only.
-- **Post-hoc scope:** confirmation outcomes were already observed at T-012;
-  definitions are fixed in this file before this task's computations and never
-  changed after. No new confirmation claim is made.
+- **Dependence and descriptive stance:** the 11,421 paired units per pair are
+  dependent — 498 series repeated across 24 monthly origins whose 365-day
+  forecast horizons overlap (four half-year blocks). No independence assumption
+  is made; no standard error, p-value, confidence interval, significance test,
+  multiplicity adjustment or causal regime claim is computed or implied. Every
+  rate/median/IQR/mean is a finite-panel descriptive statistic only.
+  **No between-regime contrast, difference-in-rates or heterogeneity test is
+  claimed**; apparent regime differences are descriptive only and
+  dependence-aware inference remains P1-7. Because the frozen diffs are
+  heavy-tailed (for example the committed CSVs contain large outlying diffs),
+  `diff_mean` is tail-sensitive; median/IQR are the primary description and
+  `diff_mean` is labelled tail-sensitive.
+- **Post-hoc scope:** confirmation outcomes were already observed at T-012 and
+  the frozen confirmation `RESULTS.md` aggregate/block-stability summary was
+  already visible; the three-dimension set follows the task brief and the level
+  rules fixed in this file are outcome-blind. Definitions are fixed now, before
+  this task's computations, and never changed after. No confirmatory or new
+  confirmation claim is made.
+- **Coverage stratum note:** from the committed `cells.csv` (`n_units` 471–479,
+  sum 11,421 over 24 origins) the even-n median is 476, yielding 11
+  `below_median` vs 13 `at_or_above_median` origins (origins at 476 group
+  above). It is a coarse availability split, not a coverage gradient; the
+  build output records and verifies the realized counts.
+- **Availability/B-07 note:** the 37 unavailable tickers remain excluded from
+  the frozen scored panel; this analysis records that frozen availability and
+  does not adjudicate the unresolved B-07 cause.
 - **Explicit non-claims:**
   - no new confirmation/accuracy claim, no model selection, ranking or
     re-scoring; frozen results and `SELECTED_CONFIG` unchanged;
@@ -250,8 +301,9 @@ path and no results-tree write. Two build runs must be byte-identical.
     metric, exclusion, seed or sealed bundle;
   - no outcome-derived strata, post-hoc threshold, per-ticker cherry-picking or
     representative-case selection;
-  - no significance test, nominal-coverage CI, multiplicity claim or causal
-    regime claim;
+  - no significance test, nominal-coverage CI, multiplicity claim, causal
+    regime claim, between-regime contrast, difference-in-rates or heterogeneity
+    test;
   - no calibration, coverage, CRPS, PIT, sharpness or interval-validity claim
     (P2-1 out of scope);
   - no covariance-preservation or joint-vs-marginal claim (P1-3 out of scope);
