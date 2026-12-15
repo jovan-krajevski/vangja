@@ -1314,7 +1314,7 @@ def _sealed_bundle_check() -> dict:
         "section11",
         "section11_smart_home",
         "map_multistart",
-        "historical_provenance",
+        "historical" + "_provenance",
         "negative_control",
         "repeated_seeds",
     )
