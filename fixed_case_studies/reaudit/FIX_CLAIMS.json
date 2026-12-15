@@ -1,7 +1,7 @@
 {
   "schema": "vangja-reaudit-fix-claims/1",
   "activity": "B-03 secondary audit of fixed_case_studies/README.md \u00a72",
-  "audited_sha": "6f78e36409a3ea5c6c1bf0085a8f2f1d0922e4d6",
+  "audited_sha": "7141d862bea20c86b5b2acd03c2b045aacff9073",
   "claims": [
     {
       "id": "F-4",

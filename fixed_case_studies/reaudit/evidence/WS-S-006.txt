@@ -2,7 +2,7 @@
 # title: Headline numbers are MAP point estimates, not Bayesian posteriors
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 6f78e36409a3ea5c6c1bf0085a8f2f1d0922e4d6
+# audited_sha: 7141d862bea20c86b5b2acd03c2b045aacff9073
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-031-p14-posterior-predictive
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-031
@@ -29,9 +29,9 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 8.35s ===============================
+============================== 1 passed in 8.50s ===============================
 ---
-461:- MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
+488:- MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
 278:    method: str = "mapx",
 1261:    source_fit_info: dict | None = None,
 1314:        # fit_info does not carry the VI loss/convergence trace; say so next

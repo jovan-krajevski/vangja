@@ -2,7 +2,7 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 6f78e36409a3ea5c6c1bf0085a8f2f1d0922e4d6
+# audited_sha: 7141d862bea20c86b5b2acd03c2b045aacff9073
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-031-p14-posterior-predictive
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-031
@@ -19,7 +19,7 @@ collected 9 items
 
 tests/test_time_series.py .........                                      [100%]
 
-============================== 9 passed in 3.70s ===============================
+============================== 9 passed in 3.64s ===============================
 ---
 103:    start of a multi-start fit pass the identical ``random_seed`` to the
 655:        random_seed: int | np.random.Generator | None = None,
