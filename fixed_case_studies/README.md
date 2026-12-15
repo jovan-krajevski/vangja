@@ -362,6 +362,58 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 ### 3.10 Uncertainty & calibration (F-15, P1-2, P1-4)
 
+- **Posterior-predictive finalist runs (P1-4, T-031).** The thin bundle
+  `posterior_predictive/` (`MANIFEST.json` sha256
+  `350c8e1e4c5f353519e397b83b7d4f11af0f9ffbbd2c40e7402620e6eed85664`, design
+  sha256 `4581f3c71bf9067f307789d7396b77510edece2d03d8af6894eb8275f1549632`
+  committed before the stage and the run, fit/bundle code head
+  `71bfc5a63d27c70094a66200a4a4cd74b932d3e1`, stage label
+  `posterior_predictive`) adds approximate **mean-field ADVI**
+  posterior-predictive draws for the pre-registered 10-cell panel: the four
+  frozen stocks finalists (`seasonal_reg_on`, `no_transfer`, `transfer_only`,
+  `target_only`) at the fixed frozen origin `2023-01-01` with target seeds
+  42/43/44/45 and the cached `^GSPC` NUTS source seed 120042, plus the frozen
+  smart-home finalist pair (`main`, `no_transfer`) x frozen splits
+  `primary`/`origin_apr`/`origin_jul` with target/source seed 42 (seed policy
+  and cell list: `posterior_predictive/MANIFEST.json:seeds`, `index.csv`).
+  All 10/10 cells completed, 0 failures (`failures.csv` header-only), 1912
+  scored units, 0 excluded (`MANIFEST.json:counts`); stocks availability at
+  that origin is 503 requested / 472 available / 31 missing tickers recorded
+  (`MANIFEST.json:availability`), never dropped or replaced. Target inference
+  is `method=advi`, n=2000, samples=200, 200 predictive draws per cell
+  (`index.csv`), labelled `posterior_predictive` /
+  `inference_class=vi_meanfield`,
+  `distribution=posterior_draws_with_observation_noise`,
+  `includes_observation_noise=true`, `usable_for_interval_scores=true` (the
+  writer's noise-inclusion flag, not a calibration claim). The 24 cached
+  `^GSPC` source triples and 3 temperature traces were copied read-only and
+  gated before the first fit (pre/post snapshots identical, no source or
+  smart-home refit, no new source file); the results tree is machine-local
+  and gitignored. `categories.csv` maps all six PROTOCOL §11 categories
+  honestly: status counts `satisfied 0, partial 4, absent 2` — categories 1
+  and 2 are **partial** (4/96 frozen stocks finalist cells at one origin and
+  6/18 smart-home finalist cells at seed 42; 23/24 origins and 2/3 smart-home
+  seeds remain MAP-only), categories 4 and 5 are **partial** illustrative
+  fixed-index cases (`A`/`AAL`/`AAP` and `Furnace 1`/`Furnace 2`;
+  `ZBRA`/`ZION`/`ZTS` and `Fridge`/`Wine cellar`) because confirmation
+  outcomes were already observed at T-012 so they are not outcome-selected
+  successful/negative-transfer cases, category 3 is **absent** (frozen
+  baselines are point forecasts only; no probabilistic baseline was added),
+  and category 6 is **absent** (attempted; no source posterior meets the
+  usability gate — `covariance_comparison/DESIGN.md` §6-§7, 0/24 usable
+  sources, pre-declared `no_empirical_claim`; no covariance-preservation
+  claim). `diagnostics.csv` records that mean-field ADVI has no MCMC
+  diagnostics (`mcmc_diagnostics_applicable=false`, R-hat/ESS/BFMI blank,
+  `fit()` retains no ELBO history) and that the cached `^GSPC` source is
+  under-mixed at the frozen 2x500 settings (for this source max R-hat
+  1.282326, min ESS-bulk 5.873460, 985/1000 tree-depth hits, 0 divergences;
+  `section11/diagnostics.csv` 0/24 usable), never hidden. These cells are a
+  separate descriptive panel, never pooled with or substituted for the
+  frozen confirmation/seed_robustness/retrospective panels; no selection,
+  ranking or re-scoring, no new confirmation claim, no calibration/coverage/
+  CRPS/PIT/sharpness/interval-validity claim (P2-1 later), no covariance,
+  seed-distribution or uncertainty-validity claim; smart home is
+  retrospective/illustrative.
 - **Repeated-seed robustness (P1-10, T-030).** The thin bundle
   `repeated_seeds/` (`MANIFEST.json` sha256
   `f0192e459f4885ebfbf0294be4e27a7a20366256d4ab42a38c40ca09669690a3`, design
@@ -448,11 +500,17 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   full failure accounting: `map_multistart/summary_by_config.csv`,
   `distinct_solutions.csv`, `forecast_variability.csv`,
   `representative_failures.csv`, `reproduction_check.csv`.
-- `stocks/07_calibration.py` remains unimplemented; coverage, CRPS, PIT and
-  posterior-predictive draws for the finalists are still absent (P1-4).
+- `stocks/07_calibration.py` remains unimplemented; calibration/coverage,
+  CRPS, PIT and sharpness are still absent. Posterior-predictive draws now
+  exist only for the pre-registered 10-cell mean-field ADVI panel
+  (`posterior_predictive/`, MANIFEST sha256 `350c8e1e...`; 4/96 stocks
+  finalist cells at one origin and 6/18 smart-home finalist cells at seed
+  42; 23/24 stocks origins and 2/3 smart-home seeds remain MAP-only); no
+  full-panel posterior-predictive, NUTS-posterior or calibration claim is
+  made.
 - Empirical coverage/width of the MAP residual-based intervals on the test
-  set, and CRPS from posterior-predictive draws (NUTS refit of the finalists
-  on a subset), are computed and saved.
+  set and CRPS/PIT from posterior-predictive draws are **not** computed;
+  that remains the planned P2-1 calibration analysis.
 - What a finalist cell **does** now write (same `save_uncertainty_artifacts`
   helper): `predictive_draws_<tag>.npz` with an explicit label —
   `map_residual_heuristic` for the current all-MAP target path (the file's own
@@ -586,18 +644,28 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   sha256 `f0192e45...`) reports the 18 cells, 72 series-seed rows, 24
   series-range rows and the config/split summaries verbatim, with observed
   across-seed ranges of 0.0; it is descriptive only.
-- **P0-15 stays PARTIAL.** Still absent: real posterior-predictive draws for
-  the six §11 categories (P1-4, NUTS target refits), category 6 /
-  joint-vs-marginal (P0-17), and §11 categories 3/4/5 (the frozen baseline
-  artifacts are point forecasts only; any representative-case rule written now
-  would post-date the observed 2016 outcomes and could not be established as
-  outcome-blind). The repeated-seed stocks finalists (P1-10) are now present
-  as the descriptive `repeated_seeds/` bundle (§3.10), which makes no §11
-  uncertainty, calibration or covariance claim. B-15c (the smart-home §11 set)
-  is now present; the stocks bundle `section11/README.md` still lists it as
-  absent because that frozen file predates this run. No calibration, coverage,
-  CRPS, PIT, sharpness, covariance-preservation or inferential seed-variability
-  claim is made.
+- **P0-15 stays PARTIAL.** Posterior-predictive draws now exist only for the
+  pre-registered 10-cell mean-field ADVI panel (`posterior_predictive/`,
+  MANIFEST sha256
+  `350c8e1e4c5f353519e397b83b7d4f11af0f9ffbbd2c40e7402620e6eed85664`,
+  §3.10): 4/96 frozen stocks finalist cells at one fixed origin and 6/18
+  smart-home finalist cells at seed 42. §11 categories 1/2 are partial,
+  4/5 are only partial illustrative fixed-index cases (not outcome-selected
+  successful/negative-transfer cases because the confirmation outcomes were
+  already observed at T-012), category 3 stays absent (frozen baselines are
+  point forecasts only; no probabilistic baseline was added), and category
+  6 stays absent (covariance_comparison DESIGN §6-§7: 0/24 usable sources,
+  pre-declared `no_empirical_claim`; no covariance-preservation claim).
+  Still absent: full-panel NUTS posterior predictives, category 6 /
+  joint-vs-marginal (P0-17), and calibration/coverage/CRPS/PIT/sharpness
+  (`07_calibration.py` not implemented; P2-1 later). The repeated-seed stocks
+  finalists (P1-10) are present as the descriptive `repeated_seeds/` bundle
+  (§3.10); B-15c (the smart-home §11 set) is present; the stocks bundle
+  `section11/README.md` still lists it as absent because that frozen file
+  predates this run. No calibration, coverage, CRPS, PIT, sharpness,
+  covariance-preservation, interval-validity, posterior-predictive-validity
+  or inferential seed-variability claim is made; smart home is
+  retrospective/illustrative.
 - Reproduce/verify the index:
   `uv run python fixed_case_studies/section11/build_index.py --check`
   (re-hashes every referenced artifact when the gitignored results tree is
@@ -731,7 +799,28 @@ target cells = 4 frozen stocks finalists x 24 frozen confirmation origins x 3
 `FINALIST_SEEDS`, with the 24 cached `^GSPC` NUTS sources read-only (no source
 fit) and the 18 existing smart-home finalist cells reused read-only (no
 refit); stage label `seed_robustness`; no selection, ranking or re-scoring and
-no `paper/**` or `CLAIMS.json` edit. The
+no `paper/**` or `CLAIMS.json` edit. The posterior-predictive finalist stage
+(T-031, P1-4) is implemented by
+`fixed_case_studies/stocks/10_posterior_predictive.py` (tests in
+`tests/test_posterior_predictive.py`; committed bundle
+`fixed_case_studies/posterior_predictive/` at `MANIFEST.json` sha256
+`350c8e1e4c5f353519e397b83b7d4f11af0f9ffbbd2c40e7402620e6eed85664`; the
+bundle README carries the reproduce commands). It is a separate targeted
+analysis like `05_run_ablations.py`, `08_map_multistart.py` and
+`09_repeated_seeds.py`: 10 pre-registered cells = the four frozen stocks
+finalists at fixed origin `2023-01-01` (target seeds 42/43/44/45, cached
+`^GSPC` NUTS source seed 120042) + the six smart-home finalist cells
+(`main`/`no_transfer` x `primary`/`origin_apr`/`origin_jul`, seed 42, cached
+temperature traces), with mean-field ADVI target inference (n=2000,
+samples=200, 200 predictive draws, labelled `posterior_predictive` /
+`vi_meanfield`), all 24 cached `^GSPC` source triples and 3 temperature
+traces read-only (no source or smart-home refit). It is a separate
+`posterior_predictive` panel, never pooled with or substituted for the
+confirmation panel; no selection, ranking or re-scoring; no calibration,
+covariance or new confirmation claim; §11 categories 1/2/4/5 partial,
+3/6 absent (§3.10); no `paper/**` or `CLAIMS.json` edit. `07_calibration.py`
+remains unimplemented and the §5.1 code block above stays at the six pinned
+commands (G1). The
 tail of the old list named `06_run_ablations.py`,
 `07_covariance_transfer.py` and `08_calibration.py`; the sections that plan
 the last two call them `06_covariance_transfer.py` (§3.9) and
@@ -827,7 +916,8 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | seeds/target_accept/NUTS dispatch (F-11) | §3.11 + `fit()` fix + tests |
 | Relative MAE primary metric (F-13) | §3.2 + `utils.relative_mae` + tests |
 | honest baselines (F-14) | §3.4, §3.5 — relabelled arms; no Prophet claim |
-| calibrated uncertainty (F-15) | §3.10 + planned `07_calibration.py` (not yet implemented) |
+| calibrated uncertainty (F-15) | §3.10 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `350c8e1e...`; no calibration/coverage claim) + planned `07_calibration.py` (not yet implemented) |
+| posterior-predictive finalists (P1-4) | §3.10 + `posterior_predictive/` (MANIFEST sha256 `350c8e1e...`; 10/10 cells = 4 stocks at `2023-01-01` + 6 smart-home seed 42; categories 1/2/4/5 partial, 3/6 absent; mean-field ADVI, no convergence/calibration/covariance claim) |
 | transfer vs hierarchy attribution (F-16) | §3.4 four-arm design |
 | covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + frozen `covariance_comparison/DESIGN.md` (design and planner only; the 48 marginal fits are P1-3) |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
