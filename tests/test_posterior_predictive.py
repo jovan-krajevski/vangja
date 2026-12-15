@@ -436,6 +436,19 @@ def test_plan_enumerates_10_cells_and_is_deterministic(tmp_path, monkeypatch):
     assert all(c["source_seed"] == 120042 for c in stocks)
     assert len(plan["source_cache"]["entries"]) == 24
     assert len(plan["temp_cache"]["files"]) == 6
+    assert {key: len(value) for key, value in plan["categories"].items()} == {
+        "1": 5,
+        "2": 5,
+        "3": 0,
+        "4": 2,
+        "5": 2,
+        "6": 0,
+    }
+    assert plan["categories"]["4"] == [
+        "seasonal_reg_on__2023-01-01__seed42__posterior_predictive",
+        "main__primary__seed42__posterior_predictive",
+    ]
+    assert plan["categories"]["5"] == plan["categories"]["4"]
     # plan is deterministic and only writes under the plan dir
     out = tmp_path / "plan_out"
     first = STAGE.write_plan(out, results_root=root)
@@ -481,10 +494,13 @@ def test_six_category_mapping_and_verdicts(tmp_path, monkeypatch):
     readme = (bundle / "README.md").read_text()
     for token in (
         "two reporting count columns",
+        "blank for categories 1-2; 0 for absent categories 3/6",
         "identical frozen split",
         "four distinct data/config prediction sets",
         "point-forecast errors of the coarse ADVI mean",
         "not posterior-predictive scores",
+        "recomputable from the machine-local results tree",
+        "descriptive contrast only",
         "attempts yfinance for the 31 missing tickers",
     ):
         assert token in readme

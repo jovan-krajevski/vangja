@@ -364,8 +364,9 @@ NON_CLAIMS = [
         "MANIFEST.json payloads.*.aggregate median Relative MAE values are "
         "point-forecast errors of the coarse ADVI posterior mean, not "
         "posterior-predictive scores, calibration evidence or accuracy/ranking "
-        "evidence, and are not compared with the frozen confirmation MAP "
-        "scores; no cross-cell accuracy or ranking comparison is made."
+        "evidence; any magnitude contrast with the frozen confirmation MAP "
+        "scores is descriptive only, and no cross-cell accuracy or ranking "
+        "comparison or re-scoring is made."
     ),
     (
         "Smart home is retrospective/illustrative (PROTOCOL section 3); primary "
@@ -986,7 +987,9 @@ def _cell_category(cell: dict) -> str:
             return "1"
         return "2"
     if cell["config"] == "main":
-        return "1;4;5"
+        if cell.get("origin_or_split", cell.get("split", "")) == "primary":
+            return "1;4;5"
+        return "1"
     return "2"
 
 
@@ -1065,7 +1068,11 @@ def _build_cells(root: Path) -> list[dict]:
                     "context": smart_config.TEMP_CITY,
                     "tag": tag,
                     "category": _cell_category(
-                        {"study": "smart_home", "config": config}
+                        {
+                            "study": "smart_home",
+                            "config": config,
+                            "origin_or_split": split_label,
+                        }
                     ),
                     "sampling_settings": deterministic,
                     "out_dir": _display_path(root),
@@ -2904,11 +2911,13 @@ def _readme_text(
         "**Approximate mean-field ADVI posterior predictives for a fixed, pre-registered "
         "10-cell subset; partial §11 coverage, not a new confirmation run.**",
         "",
-        f"MANIFEST.json sha256: `{manifest_sha256}`. Every number below is recomputable "
-        "from the committed CSV tables in this directory and names its source file; "
-        "the manifest records their digests. `MANIFEST.json` hashes the tables and not "
-        "this README (this README cites the MANIFEST sha); `SHA256SUMS` covers every "
-        "file including this README and `MANIFEST.json`; `--check` verifies the fixed point.",
+        f"MANIFEST.json sha256: `{manifest_sha256}`. Numbers in the committed CSV tables "
+        "below are recomputable from those tables and name their source file; "
+        "`MANIFEST.json`-recorded per-cell aggregate medians are recomputable from the "
+        "machine-local results tree when it is present. `MANIFEST.json` hashes the "
+        "tables and not this README (this README cites the MANIFEST sha); `SHA256SUMS` "
+        "covers every file including this README and `MANIFEST.json`; `--check` verifies "
+        "the fixed point.",
         "",
         "## Reproduce",
         "",
@@ -2990,11 +2999,11 @@ def _readme_text(
         "and adds two reporting count columns: `n_cells` = pre-registered "
         "posterior-predictive cells assigned to the category (5 each for categories "
         "1/2 = 2 stocks config cells + 3 smart-home config cells; 2 each for "
-        "categories 4/5; 0 for absent categories 3/6), and `n_cases` = pinned "
-        "illustrative series cases (5 each for categories 4/5 = 3 stock tickers + 2 "
-        "smart-home appliances; blank for categories 1-3/6 where no "
-        "representative-case subset applies). The additive columns change no "
-        "status, rule or category mapping.",
+        "categories 4/5 = the pinned-case cells `seasonal_reg_on__2023-01-01__seed42` "
+        "and `main__primary__seed42`; 0 for absent categories 3/6), and `n_cases` = "
+        "pinned illustrative series cases (5 each for categories 4/5 = 3 stock tickers "
+        "+ 2 smart-home appliances; blank for categories 1-2; 0 for absent categories "
+        "3/6). The additive columns change no status, rule or category mapping.",
         "",
         "`index.csv` (one row per posterior-predictive payload; "
         f"{len(index_rows)} rows):",
@@ -3040,11 +3049,11 @@ def _readme_text(
         + ", ".join(stock_medians)
         + "; smart-home "
         + ", ".join(smart_medians)
-        + ". These are point-forecast errors of the coarse ADVI mean, not "
-        "posterior-predictive scores, calibration evidence or accuracy/ranking "
-        "evidence; they are not compared with the frozen confirmation MAP scores "
-        "(`confirmation/cells.csv`) and must not enter any cross-cell accuracy or "
-        "ranking comparison.",
+        + ". These are point-forecast errors of the coarse ADVI mean (descriptive "
+        "contrast only with the frozen confirmation MAP cell medians in "
+        "`confirmation/cells.csv`; not posterior-predictive scores, calibration "
+        "evidence or accuracy/ranking evidence), excluded from any cross-cell "
+        "accuracy or ranking comparison or re-scoring.",
     ]
     avail = manifest["availability"]
     lines += [
