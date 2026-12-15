@@ -596,6 +596,20 @@ def _data_tree(data_dir: Path | None = None) -> dict:
     }
 
 
+def _sealed_record(sealed: dict) -> dict:
+    """Stable projection of sealed-bundle status: file counts/ok, no volatile sums.
+
+    SHA256SUMS digests are verified green at collect/check time rather than
+    pinned in MANIFEST.json: the disclosed re-audit reseal after the README
+    edit changes reaudit/** and would otherwise make the manifest digest depend
+    on the README that cites it.
+    """
+    return {
+        name: {key: value for key, value in item.items() if key != "sums_sha256"}
+        for name, item in sealed.items()
+    }
+
+
 def _sealed_bundles(check_reaudit_status: bool = True) -> dict:
     out = {}
     for name in SEALED_BUNDLE_DIRS:
@@ -2436,7 +2450,7 @@ def _manifest_payload(
             run_context = {}
     data_tree = info.get("data_tree") or {}
     dev_tree = info.get("dev_tree") or {}
-    sealed = info.get("sealed") or {}
+    sealed = _sealed_record(info.get("sealed") or {})
     counts = {
         "arms": 4,
         "origins": EXPECTED_ORIGINS,
@@ -2491,6 +2505,13 @@ def _manifest_payload(
                 "digest": info["source_cache"]["digest"],
             },
             "sealed_bundles": sealed,
+            "sealed_bundles_policy": (
+                "SHA256SUMS of every sealed bundle (including reaudit/) are verified "
+                "green at collect/check time; MANIFEST records their stable file "
+                "counts/ok (and the covariance design_sha256) but not the reaudit "
+                "sums digest, because the disclosed re-audit reseal after the README "
+                "edit changes reaudit/** after --collect."
+            ),
         },
         "arms": plan["arms"],
         "contrasts": [
@@ -2510,9 +2531,10 @@ def _manifest_payload(
             "and the five committed CSV tables, not README.md (which cites this MANIFEST "
             "sha256), MANIFEST.json itself or SHA256SUMS. SHA256SUMS hashes every file "
             "in this directory except itself. --check verifies the flat checksums, fixed "
-            "point, DESIGN sidecar, frozen input hashes, accounting/row gates, byte-identical "
-            "table recomputation when the source result trees are present, and README "
-            "regeneration, naming the row/cell/input on mismatch."
+            "point, DESIGN sidecar, frozen input hashes, sealed-bundle file-count/status "
+            "match (SHA256SUMS verified live), accounting/row gates, byte-identical table "
+            "recomputation when the source result trees are present, and README regeneration, "
+            "naming the row/cell/input on mismatch."
         ),
         "files": files,
     }
@@ -3032,6 +3054,7 @@ def check(
     cfg_path = Path(config_path) if config_path is not None else CONFIG_PATH
     ddir = Path(data_dir) if data_dir is not None else DATA_DIR
     errors: list[str] = []
+    fresh_sealed = None
     if not bundle.exists():
         raise SystemExit(f"check failed: bundle directory missing {bundle}")
     sums_path = bundle / "SHA256SUMS"
@@ -3109,11 +3132,12 @@ def check(
         origins_info = _verify_origins(proto)
         confirmation_info = _verify_confirmation(conf)
         if check_sealed:
-            _sealed_bundles(check_reaudit_status=True)
+            fresh_sealed = _sealed_bundles(check_reaudit_status=True)
     except SystemExit as err:
         errors.append(str(err))
         origins_info = None
         confirmation_info = None
+        fresh_sealed = None
     inputs = manifest.get("inputs", {})
     if inputs.get("config_sha256") != FROZEN_CONFIG_SHA:
         errors.append("MANIFEST.json inputs.config_sha256 mismatch")
@@ -3132,6 +3156,16 @@ def check(
         ):
             if inputs.get(key) != value:
                 errors.append(f"MANIFEST.json inputs.{key} mismatch")
+    if fresh_sealed is not None:
+        recorded_sealed = inputs.get("sealed_bundles") or {}
+        expected_sealed = _sealed_record(fresh_sealed)
+        if recorded_sealed != expected_sealed:
+            for name in sorted(set(expected_sealed) | set(recorded_sealed)):
+                if recorded_sealed.get(name) != expected_sealed.get(name):
+                    errors.append(
+                        f"MANIFEST.json inputs.sealed_bundles.{name} mismatch: "
+                        f"{recorded_sealed.get(name)!r} != {expected_sealed.get(name)!r}"
+                    )
     if ddir.exists():
         try:
             tree = _data_tree(ddir)
