@@ -734,7 +734,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `summary_by_pair.csv`, `accounting.csv`, `regime_summary.csv`,
   `per_origin_summary.csv`, `subgroup_summary.csv`,
   `high_weight_availability.csv`, `MANIFEST.json` sha256
-  `da5f10f670f9c6d4df2281e3eb99e200937a1f8c951abc3d2ce57e7e5c030898`
+  `0b24a4cc15afbdff15548e8f20f42dd8fda6ffeb035678c8020b3df4fc870fc3`
   (reproduce commands in the bundle `README.md`).
 - **Observed pair rates** (`summary_by_pair.csv`, 11,421 paired units each;
   498 series, 24 origins, 4 half-year origin blocks, 0 exclusions/drops/ties/
@@ -924,7 +924,7 @@ regime analysis (T-032, P1-6) is implemented by
 `fixed_case_studies/stocks/11_negative_transfer.py` (tests in
 `tests/test_negative_transfer.py`; committed bundle
 `fixed_case_studies/negative_transfer/` at `MANIFEST.json` sha256
-`da5f10f670f9c6d4df2281e3eb99e200937a1f8c951abc3d2ce57e7e5c030898`; the
+`0b24a4cc15afbdff15548e8f20f42dd8fda6ffeb035678c8020b3df4fc870fc3`; the
 bundle README carries the reproduce commands). It is a pure offline
 deterministic post-hoc descriptive analysis of the committed frozen paired
 CSVs/JSONs (the two frozen finalist pairs `seasonal_reg_on` vs `no_transfer`
@@ -1034,7 +1034,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | honest baselines (F-14) | §3.4, §3.5 — relabelled arms; no Prophet claim |
 | calibrated uncertainty (F-15) | §3.10 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`; no calibration/coverage claim) + planned `07_calibration.py` (not yet implemented) |
 | posterior-predictive finalists (P1-4) | §3.10 + `posterior_predictive/` (MANIFEST sha256 `3238524c...`; 10/10 grid cells = 4 stocks at `2023-01-01` + 6 smart-home seed 42, the latter four distinct data/config prediction sets; categories 1/2/4/5 partial, 3/6 absent; mean-field ADVI, no convergence/calibration/covariance claim) |
-| negative-transfer regimes (P1-6) | §3.12 + `negative_transfer/` (MANIFEST sha256 `da5f10f6...`; post-hoc descriptive analysis of the two frozen finalist pairs from committed paired CSVs, 11,421 units/pair, 0 exclusions/drops, rates 0.089572 / 0.793976, three pre-declared outcome-blind regime dimensions; no significance/CI/heterogeneity/calibration/covariance/seed/§11/new confirmation claim; dependence-aware inference remains P1-7) |
+| negative-transfer regimes (P1-6) | §3.12 + `negative_transfer/` (MANIFEST sha256 `0b24a4cc...`; post-hoc descriptive analysis of the two frozen finalist pairs from committed paired CSVs, 11,421 units/pair, 0 exclusions/drops, rates 0.089572 / 0.793976, three pre-declared outcome-blind regime dimensions; no significance/CI/heterogeneity/calibration/covariance/seed/§11/new confirmation claim; dependence-aware inference remains P1-7) |
 | transfer vs hierarchy attribution (F-16) | §3.4 four-arm design |
 | covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + frozen `covariance_comparison/DESIGN.md` (design and planner only; the 48 marginal fits are P1-3) |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |

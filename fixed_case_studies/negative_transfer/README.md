@@ -4,7 +4,7 @@
 outcomes (observed at T-012); definitions fixed before this task's
 computation. No new fit, refit, re-scoring, selection or ranking.**
 
-MANIFEST.json sha256: `da5f10f670f9c6d4df2281e3eb99e200937a1f8c951abc3d2ce57e7e5c030898`. Every number below is
+MANIFEST.json sha256: `0b24a4cc15afbdff15548e8f20f42dd8fda6ffeb035678c8020b3df4fc870fc3`. Every number below is
 recomputable from the committed CSV tables in this directory and cites its
 source file; MANIFEST.json records their digests and the code/design/input
 provenance. MANIFEST.json hashes the tables and not this README (this README
@@ -45,6 +45,8 @@ fixed point, naming the row/cell on mismatch.
   rates reproduce both sealed JSONs to <=1e-12 (`summary_by_pair.csv`,
   `accounting.csv`). No raw paired CSV or payload is committed.
 - **Failed rows:** 0; `failures.csv` is header-only.
+- **Seeds:** none drawn or consumed (`MANIFEST.json` `seeds.used=false`,
+  `base_seed=null`); deterministic offline aggregation only.
 - **No new fit/refit/sampler, no data fetch, no network, no GPU/HPC, no
   experiment queue, no results tree, no frozen-file edit, no paper/** or
   CLAIMS.json edit.**
