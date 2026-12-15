@@ -2,7 +2,7 @@
 # title: No CIs, SDs, paired tests, or multiplicity correction anywhere
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 7141d862bea20c86b5b2acd03c2b045aacff9073
+# audited_sha: 13f67dff54208b299e683a42a74866de4b4a376b
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-031-p14-posterior-predictive
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-031

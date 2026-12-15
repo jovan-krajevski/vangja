@@ -58,7 +58,7 @@ fixed_case_studies/common.py
 # exit_code: 0
 # --- output ---
  fixed_case_studies/READINESS_AUDIT.md              |   254 +
- fixed_case_studies/README.md                       |   647 +-
+ fixed_case_studies/README.md                       |   649 +-
  fixed_case_studies/common.py                       |  1092 +-
  fixed_case_studies/confirmation/MANIFEST.json      |   957 +
  fixed_case_studies/confirmation/README.md          |   189 +
@@ -265,7 +265,7 @@ fixed_case_studies/common.py
  fixed_case_studies/stocks/05_run_ablations.py      |  2822 +++
  fixed_case_studies/stocks/08_map_multistart.py     |  2545 +++
  fixed_case_studies/stocks/09_repeated_seeds.py     |  3634 ++++
- .../stocks/10_posterior_predictive.py              |  3631 ++++
+ .../stocks/10_posterior_predictive.py              |  3640 ++++
  fixed_case_studies/stocks/provenance/MANIFEST.json |   472 +
  fixed_case_studies/stocks/provenance/README.md     |   281 +
  fixed_case_studies/stocks/provenance/SHA256SUMS    |     5 +
@@ -288,7 +288,7 @@ fixed_case_studies/common.py
  tests/test_map_multistart.py                       |  1215 ++
  tests/test_mechanism.py                            |   617 +
  tests/test_paper_tables.py                         |   485 +
- tests/test_posterior_predictive.py                 |   788 +
+ tests/test_posterior_predictive.py                 |   804 +
  tests/test_prior_selection.py                      |   139 +-
  tests/test_readiness_audit.py                      |   239 +
  tests/test_reaudit_bundle_seal.py                  |    87 +
@@ -300,7 +300,7 @@ fixed_case_studies/common.py
  tests/test_section11_smart_home.py                 |   979 +
  tests/test_time_series.py                          |   179 +
  tests/test_uncertainty_artifacts.py                |  1294 ++
- 243 files changed, 119867 insertions(+), 187 deletions(-)
+ 243 files changed, 119894 insertions(+), 187 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -313,6 +313,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-7141d862bea20c86b5b2acd03c2b045aacff9073
+13f67dff54208b299e683a42a74866de4b4a376b
 work/T-031-p14-posterior-predictive
 
