@@ -4,7 +4,7 @@
 outcomes (observed at T-012); definitions fixed before this task's
 computation. No new fit, refit, re-scoring, selection or ranking.**
 
-MANIFEST.json sha256: `b57672749f94e4e2b4dab5173e1a5bbf14aa319d8fd5c196304b27e2ed992096`. Every number below is
+MANIFEST.json sha256: `da5f10f670f9c6d4df2281e3eb99e200937a1f8c951abc3d2ce57e7e5c030898`. Every number below is
 recomputable from the committed CSV tables in this directory and cites its
 source file; MANIFEST.json records their digests and the code/design/input
 provenance. MANIFEST.json hashes the tables and not this README (this README

@@ -2,7 +2,7 @@
   "analysis_kind": "post-hoc descriptive analysis of already-observed frozen confirmation pair outcomes (observed at T-012); definitions fixed before this task's computation and never changed after",
   "base_sha": "f1956859c49fdaa2eb5fe6d1bed47036364ee400",
   "branch": "work/T-032-p16-negative-transfer",
-  "code_head_sha": "ceb051295adffdb70f9703e579e14b7688b2cd08",
+  "code_head_sha": "28a7f29d9c6a42dc682ed43f1fc9d1ecdefb7ded",
   "command": "uv run python fixed_case_studies/stocks/11_negative_transfer.py --build",
   "config_sha256": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
   "config_sha256_expected": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
