@@ -58,7 +58,7 @@ fixed_case_studies/common.py
 # exit_code: 0
 # --- output ---
  fixed_case_studies/READINESS_AUDIT.md              |   254 +
- fixed_case_studies/README.md                       |   733 +-
+ fixed_case_studies/README.md                       |   838 +-
  fixed_case_studies/common.py                       |  1092 +-
  fixed_case_studies/confirmation/MANIFEST.json      |   957 +
  fixed_case_studies/confirmation/README.md          |   189 +
@@ -112,6 +112,16 @@ fixed_case_studies/common.py
  .../covariance_comparison/compare.py               |   498 +
  fixed_case_studies/covariance_comparison/config.py |   256 +
  fixed_case_studies/covariance_comparison/run.py    |   432 +
+ fixed_case_studies/four_arm/DESIGN.md              |   503 +
+ fixed_case_studies/four_arm/DESIGN.sha256          |     1 +
+ fixed_case_studies/four_arm/MANIFEST.json          |  1817 ++
+ fixed_case_studies/four_arm/README.md              |    68 +
+ fixed_case_studies/four_arm/SHA256SUMS             |     9 +
+ fixed_case_studies/four_arm/accounting.csv         |    97 +
+ fixed_case_studies/four_arm/arm_summary.csv        |     5 +
+ fixed_case_studies/four_arm/contrast_summary.csv   |     8 +
+ fixed_case_studies/four_arm/failures.csv           |     1 +
+ fixed_case_studies/four_arm/per_origin_summary.csv |    97 +
  .../historical_provenance/MANIFEST.json            |   209 +
  fixed_case_studies/historical_provenance/README.md |   233 +
  .../historical_provenance/SHA256SUMS               |    21 +
@@ -279,6 +289,7 @@ fixed_case_studies/common.py
  fixed_case_studies/stocks/09_repeated_seeds.py     |  3634 ++++
  .../stocks/10_posterior_predictive.py              |  3640 ++++
  fixed_case_studies/stocks/11_negative_transfer.py  |  2841 +++
+ fixed_case_studies/stocks/12_four_arm.py           |  3510 ++++
  fixed_case_studies/stocks/provenance/MANIFEST.json |   472 +
  fixed_case_studies/stocks/provenance/README.md     |   281 +
  fixed_case_studies/stocks/provenance/SHA256SUMS    |     5 +
@@ -295,6 +306,7 @@ fixed_case_studies/common.py
  tests/test_covariance_comparison.py                |   659 +
  tests/test_fetch_data.py                           |   608 +
  tests/test_fixed_case_studies.py                   |    98 +
+ tests/test_four_arm.py                             |   676 +
  tests/test_historical_provenance.py                |   752 +
  tests/test_jss_examples.py                         |   396 +
  tests/test_jss_paper.py                            |   446 +
@@ -314,7 +326,7 @@ fixed_case_studies/common.py
  tests/test_section11_smart_home.py                 |   979 +
  tests/test_time_series.py                          |   179 +
  tests/test_uncertainty_artifacts.py                |  1294 ++
- 257 files changed, 124672 insertions(+), 187 deletions(-)
+ 269 files changed, 131565 insertions(+), 191 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -327,6 +339,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-c47fc4275f421f97b5369b379cdac088418ed9b6
-work/T-032-p16-negative-transfer
+bf30e15ee8e072c2ccaf979ae58f29c5fe52f5dd
+work/T-033-p15-four-arm
 
