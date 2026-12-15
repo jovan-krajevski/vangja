@@ -2,14 +2,14 @@
 
 **Post-hoc descriptive analysis on the 24 frozen retrospective development origins; not a confirmation run.**
 
-MANIFEST.json sha256: `5eb52a8fdadfa3e5891559a4eb3e5102707b4e3c44f1b54adae86c4cda02dda1`. Every table below is committed in this bundle (`arm_summary.csv`, `contrast_summary.csv`, `per_origin_summary.csv`, `accounting.csv`, `failures.csv`); numbers are recomputable from those tables and cite this MANIFEST sha.
+MANIFEST.json sha256: `a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1`. Every table below is committed in this bundle (`arm_summary.csv`, `contrast_summary.csv`, `per_origin_summary.csv`, `accounting.csv`, `failures.csv`); numbers are recomputable from those tables and cite this MANIFEST sha.
 
 ## What was run
 
 - 96/96 cells = 4 frozen PROTOCOL §7 arms (arm 1 `target_only`, arm 2 `transfer_only`, arm 3 `context_group`, arm 4 `combined`) × 24 frozen `DEV_ORIGINS` (2013-01-01..2014-12-01). Arms 1-3 are the 72 frozen T-009 development cells reused read-only (hash-verified, never refitted); the missing arm 4 is 24 newly fitted combined cells in the separate `four_arm` results tree.
 - 8925 target × origin units per arm, 386 distinct stock series, 8925 common joined units, 0 exclusions, 0 failures; frozen arms 1-3 reproduce the committed `confirmation/aggregate_by_config.csv` development rows at full precision.
 - Combined cell target seed rule: `runner.seed_for(origin_index, 8) = 42 + 100*origin_index + 8` (`50, 150, ..., 2350`), distinct from arms 1-3; source seed `runner.source_seed_for(origin)`, `source_method=advi` reusing the 24 frozen ADVI source triples read-only; MAP target fits; offline cache-only loader guard; no data fetch/network, no NUTS source fit, no confirmation fits, no GPU/HPC.
-- Design sha256 `23a3ce7ffb3cbe19ada55659f8c5b049918a1a4edea44069512ace2b72964aa9`; code head `7b2f1c9eac66982e8e4fd2fab06bb420eb7c2c95`; command `cd /home/jovan/repos/vangja/.pi/state/worktrees/T-033 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 JAX_PLATFORMS=cpu PYTHONUNBUFFERED=1 XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1" uv run python fixed_case_studies/stocks/12_four_arm.py --run --resume --progress-file fixed_case_studies/stocks/results/four_arm/progress.json`.
+- Design sha256 `23a3ce7ffb3cbe19ada55659f8c5b049918a1a4edea44069512ace2b72964aa9`; code head `2ce41badf13cdd1f8d2eea4885a699e86a179c1f`; command `cd /home/jovan/repos/vangja/.pi/state/worktrees/T-033 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 JAX_PLATFORMS=cpu PYTHONUNBUFFERED=1 XLA_FLAGS="--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1" uv run python fixed_case_studies/stocks/12_four_arm.py --run --resume --progress-file fixed_case_studies/stocks/results/four_arm/progress.json`.
 
 ## Arm summary (`arm_summary.csv`)
 

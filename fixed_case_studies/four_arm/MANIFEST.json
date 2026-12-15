@@ -82,7 +82,7 @@
     }
   ],
   "branch": "work/T-033-p15-four-arm",
-  "code_head_sha": "7b2f1c9eac66982e8e4fd2fab06bb420eb7c2c95",
+  "code_head_sha": "2ce41badf13cdd1f8d2eea4885a699e86a179c1f",
   "command": "cd /home/jovan/repos/vangja/.pi/state/worktrees/T-033 && OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 JAX_PLATFORMS=cpu PYTHONUNBUFFERED=1 XLA_FLAGS=\"--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1\" uv run python fixed_case_studies/stocks/12_four_arm.py --run --resume --progress-file fixed_case_studies/stocks/results/four_arm/progress.json",
   "contrasts": [
     {
