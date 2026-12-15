@@ -1,5 +1,5 @@
 {
-  "audited_sha": "13f67dff54208b299e683a42a74866de4b4a376b",
+  "audited_sha": "9a01617d53cd60a523ec897e1297269f6ab4a44c",
   "citations": {
     "F-11": {
       "src/vangja/time_series.py": "fc6b688e57f435020b24738439274a490a4318aa3b460a9ac2ec4a147bced309",
@@ -129,6 +129,7 @@
       "fixed_case_studies/stocks/08_map_multistart.py": "e5514cd080bf52c02b60c05de9743d4434182a7d5861b4d6b7af4383a85c8445",
       "fixed_case_studies/stocks/09_repeated_seeds.py": "4020b4ec1dfa0d0e0bde940f188ca5f7e81fecac0fb18f97f6110da614f5c90b",
       "fixed_case_studies/stocks/10_posterior_predictive.py": "a8511651cbd4059e40586b568cee37b8c0c4560a499ae464b1ca64c39f949829",
+      "fixed_case_studies/stocks/11_negative_transfer.py": "f17050077e889e0b382e1130d72d0b14e7030e40d5cb4d9e5122adb55dae2f36",
       "fixed_case_studies/stocks/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "fixed_case_studies/stocks/config.py": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
       "fixed_case_studies/stocks/runner.py": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26"
@@ -146,7 +147,7 @@
       "tests/test_reaudit_findings.py": "7e225e5fcd79a6621bbad5829b15fde8982ae33e99cd15a37ba3d639398d15f1"
     },
     "WS-M-003": {
-      "fixed_case_studies/README.md": "28dae2b99757a736563daad794cf5688936889bbda8f3ac71f1cc366bc8129d6",
+      "fixed_case_studies/README.md": "ff36cc9fa677e8764cbcbd182843236b9e880388c2199ff98eca7223b2ae47a1",
       "fixed_case_studies/baselines.py": "5c29fd84d1c5a72fe5f0994ba097f4cc78650890fa808281545d277214910be1",
       "fixed_case_studies/common.py": "282379cce2ec6e5fa0285ee8af08675c869acb0f369935d41a8243ade3d8c72f",
       "fixed_case_studies/stocks/05_report.py": "8170d9b68ce997656401186681c9be64af17a08d7e888c7598ccb98fab674603",
@@ -238,7 +239,7 @@
       "tests/test_reaudit_findings.py": "7e225e5fcd79a6621bbad5829b15fde8982ae33e99cd15a37ba3d639398d15f1"
     },
     "WS-S-001": {
-      "fixed_case_studies/README.md": "28dae2b99757a736563daad794cf5688936889bbda8f3ac71f1cc366bc8129d6",
+      "fixed_case_studies/README.md": "ff36cc9fa677e8764cbcbd182843236b9e880388c2199ff98eca7223b2ae47a1",
       "src/vangja/components/flat_trend.py": "b7358ad50ec3549b7b18dba76276e98a28eed1ebc5e1d4a6c92e3e773d6c65a5",
       "src/vangja/components/fourier_seasonality.py": "5f68298b70335fa60c51970c7290232a441a7e40c3ea850ea7733a2c07b58825",
       "src/vangja/components/linear_trend.py": "b3ffc2e954ab2253e81300a6da89bfe7962c86e94fa24ad173ff490e48818b9d"
@@ -259,7 +260,7 @@
       "tests/test_time_series.py": "60186a43d0a3fd12e97bcf3d71aeb026a084762c066db3beff01947e591df91b"
     },
     "WS-S-006": {
-      "fixed_case_studies/README.md": "28dae2b99757a736563daad794cf5688936889bbda8f3ac71f1cc366bc8129d6",
+      "fixed_case_studies/README.md": "ff36cc9fa677e8764cbcbd182843236b9e880388c2199ff98eca7223b2ae47a1",
       "fixed_case_studies/common.py": "282379cce2ec6e5fa0285ee8af08675c869acb0f369935d41a8243ade3d8c72f",
       "fixed_case_studies/stocks/runner.py": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
@@ -280,7 +281,7 @@
     },
     "WS-S-010": {
       "docs/source/uncertainty.md": "be9134e0ab6caed10216e8c0530e9944c5bf1904fc16db27346f5701b32a9eb9",
-      "fixed_case_studies/README.md": "28dae2b99757a736563daad794cf5688936889bbda8f3ac71f1cc366bc8129d6",
+      "fixed_case_studies/README.md": "ff36cc9fa677e8764cbcbd182843236b9e880388c2199ff98eca7223b2ae47a1",
       "src/vangja/time_series.py": "fc6b688e57f435020b24738439274a490a4318aa3b460a9ac2ec4a147bced309"
     },
     "WS-S-012": {
