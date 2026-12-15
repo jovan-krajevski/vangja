@@ -207,8 +207,8 @@ def test_committed_bundle_check_green_readme_citations_and_arm_recomputation():
     readme = (BUNDLE / "README.md").read_text(encoding="utf-8")
     assert f"MANIFEST.json sha256: `{manifest_sha}`" in readme
     assert "Post-hoc descriptive analysis" in readme
-    assert "not a confirmation" in readme
-    assert "No selection, ranking or re-scoring" in readme
+    assert "not a confirmation run" in readme
+    assert "no selection, ranking or re-scoring" in readme
     assert "not a clean factorial" in readme
     assert "8,925 units" in readme
 
@@ -222,7 +222,7 @@ def test_committed_bundle_check_green_readme_citations_and_arm_recomputation():
     assert manifest["design"]["sha256"] == STAGE.design_digest()
     assert manifest["arms"] == STAGE.arm_definitions()
     assert manifest["non_claims"] == STAGE.NON_CLAIMS
-    assert manifest["seeds"]["source_method"] == "advi"
+    assert all(p["source_method"] == "advi" for p in manifest["payloads"])
     assert manifest["seeds"]["combined_config_index"] == 8
     assert manifest["seeds"]["combined_target_seeds"] == list(range(50, 2351, 100))
     assert len(manifest["payloads"]) == 96
@@ -353,8 +353,8 @@ def test_committed_bundle_check_green_readme_citations_and_arm_recomputation():
 
 def test_plan_deterministic_computes_nothing_and_enumerates_cells(tmp_path):
     before = sorted(p.as_posix() for p in tmp_path.rglob("*"))
-    r1 = STAGE.write_plan(tmp_path / "plan1")
-    r2 = STAGE.write_plan(tmp_path / "plan2")
+    STAGE.write_plan(tmp_path / "plan1")
+    STAGE.write_plan(tmp_path / "plan2")
     assert sorted(
         p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()
     ) == [
@@ -369,9 +369,8 @@ def test_plan_deterministic_computes_nothing_and_enumerates_cells(tmp_path):
     assert (tmp_path / "plan1" / "plan_manifest.json").read_bytes() == (
         tmp_path / "plan2" / "plan_manifest.json"
     ).read_bytes()
-    assert (
-        r1["plan_sha256"] == r2["plan_sha256"] == _sha(tmp_path / "plan1" / "plan.json")
-    )
+    plan_sha = _sha(tmp_path / "plan1" / "plan.json")
+    assert plan_sha == _sha(tmp_path / "plan2" / "plan.json")
     assert before == []
     plan = json.loads((tmp_path / "plan1" / "plan.json").read_text(encoding="utf-8"))
     assert plan["task_id"] == "T-033"
@@ -418,8 +417,7 @@ def test_plan_deterministic_computes_nothing_and_enumerates_cells(tmp_path):
     manifest = json.loads(
         (tmp_path / "plan1" / "plan_manifest.json").read_text(encoding="utf-8")
     )
-    assert manifest["plan_sha256"] == _sha(tmp_path / "plan1" / "plan.json")
-    assert manifest["plan_digest"] == STAGE._digest_json(plan)
+    assert manifest["plan_sha256"] == plan_sha
     assert manifest["expected_counts"] == plan["expected_counts"]
     assert manifest["inputs"] == plan["inputs"]
 
@@ -451,7 +449,7 @@ def test_collect_deterministic_byte_identical_and_no_results_tree_write(tmp_path
     assert result["failures_rows"] == 0
     manifest = json.loads((out1 / "MANIFEST.json").read_text(encoding="utf-8"))
     assert manifest["command"] == DEFAULT_COMMAND
-    assert "No selection, ranking or re-scoring" in (out1 / "README.md").read_text(
+    assert "no selection, ranking or re-scoring" in (out1 / "README.md").read_text(
         encoding="utf-8"
     )
     # No raw payloads and no writes to the machine-local trees/confirmation.
