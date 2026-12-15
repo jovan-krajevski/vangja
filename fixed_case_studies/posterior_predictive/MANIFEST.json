@@ -90,10 +90,10 @@
    "category": 1,
    "cells_or_cases": "stocks seasonal_reg_on/2023-01-01/seed42 + transfer_only/2023-01-01/seed44; smart_home main/primary/origin_apr/origin_jul seed42",
    "evidence": "index.csv rows for seasonal_reg_on, transfer_only, main; diagnostics.csv; MANIFEST.json categories",
-   "n_cases": 4,
-   "n_cells": 4,
+   "n_cases": "",
+   "n_cells": 5,
    "quote": "1. the selected transfer model;",
-   "reason": "Posterior-predictive draws (posterior_predictive, vi_meanfield, mean-field ADVI) are emitted for 4/96 frozen stocks finalist cells (one fixed origin x all four configs; 23/24 origins remain MAP-only) and 6/18 smart-home finalist cells (seed 42 only; seeds 20240816 and 7 remain MAP-only). No full-panel claim; no convergence/calibration claim.",
+   "reason": "Posterior-predictive draws (posterior_predictive, vi_meanfield, mean-field ADVI) are emitted for 4/96 frozen stocks finalist cells (one fixed origin x all four configs; 23/24 origins remain MAP-only) and 6/18 smart-home frozen-grid cells (seed 42 only; seeds 20240816 and 7 remain MAP-only; primary and origin_apr are the identical frozen split, so the six grid cells are four distinct data/config prediction sets, not independent replicates). No full-panel claim; no convergence/calibration claim.",
    "requirement": "1. the selected transfer model",
    "status": "partial"
   },
@@ -101,10 +101,10 @@
    "category": 2,
    "cells_or_cases": "stocks no_transfer/2023-01-01/seed43 + target_only/2023-01-01/seed45; smart_home no_transfer/primary/origin_apr/origin_jul seed42",
    "evidence": "index.csv rows for no_transfer, target_only; diagnostics.csv; MANIFEST.json categories",
-   "n_cases": 4,
-   "n_cells": 4,
+   "n_cases": "",
+   "n_cells": 5,
    "quote": "2. the selected non-transfer Vangja model;",
-   "reason": "Posterior-predictive draws are emitted for 4/96 frozen stocks finalist cells and 6/18 smart-home finalist cells (same coverage as category 1; structural transferred_prior gap for no_transfer/target_only). 23/24 stocks origins and 2/3 smart-home finalist seeds remain MAP-only.",
+   "reason": "Posterior-predictive draws are emitted for 4/96 frozen stocks finalist cells and 6/18 smart-home frozen-grid cells (same coverage as category 1; primary and origin_apr are the identical frozen split, so the six grid cells are four distinct data/config prediction sets, not independent replicates; structural transferred_prior gap for no_transfer/target_only). 23/24 stocks origins and 2/3 smart-home finalist seeds remain MAP-only.",
    "requirement": "2. the selected non-transfer Vangja model",
    "status": "partial"
   },
@@ -153,7 +153,7 @@
    "status": "absent"
   }
  ],
- "code_head_sha": "71bfc5a63d27c70094a66200a4a4cd74b932d3e1",
+ "code_head_sha": "8612aa90ea5fe2e3e20b57cb32ac77491bbcf5e2",
  "command": "fixed_case_studies/stocks/10_posterior_predictive.py --run --resume --progress-file fixed_case_studies/stocks/results/posterior_predictive/progress.json",
  "counts": {
   "categories": 6,
@@ -197,7 +197,7 @@
  "files": {
   "DESIGN.md": "4581f3c71bf9067f307789d7396b77510edece2d03d8af6894eb8275f1549632",
   "DESIGN.sha256": "17b01aad4820b09be9ee5721874eb4d2d8e1372583e0af8b3dca713ff51b3339",
-  "categories.csv": "0e06b5124fb1d4ce82b65dbb71cf1c7008c58f38bdd34291f0d82f326b7dd3ac",
+  "categories.csv": "6c3ad255d5502172b3ec9b294c5ee3ab769a1cd9a58b638a7c79bf24846878a4",
   "diagnostics.csv": "7c35eed9b6c949752d9f6f547dcb3573827b90a293a43d422e1772a70baa56b4",
   "failures.csv": "3643377d3d1063a9c0d3be0838d20f7b5f0d6a2556bf530e1a1b6b84bb26ddf9",
   "index.csv": "2e2661ee635e350e2a6c4f25b4c29a2784f5d6303a034fb16d8e448cae8df069"
@@ -788,13 +788,14 @@
  "non_claims": [
   "No configuration is selected, ranked or re-scored; SELECTED_CONFIG remains seasonal_reg_on and the frozen confirmation MAP numbers are unchanged.",
   "These cells are a separate posterior_predictive panel, never pooled with, substituted for or compared as the frozen confirmation, seed_robustness or retrospective panels; no new confirmation claim is made.",
-  "Categories 1 and 2 are partial (4/96 frozen stocks finalist cells at one fixed origin; 6/18 smart-home finalist cells at seed 42 only; 23/24 stocks origins and 2/3 smart-home finalist seeds remain MAP-only); no full-panel posterior-predictive claim is made.",
+  "Categories 1 and 2 are partial (4/96 frozen stocks finalist cells at one fixed origin; 6/18 smart-home frozen-grid cells at seed 42 only, where primary and origin_apr are the identical frozen split so the six smart-home cells are four distinct data/config prediction sets, not independent replicates; 23/24 stocks origins and 2/3 smart-home finalist seeds remain MAP-only); no full-panel posterior-predictive claim is made.",
   "Category 3 is absent (frozen baselines are point forecasts only; no probabilistic baseline exists and none was added). Category 6 is absent: attempted; no source posterior meets the usability gate, so no covariance evidence exists (covariance_comparison/DESIGN.md sections 6-7: 0/24 usable; no covariance-preservation claim; P1-3 out of scope).",
   "Categories 4 and 5 are partial illustrative fixed-index cases (stocks A/AAL/AAP and ZBRA/ZION/ZTS; smart-home Furnace 1/Furnace 2 and Fridge/Wine cellar); confirmation outcomes were already observed at T-012, so these are not outcome-selected successful/negative transfer cases and carry no success-transfer, negative-transfer or transfer-strength claim.",
   "Target inference is mean-field ADVI (method=advi, n=2000, samples=200, 200 predictive draws, diagonal variational posterior): a coarse fixed-budget approximation, not a NUTS posterior; fit() retains no ELBO history, no MCMC/R-hat/ESS/BFMI diagnostics exist and no convergence or optimality claim is made.",
   "No calibration, coverage, CRPS, PIT, sharpness, interval-validity or posterior-predictive goodness-of-fit claim is made (P2-1 later); usable_for_interval_scores=true is the writer's observation-noise inclusion flag, not a calibration claim; posterior_predictive here means a diagonal variational approximation.",
   "No covariance-preservation, covariance-comparison, seed-distribution, seed-variability or uncertainty-validity claim is made; the 24 cached ^GSPC NUTS sources are under-mixed (max R-hat 1.07-1.46, min ESS-bulk 4.35-37.7, 974-992/1000 tree-depth hits, 0/24 usable) and are reused read-only as the prior inputs, not refit; smart-home traces have no fit_info sidecar.",
-  "Smart home is retrospective/illustrative (PROTOCOL section 3); primary and origin_apr share a training window. No data fetch, network, GPU or HPC, no source refit, no smart-home refit, no paper/CLAIMS.json edit, no edit to frozen runner/common/config/run_pipeline/protocol or any sealed section11 bundle."
+  "MANIFEST.json payloads.*.aggregate median Relative MAE values are point-forecast errors of the coarse ADVI posterior mean, not posterior-predictive scores, calibration evidence or accuracy/ranking evidence, and are not compared with the frozen confirmation MAP scores; no cross-cell accuracy or ranking comparison is made.",
+  "Smart home is retrospective/illustrative (PROTOCOL section 3); primary and origin_apr are the identical frozen split (same 2016-04-01 train cutoff, same 2016-04-01..2016-12-16 test window and 260-day horizon), so their payloads are byte-identical per config and the six smart-home grid cells are four distinct data/config prediction sets, not six independent replicates. No intentional data fetch or network (the frozen loader attempts yfinance for the 31 missing tickers as in T-021/T-030; no bytes are written and the read-only data digest is unchanged), no GPU or HPC, no source refit, no smart-home refit, no paper/CLAIMS.json edit, no edit to frozen runner/common/config/run_pipeline/protocol or any sealed section11 bundle."
  ],
  "payloads": {
   "main__origin_apr__seed42__posterior_predictive": {
