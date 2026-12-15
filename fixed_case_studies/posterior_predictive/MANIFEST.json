@@ -153,7 +153,7 @@
    "status": "absent"
   }
  ],
- "code_head_sha": "8612aa90ea5fe2e3e20b57cb32ac77491bbcf5e2",
+ "code_head_sha": "4fc3f4ae8617dd7db7f89afefe1ae1072e2b9eea",
  "command": "fixed_case_studies/stocks/10_posterior_predictive.py --run --resume --progress-file fixed_case_studies/stocks/results/posterior_predictive/progress.json",
  "counts": {
   "categories": 6,
@@ -200,7 +200,7 @@
   "categories.csv": "6c3ad255d5502172b3ec9b294c5ee3ab769a1cd9a58b638a7c79bf24846878a4",
   "diagnostics.csv": "7c35eed9b6c949752d9f6f547dcb3573827b90a293a43d422e1772a70baa56b4",
   "failures.csv": "3643377d3d1063a9c0d3be0838d20f7b5f0d6a2556bf530e1a1b6b84bb26ddf9",
-  "index.csv": "2e2661ee635e350e2a6c4f25b4c29a2784f5d6303a034fb16d8e448cae8df069"
+  "index.csv": "72b60f0a68152c53f75654f66d458f418ac5a43f2af25ce114e64d118f235fe2"
  },
  "fit_run_commits": [
   "71bfc5a63d27c70094a66200a4a4cd74b932d3e1"
@@ -354,7 +354,7 @@
   },
   {
    "bytes": 772706,
-   "category": "1;4;5",
+   "category": "1",
    "config": "main",
    "distribution": "posterior_draws_with_observation_noise",
    "draws_subsampled": false,
@@ -383,7 +383,7 @@
   },
   {
    "bytes": 508835,
-   "category": "1;4;5",
+   "category": "1",
    "config": "main",
    "distribution": "posterior_draws_with_observation_noise",
    "draws_subsampled": false,
@@ -794,7 +794,7 @@
   "Target inference is mean-field ADVI (method=advi, n=2000, samples=200, 200 predictive draws, diagonal variational posterior): a coarse fixed-budget approximation, not a NUTS posterior; fit() retains no ELBO history, no MCMC/R-hat/ESS/BFMI diagnostics exist and no convergence or optimality claim is made.",
   "No calibration, coverage, CRPS, PIT, sharpness, interval-validity or posterior-predictive goodness-of-fit claim is made (P2-1 later); usable_for_interval_scores=true is the writer's observation-noise inclusion flag, not a calibration claim; posterior_predictive here means a diagonal variational approximation.",
   "No covariance-preservation, covariance-comparison, seed-distribution, seed-variability or uncertainty-validity claim is made; the 24 cached ^GSPC NUTS sources are under-mixed (max R-hat 1.07-1.46, min ESS-bulk 4.35-37.7, 974-992/1000 tree-depth hits, 0/24 usable) and are reused read-only as the prior inputs, not refit; smart-home traces have no fit_info sidecar.",
-  "MANIFEST.json payloads.*.aggregate median Relative MAE values are point-forecast errors of the coarse ADVI posterior mean, not posterior-predictive scores, calibration evidence or accuracy/ranking evidence, and are not compared with the frozen confirmation MAP scores; no cross-cell accuracy or ranking comparison is made.",
+  "MANIFEST.json payloads.*.aggregate median Relative MAE values are point-forecast errors of the coarse ADVI posterior mean, not posterior-predictive scores, calibration evidence or accuracy/ranking evidence; any magnitude contrast with the frozen confirmation MAP scores is descriptive only, and no cross-cell accuracy or ranking comparison or re-scoring is made.",
   "Smart home is retrospective/illustrative (PROTOCOL section 3); primary and origin_apr are the identical frozen split (same 2016-04-01 train cutoff, same 2016-04-01..2016-12-16 test window and 260-day horizon), so their payloads are byte-identical per config and the six smart-home grid cells are four distinct data/config prediction sets, not six independent replicates. No intentional data fetch or network (the frozen loader attempts yfinance for the 31 missing tickers as in T-021/T-030; no bytes are written and the read-only data digest is unchanged), no GPU or HPC, no source refit, no smart-home refit, no paper/CLAIMS.json edit, no edit to frozen runner/common/config/run_pipeline/protocol or any sealed section11 bundle."
  ],
  "payloads": {
