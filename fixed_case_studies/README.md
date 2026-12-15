@@ -865,9 +865,9 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   settings; per-cell `fit_info`/`map_diagnostics` are recorded in the
   gitignored cell manifests and some cells do not report optimizer success
   (evaluation-limit or callback termination), so no optimizer-convergence or
-  posterior-validity claim is made. This replaces the former "combined run /
-  no attribution report" wording with exactly this descriptive four-arm table
-  and its disclosed non-factorial confounds.
+  posterior-validity claim is made. This replaces the former "combined not
+  run / no attribution report" wording with exactly this descriptive four-arm
+  table and its disclosed non-factorial confounds.
 
 ---
 
