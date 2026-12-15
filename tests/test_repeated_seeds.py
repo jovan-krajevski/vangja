@@ -8,6 +8,7 @@ tree and T-022 smart-home tree are replaced by synthetic fixtures.
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import json
 import shutil
@@ -646,6 +647,28 @@ def test_red_before_probes_and_failure_retry_accounting(tmp_path, monkeypatch):
     assert "summary_by_config.csv" in msg
     assert str(summary.loc[3, "config"]) in msg and str(int(summary.loc[3, "seed"])) in msg
     summary_path.write_text(original_summary)
+    # 1b) tampered README text with a re-signed SHA256SUMS -> check fails naming README line
+    readme_path = bundle / "README.md"
+    sums_path = bundle / "SHA256SUMS"
+    original_readme = readme_path.read_text()
+    original_sums = sums_path.read_text()
+    tampered_readme = original_readme.replace("288 planned cells", "999 planned cells", 1)
+    assert tampered_readme != original_readme
+    readme_path.write_text(tampered_readme)
+    tampered_sha = hashlib.sha256(readme_path.read_bytes()).hexdigest()
+    new_sums = []
+    for line in original_sums.splitlines():
+        if line.endswith("  README.md"):
+            new_sums.append(f"{tampered_sha}  README.md")
+        else:
+            new_sums.append(line)
+    sums_path.write_text("\n".join(new_sums) + "\n")
+    with pytest.raises(SystemExit) as exc:
+        STAGE.check(bundle, root)
+    msg = str(exc.value)
+    assert "README.md line" in msg
+    readme_path.write_text(original_readme)
+    sums_path.write_text(original_sums)
     # 2) tampered results-tree unit file -> cells row/unit digest mismatch names row
     target = plan["cells"][5]
     units_path = root / f"units_{target['tag']}.csv"

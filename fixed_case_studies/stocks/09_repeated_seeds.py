@@ -226,8 +226,15 @@ NON_CLAIMS = [
         "No convergence, optimality, prior-uncertainty or posterior-stability "
         "claim is made about the inherited cached ^GSPC NUTS sources "
         "(under-mixed under the frozen 2x500 settings) or the new target MAP "
-        "fits; across-seed ranges measure seed-dependent initialization and "
-        "optimizer-path variability, not model uncertainty."
+        "fits. Single-start MAP uses a deterministic, seed-independent "
+        "effective initial point (the frozen analytic initvals are RV-keyed "
+        "and dropped when find_MAP clones the model), so the observed zero "
+        "across-seed range is a determinism/plumbing result by construction, "
+        "not evidence on seed-dependent initialization, optimizer-path "
+        "variability, seed stability or seed distribution, and not model "
+        "uncertainty; the pre-registered DESIGN.md phrase 'seed-dependent "
+        "default initial point' is recorded as an erratum/limitation and the "
+        "frozen design is not edited."
     ),
     (
         "The smart-home table is retrospective/illustrative, reuses the 18 "
@@ -2455,7 +2462,7 @@ def _readme_text(
         "",
         (f"- Stocks: {counts['cells_expected']} planned cells, {counts['cells_complete']} complete, "
         f"{counts['cells_failed']} failed; {counts['units_scored']} scored units, "
-        f"{counts['units_excluded']} excluded by the frozen epsilon rule (`REL_MAE_EPSILON=1e-3`), "
+        f"{counts['units_excluded']} excluded by the frozen epsilon rule (`common.REL_MAE_EPSILON`), "
         f"{counts['failures_rows_raw']} raw failure row(s)."),
         "- Frozen 365-day horizon, 91-day target window, 1460-day context window,",
         "  trading days only, `min_train_obs=50`; context `^GSPC`; no target/horizon",
@@ -2509,8 +2516,19 @@ def _readme_text(
         "where all three seed cells are complete (units excluded/missing are counted,",
         "never silently dropped). Per-origin rows (96 = 4 configs x 24 origins) are in",
         "`per_origin_summary.csv`; across-seed cell-median ranges and per-seed medians",
-        "are there and in `summary_by_config.csv`. These ranges measure seed-dependent",
-        "MAP initialization / optimizer-path variability, not model uncertainty; the",
+        "are there and in `summary_by_config.csv`. The observed across-seed ranges in",
+        "this run are 0.0 because single-start MAP uses a deterministic,",
+        "seed-independent effective initial point: `get_initval` keys the analytic",
+        "initvals by PyMC RV objects and `pmx.find_MAP(freeze_model=True)` drops those",
+        "keys when it clones the model, so the effective start is",
+        "`model.initial_point()` and `random_seed` enters only the recorded",
+        "`fit_info`/tags (`src/vangja/time_series.py:113-140`;",
+        "`fixed_case_studies/map_multistart/MULTISTART.md:26-29`). The zero ranges are",
+        "therefore a determinism/plumbing result by construction (as for smart home),",
+        "not evidence on seed-dependent initialization, optimizer-path variability,",
+        "seed stability or seed distribution, and not model uncertainty. The",
+        "pre-registered `DESIGN.md` phrase 'seed-dependent default initial point' is",
+        "recorded as an erratum/limitation and the frozen design is not edited. The",
         "frozen MAP optimizer behaviour (27/96 frozen confirmation cells not",
         "optimizer-converged; `no_transfer` hits the evaluation cap) is inherited and no",
         "convergence/optimality claim is made.",
@@ -2553,6 +2571,10 @@ def _readme_text(
         "cells are reported verbatim above and in the CSV. Zero ranges are the frozen"),
         "README section 3.11 prediction (repeated seeds are a reproducibility device),",
         "not a pass gate; any nonzero range would be reported as a contradiction.",
+        "CSV type note: blank-padded integer columns (`seed`, `n_units`,",
+        "`n_excluded`, `n_seeds`, `cells_n`) serialize as floats (e.g. `42.0`)",
+        "because blank rows in the same column force pandas float promotion; the",
+        "numeric values are unchanged.",
         "",
         "## Availability and failures",
         "",
@@ -2882,11 +2904,14 @@ def collect(
             "origins, data input, labels, non-claims, seed policy and seed schedule, "
             "counts and, when the results trees are present, recomputes every table "
             "from the per-cell units and smart-home units and compares the MANIFEST "
-            "payload and source-cache digests. It does not independently validate "
-            "arbitrary free-form metadata such as environment or command strings, "
-            "and it cannot detect a coordinated rewrite of MANIFEST.json + "
-            "SHA256SUMS plus every table; re-running --collect from the results "
-            "tree and diffing is the check for that."
+            "payload and source-cache digests. --check also regenerates the README "
+            "text from the committed tables and MANIFEST and rejects any line that "
+            "disagrees, so tampering README.md alone (even with a re-signed "
+            "SHA256SUMS) fails naming the README line. It does not independently "
+            "validate arbitrary free-form metadata such as environment or command "
+            "strings, and it cannot detect a coordinated rewrite of MANIFEST.json + "
+            "SHA256SUMS + README.md plus every table; re-running --collect from "
+            "the results tree and diffing is the check for that."
         ),
     }
     skip_in_manifest = {"README.md", "MANIFEST.json", "SHA256SUMS"}
@@ -3445,6 +3470,34 @@ def check(
             flush=True,
         )
 
+    expected_readme = _readme_text(
+        {
+            "summary_by_config": summary,
+            "smart_home_seed_variability": smart,
+            "failures": failures,
+        },
+        manifest,
+        manifest_sha,
+        out,
+    )
+    if readme_text != expected_readme:
+        committed_lines = readme_text.splitlines()
+        expected_lines = expected_readme.splitlines()
+        for lineno, (got, want) in enumerate(zip(committed_lines, expected_lines), start=1):
+            if got != want:
+                raise SystemExit(
+                    "Refusing to check: README.md line "
+                    f"{lineno} differs from the content regenerated from the "
+                    f"committed tables/MANIFEST: committed={got!r} expected={want!r}"
+                )
+        raise SystemExit(
+            "Refusing to check: README.md differs from the content regenerated from "
+            f"the committed tables/MANIFEST (line count {len(committed_lines)} vs "
+            f"{len(expected_lines)})"
+        )
+
+    # README content is validated against the committed tables and MANIFEST
+    # (after table recomputation so a tampered table names its row first).
     # Fixed point: SHA256SUMS and MANIFEST.files (checked last so a tampered
     # committed table with the results tree present names the row first).
     for name, expected in sums.items():
