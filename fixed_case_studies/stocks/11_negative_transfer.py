@@ -2361,6 +2361,12 @@ def _validate_manifest_content(
     for i, (committed_pair, expected_pair) in enumerate(
         zip(committed_pairs, expected_pairs, strict=True)
     ):
+        if set(committed_pair) != set(expected_pair):
+            raise SystemExit(
+                f"Refusing to check: MANIFEST pairs[{i}] pair_id="
+                f"{expected_pair['pair_id']} keys mismatch: "
+                f"committed={sorted(committed_pair)} expected={sorted(expected_pair)}"
+            )
         for key, expected in expected_pair.items():
             if committed_pair.get(key) != expected:
                 raise SystemExit(
@@ -2454,15 +2460,45 @@ def _validate_manifest_content(
         )
     cells_rec = inputs.get("cells") or {}
     cells = context["cells"]
-    if (
-        cells_rec.get("sha256") != cells["sha256"]
-        or cells_rec.get("coverage_median") != cells["coverage_median"]
-        or cells_rec.get("coverage_stratum_by_origin")
-        != cells["coverage_stratum_by_origin"]
-        or cells_rec.get("coverage_stratum_origin_counts")
-        != cells["coverage_stratum_origin_counts"]
-    ):
-        raise SystemExit("Refusing to check: MANIFEST inputs.cells mismatch")
+    expected_cells = {
+        "path": cells["path"],
+        "sha256": cells["sha256"],
+        "rows": cells["rows"],
+        "configs": cells["configs"],
+        "origins": cells["origins"],
+        "n_units_by_origin": cells["n_units_by_origin"],
+        "n_excluded_total": cells["n_excluded_total"],
+        "n_failures_total": cells["n_failures_total"],
+        "coverage_median": cells["coverage_median"],
+        "coverage_stratum_by_origin": cells["coverage_stratum_by_origin"],
+        "coverage_stratum_origin_counts": cells["coverage_stratum_origin_counts"],
+    }
+    for key, expected in expected_cells.items():
+        if cells_rec.get(key) != expected:
+            raise SystemExit(
+                f"Refusing to check: MANIFEST inputs.cells.{key} mismatch: "
+                f"committed={cells_rec.get(key)!r} expected={expected!r}"
+            )
+    # High-weight accounting block must equal the recomputed subgroup accounting.
+    expected_hw: dict[str, dict] = {}
+    for pair in context["pairs"]:
+        pid = pair["pair_id"]
+        sub = tables["subgroup_summary"][
+            tables["subgroup_summary"]["pair_id"] == pid
+        ]
+        row = sub.iloc[0]
+        expected_hw[pid] = {
+            "present_distinct": int(row["pair_n_high_weight_present_distinct"]),
+            "absent_distinct": int(row["pair_n_high_weight_absent_distinct"]),
+            "missing_slots": int(row["pair_n_high_weight_missing_slots"]),
+            "missing_tickers": str(row["pair_missing_high_weight_tickers"]),
+        }
+    if manifest.get("high_weight_accounting") != expected_hw:
+        raise SystemExit(
+            "Refusing to check: MANIFEST high_weight_accounting mismatch: "
+            f"committed={manifest.get('high_weight_accounting')!r} "
+            f"expected={expected_hw!r}"
+        )
     # Counts.
     counts = manifest.get("counts") or {}
     expected_counts = {
@@ -2505,13 +2541,22 @@ def _validate_manifest_content(
                 f"Refusing to check: MANIFEST counts.{key} mismatch: "
                 f"committed={counts.get(key)!r} expected={expected!r}"
             )
-    if manifest.get("failures", {}).get("rows") != 0:
-        raise SystemExit("Refusing to check: MANIFEST failures.rows must be 0")
-    # README citations.
-    if f"MANIFEST.json sha256: `{manifest_sha}`" not in readme_text:
+    expected_failures = {
+        "file": "failures.csv",
+        "rows": 0,
+        "reported_not_dropped": True,
+    }
+    if manifest.get("failures") != expected_failures:
         raise SystemExit(
-            "Refusing to check: README.md does not cite current MANIFEST.json sha256"
+            "Refusing to check: MANIFEST failures metadata mismatch: "
+            f"committed={manifest.get('failures')!r} expected={expected_failures!r}"
         )
+    command = manifest.get("command")
+    if not isinstance(command, str) or not command.strip():
+        raise SystemExit("Refusing to check: MANIFEST command missing/empty")
+    environment = manifest.get("environment")
+    if not isinstance(environment, dict) or not environment:
+        raise SystemExit("Refusing to check: MANIFEST environment missing/empty")
     # Tables metadata.
     tables_meta = manifest.get("tables") or {}
     if set(tables_meta) != set(TABLE_SPECS):
@@ -2624,7 +2669,11 @@ def check(
             raise SystemExit(
                 f"Refusing to check: MANIFEST.tables.{filename}.sha256 mismatch"
             )
-    # README regeneration exact check.
+    # README citations and exact regeneration check.
+    if f"MANIFEST.json sha256: `{manifest_sha}`" not in readme_text:
+        raise SystemExit(
+            "Refusing to check: README.md does not cite current MANIFEST.json sha256"
+        )
     expected_readme = _readme_text(tables, manifest, manifest_sha)
     if readme_text != expected_readme:
         c_lines = readme_text.splitlines()

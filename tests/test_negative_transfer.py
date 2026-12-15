@@ -558,6 +558,41 @@ def test_check_rejects_manifest_definition_pair_and_design_tamper(tmp_path):
     assert "DESIGN" in message4
     assert "sha256 mismatch" in message4
 
+    # MANIFEST design.sha256 tamper names the manifest design cell.
+    bundle5 = _copy_bundle(tmp_path / "bad_manifest_design_sha")
+    manifest_path5 = bundle5 / "MANIFEST.json"
+    manifest5 = json.loads(manifest_path5.read_text(encoding="utf-8"))
+    manifest5["design"]["sha256"] = "0" * 64
+    manifest_path5.write_text(json.dumps(manifest5, indent=2, sort_keys=True) + "\n")
+    message5 = _system_exit_message(lambda: STAGE.check(bundle5))
+    assert "MANIFEST design.sha256 mismatch" in message5
+
+    # MANIFEST table digest tamper names the table digest cell.
+    bundle6 = _copy_bundle(tmp_path / "bad_manifest_table_sha")
+    manifest_path6 = bundle6 / "MANIFEST.json"
+    manifest6 = json.loads(manifest_path6.read_text(encoding="utf-8"))
+    manifest6["tables"]["summary_by_pair.csv"]["sha256"] = "0" * 64
+    manifest_path6.write_text(json.dumps(manifest6, indent=2, sort_keys=True) + "\n")
+    message6 = _system_exit_message(lambda: STAGE.check(bundle6))
+    assert "MANIFEST.tables.summary_by_pair.csv.sha256 mismatch" in message6
+
+    # MANIFEST high_weight_accounting / inputs.cells metadata tamper names cells.
+    bundle7 = _copy_bundle(tmp_path / "bad_manifest_metadata")
+    manifest_path7 = bundle7 / "MANIFEST.json"
+    manifest7 = json.loads(manifest_path7.read_text(encoding="utf-8"))
+    manifest7["high_weight_accounting"]["pair_0"]["missing_slots"] = 12345
+    manifest_path7.write_text(json.dumps(manifest7, indent=2, sort_keys=True) + "\n")
+    message7 = _system_exit_message(lambda: STAGE.check(bundle7))
+    assert "MANIFEST high_weight_accounting mismatch" in message7
+
+    bundle8 = _copy_bundle(tmp_path / "bad_manifest_cells_meta")
+    manifest_path8 = bundle8 / "MANIFEST.json"
+    manifest8 = json.loads(manifest_path8.read_text(encoding="utf-8"))
+    manifest8["inputs"]["cells"]["n_units_by_origin"]["2023-01-01"] = 999
+    manifest_path8.write_text(json.dumps(manifest8, indent=2, sort_keys=True) + "\n")
+    message8 = _system_exit_message(lambda: STAGE.check(bundle8))
+    assert "MANIFEST inputs.cells.n_units_by_origin mismatch" in message8
+
 
 @pytest.mark.parametrize(
     "argv",
