@@ -381,6 +381,16 @@ NON_CLAIMS = [
     "Every number is recomputable from the committed bundle tables and cites the bundle file plus MANIFEST.json sha256; a clone verifies tables/hashes/fixed point from committed frozen inputs.",
 ]
 
+SEEDS_METADATA = {
+    "used": False,
+    "base_seed": None,
+    "note": (
+        "Deterministic offline aggregation of committed paired CSVs; no model "
+        "fit, sampler or random number drawn; frozen study/finalist seeds "
+        "unchanged and not consumed"
+    ),
+}
+
 LABELS = {
     "descriptive_only": True,
     "post_hoc": True,
@@ -1868,6 +1878,7 @@ def _manifest(
         "regime_dimensions": list(DIMENSION_ORDER),
         "high_weight_accounting": hw_by_pair,
         "labels": dict(LABELS),
+        "seeds": dict(SEEDS_METADATA),
         "counts": counts,
         "non_claims": list(NON_CLAIMS),
         "failures": {
@@ -1937,6 +1948,8 @@ def _readme_text(
         "  rates reproduce both sealed JSONs to <=1e-12 (`summary_by_pair.csv`,",
         "  `accounting.csv`). No raw paired CSV or payload is committed.",
         "- **Failed rows:** 0; `failures.csv` is header-only.",
+        "- **Seeds:** none drawn or consumed (`MANIFEST.json` `seeds.used=false`,",
+        "  `base_seed=null`); deterministic offline aggregation only.",
         "- **No new fit/refit/sampler, no data fetch, no network, no GPU/HPC, no",
         "  experiment queue, no results tree, no frozen-file edit, no paper/** or",
         "  CLAIMS.json edit.**",
@@ -2430,6 +2443,11 @@ def _validate_manifest_content(
         raise SystemExit(
             f"Refusing to check: MANIFEST labels cell mismatch at {bad[:5]}: "
             f"committed={manifest.get('labels')!r}"
+        )
+    if manifest.get("seeds") != SEEDS_METADATA:
+        raise SystemExit(
+            "Refusing to check: MANIFEST seeds cell mismatch: "
+            f"committed={manifest.get('seeds')!r} expected={SEEDS_METADATA!r}"
         )
     if manifest.get("non_claims") != NON_CLAIMS:
         raise SystemExit("Refusing to check: MANIFEST non_claims changed")

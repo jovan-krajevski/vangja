@@ -435,6 +435,10 @@ def test_committed_bundle_check_green_and_readme_manifest_citations():
     assert manifest["regime_definitions"] == STAGE.REGIME_DEFINITIONS
     assert manifest["non_claims"] == STAGE.NON_CLAIMS
     assert manifest["labels"] == STAGE.LABELS
+    assert manifest["seeds"] == STAGE.SEEDS_METADATA
+    assert manifest["seeds"]["used"] is False
+    assert manifest["seeds"]["base_seed"] is None
+    assert manifest["seeds"]["note"]
     assert manifest["failures"]["rows"] == 0
     assert set(manifest["files"]) == {
         "DESIGN.md",
@@ -592,6 +596,40 @@ def test_check_rejects_manifest_definition_pair_and_design_tamper(tmp_path):
     manifest_path8.write_text(json.dumps(manifest8, indent=2, sort_keys=True) + "\n")
     message8 = _system_exit_message(lambda: STAGE.check(bundle8))
     assert "MANIFEST inputs.cells.n_units_by_origin mismatch" in message8
+
+
+def test_manifest_seeds_metadata_truthful():
+    manifest = json.loads((BUNDLE / "MANIFEST.json").read_text(encoding="utf-8"))
+    seeds = manifest["seeds"]
+    assert seeds == STAGE.SEEDS_METADATA
+    assert seeds["used"] is False
+    assert seeds["base_seed"] is None
+    note = seeds["note"].lower()
+    assert "no model fit" in note
+    assert "sampler" in note
+    assert "random number" in note
+    assert "not consumed" in note
+
+
+def test_manifest_seeds_tamper_rejected_and_named(tmp_path):
+    # Claiming seeds were used when none were must fail naming the seeds cell.
+    bundle = _copy_bundle(tmp_path / "bad_seeds_used")
+    manifest_path = bundle / "MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["seeds"]["used"] = True
+    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    message = _system_exit_message(lambda: STAGE.check(bundle))
+    assert "MANIFEST seeds cell mismatch" in message
+    assert "used" in message
+
+    # A missing seeds key must fail naming the seeds cell, not silently pass.
+    bundle2 = _copy_bundle(tmp_path / "missing_seeds")
+    manifest_path2 = bundle2 / "MANIFEST.json"
+    manifest2 = json.loads(manifest_path2.read_text(encoding="utf-8"))
+    del manifest2["seeds"]
+    manifest_path2.write_text(json.dumps(manifest2, indent=2, sort_keys=True) + "\n")
+    message2 = _system_exit_message(lambda: STAGE.check(bundle2))
+    assert "MANIFEST seeds cell mismatch" in message2
 
 
 @pytest.mark.parametrize(
