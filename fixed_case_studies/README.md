@@ -364,10 +364,12 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 - **Repeated-seed robustness (P1-10, T-030).** The thin bundle
   `repeated_seeds/` (`MANIFEST.json` sha256
-  `487631a539bdaee0e60e91dd4669a36dd85e281d7037bae042a3e55674a73f48`, design
+  `f0192e459f4885ebfbf0294be4e27a7a20366256d4ab42a38c40ca09669690a3`, design
   sha256
-  `10f0996772771fbc880e85c86c3ddf8512af53431ab65987275403fc62638c3b`, run
-  code head `02acc76bf65b0ca65bd1e604f39c539482b13c30`, stage label
+  `10f0996772771fbc880e85c86c3ddf8512af53431ab65987275403fc62638c3b`, fit
+  run head `02acc76bf65b0ca65bd1e604f39c539482b13c30` recorded in all 288
+  cell manifests, bundle/check code head
+  `77cc3583769f5c370eb5162aba9185e263c80671`, stage label
   `seed_robustness`) covers all frozen finalists. Smart home: the 18 existing
   T-022 finalist cells (`main`/`no_transfer` x `primary`/`origin_apr`/
   `origin_jul` x `FINALIST_SEEDS=(42, 20240816, 7)`) were read-only inputs (no
@@ -386,11 +388,20 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `no_transfer` 2.872770, `transfer_only` 2.207114, `target_only` 1.334001;
   `summary_by_config.csv`), and every per-unit and per-cell across-seed range
   is 0.0 (`per_origin_summary.csv`); the smart-home across-seed ranges are
-  also 0.0 (`smart_home_seed_variability.csv`). Single-start MAP uses the
-  frozen analytic initial values (`src/vangja/time_series.py:896-899`), so the
-  seed changes the recorded `random_seed`/labels only; these counts are not a
-  seed-distribution, stability or model-uncertainty estimate, and no
-  configuration is selected, ranked or re-scored. The stocks `seed_robustness`
+  also 0.0 (`smart_home_seed_variability.csv`; blank-padded integer columns
+  serialize as floats such as `42.0`, values unchanged). The observed zero
+  ranges are a determinism/plumbing result by construction: single-start MAP
+  passes the analytic initvals keyed by PyMC RV objects, but
+  `pmx.find_MAP(freeze_model=True)` drops those keys when it clones the model,
+  so the effective start is the deterministic `model.initial_point()` and
+  `random_seed` enters only the recorded `fit_info`/labels
+  (`src/vangja/time_series.py:113-140`;
+  `map_multistart/MULTISTART.md:26-29`). The pre-registered `DESIGN.md` phrase
+  "seed-dependent default initial point" is recorded as an erratum/limitation
+  and the frozen design is not edited; these counts are not evidence on
+  seed-dependent initialization, optimizer-path variability, seed stability or
+  seed distribution, and not a seed-distribution, stability or model-uncertainty
+  estimate, and no configuration is selected, ranked or re-scored. The stocks `seed_robustness`
   cells use the `FINALIST_SEEDS` value verbatim (not `seed_for`) and are a
   separate descriptive panel, never pooled with or substituted for the frozen
   confirmation panel; no new confirmation, §11, calibration or covariance
@@ -572,7 +583,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `source_posterior_sha256`); hence the file sha256. So the 18 finalist cells
   are a plumbing check, not replication. The emitted
   `repeated_seeds/smart_home_seed_variability.csv` table (`MANIFEST.json`
-  sha256 `487631a5...`) reports the 18 cells, 72 series-seed rows, 24
+  sha256 `f0192e45...`) reports the 18 cells, 72 series-seed rows, 24
   series-range rows and the config/split summaries verbatim, with observed
   across-seed ranges of 0.0; it is descriptive only.
 - **P0-15 stays PARTIAL.** Still absent: real posterior-predictive draws for
@@ -713,7 +724,7 @@ stage (T-030, P1-10) is implemented by
 `fixed_case_studies/stocks/09_repeated_seeds.py` (tests in
 `tests/test_repeated_seeds.py`; committed bundle
 `fixed_case_studies/repeated_seeds/` at `MANIFEST.json` sha256
-`487631a539bdaee0e60e91dd4669a36dd85e281d7037bae042a3e55674a73f48`; the
+`f0192e459f4885ebfbf0294be4e27a7a20366256d4ab42a38c40ca09669690a3`; the
 bundle README carries the reproduce commands). It is a separate targeted
 analysis like `05_run_ablations.py` and `08_map_multistart.py`: 288 new MAP
 target cells = 4 frozen stocks finalists x 24 frozen confirmation origins x 3
