@@ -1032,6 +1032,7 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/stocks/09_repeated_seeds.py",
         "fixed_case_studies/stocks/10_posterior_predictive.py",
         "fixed_case_studies/stocks/11_negative_transfer.py",
+        "fixed_case_studies/stocks/12_four_arm.py",
         "fixed_case_studies/stocks/__init__.py",
         "fixed_case_studies/stocks/config.py",
         "fixed_case_studies/stocks/runner.py",
@@ -1962,7 +1963,11 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "--write after the cited fixed_case_studies/README.md was updated; "
             "a second T-032 reseal refreshed the pins after the truthful "
             "no-seed MANIFEST metadata and README citation update (no design, "
-            "status or rule change). All were "
+            "status or rule change); T-033 added "
+            "fixed_case_studies/stocks/12_four_arm.py to the same WS-I-011 "
+            "citation set and refreshed this bundle with run_audit.py --write "
+            "after the cited fixed_case_studies/README.md was updated (no "
+            "design, status or rule change). All were "
             "forced by "
             "tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space "
             "or the cited-path pin; no finding status or MANIFEST.logs count "

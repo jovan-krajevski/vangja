@@ -1,7 +1,7 @@
 # fix_claim: F-7
 # claim: transferred slope is the end-of-history slope (slope + sum(delta) under delta_side=left; raw slope under right)
 # verdict: supported
-# audited_sha: c47fc4275f421f97b5369b379cdac088418ed9b6
+# audited_sha: 3af7ab8c93e920fe7f565a3fbd758a02ea569874
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "sum(axis=-1)\|delta_side == .left." -B 3 -A 3 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestSlopeTransferDefinition -q
 # exit_code: 0
@@ -68,14 +68,14 @@
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-032
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-033
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 4 items
 
 tests/test_regularization.py ....                                        [100%]
 
-============================== 4 passed in 1.62s ===============================
+============================== 4 passed in 1.61s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'end-of-history' --oneline -- src/vangja/components/linear_trend.py

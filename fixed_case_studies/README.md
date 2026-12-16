@@ -159,10 +159,14 @@ confirmation-stage selection input.
 | `tight_fs_shrinkage` / `shrinkage_10` | seasonal shrinkage 10000 | shrinkage 10 | shrinkage strength |
 
 Two further targeted analyses run separately, never on the full matrix:
-`combined` (transfer + context-as-group, development origins only — it
-reproduces the former headline design but, per F-16, is *not* used for
-attribution), and `transfer_gold`/`transfer_gold_smp` (the negative-control
-sensitivity of §3.6, confirmation origins, high-weight subset only; run by
+`combined` (transfer + context-as-group, 24 retrospective development origins
+only; fitted in T-033 and reported as the post-hoc descriptive four-arm
+ablation of §3.13 — it reproduces the former headline design but the frozen
+arms are not a clean factorial, so, per F-16, its contrasts are descriptive
+attribution only, never a pure causal claim, never selection, ranking or
+re-scoring, and never a confirmation arm), and
+`transfer_gold`/`transfer_gold_smp` (the negative-control sensitivity of
+§3.6, confirmation origins, high-weight subset only; run by
 `stocks/05_run_ablations.py` in T-029 — see §3.6 and §5.1).
 
 ### 3.5 Baselines (P0-14)
@@ -781,6 +785,90 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   synthetic mechanism regimes remain separate and are never pooled with this
   panel.
 
+### 3.13 Four-arm transfer × hierarchy attribution (P1-5, T-033)
+
+- **What this is.** A **post-hoc descriptive** analysis on the 24 frozen
+  retrospective development origins (`stocks/config.py:24-28`, 2013-01-01 ..
+  2014-12-01; outcomes were already observed at T-008/T-009) that fits the
+  missing fourth PROTOCOL §7 arm `combined` (24 MAP target cells,
+  `source_method=advi` reusing the 24 frozen `^GSPC` ADVI source triples
+  read-only) and reuses the 72 frozen T-009 development cells of arms 1-3
+  read-only (never refitted). Frozen design pre-registered before any fit or
+  table: `four_arm/DESIGN.md` + `DESIGN.sha256`, sha256
+  `23a3ce7ffb3cbe19ada55659f8c5b049918a1a4edea44069512ace2b72964aa9` (committed
+  at `5791f81`, before the stage commit `d0276f6` and the single local
+  experiment E-0019). Stage `fixed_case_studies/stocks/12_four_arm.py`; tests
+  `tests/test_four_arm.py`; committed thin bundle `four_arm/` at `MANIFEST.json`
+  sha256 `a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1`
+  (reproduce commands in the bundle `README.md`). No confirmation-origin fit,
+  no NUTS source fit, no data fetch/network, no GPU/HPC, no selection, ranking
+  or re-scoring, no refit of arms 1-3, and no `paper/**` or `CLAIMS.json` edit.
+- **Frozen arms (PROTOCOL §7, verbatim configs):** arm 1 `target_only`
+  (individual pooling, no transfer, no context group), arm 2 `transfer_only`
+  (individual pooling, transfer prior, no context group), arm 3
+  `context_group` (partial pooling, no transfer, context group included), arm
+  4 `combined` (partial pooling, transfer prior, context group included). The
+  frozen `config.py` descriptions label both `no_transfer` and
+  `context_group` as "Arm 3"; here arm 3 is `context_group` per PROTOCOL §7
+  and `no_transfer` is not one of the four arms. The four frozen arms are
+  **not a clean factorial**: `target_only` has `lt_loss_factor=0.0` while arms
+  2-4 have `1.0` (inert in arms 1/3 because `tune_method=None` suppresses
+  `idata` and the trend potential; active in arms 2/4); arms 1-2 use individual
+  pooling and arms 3-4 partial pooling; `include_context_group` is true only
+  for arms 3-4; `tune_method=prior_from_idata` only for arms 2 and 4. Thus
+  `combined_minus_context_group` is the only single frozen-field contrast, but
+  it toggles `tune_method` (both the transferred prior and the active trend
+  potential), so it is not prior-only; all contrasts are descriptive.
+- **Accounted census:** 96/96 cells = 24 origins × 4 arms; 8,925 units per arm,
+  386 distinct stock series, 8,925 common joined units, 0 exclusions, 0
+  failures (`accounting.csv`, header-only `failures.csv`); arms 1-3 reproduce
+  the committed `confirmation/aggregate_by_config.csv` development rows at
+  full precision. Combined target seeds `runner.seed_for(i, 8) =
+  42 + 100*i + 8` = 50..2350, distinct from arms 1-3; source seeds
+  `runner.source_seed_for(origin)`.
+- **Observed arms** (`four_arm/arm_summary.csv`; Relative MAE vs persistence,
+  descriptive): `target_only` median **1.304893** (n=8,925; prop<1 0.198431),
+  `transfer_only` median **1.225978** (prop<1 0.332661), `context_group`
+  median **4.424018** (prop<1 0.025098), `combined` median **1.251452**
+  (mean 1.578340, Q1-Q3 0.990192-1.831992, prop<1 0.260280).
+- **Pre-declared contrasts** (`four_arm/contrast_summary.csv`; sign = first
+  formula arm minus comparator, positive means worse; n=8,925 paired units, 24
+  origins, 386 series each):
+  - `transfer_only_minus_target_only` median diff **-0.057673**
+    (Q1-Q3 -0.363086 to 0.315263; prop diff<0 0.540952) — confounded by the
+    transfer prior + active trend potential.
+  - `context_group_minus_target_only` median diff **+2.952572**
+    (prop diff<0 0.028459) — confounded by context group + individual→partial
+    pooling.
+  - `combined_minus_context_group` median diff **-2.956960**
+    (Q1-Q3 -6.319674 to -1.219197; prop diff<0 0.950812) — the single
+    frozen-field contrast (`tune_method`), not prior-only.
+  - `combined_minus_transfer_only` median diff **-0.028839**
+    (prop diff<0 0.521569) — confounded by context group + pooling.
+  - `interaction_difference_in_differences` median **-2.882563**
+    (prop<0 0.936695); `main_effect_transfer` median **-1.509898**
+    (prop<0 0.936359); `main_effect_hierarchy` median **+1.508629**
+    (prop<0 0.047731). The 2×2 rows are descriptive arithmetic and inherit the
+    disclosed confounds; no pure interaction/causal claim.
+- **Limits / exact residual.** Post-hoc after development outcomes were
+  observed; the 8,925 units per arm are dependent (386 repeated series, 24
+  overlapping 365-day origins, shared market shocks), so there is no
+  significance test, p-value, nominal-confidence interval, standard error,
+  multiplicity adjustment, population or causal claim; no calibration/
+  coverage/CRPS/PIT/sharpness/covariance/joint-transfer (P2-1/P1-3),
+  seed-distribution (P1-10), §11 posterior-predictive (P1-4), negative-transfer
+  regime (P1-6), seasonal-potential (P1-8), negative-control (P1-9) or
+  parametric-sensitivity (P1-11) claim, and no paper/CLAIMS.json entry. Raw
+  units/forecasts and both results trees are gitignored/machine-local; clone
+  verification is limited to the committed tables, hashes, inputs and fixed
+  point (disclosed fixed-point ceiling). MAP targets use the frozen optimizer
+  settings; per-cell `fit_info`/`map_diagnostics` are recorded in the
+  gitignored cell manifests and some cells do not report optimizer success
+  (evaluation-limit or callback termination), so no optimizer-convergence or
+  posterior-validity claim is made. This replaces the former "combined not
+  run / no attribution report" wording with exactly this descriptive four-arm
+  table and its disclosed non-factorial confounds.
+
 ---
 
 ## 4. Frozen configurations and why (the a priori choices)
@@ -879,8 +967,9 @@ Script names corrected by **T-011 (B-04a)**: this list previously named
 `02_select_hyperparams.py` ... `09_report.py`, none of which exist. The
 stock hyperparameter selection is `fixed_case_studies/prior_selection/run.py
 --study stocks` (NUTS verification is on by default; `--no-verify` skips it
-— see §5.3); the remaining targeted analyses (`combined`, covariance,
-calibration) are **not implemented as scripts**. The negative-control
+— see §5.3); the remaining targeted analyses (covariance, calibration) are
+**not implemented as scripts**; `combined` is the four-arm descriptive
+ablation of §3.13 implemented by `12_four_arm.py`. The negative-control
 sensitivity of §3.6 is implemented by
 `fixed_case_studies/stocks/05_run_ablations.py` (T-029; tests in
 `tests/test_run_ablations.py`; committed bundle
@@ -934,7 +1023,18 @@ ranking or re-scoring; three pre-declared outcome-blind regime dimensions
 (origin block, coverage stratum, frozen high-weight subgroup) with no
 outcome-derived strata or post-hoc thresholds; no significance/CI/multiplicity/
 heterogeneity/calibration/covariance/seed/§11/new confirmation claim
-(§3.12). `07_calibration.py`
+(§3.12). The four-arm transfer × hierarchy attribution stage (T-033, P1-5) is
+implemented by `fixed_case_studies/stocks/12_four_arm.py` (tests in
+`tests/test_four_arm.py`; committed bundle `fixed_case_studies/four_arm/` at
+`MANIFEST.json` sha256
+`a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1`; the bundle
+README carries the reproduce commands). It fits the 24 missing `combined` cells
+on the frozen retrospective development origins (MAP targets,
+`source_method=advi` reusing the 24 frozen ADVI source triples read-only) and
+reuses the 72 frozen arms 1-3 development cells read-only; post-hoc
+descriptive analysis only, no confirmation origin, no selection/ranking/
+re-scoring, no network/GPU/HPC, no `paper/**` or `CLAIMS.json` edit (§3.13).
+`07_calibration.py`
 remains unimplemented and the §5.1 code block above stays at the six pinned
 commands (G1). The
 tail of the old list named `06_run_ablations.py`,
@@ -1035,7 +1135,8 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | calibrated uncertainty (F-15) | §3.10 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`; no calibration/coverage claim) + planned `07_calibration.py` (not yet implemented) |
 | posterior-predictive finalists (P1-4) | §3.10 + `posterior_predictive/` (MANIFEST sha256 `3238524c...`; 10/10 grid cells = 4 stocks at `2023-01-01` + 6 smart-home seed 42, the latter four distinct data/config prediction sets; categories 1/2/4/5 partial, 3/6 absent; mean-field ADVI, no convergence/calibration/covariance claim) |
 | negative-transfer regimes (P1-6) | §3.12 + `negative_transfer/` (MANIFEST sha256 `0b24a4cc...`; post-hoc descriptive analysis of the two frozen finalist pairs from committed paired CSVs, 11,421 units/pair, 0 exclusions/drops, rates 0.089572 / 0.793976, three pre-declared outcome-blind regime dimensions; no significance/CI/heterogeneity/calibration/covariance/seed/§11/new confirmation claim; dependence-aware inference remains P1-7) |
-| transfer vs hierarchy attribution (F-16) | §3.4 four-arm design |
+| transfer vs hierarchy attribution (F-16) | §3.4 + §3.13 + `four_arm/` (MANIFEST sha256 `a08e3946...`; post-hoc descriptive four-arm ablation on 24 retrospective development origins: 24 new `combined` MAP cells + 72 frozen arms 1-3 reused read-only, 8,925 units/arm, 0 exclusions/failures, medians target_only 1.304893 / transfer_only 1.225978 / context_group 4.424018 / combined 1.251452; non-factorial frozen config disclosed, descriptive contrasts only, no significance/CI/causal/confirmation/selection/ranking/re-scoring/seed/§11/paper claim) |
+| four-arm attribution stage (P1-5) | §3.13 + `stocks/12_four_arm.py` + tests/test_four_arm.py |
 | covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + frozen `covariance_comparison/DESIGN.md` (design and planner only; the 48 marginal fits are P1-3) |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
 | dependence-aware inference (P0-18) | §3.8 + `common.two_way_block_bootstrap` |
