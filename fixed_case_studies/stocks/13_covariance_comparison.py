@@ -364,6 +364,7 @@ NON_CLAIMS = [
     "No 'preserved' wording: a meaningful joint-prior correlation summary would be a property of the transferred prior, not target-posterior covariance preservation (DESIGN.md §8.7).",
     "Unmet PROTOCOL §8 save item: calibration and uncertainty results cannot be supported because targets are MAP; map_residual_heuristic draws are not posterior predictives and are never cited as uncertainty evidence (DESIGN.md §8.8).",
     "No transfer-strength claim from under-mixed sources; covariance-attributable wording is scoped to seasonal_reg_on, while transfer_only carries a prior-width confound (DESIGN.md §3, §7, §8.9).",
+    "No accuracy, calibration, coverage, CRPS, PIT, sharpness, interval-validity, covariance-preservation, significance, selection, causal, seed-distribution, §11-uncertainty-validity, new-confirmation or paper/CLAIMS.json claim is made; the bundle reports only the pre-declared classification and the descriptive point-forecast contrast.",
 ]
 LIMITATIONS = [
     "0/24 reused NUTS sources pass the strict usability gate (max R-hat 1.074-1.459, min ESS-bulk 4.35-37.7, 974-992/1000 max-tree-depth hits), so covariance_usable=false and the pre-declared outcome is no_empirical_claim before any marginal fit.",
