@@ -2,7 +2,7 @@
 # title: Abstract omits classical baseline beats Vangja on stocks; 'persistence' framing inaccurate
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: e4ba5d6f8fd949ad0a7c85910b185af7244f6a69
+# audited_sha: 4c6fad807bde9857c5f5f21096347bac03a646ed
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-034-p13-covariance-eval
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 0.98s ===============================
+============================== 1 passed in 0.68s ===============================
 ---
 6:``03_run_confirmation.py`` and ``04_run_baselines.py``:
 16:* the selected configuration against the best classical baseline on the
