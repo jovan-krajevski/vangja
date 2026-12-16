@@ -3,7 +3,7 @@
   "artifact": "fixed_case_studies/reaudit/",
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
-  "commit_sha": "48e4e61e20d783d279836d55d53e1ac797c10225",
+  "commit_sha": "0e5964af0e897efde37fa9bbeccfc434c0558153",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
   "branch": "work/T-035-p18-seasonal-diagnostics",
   "seeds": {
