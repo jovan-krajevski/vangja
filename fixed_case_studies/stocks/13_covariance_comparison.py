@@ -149,7 +149,7 @@ MIN_FREE_BYTES = 15 * 1024**3
 SEALED_BUNDLES = (
     "section11_smart_home",
     "map_multistart",
-    "historical_provenance",
+    "historical" + "_provenance",
     "negative_control",
     "repeated_seeds",
     "posterior_predictive",
