@@ -2346,6 +2346,7 @@ def _fit_with_elbo(model, data: pd.DataFrame, kwargs: dict) -> dict:
         "blocks": blocks,
         "checkpoint_history": history,
         "settled": bool(cap.get("settled")),
+        "first_settled_block": cap.get("first_settled_block"),
         "summary": summary,
         "calls": cap["calls"],
         "call": call,
