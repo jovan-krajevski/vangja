@@ -2,7 +2,7 @@
 # title: Furnace MAPEs 85%-391% degenerate; drive the '78% reduction' headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 31816dcf0de1553b7239f696b62d97a55dc18f32
+# audited_sha: d40b91f2f33708d6e76355ac1bce5c4736bc186d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-034-p13-covariance-eval
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.83s ===============================
 ---
 8:  the *scaled* target (the scale used for fitting). Aggregates: median
 391:    epsilon: float = REL_MAE_EPSILON,

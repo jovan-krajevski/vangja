@@ -3,7 +3,7 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "31816dcf0de1553b7239f696b62d97a55dc18f32",
+  "audited_sha": "d40b91f2f33708d6e76355ac1bce5c4736bc186d",
   "branch": "work/T-034-p13-covariance-eval",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
