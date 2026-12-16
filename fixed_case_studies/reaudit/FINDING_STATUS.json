@@ -3,7 +3,7 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "9f76adb4cf3e1e5dc30d9c902c28193e56924b55",
+  "audited_sha": "48e4e61e20d783d279836d55d53e1ac797c10225",
   "branch": "work/T-035-p18-seasonal-diagnostics",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",

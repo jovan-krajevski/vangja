@@ -897,8 +897,10 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   multiplicity adjustment, population or causal claim; no calibration/
   coverage/CRPS/PIT/sharpness/covariance/joint-transfer (P2-1/P1-3),
   seed-distribution (P1-10), §11 posterior-predictive (P1-4), negative-transfer
-  regime (P1-6), seasonal-potential (P1-8), negative-control (P1-9) or
-  parametric-sensitivity (P1-11) claim, and no paper/CLAIMS.json entry. Raw
+  regime (P1-6), seasonal-potential validation/smoothing (§3.14;
+  diagnostic-only BLOCKED record, no smoothing applied), negative-control
+  (P1-9) or parametric-sensitivity (P1-11) claim, and no paper/CLAIMS.json
+  entry. Raw
   units/forecasts and both results trees are gitignored/machine-local; clone
   verification is limited to the committed tables, hashes, inputs and fixed
   point (disclosed fixed-point ceiling). MAP targets use the frozen optimizer
@@ -908,6 +910,74 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   posterior-validity claim is made. This replaces the former "combined not
   run / no attribution report" wording with exactly this descriptive four-arm
   table and its disclosed non-factorial confounds.
+
+### 3.14 Seasonal-potential diagnostics (P1-8, T-035 — BLOCKED on diagnostic validity)
+
+- **What this is.** A pre-registered diagnostic-only stage
+  `fixed_case_studies/stocks/14_seasonal_diagnostics.py` (tests
+  `tests/test_seasonal_diagnostics.py`) that inspects the piecewise one-sided
+  seasonal amplitude cap (`src/vangja/components/fourier_seasonality.py:73-84`)
+  through existing NUTS and MAP diagnostics plus one fixed 10-cell mean-field
+  ADVI panel. Frozen design `seasonal_diagnostics/DESIGN.md` sha256
+  `d47f6b8ba7d09b33b3f8dbdf2c37832c955295719a55f6d73b92d6f30c4228dd` (sidecar
+  `70e05039603188b44ffb4f9f22da7b1ce9513302389dd25d7e3411cb5059a47f`),
+  committed before any fit and confirmed by the methodologist with no
+  protocol amendment. No config/seed/origin/split/metric/frozen/sealed-bundle/
+  `src` edit, no source/temp/NUTS target refit, no data fetch/network/GPU/HPC,
+  and no `paper/**` or `CLAIMS.json` edit.
+- **Panel and run.** Single local experiment `E-0021` collected 10/10 cells
+  (0 hidden failures, `failures.csv` header-only) mirroring T-031's frozen
+  panel: 4 stocks frozen CONFIRMATION_CONFIGS at origin `2023-01-01` (seeds
+  42/43/44/45, cached `^GSPC` NUTS source seed 120042) + 6 smart-home finalist
+  cells (`main`/`no_transfer` x `primary`/`origin_apr`/`origin_jul`, seed 42,
+  cached temperature traces seed 42); `method=advi`, `n=2000`, `samples=200`,
+  `cores=1`, `save_uncertainty=False`, no predict/forecast/units/predictive or
+  scoring emission; separate gitignored results tree
+  `stocks/results/seasonal_diagnostics/`; full ELBO captured from the actual
+  `pm.fit` `approx.hist` via a tested local wrapper without editing `src`
+  (2,010 fixed-grid trace rows). Only stocks `seasonal_reg_on` yearly `fs_0`
+  is cap-active (472 groups, `lam=1/366`); the other 19 cell x component rows
+  are explicit structurally cap-inactive rows (frozen `smart_home/config.py:82`
+  sets `main.loss_factor=0.0`; the brief's 1.0 refers to the absent
+  `regularised` config).
+- **Diagnostic tables** (`seasonal_diagnostics/` at `MANIFEST.json` sha256
+  `0db74ef6b9208d438ce123d0ae01d6e4e46070228aad3158d6199b9c81134d45`;
+  reproduce commands in the bundle README):
+  - `elbo_summary.csv` / `elbo_trace.csv`: all 10 traces finite with length
+    2000; 8/10 have `tail_rel_change > 0.05` (max `0.23294204001980257`,
+    stocks `no_transfer`; only stocks `transfer_only` and smart-home `main`
+    `origin_jul` settle below 0.05, and nothing else does).
+  - `boundary_summary.csv` (20 rows): the one cap-active row has
+    `margin_status=ok`, `frac_active=0.061165254237288136`,
+    `frac_near_boundary=0.014300847457627119` at the pre-registered `|m|<=0.01`
+    tolerance (secondary tolerances 0.005/0.02 also reported), 472 groups x
+    200 draws; no undefined/zero-`E_old` row.
+  - `map_gradient_summary.csv` (4 rows, recomputed from sealed T-024
+    `map_multistart/start_diagnostics.csv`, no new MAP fits): cap-active
+    `seasonal_reg_on` has `n_at_transform_boundary=0`,
+    `n_nonfinite_jac_l2=0` (selected/converged/all `jac_l2` quantiles
+    reported).
+  - `nuts_diagnostics_summary.csv` (34 rows = 24 `^GSPC` sources + 2 distinct
+    temperature sources + 8 synthetic target cells): all `cap_active=false`
+    with explicit reasons; 0/24 `^GSPC` sources usable (under-mixed), 2
+    temperature sources well mixed, 0/8 synthetic target cells usable; explicit
+    gap column: no cap-active real-target NUTS fit exists (full NUTS target
+    refit out of budget).
+- **Pre-registered smoothing decision — BLOCKED.** The mechanical rule
+  (`smoothing_decision.json`) returns `decision="failure_requires_amendment"`,
+  `smoothing_applied=false`, `model_change_applied=false`, trigger
+  `elbo_tail_not_settled` (class `diagnostic_validity`); no potential-specific
+  trigger fired (boundary concentration/undefined margin and MAP-boundary
+  checks all clear). Mechanical smallest decision: **repair/rerun the
+  diagnostic before interpreting the smoothing rule** (e.g. a new
+  pre-registered amendment/task changing ADVI iterations or the tail criterion;
+  thresholds/design are frozen and were not changed here). No smoothing was
+  applied and no compared smoothed-model run was performed; this record does
+  not show that smoothing is required, does not validate the piecewise
+  potential, and makes no calibration/coverage/CRPS/PIT/sharpness/interval/
+  covariance/accuracy/significance/selection/causal/seed/§11/new-confirmation/
+  paper claim. Mean-field diagonal ADVI is not a NUTS posterior; one fixed
+  panel only; cells/draw x group pairs are dependent.
 
 ---
 
@@ -1094,6 +1164,22 @@ no covariance-preservation, calibration, coverage, CRPS, PIT, sharpness,
 interval-validity, accuracy, significance, selection, ranking, re-scoring,
 causal, seed-distribution, §11 or new confirmation claim; smart-home covariance
 is not part of this stock design; no `paper/**` or `CLAIMS.json` edit.
+The seasonal-potential diagnostic stage (T-035, P1-8) is implemented by
+`fixed_case_studies/stocks/14_seasonal_diagnostics.py` (tests in
+`tests/test_seasonal_diagnostics.py`; committed bundle
+`fixed_case_studies/seasonal_diagnostics/` at `MANIFEST.json` sha256
+`0db74ef6b9208d438ce123d0ae01d6e4e46070228aad3158d6199b9c81134d45`; the bundle
+README carries the reproduce commands). Its single local experiment E-0021 ran
+the fixed 10-cell mean-field ADVI panel (4 stocks at `2023-01-01` seeds 42-45
+with the cached `^GSPC` NUTS source + 6 smart-home finalist cells seed 42 with
+cached temperature traces), capturing the full `pm.fit` `approx.hist` ELBO and
+cap-boundary statistics on the one cap-active row (`seasonal_reg_on` yearly
+`fs_0`), plus sealed NUTS/MAP summaries; the pre-registered smoothing rule
+triggered `elbo_tail_not_settled` (diagnostic validity, 8/10 cells), so the
+stage records `failure_requires_amendment` and STOPs BLOCKED with smallest
+decision "repair/rerun the diagnostic before interpreting the smoothing rule";
+no smoothing/model change was applied and no selection, ranking or re-scoring
+was performed (§3.14).
 `07_calibration.py`
 remains unimplemented and the §5.1 code block above stays at the six pinned
 commands (G1). The
@@ -1198,6 +1284,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | transfer vs hierarchy attribution (F-16) | §3.4 + §3.13 + `four_arm/` (MANIFEST sha256 `a08e3946...`; post-hoc descriptive four-arm ablation on 24 retrospective development origins: 24 new `combined` MAP cells + 72 frozen arms 1-3 reused read-only, 8,925 units/arm, 0 exclusions/failures, medians target_only 1.304893 / transfer_only 1.225978 / context_group 4.424018 / combined 1.251452; non-factorial frozen config disclosed, descriptive contrasts only, no significance/CI/causal/confirmation/selection/ranking/re-scoring/seed/§11/paper claim) |
 | four-arm attribution stage (P1-5) | §3.13 + `stocks/12_four_arm.py` + tests/test_four_arm.py |
 | covariance evidence (F-8) | §3.9 + `covariance_evaluation/` (MANIFEST sha256 `3b3f2c03...`; T-034 fitted 48 marginal MAP target cells = 24 frozen confirmation origins × 2 twins, cached NUTS sources reused read-only, 0/24 usable -> pre-declared `no_empirical_claim`: `attempted; no source posterior meets the usability gate, so no covariance evidence exists`, all four PROTOCOL §8 rows reported with descriptive point-forecast contrast only; MAP-only targets so calibration/uncertainty save item unmet; no covariance-preservation/calibration/accuracy/significance/selection/§11/paper claim) + `stocks/13_covariance_comparison.py` + `tests/test_covariance_evaluation.py` |
+| seasonal-potential diagnostics (P1-8) | §3.14 + `seasonal_diagnostics/` (MANIFEST sha256 `0db74ef6...`; T-035 fixed 10-cell mean-field ADVI panel mirroring T-031, cached `^GSPC` NUTS source + temperature traces read-only, full `pm.fit` ELBO capture 2000 iterations/cell, 20 boundary rows with 1 cap-active stocks `seasonal_reg_on` `fs_0` frac_active 0.061165 / frac_near_boundary 0.014301 / margin_status ok, 4 MAP rows from sealed T-024 with cap-active `n_at_transform_boundary=0` / `n_nonfinite_jac_l2=0`, 34 sealed NUTS rows all cap-inactive with explicit no-cap-active-NUTS gap; pre-registered rule triggered `elbo_tail_not_settled` -> `failure_requires_amendment`, BLOCKED, no smoothing applied; no calibration/covariance/accuracy/significance/selection/§11/new-confirmation/paper claim) + `stocks/14_seasonal_diagnostics.py` + `tests/test_seasonal_diagnostics.py` |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
 | dependence-aware inference (P0-18) | §3.8 + `common.two_way_block_bootstrap` |
 

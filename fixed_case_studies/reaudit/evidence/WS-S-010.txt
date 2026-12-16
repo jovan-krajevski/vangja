@@ -2,7 +2,7 @@
 # title: MAP 'uncertainty' is a Prophet-style heuristic; no calibration reported
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 9f76adb4cf3e1e5dc30d9c902c28193e56924b55
+# audited_sha: 48e4e61e20d783d279836d55d53e1ac797c10225
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-035-p18-seasonal-diagnostics
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-035
@@ -19,8 +19,8 @@ ls: cannot access 'fixed_case_studies/stocks/07_calibration.py': No such file or
 283:- The planned `stocks/06_covariance_transfer.py` was never implemented.
 575:- `stocks/07_calibration.py` remains unimplemented; calibration/coverage,
 735:  calibration/coverage/CRPS/PIT/sharpness (`07_calibration.py` not
-1097:`07_calibration.py`
-1102:the last two call them `06_covariance_transfer.py` (§3.9) and
-1103:`07_calibration.py` (§3.10), and the §5.5 table repeats those names
-1195:| calibrated uncertainty (F-15) | §3.10 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`; no calibration/coverage claim) + planned `07_calibration.py` (not yet implemented) |
+1183:`07_calibration.py`
+1188:the last two call them `06_covariance_transfer.py` (§3.9) and
+1189:`07_calibration.py` (§3.10), and the §5.5 table repeats those names
+1281:| calibrated uncertainty (F-15) | §3.10 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`; no calibration/coverage claim) + planned `07_calibration.py` (not yet implemented) |
 
