@@ -1,0 +1,122 @@
+{
+  "decision": "failure_requires_amendment",
+  "evidence": {
+    "boundary_concentration_frac": 0.5,
+    "boundary_primary_tol": 0.01,
+    "boundary_rows": 20,
+    "boundary_undefined_cap_active_rows": [],
+    "cap_active_boundary_rows": 1,
+    "cap_active_max_frac_active": 0.061165254237288136,
+    "cap_active_max_frac_near_boundary": 0.014300847457627119,
+    "elbo_cells": 10,
+    "elbo_max_tail_rel_change": 0.23294204001980257,
+    "elbo_nonfinite_or_length_cells": [],
+    "elbo_tail_not_settled_cells": [
+      "seasonal_reg_on__2023-01-01__seed42__seasonal_diagnostics",
+      "no_transfer__2023-01-01__seed43__seasonal_diagnostics",
+      "target_only__2023-01-01__seed45__seasonal_diagnostics",
+      "main__primary__seed42__seasonal_diagnostics",
+      "main__origin_apr__seed42__seasonal_diagnostics",
+      "no_transfer__primary__seed42__seasonal_diagnostics",
+      "no_transfer__origin_apr__seed42__seasonal_diagnostics",
+      "no_transfer__origin_jul__seed42__seasonal_diagnostics"
+    ],
+    "elbo_tail_rel_tol": 0.05,
+    "map_cap_active_configs": [
+      "seasonal_reg_on"
+    ],
+    "map_n_at_transform_boundary": 0,
+    "map_nonfinite_jac_l2": 0,
+    "nuts_cap_active_rows": 0,
+    "nuts_rows": 34
+  },
+  "model_change_applied": false,
+  "non_claims": [
+    "No configuration is selected, ranked or re-scored; SELECTED_CONFIG remains seasonal_reg_on; frozen confirmation numbers are unchanged; these 10 cells are a separate seasonal_diagnostics panel.",
+    "No new confirmation claim or paper/CLAIMS.json edit.",
+    "Existing sealed NUTS diagnostics are all cap-inactive (24 ^GSPC sources under-mixed 0/24 usable; 2 distinct temperature source fits well mixed; 8 synthetic target cells cap-inactive 0/8 usable); no cap-active real-target NUTS fit exists and no cap-attributable NUTS mixing claim is made.",
+    "Mean-field diagonal ADVI is an approximation, not a NUTS posterior; no convergence, posterior-validity, covariance-preservation or interval-validity claim; converged_flag is a mechanical ELBO-tail flag only.",
+    "No calibration/coverage/CRPS/PIT/sharpness/interval-validity/covariance/accuracy/significance/selection/causal/seed-distribution/section-11/new-confirmation claim; one fixed origin/split panel, no full-panel claim.",
+    "No smoothing is applied and no compared smoothed-model run is performed; no general claim that the piecewise potential is validated or that smoothing is never needed."
+  ],
+  "rationale": "Pre-registered failure trigger(s) fired: elbo_tail_not_settled. Smoothing is NOT applied; the task STOPs BLOCKED with the trigger-specific smallest decision recorded below.",
+  "residual_risk": [
+    "Mean-field diagonal ADVI is an approximation, not a NUTS posterior; boundary fractions describe the variational posterior on one fixed panel only.",
+    "No cap-active real-target NUTS fit exists; existing 24 ^GSPC + 2 distinct temperature NUTS sources and 8 synthetic target NUTS cells are all cap-inactive, so no cap-attributable NUTS mixing claim is possible.",
+    "One fixed origin/split panel (4 stocks cells at 2023-01-01, 6 smart-home cells seed 42); no full-panel or seed-distribution claim.",
+    "No compared smoothed-model run; the pre-registered rule triggered (failure_requires_amendment, see triggers/smallest_decision), so no smoothing conclusion is drawn and this does not validate the potential.",
+    "Cells and pooled draw x group pairs are dependent (shared source/origin/data, primary==origin_apr training window, hierarchical parameters); descriptive only, no CI/SE/significance."
+  ],
+  "rule": {
+    "baseline": "unsmoothed model; smoothing is a compared model change requiring a separate amendment/task and is never silently applied",
+    "boundary_concentration_frac": 0.5,
+    "boundary_primary_tol": 0.01,
+    "boundary_secondary_tols": [
+      0.005,
+      0.02
+    ],
+    "elbo_tail_rel_tol": 0.05,
+    "elbo_tail_window": 200,
+    "map_critical_fields": [
+      "n_at_transform_boundary",
+      "n_nonfinite_jac_l2"
+    ],
+    "triggers": [
+      {
+        "class": "diagnostic_validity",
+        "condition": "any cell ELBO not finite or length != 2000",
+        "name": "elbo_nonfinite_or_length"
+      },
+      {
+        "class": "diagnostic_validity",
+        "condition": "any cell tail_rel_change > 0.05",
+        "name": "elbo_tail_not_settled"
+      },
+      {
+        "class": "potential_specific",
+        "condition": "any cap-active boundary row margin_status != ok",
+        "name": "boundary_margin_undefined"
+      },
+      {
+        "class": "potential_specific",
+        "condition": "any cap-active boundary row frac_active >= 0.5 AND frac_near_boundary >= 0.5 at |m| <= 0.01",
+        "name": "boundary_near_kink_concentration"
+      },
+      {
+        "class": "potential_specific",
+        "condition": "cap-active stocks config MAP summary n_at_transform_boundary > 0 or n_nonfinite_jac_l2 > 0",
+        "name": "map_gradient_failure"
+      },
+      {
+        "class": "diagnostic_validity",
+        "condition": "any sealed NUTS summary row cap_active=true",
+        "name": "nuts_cap_active_row_present"
+      },
+      {
+        "class": "diagnostic_validity",
+        "condition": "missing/inconsistent 10-cell, 20-boundary, 4-MAP, 34-NUTS accounting",
+        "name": "decision_table_mismatch"
+      }
+    ]
+  },
+  "schema": "vangja-seasonal-diagnostics-decision-1.0",
+  "smallest_decision": [
+    "repair/rerun the diagnostic before interpreting the smoothing rule"
+  ],
+  "smoothing_applied": false,
+  "statement": "No src/config/model smoothing was applied; smoothing_applied=false and model_change_applied=false.",
+  "task_id": "T-035",
+  "trigger_class": [
+    "diagnostic_validity"
+  ],
+  "trigger_names": [
+    "elbo_tail_not_settled"
+  ],
+  "triggers": [
+    {
+      "class": "diagnostic_validity",
+      "detail": "cells=['seasonal_reg_on__2023-01-01__seed42__seasonal_diagnostics', 'no_transfer__2023-01-01__seed43__seasonal_diagnostics', 'target_only__2023-01-01__seed45__seasonal_diagnostics', 'main__primary__seed42__seasonal_diagnostics', 'main__origin_apr__seed42__seasonal_diagnostics', 'no_transfer__primary__seed42__seasonal_diagnostics', 'no_transfer__origin_apr__seed42__seasonal_diagnostics', 'no_transfer__origin_jul__seed42__seasonal_diagnostics']",
+      "name": "elbo_tail_not_settled"
+    }
+  ]
+}
