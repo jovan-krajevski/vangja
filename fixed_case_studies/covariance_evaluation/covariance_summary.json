@@ -1,0 +1,322 @@
+{
+  "classification": {
+    "all_four_rows_reported": true,
+    "covariance_meaningful": false,
+    "covariance_usable": false,
+    "main_reachable": false,
+    "n_origins": 24,
+    "n_origins_meaningful": 0,
+    "n_sources_usable": 0,
+    "outcome_key": "no_empirical_claim",
+    "outcome_label": "no empirical covariance claim",
+    "outcome_wording": "attempted; no source posterior meets the usability gate, so no covariance evidence exists",
+    "pooled_median_diff_rel_mae": -0.061600697155400286,
+    "practical_gain": false,
+    "protocol_wording": "No empirical covariance claim: the covariance-capable comparison is not performed.",
+    "sign_aware_wording": "the paired median and the difference of per-arm medians disagree in sign for ['seasonal_reg_on_marginal']; no practical-gain wording",
+    "sign_disagreement_across_twins": false,
+    "twin_median_diff_rel_mae": {
+      "seasonal_reg_on_marginal": -0.018005090517550393,
+      "transfer_only_marginal": -0.44347625515568867
+    }
+  },
+  "column_semantics": {
+    "correlation_rule_holds": "max_abs_offdiag >= 0.30 and median_abs_offdiag >= 0.10 (correlation thresholds only)",
+    "counts_toward_covariance": "source_usable AND correlation_rule_holds (DESIGN.md \u00a76 combined per-origin rule); 0/24 sources usable so 0/24 origins count"
+  },
+  "covariance_meaningful": false,
+  "covariance_usable": false,
+  "expected_origins": [
+    "2023-01-01",
+    "2023-02-01",
+    "2023-03-01",
+    "2023-04-01",
+    "2023-05-01",
+    "2023-06-01",
+    "2023-07-01",
+    "2023-08-01",
+    "2023-09-01",
+    "2023-10-01",
+    "2023-11-01",
+    "2023-12-01",
+    "2024-01-01",
+    "2024-02-01",
+    "2024-03-01",
+    "2024-04-01",
+    "2024-05-01",
+    "2024-06-01",
+    "2024-07-01",
+    "2024-08-01",
+    "2024-09-01",
+    "2024-10-01",
+    "2024-11-01",
+    "2024-12-01"
+  ],
+  "fraction_origins_meaningful": 0.0,
+  "fraction_sources_usable": 0.0,
+  "min_meaningful_origin_fraction": 0.5,
+  "min_sources_usable_fraction": 0.75,
+  "n_origins": 24,
+  "n_origins_meaningful": 0,
+  "n_sources_usable": 0,
+  "per_origin": {
+    "2023-01-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.9419922690896887,
+      "median_abs_offdiag": 0.1913861766552753,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-02-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.9128516010698933,
+      "median_abs_offdiag": 0.17757587833738314,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-03-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.9448975085500221,
+      "median_abs_offdiag": 0.15747123170883365,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-04-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.9189537712302996,
+      "median_abs_offdiag": 0.2208995280320285,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-05-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8796704380675936,
+      "median_abs_offdiag": 0.2849960136003648,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-06-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8870501687955128,
+      "median_abs_offdiag": 0.21880019631618242,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-07-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.7924175422769903,
+      "median_abs_offdiag": 0.20646031389296216,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-08-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.7452203451177677,
+      "median_abs_offdiag": 0.16391840731558377,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-09-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8920400941033984,
+      "median_abs_offdiag": 0.1776267247392739,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-10-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.7560804224897837,
+      "median_abs_offdiag": 0.1952749697805496,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-11-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.9253835786489041,
+      "median_abs_offdiag": 0.15609938737438178,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2023-12-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8781822479398812,
+      "median_abs_offdiag": 0.16496883313899868,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-01-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.80686136844656,
+      "median_abs_offdiag": 0.16997936958456739,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-02-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.870466112410921,
+      "median_abs_offdiag": 0.13113861273263383,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-03-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8789018466455537,
+      "median_abs_offdiag": 0.22409085579444366,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-04-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.9411002435503459,
+      "median_abs_offdiag": 0.18916476905114282,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-05-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8818236890780137,
+      "median_abs_offdiag": 0.12353491745422177,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-06-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8185614656172806,
+      "median_abs_offdiag": 0.20907498395599797,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-07-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.875341761198634,
+      "median_abs_offdiag": 0.12138939509165411,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-08-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8855005184236268,
+      "median_abs_offdiag": 0.1496589655286037,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-09-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8781878212873957,
+      "median_abs_offdiag": 0.11928053175625292,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-10-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.7254197008649946,
+      "median_abs_offdiag": 0.12351342233053536,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-11-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.8936909349814496,
+      "median_abs_offdiag": 0.14735203977952177,
+      "n_pairs": 78,
+      "source_usable": false
+    },
+    "2024-12-01": {
+      "correlation_rule_holds": true,
+      "counts_toward_covariance": false,
+      "max_abs_offdiag": 0.9358443202012366,
+      "median_abs_offdiag": 0.11330133820569852,
+      "n_pairs": 78,
+      "source_usable": false
+    }
+  },
+  "per_variable_notes": {
+    "slope_block": "the trend slope block is 1x1 by construction and has no off-diagonal pairs (variables: ['lt_0 - slope'])"
+  },
+  "pooled_joint_quantiles": {
+    "max_abs_offdiag": 0.9448975085500221,
+    "median_abs_offdiag": 0.16951879370750744,
+    "n_pairs": 1872,
+    "prop_abs_offdiag_ge_0p30": 0.297008547008547,
+    "quantiles_abs_offdiag": {
+      "q0": 6.210276088572958e-05,
+      "q100": 0.9448975085500221,
+      "q25": 0.0768842507418198,
+      "q50": 0.16951879370750744,
+      "q75": 0.33885072293868207
+    }
+  },
+  "pooled_prior_quantiles": {
+    "joint": {
+      "max_abs_offdiag": 0.9448975085500221,
+      "median_abs_offdiag": 0.16951879370750744,
+      "n_pairs": 1872,
+      "prop_abs_offdiag_ge_0p30": 0.297008547008547,
+      "quantiles_abs_offdiag": {
+        "q0": 6.210276088572958e-05,
+        "q100": 0.9448975085500221,
+        "q25": 0.0768842507418198,
+        "q50": 0.16951879370750744,
+        "q75": 0.33885072293868207
+      }
+    },
+    "n_priors": 24,
+    "per_variable": {
+      "fs_0 - beta": {
+        "max_abs_offdiag": 0.9419922690896887,
+        "median_abs_offdiag": 0.15935191199081838,
+        "n_pairs": 1584,
+        "prop_abs_offdiag_ge_0p30": 0.2803030303030303,
+        "quantiles_abs_offdiag": {
+          "q0": 0.00019775372641512353,
+          "q100": 0.9419922690896887,
+          "q25": 0.07447586405320683,
+          "q50": 0.15935191199081838,
+          "q75": 0.32117426057274373
+        }
+      },
+      "lt_0 - slope": {
+        "max_abs_offdiag": null,
+        "median_abs_offdiag": null,
+        "n_pairs": 0,
+        "prop_abs_offdiag_ge_0p30": null,
+        "quantiles_abs_offdiag": null
+      }
+    }
+  },
+  "practical_gain": false,
+  "rule": "per origin: source passes R-hat/ESS/BFMI/divergence/tree-depth gate AND joint prior has max |rho| >= 0.30 AND median |rho| >= 0.10; usable when >= 75% of the 24 origins have a usable source; meaningful when >= 50% satisfy the per-origin rule; descriptive, not a hypothesis test",
+  "sign_aware_wording": "the paired median and the difference of per-arm medians disagree in sign for ['seasonal_reg_on_marginal']; no practical-gain wording",
+  "sign_disagreement_across_twins": false,
+  "source_usability_thresholds": {
+    "max_divergences": 0,
+    "max_r_hat": 1.01,
+    "max_tree_depth_hits": 0,
+    "min_bfmi": 0.3,
+    "min_ess_bulk": 400.0,
+    "min_ess_tail": 400.0
+  }
+}

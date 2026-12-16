@@ -2,10 +2,10 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 3af7ab8c93e920fe7f565a3fbd758a02ea569874
+# audited_sha: d40b91f2f33708d6e76355ac1bce5c4736bc186d
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-033-p15-four-arm
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-033
+# branch: work/T-034-p13-covariance-eval
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_mean = slope_samples.mean()\|beta_mean =\|mu = float" src/vangja/components/linear_trend.py src/vangja/components/fourier_seasonality.py src/vangja/components/flat_trend.py | head -12; echo '---'; grep -n "posterior mean\|posterior-moment matching\|MAP" src/vangja/components/linear_trend.py fixed_case_studies/README.md | head -10
 # exit_code: 0
@@ -23,9 +23,9 @@ fixed_case_studies/README.md:16:   entry was selected *on the test horizon*, MAP
 fixed_case_studies/README.md:60:| F-11 / P0-8 seeds & NUTS dispatch | `fit()` accepts `random_seed` and `target_accept`; seeds are threaded to MAP/VI/MCMC/predictive sampling; `nuts_sampler` no longer collides with an explicit `step`; `fit_info` records optimizer diagnostics and versions | `src/vangja/time_series.py`, `tests/test_time_series.py` |
 fixed_case_studies/README.md:114:- **Secondary metrics** (continuity only): MAE, RMSE, safeguarded MAPE
 fixed_case_studies/README.md:209:  confirmation origins, 365-day horizon, both arms MAP targets
-fixed_case_studies/README.md:310:  fits buy only a descriptive forecast contrast. Because every target is MAP
-fixed_case_studies/README.md:363:  MAP, so the moments document the prior each target fit was given, and
-fixed_case_studies/README.md:416:  42; 23/24 origins and 2/3 smart-home seeds remain MAP-only), categories 4
+fixed_case_studies/README.md:309:  marginal MAP target cells = 24 frozen confirmation origins × 2 marginal
+fixed_case_studies/README.md:327:  frozen 24-origin denominator). Because every target is MAP and the
+fixed_case_studies/README.md:330:  unmet because targets are MAP (`protocol_gaps.csv`). The 48 fits buy only the
 
 # --- discrimination transcript ---
 # WS-S-001 paper-vs-code comparison (no src fix; paper is B-05)
