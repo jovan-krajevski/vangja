@@ -341,6 +341,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-4c6fad807bde9857c5f5f21096347bac03a646ed
+6f0de97f3e9f969d8cc569f8830eb50937ed6866
 work/T-034-p13-covariance-eval
 

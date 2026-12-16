@@ -2,7 +2,7 @@
 # title: 'All experiments reproducible' claim not supported as stated (paper angle)
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 4c6fad807bde9857c5f5f21096347bac03a646ed
+# audited_sha: 6f0de97f3e9f969d8cc569f8830eb50937ed6866
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-034-p13-covariance-eval
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_run_pipeline.py .                                             [100%]
 
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.92s ===============================
 ---
 9:* checkpoints at two levels — every study cell has its own manifest and is
 14:* hashes every produced output and writes a run manifest with the commit,

@@ -2,7 +2,7 @@
 # title: No MCMC diagnostics for case-study models; the only NUTS run failed its thresholds
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 4c6fad807bde9857c5f5f21096347bac03a646ed
+# audited_sha: 6f0de97f3e9f969d8cc569f8830eb50937ed6866
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-034-p13-covariance-eval
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
@@ -25,7 +25,7 @@ tests/test_time_series.py::TestMcmcDiagnosticsInFitInfo::test_nuts_fit_records_d
     varsd = varvar / evar / 4
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-========================= 1 passed, 1 warning in 1.66s =========================
+========================= 1 passed, 1 warning in 1.70s =========================
 ---
 320:def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
 342:        "max_r_hat": None,
