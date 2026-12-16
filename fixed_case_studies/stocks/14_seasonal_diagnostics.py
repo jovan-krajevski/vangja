@@ -7,17 +7,25 @@
     python fixed_case_studies/stocks/14_seasonal_diagnostics.py --collect
     python fixed_case_studies/stocks/14_seasonal_diagnostics.py --check
 
-Pre-registered design: ``fixed_case_studies/seasonal_diagnostics/DESIGN.md`` +
-``DESIGN.sha256`` (sha256 d47f6b8b...; sidecar 70e05039...).  Ten fixed
-mean-field ADVI diagnostic cells mirroring T-031's frozen panel: four stocks
-CONFIRMATION_CONFIGS at origin 2023-01-01 (seeds 42/43/44/45, cached ^GSPC
-NUTS source seed 120042) and six smart-home cells (main/no_transfer x
-primary/origin_apr/origin_jul, seed 42, cached temperature traces).  It
-captures the full per-iteration ELBO trace from the actual ``pm.fit`` call via
-a tested wrapper and computes pre-registered cap-boundary statistics for every
-Fourier component/group.  Diagnostic only: no scoring, selection, ranking,
-re-scoring, predict/forecast/units/predictive emission, source/temp refit,
-network, GPU, HPC, smoothing or paper edit.
+Pre-registered D-051 repair design: ``fixed_case_studies/seasonal_diagnostics/DESIGN.md``
++ ``DESIGN.sha256`` (sha256 bdb6a687...; sidecar 6ab3662c...).  The preserved v1
+``failure_requires_amendment`` evidence lives untouched in
+``fixed_case_studies/seasonal_diagnostics/failure_evidence_v1/`` (v1 DESIGN
+d47f6b8b..., MANIFEST 0db74ef6...).  Ten fixed mean-field ADVI diagnostic cells
+mirror T-031's frozen panel: four stocks CONFIRMATION_CONFIGS at origin
+2023-01-01 (seeds 42/43/44/45, cached ^GSPC NUTS source seed 120042) and six
+smart-home cells (main/no_transfer x primary/origin_apr/origin_jul, seed 42,
+cached temperature traces).  The repair keeps the v1 ELBO tail window 200 and
+relative tolerance 0.05 unchanged, but starts from the exact 2000-iteration
+``pm.fit`` block, continues the same ADVI state with 2000-iteration
+``refine`` blocks up to 30 blocks / 60000 iterations, and stops at the first
+block endpoint >=2 where the unchanged criterion passes at two consecutive
+checkpoints.  It captures the full per-iteration ELBO trace from the actual
+optimization via tested local wrappers without editing src and computes
+pre-registered cap-boundary statistics for every Fourier component/group.
+Diagnostic only: no scoring, selection, ranking, re-scoring,
+predict/forecast/units/predictive emission, source/temp refit, network, GPU,
+HPC, smoothing or paper edit.
 """
 
 from __future__ import annotations
@@ -57,6 +65,7 @@ BASE_SHA = "12f70d08f011482e0b7ba78bb865402d412d1951"
 BRANCH = "work/T-035-p18-seasonal-diagnostics"
 TAG_SUFFIX = "__seasonal_diagnostics"
 DESIGN_PATH_REL = "fixed_case_studies/seasonal_diagnostics/DESIGN.md"
+V1_EVIDENCE_DIR_NAME = "failure_evidence_v1"
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STOCKS_DIR = Path(__file__).resolve().parent
@@ -74,7 +83,8 @@ COVARIANCE_COMPARISON_DIR = FIXED_DIR / "covariance_comparison"
 BUNDLE_DIR = FIXED_DIR / "seasonal_diagnostics"
 DESIGN_PATH = BUNDLE_DIR / "DESIGN.md"
 DESIGN_SIDECAR = BUNDLE_DIR / "DESIGN.sha256"
-RESULTS_ROOT = STOCKS_DIR / "results" / "seasonal_diagnostics"
+RESULTS_ROOT = STOCKS_DIR / "results" / "seasonal_diagnostics_v2"
+V1_EVIDENCE_DIR = BUNDLE_DIR / V1_EVIDENCE_DIR_NAME
 STAGE_PATH = Path(__file__).resolve()
 CONFIG_PATH = STOCKS_DIR / "config.py"
 ORIGINS_PATH = PROTOCOL_DIR / "CONFIRMATION_ORIGINS.csv"
@@ -109,8 +119,13 @@ T021_SOURCE_CACHE_DIR = (
 ARTIFACT_DIR = MAIN_WORKTREE / ".pi" / "artifacts" / "tasks" / TASK_ID
 LEDGER_EXPERIMENTS_PATH = MAIN_WORKTREE / ".pi" / "state" / "EXPERIMENTS.jsonl"
 
-FROZEN_DESIGN_SHA = "d47f6b8ba7d09b33b3f8dbdf2c37832c955295719a55f6d73b92d6f30c4228dd"
-FROZEN_DESIGN_SIDECAR_SHA = "70e05039603188b44ffb4f9f22da7b1ce9513302389dd25d7e3411cb5059a47f"
+FROZEN_DESIGN_SHA = "bdb6a687ad09deec85ed1296723a2ad1b5a4332d64eeddc6a05aa64f46996ca4"
+FROZEN_DESIGN_SIDECAR_SHA = "6ab3662c7308de4e2bb7f3522b865e1deec93b6048a683f94fb726349f9b8c6f"
+V1_DESIGN_SHA = "d47f6b8ba7d09b33b3f8dbdf2c37832c955295719a55f6d73b92d6f30c4228dd"
+V1_DESIGN_SIDECAR_SHA = "70e05039603188b44ffb4f9f22da7b1ce9513302389dd25d7e3411cb5059a47f"
+V1_MANIFEST_SHA = "0db74ef6b9208d438ce123d0ae01d6e4e46070228aad3158d6199b9c81134d45"
+V1_SUMS_ENTRIES = 13
+V1_ARCHIVE_FILES = 14
 FROZEN_CONFIG_SHA = "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52"
 FROZEN_ORIGINS_SHA = "ab70ebfbf3cefed315785095d4c5c754791621a3b67cf88763689d784fcc29a0"
 FROZEN_CONFIRMATION_MANIFEST_SHA = (
@@ -238,7 +253,12 @@ SMART_HOME_SEED = int(common.FINALIST_SEEDS[0])
 SMART_HOME_SOURCE_SEED = int(common.BASE_SEED)
 SMART_HOME_SERIES = tuple(smart_config.SMART_HOME_COLUMNS)
 
-ADVI_N = 2000
+ADVI_INITIAL_N = 2000
+ADVI_BLOCK_SIZE = 2000
+ADVI_MAX_BLOCKS = 30
+ADVI_MAX_N = ADVI_BLOCK_SIZE * ADVI_MAX_BLOCKS
+ADVI_SETTLE_CONSECUTIVE = 2
+ADVI_MIN_N = ADVI_BLOCK_SIZE * ADVI_SETTLE_CONSECUTIVE
 ADVI_SAMPLES = 200
 CORES = 1
 EXPECTED_INFERENCE_METHOD = "advi"
@@ -247,17 +267,24 @@ PLANNED_CELLS = len(STOCKS_CONFIGS) + len(SMART_HOME_CONFIGS) * len(SMART_HOME_S
 EXPECTED_BOUNDARY_ROWS = PLANNED_CELLS * 2
 EXPECTED_CAP_ACTIVE_ROWS = 1
 EXPECTED_CAP_INACTIVE_ROWS = EXPECTED_BOUNDARY_ROWS - EXPECTED_CAP_ACTIVE_ROWS
-EXPECTED_ELBO_TRACE_ROWS = PLANNED_CELLS * 201
 
 BOUNDARY_PRIMARY_TOL = 0.01
 BOUNDARY_SECONDARY_TOLS = (0.005, 0.02)
 ELBO_TAIL_WINDOW = 200
 ELBO_TAIL_REL_TOL = 0.05
 BOUNDARY_CONCENTRATION_FRAC = 0.50
-ELBO_CHECKPOINT_STRIDE = 10
-ELBO_CHECKPOINT_INDICES = tuple(list(range(0, ADVI_N, ELBO_CHECKPOINT_STRIDE)) + [ADVI_N - 1])
-if len(ELBO_CHECKPOINT_INDICES) != 201:
-    raise AssertionError("ELBO checkpoint grid must have 201 indices")
+ELBO_CHECKPOINT_STRIDE = 100
+
+
+def elbo_checkpoint_indices(n_iterations: int) -> tuple[int, ...]:
+    n = int(n_iterations)
+    if n <= 0:
+        return ()
+    return tuple(sorted(set(range(0, n, ELBO_CHECKPOINT_STRIDE)) | {n - 1}))
+
+
+EXPECTED_ELBO_TRACE_ROWS_MIN = PLANNED_CELLS * len(elbo_checkpoint_indices(ADVI_MIN_N))
+EXPECTED_ELBO_TRACE_ROWS_MAX = PLANNED_CELLS * len(elbo_checkpoint_indices(ADVI_MAX_N))
 
 SEALED_BUNDLES = (
     "confirmation",
@@ -291,12 +318,13 @@ FORBIDDEN_FLAGS = (
 FORBIDDEN_LABELS = ("selection", "ranking", "rescore", "re-score", "confirmation")
 
 NON_CLAIMS = [
-    "No configuration is selected, ranked or re-scored; SELECTED_CONFIG remains seasonal_reg_on; frozen confirmation numbers are unchanged; these 10 cells are a separate seasonal_diagnostics panel.",
+    "This D-051 repair design changes only the pre-registered ADVI iteration schedule/completion rule; the v1 DESIGN/thresholds/decision rule and bundle are preserved byte-identical under failure_evidence_v1/ as failure_requires_amendment evidence and are never edited. No smoothing, seasonal-potential model change, protocol amendment, frozen/sealed-bundle edit or src/config edit was made.",
+    "No configuration is selected, ranked or re-scored; SELECTED_CONFIG remains seasonal_reg_on; frozen confirmation numbers are unchanged; these 10 cells are a separate seasonal_diagnostics panel, never pooled with, substituted for or compared as confirmation or posterior-predictive panels.",
     "No new confirmation claim or paper/CLAIMS.json edit.",
     "Existing sealed NUTS diagnostics are all cap-inactive (24 ^GSPC sources under-mixed 0/24 usable; 2 distinct temperature source fits well mixed; 8 synthetic target cells cap-inactive 0/8 usable); no cap-active real-target NUTS fit exists and no cap-attributable NUTS mixing claim is made.",
-    "Mean-field diagonal ADVI is an approximation, not a NUTS posterior; no convergence, posterior-validity, covariance-preservation or interval-validity claim; converged_flag is a mechanical ELBO-tail flag only.",
+    "Mean-field diagonal ADVI is an approximation, not a NUTS posterior; no convergence, posterior-validity, covariance-preservation or interval-validity claim; converged_flag is a mechanical ELBO block-settling flag only, and the reported final tail_rel_change is conditioned on the sequential stopping rule (two consecutive passing checkpoints over up to 29 block endpoints), which reduces but does not eliminate optional-stopping/selection bias and is not an unbiased convergence estimate.",
     "No calibration/coverage/CRPS/PIT/sharpness/interval-validity/covariance/accuracy/significance/selection/causal/seed-distribution/section-11/new-confirmation claim; one fixed origin/split panel, no full-panel claim.",
-    "No smoothing is applied and no compared smoothed-model run is performed; no general claim that the piecewise potential is validated or that smoothing is never needed.",
+    "No smoothing is applied and no compared smoothed-model run is performed; smoothing_not_required means only that the unchanged pre-registered rule did not trigger under the repair protocol on this fixed panel, not that the piecewise potential is validated or that smoothing is never needed.",
 ]
 
 CAP_ACTIVE_NUTS_GAP = (
@@ -323,7 +351,7 @@ CELLS_COLUMNS = [
     "source_fit_info_sha256", "temp_stem", "temp_pkl_sha256", "temp_json_sha256",
     "tag", "inference_method", "inference_class", "n_draws", "n_iterations",
     "cap_active_components", "cap_active_groups", "cap_inactive_components",
-    "cap_inactive_reasons", "elbo_n_iterations", "elbo_final",
+    "cap_inactive_reasons", "elbo_n_iterations", "elbo_n_blocks", "elbo_final",
     "elbo_tail_rel_change", "elbo_finite", "elbo_converged_flag",
     "boundary_frac_active_max", "boundary_frac_near_boundary_max",
     "boundary_margin_status", "manifest_sha256", "diagnostics_sha256",
@@ -331,10 +359,13 @@ CELLS_COLUMNS = [
 ]
 ELBO_SUMMARY_COLUMNS = [
     "study", "origin_or_split", "config", "target_seed", "tag",
-    "n_iterations", "initial_elbo", "final_elbo", "min_elbo", "max_elbo",
-    "monotonicity_fraction", "finite", "tail_window", "tail_prev_mean",
-    "tail_last_mean", "tail_rel_change", "tail_rel_tol", "converged_flag",
-    "elbo_flag", "diagnostics_sha256", "manifest_sha256",
+    "n_iterations", "n_blocks", "block_size", "max_blocks",
+    "settle_consecutive", "initial_elbo", "final_elbo", "min_elbo",
+    "max_elbo", "monotonicity_fraction", "finite", "tail_window",
+    "tail_prev_mean", "tail_last_mean", "tail_rel_change", "tail_rel_tol",
+    "converged_flag", "settled_flag", "first_settled_block",
+    "first_settled_iteration", "settle_checkpoint_history", "elbo_flag",
+    "diagnostics_sha256", "manifest_sha256",
 ]
 ELBO_TRACE_COLUMNS = [
     "study", "origin_or_split", "config", "target_seed", "tag",
@@ -584,7 +615,7 @@ def design_digest(design_path: Path | None = None, sidecar_path: Path | None = N
         )
     if actual != FROZEN_DESIGN_SHA:
         raise SystemExit(
-            f"Refusing to run: DESIGN.md sha256 {actual} != frozen T-035 design "
+            f"Refusing to run: DESIGN.md sha256 {actual} != frozen T-035 repair design "
             f"{FROZEN_DESIGN_SHA}"
         )
     sidecar_sha = _sha256(sidecar)
@@ -594,6 +625,90 @@ def design_digest(design_path: Path | None = None, sidecar_path: Path | None = N
             f"{FROZEN_DESIGN_SIDECAR_SHA}"
         )
     return actual
+
+
+def _verify_v1_evidence(bundle_dir: Path | None = None) -> dict:
+    """Verify the preserved v1 failure_requires_amendment evidence archive."""
+    bundle = Path(bundle_dir) if bundle_dir is not None else BUNDLE_DIR
+    archive = bundle / V1_EVIDENCE_DIR_NAME
+    if not archive.is_dir():
+        raise SystemExit(
+            f"v1 failure evidence directory missing: {archive} "
+            f"(expected preserved v1 bundle {V1_EVIDENCE_DIR_NAME}/)"
+        )
+    design = archive / "DESIGN.md"
+    sidecar = archive / "DESIGN.sha256"
+    manifest = archive / "MANIFEST.json"
+    sums_path = archive / "SHA256SUMS"
+    for path in (design, sidecar, manifest, sums_path):
+        if not path.exists():
+            raise SystemExit(f"v1 failure evidence missing required file: {path}")
+    design_sha = _sha256(design)
+    if design_sha != V1_DESIGN_SHA:
+        raise SystemExit(
+            f"v1 failure evidence DESIGN.md sha256 {design_sha} != pinned "
+            f"{V1_DESIGN_SHA} (preserved v1 design must not be edited)"
+        )
+    sidecar_text = sidecar.read_text(encoding="utf-8").strip()
+    sidecar_stored = sidecar_text.split()[0] if sidecar_text else ""
+    if sidecar_stored != V1_DESIGN_SHA:
+        raise SystemExit(
+            "v1 failure evidence DESIGN.sha256 does not pin preserved v1 DESIGN.md "
+            f"({sidecar_stored!r} != {V1_DESIGN_SHA})"
+        )
+    sidecar_sha = _sha256(sidecar)
+    if sidecar_sha != V1_DESIGN_SIDECAR_SHA:
+        raise SystemExit(
+            f"v1 failure evidence DESIGN.sha256 sha256 {sidecar_sha} != pinned "
+            f"{V1_DESIGN_SIDECAR_SHA}"
+        )
+    manifest_sha = _sha256(manifest)
+    if manifest_sha != V1_MANIFEST_SHA:
+        raise SystemExit(
+            f"v1 failure evidence MANIFEST.json sha256 {manifest_sha} != pinned "
+            f"{V1_MANIFEST_SHA} (preserved v1 bundle must not be edited)"
+        )
+    sums = _parse_sha256sums(sums_path)
+    if len(sums) != V1_SUMS_ENTRIES:
+        raise SystemExit(
+            f"v1 failure evidence SHA256SUMS entries {len(sums)} != pinned "
+            f"{V1_SUMS_ENTRIES}"
+        )
+    actual_names = {p.name for p in archive.iterdir() if p.is_file()}
+    expected_names = set(sums) | {"SHA256SUMS"}
+    if actual_names != expected_names:
+        missing = sorted(expected_names - actual_names)
+        extra = sorted(actual_names - expected_names)
+        raise SystemExit(
+            "v1 failure evidence file set mismatch"
+            + (f"; missing={missing}" if missing else "")
+            + (f"; extra={extra}" if extra else "")
+        )
+    if len(actual_names) != V1_ARCHIVE_FILES:
+        raise SystemExit(
+            f"v1 failure evidence file count {len(actual_names)} != pinned "
+            f"{V1_ARCHIVE_FILES}"
+        )
+    for name, expected in sorted(sums.items()):
+        actual = _sha256(archive / name)
+        if actual != expected:
+            raise SystemExit(
+                f"v1 failure evidence SHA256SUMS mismatch for {name} "
+                f"({actual} != {expected})"
+            )
+    return {
+        "path": f"fixed_case_studies/seasonal_diagnostics/{V1_EVIDENCE_DIR_NAME}",
+        "design_path": f"{V1_EVIDENCE_DIR_NAME}/DESIGN.md",
+        "design_sha256": design_sha,
+        "sidecar_sha256": sidecar_sha,
+        "manifest_sha256": manifest_sha,
+        "sums_sha256": _sha256(sums_path),
+        "files": len(actual_names),
+        "sums_entries": len(sums),
+        "v1_decision": "failure_requires_amendment",
+        "v1_trigger": "elbo_tail_not_settled",
+        "status": "preserved_read_only_verified",
+    }
 
 
 def _verify_frozen_config(config_path: Path | None = None) -> str:
@@ -1452,8 +1567,9 @@ def run_preflight(
             f"origin {STOCK_ORIGIN} fit_info sha256 {origin_fit.get('fit_info_sha256')} "
             "!= frozen source triple fit_info"
         )
+    v1_evidence = _verify_v1_evidence()
     payload = {
-        "schema": "vangja-seasonal-diagnostics-preflight-1.0",
+        "schema": "vangja-seasonal-diagnostics-preflight-2.0",
         "task_id": TASK_ID,
         "stage": STAGE,
         "base_sha": BASE_SHA,
@@ -1461,6 +1577,18 @@ def run_preflight(
         "code_head_sha": _commit_sha_or_unknown(),
         "status": "ok",
         "design": info["design"],
+        "v1_failure_evidence": v1_evidence,
+        "protocol": {
+            "n_initial": ADVI_INITIAL_N,
+            "block_size": ADVI_BLOCK_SIZE,
+            "max_blocks": ADVI_MAX_BLOCKS,
+            "n_max": ADVI_MAX_N,
+            "min_stop_n": ADVI_MIN_N,
+            "settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
+            "elbo_tail_window": ELBO_TAIL_WINDOW,
+            "elbo_tail_rel_tol": ELBO_TAIL_REL_TOL,
+            "results_root": _display_path(_default_results_root()),
+        },
         "inputs": {
             "stocks_config": {
                 "path": _display_path(CONFIG_PATH),
@@ -1823,7 +1951,14 @@ def build_plan() -> dict:
                     "diagnostics": f"diagnostics_{cell['tag']}.json",
                 },
                 "expected_n_draws": ADVI_SAMPLES,
-                "expected_n_iterations": ADVI_N,
+                "expected_n_iterations": {
+                    "initial_n": ADVI_INITIAL_N,
+                    "block_size": ADVI_BLOCK_SIZE,
+                    "max_blocks": ADVI_MAX_BLOCKS,
+                    "n_max": ADVI_MAX_N,
+                    "min_stop_n": ADVI_MIN_N,
+                    "settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
+                },
                 "inference_method": EXPECTED_INFERENCE_METHOD,
                 "inference_class": EXPECTED_INFERENCE_CLASS,
                 "save_uncertainty": False,
@@ -1838,7 +1973,7 @@ def build_plan() -> dict:
             f"{EXPECTED_CAP_ACTIVE_ROWS}"
         )
     return {
-        "schema": "vangja-seasonal-diagnostics-plan-1.0",
+        "schema": "vangja-seasonal-diagnostics-plan-2.0",
         "task_id": TASK_ID,
         "stage": STAGE,
         "status": "planned_not_run",
@@ -1852,7 +1987,8 @@ def build_plan() -> dict:
             "cap_active_rows": EXPECTED_CAP_ACTIVE_ROWS,
             "cap_inactive_rows": EXPECTED_CAP_INACTIVE_ROWS,
             "elbo_summary_rows": PLANNED_CELLS,
-            "elbo_trace_rows": EXPECTED_ELBO_TRACE_ROWS,
+            "elbo_trace_rows_min": EXPECTED_ELBO_TRACE_ROWS_MIN,
+            "elbo_trace_rows_max": EXPECTED_ELBO_TRACE_ROWS_MAX,
             "map_gradient_rows": len(STOCKS_CONFIGS),
             "nuts_rows": 24 + 2 + 8,
         },
@@ -1869,13 +2005,19 @@ def build_plan() -> dict:
         },
         "settings": {
             "method": EXPECTED_INFERENCE_METHOD,
-            "n": ADVI_N,
+            "n_initial": ADVI_INITIAL_N,
+            "block_size": ADVI_BLOCK_SIZE,
+            "max_blocks": ADVI_MAX_BLOCKS,
+            "n_max": ADVI_MAX_N,
+            "min_stop_n": ADVI_MIN_N,
+            "settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
             "samples": ADVI_SAMPLES,
             "cores": CORES,
             "save_uncertainty": False,
             "predict": False,
-            "elbo_capture": "tested local pymc.fit wrapper reading approx.hist; no src edit",
-            "elbo_checkpoint_indices": list(ELBO_CHECKPOINT_INDICES),
+            "elbo_capture": "tested local wrappers on pymc.fit + ADVI.fit reading approx.hist and continuing ADVI.refine(2000) on the same optimizer state; no src edit",
+            "elbo_checkpoint_grid": "sorted(set(range(0, n, 100)) | {n-1}) for recorded per-cell n_iterations",
+            "elbo_checkpoint_stride": ELBO_CHECKPOINT_STRIDE,
             "elbo_tail_window": ELBO_TAIL_WINDOW,
             "elbo_tail_rel_tol": ELBO_TAIL_REL_TOL,
             "boundary_primary_tol": BOUNDARY_PRIMARY_TOL,
@@ -1892,7 +2034,7 @@ def build_plan() -> dict:
 def plan_manifest(plan: dict) -> dict:
     plan_sha = hashlib.sha256(_json_text(plan).encode("utf-8")).hexdigest()
     return {
-        "schema": "vangja-seasonal-diagnostics-plan-manifest-1.0",
+        "schema": "vangja-seasonal-diagnostics-plan-manifest-2.0",
         "task_id": TASK_ID,
         "stage": STAGE,
         "status": "planned_not_run",
@@ -1962,28 +2104,81 @@ def write_plan(out_dir: Path | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 
-@contextlib.contextmanager
-def capture_elbo(target=None):
-    """Capture ``approx.hist`` from the actual ``pm.fit`` call.
+def _elbo_checkpoint_record(prefix: np.ndarray, block: int) -> dict:
+    """Evaluate the unchanged tail criterion on one block-endpoint prefix."""
+    arr = np.asarray(prefix, dtype=float).ravel()
+    finite = bool(arr.size > 0 and np.all(np.isfinite(arr)))
+    prev = last = rel = None
+    passed = False
+    if finite and arr.size >= 2 * ELBO_TAIL_WINDOW:
+        prev = float(np.mean(arr[-2 * ELBO_TAIL_WINDOW : -ELBO_TAIL_WINDOW]))
+        last = float(np.mean(arr[-ELBO_TAIL_WINDOW:]))
+        rel = abs(last - prev) / max(abs(last), 1e-12)
+        passed = bool(rel <= ELBO_TAIL_REL_TOL)
+    return {
+        "block": int(block),
+        "n": int(arr.size),
+        "tail_prev_mean": prev,
+        "tail_last_mean": last,
+        "tail_rel_change": rel,
+        "finite": finite,
+        "passed": passed,
+    }
 
-    The wrapper calls the original ``fit`` with exactly the same arguments,
-    returns the exact approximation object unchanged, and restores the
-    original attribute in ``finally``.  ``target`` defaults to the imported
-    ``pymc`` module; tests pass a small fake object.
+
+def elbo_checkpoint_history(hist: np.ndarray) -> list[dict]:
+    arr = np.asarray(hist, dtype=float).ravel()
+    blocks = min(arr.size // ADVI_BLOCK_SIZE, ADVI_MAX_BLOCKS)
+    return [
+        _elbo_checkpoint_record(arr[: ADVI_BLOCK_SIZE * k], k)
+        for k in range(1, blocks + 1)
+    ]
+
+
+@contextlib.contextmanager
+def capture_elbo(target=None, advi_cls=None):
+    """Capture ``approx.hist`` and extend ADVI to the pre-registered protocol.
+
+    Two local wrappers are installed for the duration of one ``model.fit`` call
+    and restored in ``finally`` even on exception:
+
+    * ``target.fit`` (default ``pymc.fit``) forwards every argument/keyword to
+      the original, returns the exact ``approx`` object, and records the
+      received call (``n``, ``method``, ``random_seed``, ``progressbar``).
+    * ``advi_cls.fit`` (default ``pymc.variational.inference.ADVI.fit``) calls
+      the original ``fit`` with exactly the received arguments for the initial
+      2000-iteration block, then continues the same ADVI instance/state with
+      ``self.refine(2000, progressbar=False)`` until the unchanged tail
+      criterion (window 200, rel <= 0.05) passes at two consecutive block
+      endpoints or 30 blocks are reached.  It sets ``self.approx.hist`` to the
+      full concatenated trace and returns the exact ``approx`` object.
+    Tests pass small fake objects/classes.
     """
     if target is None:
         import pymc as pm
 
         target = pm
-    original = target.fit
-    captured = {"hist": None, "calls": []}
+    if advi_cls is None:
+        from pymc.variational import inference as pvi
 
-    def wrapper(*args, **kwargs):
-        approx = original(*args, **kwargs)
-        hist = getattr(approx, "hist", None)
-        captured["hist"] = (
-            None if hist is None else np.asarray(hist, dtype=float).ravel()
-        )
+        advi_cls = pvi.ADVI
+    pm_original = target.fit
+    advi_original = advi_cls.fit
+    captured = {
+        "hist": None,
+        "blocks": None,
+        "checkpoint_history": [],
+        "settled": False,
+        "first_settled_block": None,
+        "calls": [],
+        "advi_calls": 0,
+        "refine_calls": 0,
+        "advi_received_n": None,
+        "advi_initial_progressbar": None,
+    }
+
+    def pm_wrapper(*args, **kwargs):
+        approx = pm_original(*args, **kwargs)
         captured["calls"].append(
             {
                 "n": int(args[0]) if args else kwargs.get("n"),
@@ -1992,52 +2187,182 @@ def capture_elbo(target=None):
                 "progressbar": kwargs.get("progressbar"),
             }
         )
+        if captured["advi_calls"] == 0:
+            hist = getattr(approx, "hist", None)
+            captured["hist"] = (
+                None if hist is None else np.asarray(hist, dtype=float).ravel()
+            )
         return approx
 
-    target.fit = wrapper
+    def advi_wrapper(self, *args, **kwargs):
+        captured["advi_calls"] += 1
+        n_received = int(args[0]) if args else int(kwargs.get("n", -1))
+        captured["advi_received_n"] = n_received
+        captured["advi_initial_progressbar"] = kwargs.get("progressbar")
+        if n_received != ADVI_INITIAL_N:
+            raise RuntimeError(
+                f"ADVI.fit initial n {n_received} != pre-registered "
+                f"ADVI_INITIAL_N {ADVI_INITIAL_N}"
+            )
+        approx = advi_original(self, *args, **kwargs)
+        hist = np.asarray(self.hist, dtype=float).ravel()
+        if len(hist) != ADVI_BLOCK_SIZE:
+            raise RuntimeError(
+                f"ADVI initial block length {len(hist)} != {ADVI_BLOCK_SIZE}"
+            )
+        blocks = 1
+        records = [_elbo_checkpoint_record(hist, blocks)]
+        prev_pass = bool(records[-1]["passed"])
+        settled = False
+        first_block = None
+        while blocks < ADVI_MAX_BLOCKS and not settled:
+            self.refine(ADVI_BLOCK_SIZE, progressbar=False)
+            captured["refine_calls"] += 1
+            blocks += 1
+            hist = np.asarray(self.hist, dtype=float).ravel()
+            if len(hist) != blocks * ADVI_BLOCK_SIZE:
+                raise RuntimeError(
+                    f"ADVI trace length {len(hist)} != "
+                    f"{blocks * ADVI_BLOCK_SIZE} after refine block {blocks}"
+                )
+            rec = _elbo_checkpoint_record(hist, blocks)
+            records.append(rec)
+            passed = bool(rec["passed"])
+            if prev_pass and passed:
+                settled = True
+                first_block = blocks
+            prev_pass = passed
+            if not rec["finite"]:
+                break
+        self.approx.hist = hist.copy()
+        captured.update(
+            {
+                "hist": hist,
+                "blocks": blocks,
+                "checkpoint_history": records,
+                "settled": settled,
+                "first_settled_block": first_block if settled else None,
+            }
+        )
+        return approx
+
+    target.fit = pm_wrapper
+    advi_cls.fit = advi_wrapper
     try:
         yield captured
     finally:
-        target.fit = original
+        target.fit = pm_original
+        advi_cls.fit = advi_original
 
 
 def _fit_with_elbo(model, data: pd.DataFrame, kwargs: dict) -> dict:
+    if kwargs.get("n") != ADVI_INITIAL_N:
+        raise RuntimeError(
+            f"fit kwargs n {kwargs.get('n')!r} != pre-registered "
+            f"ADVI_INITIAL_N {ADVI_INITIAL_N}"
+        )
     captured: dict = {}
     with capture_elbo() as cap:
         model.fit(data, **kwargs)
-    hist = cap["hist"]
-    if hist is None:
-        raise RuntimeError("pm.fit returned no approx.hist; ELBO trace unavailable")
-    if len(hist) != ADVI_N:
+    if cap.get("advi_calls") != 1:
         raise RuntimeError(
-            f"ELBO trace length {len(hist)} != pre-registered ADVI_N {ADVI_N}"
+            f"ADVI.fit wrapper observed {cap.get('advi_calls')} calls; expected 1"
         )
-    if not np.all(np.isfinite(hist)):
-        raise RuntimeError("ELBO trace contains non-finite values")
-    if not cap["calls"]:
+    if not cap.get("calls"):
         raise RuntimeError("ELBO wrapper did not observe the pm.fit call")
+    if len(cap["calls"]) != 1:
+        raise RuntimeError(
+            f"pm.fit wrapper observed {len(cap['calls'])} calls; expected 1"
+        )
     call = cap["calls"][-1]
     if call.get("method") != EXPECTED_INFERENCE_METHOD:
         raise RuntimeError(
             f"pm.fit method {call.get('method')!r} != {EXPECTED_INFERENCE_METHOD!r}"
         )
-    if call.get("n") != ADVI_N:
-        raise RuntimeError(f"pm.fit n {call.get('n')!r} != {ADVI_N}")
-    captured = {
+    if call.get("n") != ADVI_INITIAL_N:
+        raise RuntimeError(
+            f"pm.fit n {call.get('n')!r} != {ADVI_INITIAL_N}"
+        )
+    if call.get("random_seed") != kwargs.get("random_seed"):
+        raise RuntimeError(
+            f"pm.fit random_seed {call.get('random_seed')!r} != "
+            f"{kwargs.get('random_seed')!r}"
+        )
+    if call.get("progressbar") != kwargs.get("progressbar", False):
+        raise RuntimeError(
+            f"pm.fit progressbar {call.get('progressbar')!r} != "
+            f"{kwargs.get('progressbar', False)!r}"
+        )
+    if cap.get("advi_initial_progressbar") != kwargs.get("progressbar", False):
+        raise RuntimeError("ADVI.fit initial progressbar mismatch")
+    hist = cap.get("hist")
+    if hist is None:
+        raise RuntimeError("pm.fit returned no approx.hist; ELBO trace unavailable")
+    blocks = int(cap.get("blocks") or 0)
+    if blocks < ADVI_SETTLE_CONSECUTIVE or blocks > ADVI_MAX_BLOCKS:
+        raise RuntimeError(
+            f"ADVI blocks {blocks} outside pre-registered "
+            f"[{ADVI_SETTLE_CONSECUTIVE}, {ADVI_MAX_BLOCKS}]"
+        )
+    if len(hist) != blocks * ADVI_BLOCK_SIZE:
+        raise RuntimeError(
+            f"ELBO trace length {len(hist)} != {blocks * ADVI_BLOCK_SIZE}"
+        )
+    if not np.all(np.isfinite(hist)):
+        raise RuntimeError("ELBO trace contains non-finite values")
+    if int(cap.get("refine_calls") or 0) != blocks - 1:
+        raise RuntimeError(
+            f"ADVI refine calls {cap.get('refine_calls')} != blocks - 1 "
+            f"{blocks - 1}"
+        )
+    summary = elbo_summary_from_hist(hist)
+    if summary["n_blocks"] != blocks:
+        raise RuntimeError(
+            f"ELBO summary n_blocks {summary['n_blocks']} != {blocks}"
+        )
+    if bool(summary["settled_flag"]) != bool(cap.get("settled")):
+        raise RuntimeError(
+            f"ELBO settled_flag {summary['settled_flag']} != wrapper "
+            f"{cap.get('settled')}"
+        )
+    history = cap.get("checkpoint_history") or []
+    if len(history) != blocks or len(summary["settle_checkpoint_history"]) != blocks:
+        raise RuntimeError(
+            f"checkpoint history length {len(history)} != blocks {blocks}"
+        )
+    for left, right in zip(history, summary["settle_checkpoint_history"]):
+        if (
+            int(left["block"]) != int(right["block"])
+            or int(left["n"]) != int(right["n"])
+            or bool(left["passed"]) != bool(right["passed"])
+            or bool(left["finite"]) != bool(right["finite"])
+        ):
+            raise RuntimeError(
+                "wrapper checkpoint history disagrees with elbo_summary_from_hist "
+                f"at block {right.get('block')}"
+            )
+    return {
         "hist": hist,
+        "blocks": blocks,
+        "checkpoint_history": history,
+        "settled": bool(cap.get("settled")),
+        "summary": summary,
         "calls": cap["calls"],
         "call": call,
+        "refine_calls": int(cap.get("refine_calls") or 0),
     }
-    return captured
 
 
 def elbo_summary_from_hist(hist: np.ndarray) -> dict:
     arr = np.asarray(hist, dtype=float).ravel()
     n = len(arr)
-    finite = bool(np.all(np.isfinite(arr))) if n else False
     if n == 0:
         return {
             "n_iterations": 0,
+            "n_blocks": 0,
+            "block_size": ADVI_BLOCK_SIZE,
+            "max_blocks": ADVI_MAX_BLOCKS,
+            "settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
             "initial_elbo": None,
             "final_elbo": None,
             "min_elbo": None,
@@ -2050,14 +2375,35 @@ def elbo_summary_from_hist(hist: np.ndarray) -> dict:
             "tail_rel_change": None,
             "tail_rel_tol": ELBO_TAIL_REL_TOL,
             "converged_flag": False,
+            "settled_flag": False,
+            "first_settled_block": None,
+            "first_settled_iteration": None,
+            "settle_checkpoint_history": [],
             "elbo_flag": "length_mismatch",
         }
-    if n != ADVI_N:
-        elbo_flag = "length_mismatch"
-    elif not finite:
+    finite = bool(np.all(np.isfinite(arr)))
+    block_multiple = n % ADVI_BLOCK_SIZE == 0
+    n_blocks = int(n // ADVI_BLOCK_SIZE)
+    if not finite:
         elbo_flag = "nonfinite"
+    elif not block_multiple or n < ADVI_MIN_N or n > ADVI_MAX_N:
+        elbo_flag = "length_mismatch"
     else:
         elbo_flag = "ok"
+    records = elbo_checkpoint_history(arr)
+    first_stop_block = None
+    for k in range(2, len(records) + 1):
+        if records[k - 2]["passed"] and records[k - 1]["passed"]:
+            first_stop_block = k
+            break
+    settled_flag = bool(
+        first_stop_block is not None
+        and block_multiple
+        and n >= ADVI_MIN_N
+        and n <= ADVI_MAX_N
+        and first_stop_block == n_blocks
+    )
+    converged = bool(finite and elbo_flag == "ok" and settled_flag)
     monotonic = (
         float(np.mean(np.diff(arr) >= 0)) if n > 1 and finite else None
     )
@@ -2067,11 +2413,12 @@ def elbo_summary_from_hist(hist: np.ndarray) -> dict:
         rel = abs(last - prev) / max(abs(last), 1e-12)
     else:
         prev = last = rel = None
-    converged = bool(
-        elbo_flag == "ok" and rel is not None and rel <= ELBO_TAIL_REL_TOL
-    )
     return {
         "n_iterations": n,
+        "n_blocks": n_blocks,
+        "block_size": ADVI_BLOCK_SIZE,
+        "max_blocks": ADVI_MAX_BLOCKS,
+        "settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
         "initial_elbo": float(arr[0]) if finite else None,
         "final_elbo": float(arr[-1]) if finite else None,
         "min_elbo": float(np.min(arr)) if finite else None,
@@ -2084,6 +2431,14 @@ def elbo_summary_from_hist(hist: np.ndarray) -> dict:
         "tail_rel_change": rel,
         "tail_rel_tol": ELBO_TAIL_REL_TOL,
         "converged_flag": converged,
+        "settled_flag": settled_flag,
+        "first_settled_block": first_stop_block if settled_flag else None,
+        "first_settled_iteration": (
+            first_stop_block * ADVI_BLOCK_SIZE
+            if settled_flag and first_stop_block
+            else None
+        ),
+        "settle_checkpoint_history": records,
         "elbo_flag": elbo_flag,
     }
 
@@ -2501,7 +2856,7 @@ def _fit_cell(cell: dict, root: Path, design_sha: str) -> dict:
             "t_scale_params": source_model.t_scale_params,
             "random_seed": seed,
             "progressbar": False,
-            "n": ADVI_N,
+            "n": ADVI_INITIAL_N,
             "samples": ADVI_SAMPLES,
         }
         if cfg.tune_method is not None:
@@ -2544,7 +2899,7 @@ def _fit_cell(cell: dict, root: Path, design_sha: str) -> dict:
             "t_scale_params": temp_model.t_scale_params,
             "random_seed": seed,
             "progressbar": False,
-            "n": ADVI_N,
+            "n": ADVI_INITIAL_N,
             "samples": ADVI_SAMPLES,
         }
         if cfg.tune_method is not None:
@@ -2584,7 +2939,7 @@ def _fit_cell(cell: dict, root: Path, design_sha: str) -> dict:
                 f"{row['cap_active']} != planned {planned['cap_active']}"
             )
     diagnostics = {
-        "schema": "vangja-seasonal-diagnostics-cell-1.0",
+        "schema": "vangja-seasonal-diagnostics-cell-2.0",
         "task_id": TASK_ID,
         "stage": STAGE,
         "design_sha256": design_sha,
@@ -2606,7 +2961,11 @@ def _fit_cell(cell: dict, root: Path, design_sha: str) -> dict:
         "inference_class": EXPECTED_INFERENCE_CLASS,
         "settings": {
             "method": EXPECTED_INFERENCE_METHOD,
-            "n": ADVI_N,
+            "n_initial": ADVI_INITIAL_N,
+            "block_size": ADVI_BLOCK_SIZE,
+            "max_blocks": ADVI_MAX_BLOCKS,
+            "n_max": ADVI_MAX_N,
+            "settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
             "samples": ADVI_SAMPLES,
             "cores": CORES,
             "save_uncertainty": False,
@@ -2615,7 +2974,21 @@ def _fit_cell(cell: dict, root: Path, design_sha: str) -> dict:
         },
         "elbo": [float(v) for v in hist],
         "elbo_summary": elbo_summary,
-        "elbo_fit_call": captured["call"],
+        "n_iterations": len(hist),
+        "n_blocks": captured["blocks"],
+        "elbo_fit_call": {
+            **captured["call"],
+            "n_initial": ADVI_INITIAL_N,
+            "block_size": ADVI_BLOCK_SIZE,
+            "max_blocks": ADVI_MAX_BLOCKS,
+            "n_max": ADVI_MAX_N,
+            "settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
+            "refine_calls": captured["refine_calls"],
+            "n_blocks": captured["blocks"],
+            "settled": captured["settled"],
+            "first_settled_block": captured["first_settled_block"],
+            "checkpoint_history": captured["checkpoint_history"],
+        },
         "boundary": boundary_rows,
         "environment": common.environment_info(),
         "fit_info": getattr(model, "fit_info", {}),
@@ -2625,7 +2998,7 @@ def _fit_cell(cell: dict, root: Path, design_sha: str) -> dict:
     _atomic_write_json(paths["diagnostics"], diagnostics)
     diagnostics_sha = _sha256(paths["diagnostics"])
     manifest = {
-        "schema": "vangja-seasonal-diagnostics-manifest-1.0",
+        "schema": "vangja-seasonal-diagnostics-manifest-2.0",
         "artifact_schema": "vangja-fixed-case-studies-1.1",
         "task_id": TASK_ID,
         "stage": STAGE,
@@ -2642,7 +3015,8 @@ def _fit_cell(cell: dict, root: Path, design_sha: str) -> dict:
         "save_uncertainty": False,
         "predict_called": False,
         "n_draws": ADVI_SAMPLES,
-        "n_iterations": ADVI_N,
+        "n_iterations": len(hist),
+        "n_blocks": captured["blocks"],
         "elbo_summary": elbo_summary,
         "cap_active_components": [
             row["component"] for row in boundary_rows if row["cap_active"]
@@ -2725,16 +3099,53 @@ def _validate_cell(root: Path, cell: dict) -> dict:
             )
     if diagnostics.get("stage") != STAGE:
         raise SystemExit(f"cell {cell['tag']}: diagnostics stage != {STAGE}")
+    if diagnostics.get("schema") != "vangja-seasonal-diagnostics-cell-2.0":
+        raise SystemExit(
+            f"cell {cell['tag']}: diagnostics schema "
+            f"{diagnostics.get('schema')!r} != v2 cell schema"
+        )
+    if manifest.get("design_sha256") != FROZEN_DESIGN_SHA:
+        raise SystemExit(
+            f"cell {cell['tag']}: manifest design sha "
+            f"{manifest.get('design_sha256')!r} != {FROZEN_DESIGN_SHA}"
+        )
     if diagnostics.get("design_sha256") != manifest.get("design_sha256"):
         raise SystemExit(f"cell {cell['tag']}: design sha mismatch")
     elbo = diagnostics.get("elbo")
-    if not isinstance(elbo, list) or len(elbo) != ADVI_N:
+    if not isinstance(elbo, list):
+        raise SystemExit(f"cell {cell['tag']}: ELBO trace missing")
+    if len(elbo) != manifest.get("n_iterations") or len(elbo) != diagnostics.get("n_iterations"):
         raise SystemExit(
-            f"cell {cell['tag']}: ELBO trace length "
-            f"{len(elbo) if isinstance(elbo, list) else None} != {ADVI_N}"
+            f"cell {cell['tag']}: ELBO trace length {len(elbo)} != recorded "
+            f"n_iterations manifest={manifest.get('n_iterations')!r} "
+            f"diagnostics={diagnostics.get('n_iterations')!r}"
         )
     if not np.all(np.isfinite(np.asarray(elbo, dtype=float))):
         raise SystemExit(f"cell {cell['tag']}: ELBO trace non-finite")
+    summary = elbo_summary_from_hist(np.asarray(elbo, dtype=float))
+    if summary["elbo_flag"] != "ok":
+        raise SystemExit(
+            f"cell {cell['tag']}: ELBO summary flag {summary['elbo_flag']!r} != ok "
+            f"(n_iterations={summary['n_iterations']})"
+        )
+    for label, stored in (
+        ("manifest", manifest.get("elbo_summary")),
+        ("diagnostics", diagnostics.get("elbo_summary")),
+    ):
+        if stored != summary:
+            raise SystemExit(
+                f"cell {cell['tag']}: {label} elbo_summary != recomputed summary"
+            )
+    if int(manifest.get("n_blocks", -1)) != int(summary["n_blocks"]):
+        raise SystemExit(
+            f"cell {cell['tag']}: manifest n_blocks {manifest.get('n_blocks')!r} "
+            f"!= {summary['n_blocks']}"
+        )
+    if int(diagnostics.get("n_blocks", -1)) != int(summary["n_blocks"]):
+        raise SystemExit(
+            f"cell {cell['tag']}: diagnostics n_blocks "
+            f"{diagnostics.get('n_blocks')!r} != {summary['n_blocks']}"
+        )
     boundary = diagnostics.get("boundary")
     if not isinstance(boundary, list) or len(boundary) != 2:
         raise SystemExit(
@@ -3273,9 +3684,13 @@ def _protocol_gaps_rows() -> list[dict]:
             "item": "ADVI ELBO trajectory",
             "status": "addressed_in_this_stage",
             "reason": (
-                "T-031 fit() discarded approx.hist; this stage captures the "
-                "actual pm.fit approx.hist through a tested local wrapper "
-                "without editing src, seed, initvals, settings or posterior."
+                "T-031 fit() discarded approx.hist; v1 (E-0021) captured the "
+                "actual 2000-iteration pm.fit approx.hist and fired the "
+                "diagnostic-validity trigger elbo_tail_not_settled (preserved "
+                "in failure_evidence_v1/); this D-051 repair captures the full "
+                "extended ADVI trace (initial pm.fit block + refine blocks) "
+                "through tested local wrappers without editing src, seed, "
+                "initvals, settings or posterior draws."
             ),
             "evidence": "elbo_summary.csv; elbo_trace.csv; diagnostics_<tag>.json",
         },
@@ -3340,6 +3755,23 @@ def _protocol_gaps_rows() -> list[dict]:
             ),
             "evidence": "elbo_summary.csv; boundary_summary.csv; nuts_diagnostics_summary.csv",
         },
+        {
+            "gap_id": "g8_v1_failure_evidence_preserved",
+            "item": "v1 diagnostic-validity failure and D-051 repair",
+            "status": "preserved_and_repaired_pre_registered",
+            "reason": (
+                "The v1 pre-registered design and bundle remain byte-identical "
+                "in failure_evidence_v1/ as failure_requires_amendment evidence "
+                "(trigger elbo_tail_not_settled, 8/10 cells at fixed n=2000). "
+                "D-051 Option 1 authorized this new pre-registered design, which "
+                "keeps the v1 thresholds/window/formula unchanged and extends the "
+                "same ADVI optimization with 2000-iteration refine blocks up to 30 "
+                "blocks, stopping at the first block >=2 where the unchanged "
+                "criterion passes at two consecutive checkpoints; no post-hoc "
+                "threshold change and no smoothing/model change."
+            ),
+            "evidence": "failure_evidence_v1/; DESIGN.md sections 1 and 4",
+        },
     ]
 
 
@@ -3378,16 +3810,31 @@ def evaluate_smoothing_decision(
     elbo_max_tail = None
     nonfinite_or_len = []
     tail_not_settled = []
+    cells_n_iterations = {}
+    cells_n_blocks = {}
     for row in elbo_summary:
         tag = row.get("tag", "?")
         finite = str(row.get("finite")).lower() == "true"
         n_iter = _int_or_none(row.get("n_iterations"))
+        n_blocks = _int_or_none(row.get("n_blocks"))
+        elbo_flag = str(row.get("elbo_flag", ""))
+        settled = str(row.get("settled_flag")).lower() == "true"
+        converged = str(row.get("converged_flag")).lower() == "true"
         rel = _float_or_none(row.get("tail_rel_change"))
-        if not finite or n_iter != ADVI_N:
+        cells_n_iterations[tag] = n_iter
+        cells_n_blocks[tag] = n_blocks
+        valid_length = bool(
+            n_iter is not None
+            and ADVI_MIN_N <= n_iter <= ADVI_MAX_N
+            and n_iter % ADVI_BLOCK_SIZE == 0
+            and n_blocks is not None
+            and n_blocks == n_iter // ADVI_BLOCK_SIZE
+        )
+        if not finite or not valid_length or elbo_flag != "ok":
             nonfinite_or_len.append(tag)
         if rel is not None and (elbo_max_tail is None or rel > elbo_max_tail):
             elbo_max_tail = rel
-        if rel is None or rel > ELBO_TAIL_REL_TOL:
+        if not converged or not settled or not valid_length or not finite:
             tail_not_settled.append(tag)
     if nonfinite_or_len:
         add(
@@ -3395,7 +3842,7 @@ def evaluate_smoothing_decision(
             "diagnostic_validity",
             f"cells={nonfinite_or_len}",
         )
-    if tail_not_settled and not nonfinite_or_len:
+    if tail_not_settled:
         add(
             "elbo_tail_not_settled",
             "diagnostic_validity",
@@ -3494,7 +3941,15 @@ def evaluate_smoothing_decision(
     evidence = {
         "elbo_cells": len(elbo_summary),
         "elbo_max_tail_rel_change": elbo_max_tail,
+        "elbo_tail_window": ELBO_TAIL_WINDOW,
         "elbo_tail_rel_tol": ELBO_TAIL_REL_TOL,
+        "elbo_block_size": ADVI_BLOCK_SIZE,
+        "elbo_max_blocks": ADVI_MAX_BLOCKS,
+        "elbo_settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
+        "elbo_min_n": ADVI_MIN_N,
+        "elbo_max_n": ADVI_MAX_N,
+        "elbo_cells_n_iterations": cells_n_iterations,
+        "elbo_cells_n_blocks": cells_n_blocks,
         "elbo_nonfinite_or_length_cells": nonfinite_or_len,
         "elbo_tail_not_settled_cells": tail_not_settled,
         "boundary_rows": len(boundary),
@@ -3518,10 +3973,19 @@ def evaluate_smoothing_decision(
             "trigger-specific smallest decision recorded below."
         )
     else:
+        ns = [
+            value
+            for value in cells_n_iterations.values()
+            if isinstance(value, int)
+        ]
         rationale = (
-            f"Pre-registered rule not triggered on the fixed 10-cell panel: "
-            f"all {len(elbo_summary)} ELBO traces finite with length {ADVI_N} "
-            f"and max tail_rel_change {elbo_max_tail} <= {ELBO_TAIL_REL_TOL}; "
+            f"Pre-registered repair rule not triggered on the fixed 10-cell panel: "
+            f"all {len(elbo_summary)} ELBO traces finite, valid block lengths and "
+            f"settled under the unchanged tail criterion (window {ELBO_TAIL_WINDOW}, "
+            f"tol {ELBO_TAIL_REL_TOL}) at two consecutive block endpoints within "
+            f"{ADVI_MAX_BLOCKS} blocks "
+            f"(n_iterations range {min(ns) if ns else None}-{max(ns) if ns else None}; "
+            f"max final tail_rel_change {elbo_max_tail} <= {ELBO_TAIL_REL_TOL}); "
             f"{len(cap_active_rows)} cap-active boundary row(s) have "
             f"margin_status=ok with max frac_active {max_frac_active} and max "
             f"frac_near_boundary {max_frac_near} (not both >= "
@@ -3533,7 +3997,7 @@ def evaluate_smoothing_decision(
             "comparison was run."
         )
     return {
-        "schema": "vangja-seasonal-diagnostics-decision-1.0",
+        "schema": "vangja-seasonal-diagnostics-decision-2.0",
         "task_id": TASK_ID,
         "decision": decision,
         "smoothing_applied": False,
@@ -3549,6 +4013,11 @@ def evaluate_smoothing_decision(
             "boundary_concentration_frac": BOUNDARY_CONCENTRATION_FRAC,
             "elbo_tail_window": ELBO_TAIL_WINDOW,
             "elbo_tail_rel_tol": ELBO_TAIL_REL_TOL,
+            "elbo_block_size": ADVI_BLOCK_SIZE,
+            "elbo_max_blocks": ADVI_MAX_BLOCKS,
+            "elbo_settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
+            "elbo_min_n": ADVI_MIN_N,
+            "elbo_max_n": ADVI_MAX_N,
             "map_critical_fields": [
                 "n_at_transform_boundary",
                 "n_nonfinite_jac_l2",
@@ -3557,12 +4026,20 @@ def evaluate_smoothing_decision(
                 {
                     "name": "elbo_nonfinite_or_length",
                     "class": "diagnostic_validity",
-                    "condition": f"any cell ELBO not finite or length != {ADVI_N}",
+                    "condition": (
+                        f"any cell ELBO not finite, elbo_flag != ok, or n_iterations "
+                        f"not a multiple of {ADVI_BLOCK_SIZE} in [{ADVI_MIN_N}, {ADVI_MAX_N}]"
+                    ),
                 },
                 {
                     "name": "elbo_tail_not_settled",
                     "class": "diagnostic_validity",
-                    "condition": f"any cell tail_rel_change > {ELBO_TAIL_REL_TOL}",
+                    "condition": (
+                        f"any cell does not satisfy the unchanged tail criterion "
+                        f"(window {ELBO_TAIL_WINDOW}, rel <= {ELBO_TAIL_REL_TOL}) at two "
+                        f"consecutive block endpoints (converged_flag/settled_flag false) "
+                        f"at its recorded stop within {ADVI_MAX_BLOCKS} blocks"
+                    ),
                 },
                 {
                     "name": "boundary_margin_undefined",
@@ -3613,6 +4090,7 @@ def evaluate_smoothing_decision(
                 else "No compared smoothed-model run; smoothing_not_required means only that the pre-registered rule did not trigger on this fixed panel, not that the potential is validated or smoothing never needed."
             ),
             "Cells and pooled draw x group pairs are dependent (shared source/origin/data, primary==origin_apr training window, hierarchical parameters); descriptive only, no CI/SE/significance.",
+            "The reported final tail_rel_change is conditioned on the sequential stopping rule (two consecutive passing checkpoints over up to 29 block endpoints); stopping reduces but does not eliminate optional-stopping/selection bias and is not an unbiased convergence estimate. The mechanical flag is a diagnostic gate only, not a posterior-validity claim.",
         ],
         "non_claims": list(NON_CLAIMS),
         "statement": (
@@ -3656,7 +4134,7 @@ def build_tables(
         cells_data[tag] = loaded
         hist = np.asarray(diagnostics["elbo"], dtype=float)
         elbo_summary = elbo_summary_from_hist(hist)
-        for idx in ELBO_CHECKPOINT_INDICES:
+        for idx in elbo_checkpoint_indices(elbo_summary["n_iterations"]):
             trace_rows.append(
                 {
                     "study": cell["study"],
@@ -3668,6 +4146,16 @@ def build_tables(
                     "elbo": float(hist[idx]),
                 }
             )
+        elbo_csv = {
+            key: value
+            for key, value in elbo_summary.items()
+            if key != "settle_checkpoint_history"
+        }
+        elbo_csv["settle_checkpoint_history"] = json.dumps(
+            elbo_summary["settle_checkpoint_history"],
+            sort_keys=True,
+            separators=(",", ":"),
+        )
         elbo_rows.append(
             {
                 "study": cell["study"],
@@ -3675,9 +4163,7 @@ def build_tables(
                 "config": cell["config"],
                 "target_seed": int(cell["target_seed"]),
                 "tag": tag,
-                **{k: v for k, v in elbo_summary.items() if k != "tail_window"},
-                "tail_window": ELBO_TAIL_WINDOW,
-                "tail_rel_tol": ELBO_TAIL_REL_TOL,
+                **elbo_csv,
                 "diagnostics_sha256": _sha256(loaded["diagnostics_path"]),
                 "manifest_sha256": _sha256(loaded["manifest_path"]),
             }
@@ -3735,7 +4221,7 @@ def build_tables(
                 "inference_method": EXPECTED_INFERENCE_METHOD,
                 "inference_class": EXPECTED_INFERENCE_CLASS,
                 "n_draws": ADVI_SAMPLES,
-                "n_iterations": ADVI_N,
+                "n_iterations": elbo_summary["n_iterations"],
                 "cap_active_components": ";".join(cap_active_comps),
                 "cap_active_groups": int(
                     sum(
@@ -3747,6 +4233,7 @@ def build_tables(
                 "cap_inactive_components": ";".join(cap_inactive_comps),
                 "cap_inactive_reasons": ";".join(cap_inactive_reasons),
                 "elbo_n_iterations": elbo_summary["n_iterations"],
+                "elbo_n_blocks": elbo_summary["n_blocks"],
                 "elbo_final": elbo_summary["final_elbo"],
                 "elbo_tail_rel_change": elbo_summary["tail_rel_change"],
                 "elbo_finite": elbo_summary["finite"],
@@ -3830,6 +4317,22 @@ def _manifest_payload(
             for info in cells_data.values()
         }
     )
+    if verify_frozen:
+        v1_evidence = _verify_v1_evidence(bundle)
+    else:
+        v1_evidence = {
+            "path": f"fixed_case_studies/seasonal_diagnostics/{V1_EVIDENCE_DIR_NAME}",
+            "design_path": f"{V1_EVIDENCE_DIR_NAME}/DESIGN.md",
+            "design_sha256": V1_DESIGN_SHA,
+            "sidecar_sha256": V1_DESIGN_SIDECAR_SHA,
+            "manifest_sha256": V1_MANIFEST_SHA,
+            "sums_sha256": None,
+            "files": V1_ARCHIVE_FILES,
+            "sums_entries": V1_SUMS_ENTRIES,
+            "v1_decision": "failure_requires_amendment",
+            "v1_trigger": "elbo_tail_not_settled",
+            "status": "pinned_record_synthetic",
+        }
     if verify_frozen:
         info = _verify_frozen_inputs(
             check_sealed=True,
@@ -4022,6 +4525,32 @@ def _manifest_payload(
             1 for row in tables["nuts"] if str(row.get("cap_active")).lower() == "true"
         ),
         "protocol_gaps_rows": len(tables["gaps"]),
+        "settled_cells": sum(
+            1
+            for row in tables["elbo_summary"]
+            if str(row.get("converged_flag")).lower() == "true"
+        ),
+        "unsettled_cells": sum(
+            1
+            for row in tables["elbo_summary"]
+            if str(row.get("converged_flag")).lower() != "true"
+        ),
+        "observed_n_iterations_min": min(
+            (
+                int(row.get("n_iterations"))
+                for row in tables["elbo_summary"]
+                if _int_or_none(row.get("n_iterations")) is not None
+            ),
+            default=None,
+        ),
+        "observed_n_iterations_max": max(
+            (
+                int(row.get("n_iterations"))
+                for row in tables["elbo_summary"]
+                if _int_or_none(row.get("n_iterations")) is not None
+            ),
+            default=None,
+        ),
         "failures_rows_raw": len(failures_rows),
         "superseded_failure_rows": sum(
             1
@@ -4030,7 +4559,7 @@ def _manifest_payload(
         ),
     }
     return {
-        "schema": "vangja-seasonal-diagnostics-manifest-1.0",
+        "schema": "vangja-seasonal-diagnostics-manifest-2.0",
         "task_id": TASK_ID,
         "stage": STAGE,
         "study": STUDY,
@@ -4043,9 +4572,15 @@ def _manifest_payload(
             "sha256": design_sha,
             "sidecar_sha256": FROZEN_DESIGN_SIDECAR_SHA,
         },
+        "v1_failure_evidence": v1_evidence,
         "inference": {
             "method": EXPECTED_INFERENCE_METHOD,
-            "n": ADVI_N,
+            "n_initial": ADVI_INITIAL_N,
+            "block_size": ADVI_BLOCK_SIZE,
+            "max_blocks": ADVI_MAX_BLOCKS,
+            "n_max": ADVI_MAX_N,
+            "min_stop_n": ADVI_MIN_N,
+            "settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
             "samples": ADVI_SAMPLES,
             "cores": CORES,
             "save_uncertainty": False,
@@ -4091,14 +4626,18 @@ def _manifest_payload(
         },
         "non_claims": list(NON_CLAIMS),
         "fixed_point": (
-            "MANIFEST.json + SHA256SUMS. MANIFEST.json hashes every committed "
-            "file except README.md (which cites this MANIFEST sha256), "
-            "MANIFEST.json itself and SHA256SUMS. SHA256SUMS hashes every file "
-            "in this directory except itself. --check verifies flat checksums, "
-            "fixed point, DESIGN sidecar, frozen input hashes, counts/"
-            "accounting, deterministic table recomputation when the results "
-            "tree is present, decision rule/threshold wiring, forbidden labels/"
-            "flags, and exits non-zero naming the row/cell on mismatch."
+            "Top-level MANIFEST.json + SHA256SUMS. MANIFEST.json hashes every "
+            "top-level committed file except README.md (which cites this MANIFEST "
+            "sha256), MANIFEST.json itself and SHA256SUMS. SHA256SUMS hashes every "
+            "top-level file except itself. The preserved failure_evidence_v1/ "
+            "directory is outside the top-level flat fixed point and is pinned by "
+            "its v1 MANIFEST/DESIGN/DESIGN.sha256 shas and its own SHA256SUMS "
+            "(13/13), all verified by --check. --check verifies flat checksums, "
+            "fixed point, DESIGN sidecar, v1 failure-evidence pins, frozen input "
+            "hashes, counts/accounting, deterministic table recomputation when the "
+            "results tree is present, decision rule/threshold/stopping wiring, "
+            "forbidden labels/flags, and exits non-zero naming the row/cell on "
+            "mismatch; it never writes the results tree."
         ),
         "files": _bundle_file_digests(bundle),
     }
@@ -4112,11 +4651,13 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
     map_rows = tables["map_gradient"]
     ev = decision["evidence"]
     fit_commits = ", ".join(f"`{c}`" for c in manifest.get("fit_run_commits", []))
+    v1 = manifest.get("v1_failure_evidence", {})
     lines = [
-        "# Seasonal-potential diagnostics (T-035 / PLAN P1-8)",
+        "# Seasonal-potential diagnostics (T-035 / PLAN P1-8) — D-051 repair bundle",
         "",
         "- **Task:** T-035 (PLAN P1-8, seasonal-potential diagnostic verification).",
-        f"- **Pre-registered design:** `fixed_case_studies/seasonal_diagnostics/DESIGN.md` (sha256 `{manifest['design']['sha256']}`, `DESIGN.sha256` sidecar `{manifest['design']['sidecar_sha256']}`).",
+        f"- **Pre-registered repair design:** `fixed_case_studies/seasonal_diagnostics/DESIGN.md` (sha256 `{manifest['design']['sha256']}`, `DESIGN.sha256` sidecar `{manifest['design']['sidecar_sha256']}`), committed before any new fit and confirmed by the methodologist with no protocol amendment (D-051 Option 1).",
+        f"- **Preserved v1 failure evidence:** `failure_evidence_v1/` (complete, never-edited v1 bundle; v1 DESIGN.md sha256 `{v1.get('design_sha256')}`, v1 DESIGN.sha256 sha256 `{v1.get('sidecar_sha256')}`, v1 MANIFEST.json sha256 `{v1.get('manifest_sha256')}`, 14 files, `SHA256SUMS` {v1.get('sums_entries')}/13; v1 result remains `failure_requires_amendment` on `elbo_tail_not_settled`).",
         f"- **Bundle MANIFEST sha256:** `{manifest_sha}` (`MANIFEST.json`).",
         "- **Stage:** `fixed_case_studies/stocks/14_seasonal_diagnostics.py` (stage label `seasonal_diagnostics`, tests `tests/test_seasonal_diagnostics.py`).",
         f"- **Base sha:** `{manifest['base_sha']}`; branch `{manifest['branch']}`; fit-run commit(s) {fit_commits}.",
@@ -4126,16 +4667,27 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
         f"Exactly {counts['cells_complete']}/{counts['cells_expected']} fixed mean-field ADVI diagnostic cells mirroring T-031's frozen panel: "
         f"{counts['stocks_cells']} stocks frozen CONFIRMATION_CONFIGS at origin `2023-01-01` (target seeds 42/43/44/45, cached ^GSPC NUTS source seed 120042) "
         f"and {counts['smart_home_cells']} smart-home finalist cells (`main`/`no_transfer` x `primary`/`origin_apr`/`origin_jul`, seed 42, cached temperature traces seed 42). "
-        "Frozen model/preprocessing/transfer/data were reused read-only; stage label `seasonal_diagnostics`; separate gitignored results tree; "
-        "no source/temp refit; save_uncertainty=False; no predict/forecast/units/predictive-draw emission; no scoring/selection/ranking/re-scoring; "
-        "method=advi, n=2000, samples=200, cores=1. ELBO was captured from the actual `pm.fit` call (`approx.hist`) via a tested local wrapper with no src edit.",
+        "Frozen model/preprocessing/transfer/data were reused read-only; stage label `seasonal_diagnostics`; separate gitignored results tree "
+        "`stocks/results/seasonal_diagnostics_v2/`; no source/temp refit; save_uncertainty=False; no predict/forecast/units/predictive-draw emission; "
+        "no scoring/selection/ranking/re-scoring; method=advi, samples=200, cores=1.",
+        "",
+        "**D-051 repair protocol (thresholds unchanged from v1):** the initial block is the exact frozen `pm.fit(n=2000, method=\"advi\", ...)` path "
+        "(same seed/initvals/model/data/transfer/kwargs), then the same ADVI optimizer state is continued with `ADVI.refine(2000)` blocks up to 30 blocks "
+        "(60000 iterations). At each block endpoint `n=2000*k` the unchanged tail criterion (`tail_window=200`, `tail_rel_tol=0.05`) is evaluated on the "
+        "prefix; the fit stops at the first `k>=2` where the criterion passed at both `k-1` and `k` (two consecutive block endpoints). If no such stop is "
+        "reached by block 30, the cell records `settled_flag=false`/`converged_flag=false` and trigger 2 fires (diagnostic validity). The full per-iteration "
+        "ELBO trace and per-block checkpoint history were captured from the actual optimization via tested local wrappers on `pymc.fit` and `ADVI.fit` "
+        "with no src edit; only the first 2000-iteration optimization prefix is identical to v1/T-031, and posterior draws at the stopped approximation are new.",
+        f"Observed stopping iterations: {counts.get('observed_n_iterations_min')}-{counts.get('observed_n_iterations_max')} per cell; settled cells {counts.get('settled_cells')}/{counts['cells_complete']}; "
+        "`elbo_trace.csv` contains the deterministic per-cell grid `sorted(set(range(0, n, 100)) | {n-1})` for each recorded stopping `n`.",
         "",
         "## Pre-registered smoothing decision",
         "",
         f"- **Decision:** `{decision['decision']}`; `smoothing_applied={str(decision['smoothing_applied']).lower()}`; `model_change_applied={str(decision['model_change_applied']).lower()}`.",
         f"- **Triggers:** `{', '.join(decision['trigger_names']) if decision['trigger_names'] else 'none'}`; trigger_class `{', '.join(decision['trigger_class']) if decision['trigger_class'] else 'none'}`.",
-        f"- **Rule thresholds:** boundary primary tolerance `{ev['boundary_primary_tol']}` (`|m|<=tol` near boundary), concentration `{ev['boundary_concentration_frac']}`, ELBO tail window `{decision['rule']['elbo_tail_window']}` / relative tolerance `{ev['elbo_tail_rel_tol']}`.",
-        f"- **Evidence:** {ev['elbo_cells']} ELBO cells, max tail_rel_change `{ev['elbo_max_tail_rel_change']}`, nonfinite/length failures `{ev['elbo_nonfinite_or_length_cells']}`; "
+        f"- **Rule thresholds:** boundary primary tolerance `{ev['boundary_primary_tol']}` (`|m|<=tol` near boundary), concentration `{ev['boundary_concentration_frac']}`, "
+        f"ELBO tail window `{decision['rule']['elbo_tail_window']}` / relative tolerance `{ev['elbo_tail_rel_tol']}` / block size `{ev['elbo_block_size']}` / max blocks `{ev['elbo_max_blocks']}` / two consecutive checkpoints `{ev['elbo_settle_consecutive']}` (n range `{ev['elbo_min_n']}-{ev['elbo_max_n']}`).",
+        f"- **Evidence:** {ev['elbo_cells']} ELBO cells, max final tail_rel_change `{ev['elbo_max_tail_rel_change']}`, nonfinite/length failures `{ev['elbo_nonfinite_or_length_cells']}`, unsettled cells `{ev['elbo_tail_not_settled_cells']}`; "
         f"{ev['boundary_rows']} boundary rows, {ev['cap_active_boundary_rows']} cap-active row(s), max frac_active `{ev['cap_active_max_frac_active']}`, max frac_near_boundary `{ev['cap_active_max_frac_near_boundary']}`; "
         f"MAP cap-active configs `{ev['map_cap_active_configs']}` with n_at_transform_boundary `{ev['map_n_at_transform_boundary']}` and n_nonfinite_jac_l2 `{ev['map_nonfinite_jac_l2']}`; "
         f"{ev['nuts_rows']} sealed NUTS rows, {ev['nuts_cap_active_rows']} cap-active.",
@@ -4164,16 +4716,18 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
         "",
         "## ELBO summary (10 rows)",
         "",
-        "| tag | n_iterations | final_elbo | monotonicity_fraction | tail_rel_change | finite | converged_flag |",
-        "|---|---|---|---|---|---|---|",
+        "| tag | n_iterations | n_blocks | first_settled_block | final_elbo | monotonicity_fraction | tail_rel_change | finite | settled_flag | converged_flag | elbo_flag |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in elbo:
         lines.append(
             f"| `{_cell_str(row['tag'])}` | `{_cell_str(row['n_iterations'])}` | "
+            f"`{_cell_str(row['n_blocks'])}` | `{_cell_str(row['first_settled_block'])}` | "
             f"`{_cell_str(row['final_elbo'])}` | "
             f"`{_cell_str(row['monotonicity_fraction'])}` | "
             f"`{_cell_str(row['tail_rel_change'])}` | "
-            f"`{_cell_str(row['finite'])}` | `{_cell_str(row['converged_flag'])}` |"
+            f"`{_cell_str(row['finite'])}` | `{_cell_str(row['settled_flag'])}` | "
+            f"`{_cell_str(row['converged_flag'])}` | `{_cell_str(row['elbo_flag'])}` |"
         )
     lines += [
         "",
@@ -4205,12 +4759,13 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
         "## Gaps and limitations",
         "",
         "- Existing NUTS diagnostics are cap-inactive (no cap-active real-target NUTS fit; no cap-attributable NUTS mixing claim).",
-        "- Mean-field diagonal ADVI is an approximation, not a NUTS posterior; `converged_flag` is a mechanical ELBO-tail flag only.",
+        "- Mean-field diagonal ADVI is an approximation, not a NUTS posterior; `converged_flag` is a mechanical ELBO block-settling flag only. The reported final `tail_rel_change` is conditioned on the sequential stopping rule (two consecutive passing checkpoints over up to 29 block endpoints); stopping reduces but does not eliminate optional-stopping/selection bias and is not an unbiased convergence estimate.",
         "- One fixed origin/split panel; cells and pooled draw x group pairs are dependent and descriptive only; no full-panel, seed-distribution or significance claim.",
+        "- The v1 bundle in `failure_evidence_v1/` remains `failure_requires_amendment` on `elbo_tail_not_settled`; this repair changes only the pre-registered ADVI iteration schedule/completion rule and keeps the v1 thresholds/window/formula unchanged. No smoothing or seasonal-potential model change was applied or compared.",
         (
             "- No smoothing comparison was run; the pre-registered rule triggered (`failure_requires_amendment`), so no smoothing conclusion is drawn, no smoothing was applied, and this does not validate the piecewise potential."
             if decision["decision"] == "failure_requires_amendment"
-            else "- No smoothing comparison was run; `smoothing_not_required` means the pre-registered rule did not trigger on this panel, not that the piecewise potential is validated or that smoothing is never needed."
+            else "- No smoothing comparison was run; `smoothing_not_required` means the unchanged pre-registered rule did not trigger under the repair protocol on this fixed panel, not that the piecewise potential is validated or that smoothing is never needed."
         ),
         "- No calibration/coverage/CRPS/PIT/sharpness/interval-validity/covariance/accuracy/significance/selection/causal/section-11/new-confirmation/paper claim is made; raw payloads/results trees are gitignored/machine-local.",
         "",
@@ -4224,6 +4779,7 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
             lines.append(f"| `{name}` | `{digest}` |")
     lines += [
         f"| `MANIFEST.json` | `{manifest_sha}` |",
+        "| `failure_evidence_v1/` | preserved v1 bundle (pinned: v1 DESIGN `d47f6b8b…`, v1 MANIFEST `0db74ef6…`, 14 files, v1 `SHA256SUMS` 13/13) |",
         "",
         "```bash",
         "uv run python fixed_case_studies/stocks/14_seasonal_diagnostics.py --preflight",
@@ -4233,8 +4789,8 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
         "uv run python fixed_case_studies/stocks/14_seasonal_diagnostics.py --check",
         "```",
         "",
-        "`--check` verifies the DESIGN sidecar, frozen input hashes, counts/accounting, deterministic table recomputation when the results tree is present, "
-        "decision rule/threshold wiring, and the MANIFEST/SHA256SUMS fixed point; it exits non-zero naming the row/cell on mismatch and never writes the results tree.",
+        "`--check` verifies the DESIGN sidecar, preserved v1 failure-evidence pins, frozen input hashes, counts/accounting, deterministic table recomputation when the results tree is present, "
+        "decision rule/threshold/stopping wiring, and the MANIFEST/SHA256SUMS fixed point; it exits non-zero naming the row/cell on mismatch and never writes the results tree.",
         "",
     ]
     return "\n".join(lines)
@@ -4252,6 +4808,7 @@ def collect(
     bundle = Path(bundle_dir) if bundle_dir is not None else BUNDLE_DIR
     if verify_frozen:
         design_sha = design_digest()
+        _verify_v1_evidence(bundle)
         _verify_frozen_inputs(
             check_sealed=True,
             check_data=True,
@@ -4399,7 +4956,6 @@ def _validate_committed_tables(
             ("inference_method", EXPECTED_INFERENCE_METHOD),
             ("inference_class", EXPECTED_INFERENCE_CLASS),
             ("n_draws", str(ADVI_SAMPLES)),
-            ("n_iterations", str(ADVI_N)),
         ):
             if str(row.get(field)) != str(value):
                 errors.append(
@@ -4426,12 +4982,45 @@ def _validate_committed_tables(
     elbo = tables["elbo_summary"]
     if [row.get("tag") for row in elbo] != expected_tags:
         errors.append("elbo_summary.csv tag order/set differs from planned cells")
+    elbo_by_tag: dict[str, dict] = {}
     for row in elbo:
         tag = row.get("tag", "?")
-        if str(row.get("n_iterations")) != str(ADVI_N):
+        elbo_by_tag[tag] = row
+        n_iter = _int_or_none(row.get("n_iterations"))
+        n_blocks = _int_or_none(row.get("n_blocks"))
+        block_size = _int_or_none(row.get("block_size"))
+        max_blocks = _int_or_none(row.get("max_blocks"))
+        settle_consecutive = _int_or_none(row.get("settle_consecutive"))
+        valid_n = bool(
+            n_iter is not None
+            and ADVI_MIN_N <= n_iter <= ADVI_MAX_N
+            and n_iter % ADVI_BLOCK_SIZE == 0
+        )
+        if not valid_n:
             errors.append(
                 f"elbo_summary.csv row {tag}: n_iterations "
-                f"{row.get('n_iterations')!r} != {ADVI_N}"
+                f"{row.get('n_iterations')!r} not a valid multiple of "
+                f"{ADVI_BLOCK_SIZE} in [{ADVI_MIN_N}, {ADVI_MAX_N}]"
+            )
+        if n_iter is not None and n_blocks != n_iter // ADVI_BLOCK_SIZE:
+            errors.append(
+                f"elbo_summary.csv row {tag}: n_blocks {row.get('n_blocks')!r} "
+                f"!= n_iterations // {ADVI_BLOCK_SIZE}"
+            )
+        if block_size != ADVI_BLOCK_SIZE:
+            errors.append(
+                f"elbo_summary.csv row {tag}: block_size "
+                f"{row.get('block_size')!r} != {ADVI_BLOCK_SIZE}"
+            )
+        if max_blocks != ADVI_MAX_BLOCKS:
+            errors.append(
+                f"elbo_summary.csv row {tag}: max_blocks "
+                f"{row.get('max_blocks')!r} != {ADVI_MAX_BLOCKS}"
+            )
+        if settle_consecutive != ADVI_SETTLE_CONSECUTIVE:
+            errors.append(
+                f"elbo_summary.csv row {tag}: settle_consecutive "
+                f"{row.get('settle_consecutive')!r} != {ADVI_SETTLE_CONSECUTIVE}"
             )
         if str(row.get("tail_rel_tol")) != repr(ELBO_TAIL_REL_TOL) and str(
             row.get("tail_rel_tol")
@@ -4445,21 +5034,122 @@ def _validate_committed_tables(
                 f"elbo_summary.csv row {tag}: tail_window "
                 f"{row.get('tail_window')!r} != {ELBO_TAIL_WINDOW}"
             )
-        if str(row.get("finite")).lower() not in ("true", "false"):
+        finite_val = str(row.get("finite")).lower()
+        if finite_val not in ("true", "false"):
             errors.append(f"elbo_summary.csv row {tag}: invalid finite flag")
-
-    trace = tables["elbo_trace"]
-    expected_trace_rows = len(expected_tags) * len(ELBO_CHECKPOINT_INDICES)
-    if len(trace) != expected_trace_rows:
-        errors.append(
-            f"elbo_trace.csv rows {len(trace)} != {expected_trace_rows}"
+        finite = finite_val == "true"
+        elbo_flag = str(row.get("elbo_flag", ""))
+        expected_flag = (
+            "nonfinite" if not finite
+            else ("length_mismatch" if not valid_n else "ok")
         )
-    trace_keys = [(row.get("tag"), row.get("iteration")) for row in trace]
-    expected_trace_keys = [
-        (tag, str(idx)) for tag in expected_tags for idx in ELBO_CHECKPOINT_INDICES
-    ]
+        if elbo_flag != expected_flag:
+            errors.append(
+                f"elbo_summary.csv row {tag}: elbo_flag {elbo_flag!r} != "
+                f"expected {expected_flag!r}"
+            )
+        settled_flag = str(row.get("settled_flag")).lower() == "true"
+        converged_flag = str(row.get("converged_flag")).lower() == "true"
+        try:
+            history = json.loads(row.get("settle_checkpoint_history", ""))
+        except Exception:  # noqa: BLE001
+            history = None
+        if not isinstance(history, list):
+            errors.append(
+                f"elbo_summary.csv row {tag}: settle_checkpoint_history not a JSON list"
+            )
+            history = []
+        if n_blocks is not None and len(history) != n_blocks:
+            errors.append(
+                f"elbo_summary.csv row {tag}: checkpoint history length "
+                f"{len(history)} != n_blocks {n_blocks}"
+            )
+        first_stop_block = None
+        for idx, rec in enumerate(history, start=1):
+            if not isinstance(rec, dict) or int(rec.get("block", -1)) != idx:
+                errors.append(
+                    f"elbo_summary.csv row {tag}: checkpoint history block "
+                    f"{idx} malformed"
+                )
+                break
+            rec_rel = _float_or_none(rec.get("tail_rel_change"))
+            rec_finite = bool(rec.get("finite"))
+            rec_passed = bool(rec.get("passed"))
+            expected_passed = bool(
+                rec_finite and rec_rel is not None and rec_rel <= ELBO_TAIL_REL_TOL
+            )
+            if rec_passed != expected_passed:
+                errors.append(
+                    f"elbo_summary.csv row {tag}: checkpoint block {idx} passed "
+                    f"{rec_passed} != expected {expected_passed}"
+                )
+            if idx >= 2 and history[idx - 2].get("passed") and history[idx - 1].get("passed"):
+                if first_stop_block is None:
+                    first_stop_block = idx
+        expected_settled = bool(
+            valid_n
+            and first_stop_block is not None
+            and n_blocks is not None
+            and first_stop_block == n_blocks
+        )
+        if settled_flag != expected_settled:
+            errors.append(
+                f"elbo_summary.csv row {tag}: settled_flag {settled_flag} != "
+                f"expected {expected_settled} (first stop block {first_stop_block})"
+            )
+        expected_converged = bool(finite and elbo_flag == "ok" and settled_flag)
+        if converged_flag != expected_converged:
+            errors.append(
+                f"elbo_summary.csv row {tag}: converged_flag {converged_flag} != "
+                f"expected {expected_converged}"
+            )
+        if settled_flag:
+            if _int_or_none(row.get("first_settled_block")) != first_stop_block:
+                errors.append(
+                    f"elbo_summary.csv row {tag}: first_settled_block "
+                    f"{row.get('first_settled_block')!r} != {first_stop_block}"
+                )
+            if (
+                _int_or_none(row.get("first_settled_iteration"))
+                != (first_stop_block or 0) * ADVI_BLOCK_SIZE
+            ):
+                errors.append(
+                    f"elbo_summary.csv row {tag}: first_settled_iteration mismatch"
+                )
+        else:
+            if str(row.get("first_settled_block", "")).strip() not in ("", "None"):
+                errors.append(
+                    f"elbo_summary.csv row {tag}: first_settled_block must be blank "
+                    "when unsettled"
+                )
+            if str(row.get("first_settled_iteration", "")).strip() not in ("", "None"):
+                errors.append(
+                    f"elbo_summary.csv row {tag}: first_settled_iteration must be blank "
+                    "when unsettled"
+                )
+        if history:
+            last_rel = _float_or_none(history[-1].get("tail_rel_change"))
+            row_rel = _float_or_none(row.get("tail_rel_change"))
+            if (
+                last_rel is not None
+                and row_rel is not None
+                and not math.isclose(last_rel, row_rel, rel_tol=1e-12, abs_tol=1e-15)
+            ):
+                errors.append(
+                    f"elbo_summary.csv row {tag}: tail_rel_change {row_rel!r} "
+                    f"!= last checkpoint {last_rel!r}"
+                )
+
+    traces = tables["elbo_trace"]
+    expected_trace_keys: list[tuple[str, str]] = []
+    for tag in expected_tags:
+        row = elbo_by_tag.get(tag, {})
+        n_iter = _int_or_none(row.get("n_iterations"))
+        if n_iter is not None and n_iter > 0:
+            for idx in elbo_checkpoint_indices(n_iter):
+                expected_trace_keys.append((tag, str(idx)))
+    trace_keys = [(row.get("tag"), row.get("iteration")) for row in traces]
     if trace_keys != expected_trace_keys:
-        # Name the first mismatch.
         for i, (left, right) in enumerate(zip(trace_keys, expected_trace_keys)):
             if left != right:
                 errors.append(
@@ -4467,10 +5157,60 @@ def _validate_committed_tables(
                 )
                 break
         else:
+            extra = trace_keys[len(expected_trace_keys):]
+            if extra:
+                errors.append(
+                    f"elbo_trace.csv unexpected row(s) e.g. {extra[:3]}"
+                )
+            else:
+                errors.append(
+                    f"elbo_trace.csv row count/order mismatch ({len(trace_keys)} "
+                    f"vs {len(expected_trace_keys)})"
+                )
+
+    for cell, cell_row in zip(plan["cells"], cells):
+        tag = cell["tag"]
+        if cell_row.get("tag") != tag:
+            continue
+        elbo_row = elbo_by_tag.get(tag, {})
+        if _int_or_none(cell_row.get("n_iterations")) != _int_or_none(
+            elbo_row.get("n_iterations")
+        ):
             errors.append(
-                f"elbo_trace.csv row count/order mismatch ({len(trace_keys)} vs "
-                f"{len(expected_trace_keys)})"
+                f"cells.csv row {tag}: n_iterations does not match elbo_summary.csv"
             )
+        if _int_or_none(cell_row.get("elbo_n_iterations")) != _int_or_none(
+            elbo_row.get("n_iterations")
+        ):
+            errors.append(
+                f"cells.csv row {tag}: elbo_n_iterations does not match elbo_summary.csv"
+            )
+        if _int_or_none(cell_row.get("elbo_n_blocks")) != _int_or_none(
+            elbo_row.get("n_blocks")
+        ):
+            errors.append(
+                f"cells.csv row {tag}: elbo_n_blocks does not match elbo_summary.csv"
+            )
+        if _float_or_none(cell_row.get("elbo_final")) != _float_or_none(
+            elbo_row.get("final_elbo")
+        ):
+            errors.append(
+                f"cells.csv row {tag}: elbo_final does not match elbo_summary.csv"
+            )
+        if _float_or_none(cell_row.get("elbo_tail_rel_change")) != _float_or_none(
+            elbo_row.get("tail_rel_change")
+        ):
+            errors.append(
+                f"cells.csv row {tag}: elbo_tail_rel_change does not match elbo_summary.csv"
+            )
+        for cfield, efield in (
+            ("elbo_finite", "finite"),
+            ("elbo_converged_flag", "converged_flag"),
+        ):
+            if str(cell_row.get(cfield)).lower() != str(elbo_row.get(efield)).lower():
+                errors.append(
+                    f"cells.csv row {tag}: {cfield} does not match elbo_summary.csv"
+                )
 
     boundary = tables["boundary"]
     if len(boundary) != EXPECTED_BOUNDARY_ROWS:
@@ -4575,6 +5315,11 @@ def _validate_committed_tables(
         "boundary_concentration_frac": BOUNDARY_CONCENTRATION_FRAC,
         "elbo_tail_window": ELBO_TAIL_WINDOW,
         "elbo_tail_rel_tol": ELBO_TAIL_REL_TOL,
+        "elbo_block_size": ADVI_BLOCK_SIZE,
+        "elbo_max_blocks": ADVI_MAX_BLOCKS,
+        "elbo_settle_consecutive": ADVI_SETTLE_CONSECUTIVE,
+        "elbo_min_n": ADVI_MIN_N,
+        "elbo_max_n": ADVI_MAX_N,
     }
     rule = decision.get("rule", {})
     for key, expected in expected_rule.items():
@@ -4609,20 +5354,31 @@ def _validate_committed_tables(
         errors.append(
             "smoothing_decision.json trigger_names differ from recomputed rule"
         )
-    for key in ("elbo_max_tail_rel_change", "cap_active_max_frac_active",
-                "cap_active_max_frac_near_boundary", "map_n_at_transform_boundary",
-                "map_nonfinite_jac_l2", "nuts_cap_active_rows"):
+    for key in (
+        "elbo_max_tail_rel_change",
+        "cap_active_max_frac_active",
+        "cap_active_max_frac_near_boundary",
+        "map_n_at_transform_boundary",
+        "map_nonfinite_jac_l2",
+        "nuts_cap_active_rows",
+        "elbo_cells_n_iterations",
+        "elbo_cells_n_blocks",
+    ):
         if decision.get("evidence", {}).get(key) != recomputed["evidence"].get(key):
             errors.append(
                 f"smoothing_decision.json evidence.{key} differs from recomputed "
                 "evidence (threshold/decision wiring mismatch)"
             )
+    expected_trace_total = len(expected_trace_keys)
     if manifest.get("counts", {}).get("cells_complete") != PLANNED_CELLS:
         errors.append("MANIFEST.json counts.cells_complete mismatch")
     if manifest.get("counts", {}).get("boundary_rows") != EXPECTED_BOUNDARY_ROWS:
         errors.append("MANIFEST.json counts.boundary_rows mismatch")
-    if manifest.get("counts", {}).get("elbo_trace_rows") != EXPECTED_ELBO_TRACE_ROWS:
-        errors.append("MANIFEST.json counts.elbo_trace_rows mismatch")
+    if manifest.get("counts", {}).get("elbo_trace_rows") != expected_trace_total:
+        errors.append(
+            f"MANIFEST.json counts.elbo_trace_rows "
+            f"{manifest.get('counts', {}).get('elbo_trace_rows')} != {expected_trace_total}"
+        )
     if manifest.get("counts", {}).get("nuts_rows") != 34:
         errors.append("MANIFEST.json counts.nuts_rows mismatch")
     if manifest.get("counts", {}).get("cap_active_boundary_rows") != EXPECTED_CAP_ACTIVE_ROWS:
@@ -4707,6 +5463,30 @@ def check(
             errors.append(
                 f"bundle DESIGN.md sha256 {actual_design} != frozen {FROZEN_DESIGN_SHA}"
             )
+        actual_sidecar = _sha256(sidecar_file)
+        if actual_sidecar != FROZEN_DESIGN_SIDECAR_SHA:
+            errors.append(
+                f"bundle DESIGN.sha256 sha256 {actual_sidecar} != frozen "
+                f"{FROZEN_DESIGN_SIDECAR_SHA}"
+            )
+    archive = bundle / V1_EVIDENCE_DIR_NAME
+    v1_info = None
+    if verify_frozen or archive.exists():
+        try:
+            v1_info = _verify_v1_evidence(bundle)
+        except SystemExit as exc:
+            errors.append(str(exc))
+    if verify_frozen and v1_info is not None:
+        recorded_v1 = manifest.get("v1_failure_evidence", {})
+        for key in (
+            "path", "design_sha256", "sidecar_sha256", "manifest_sha256",
+            "sums_sha256", "files", "sums_entries", "v1_decision", "v1_trigger",
+        ):
+            if recorded_v1.get(key) != v1_info.get(key):
+                errors.append(
+                    f"MANIFEST.json v1_failure_evidence.{key} "
+                    f"{recorded_v1.get(key)!r} != verified {v1_info.get(key)!r}"
+                )
     if verify_frozen:
         design_digest()
         info = _verify_frozen_inputs(

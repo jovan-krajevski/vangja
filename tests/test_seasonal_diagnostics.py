@@ -13,6 +13,7 @@ import ast
 import hashlib
 import importlib
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -132,20 +133,31 @@ def _boundary_row(cell: dict, comp: dict) -> dict:
     return base
 
 
+def _synthetic_hist(cell_index: int) -> np.ndarray:
+    """Deterministic settled synthetic trace: cell 0 stops at block 3 (6000
+    iterations), the other cells stop at block 2 (4000 iterations)."""
+    offset = float(50 - cell_index)
+    if cell_index == 0:
+        hist = np.full(6000, offset, dtype=float)
+        hist[:1800] = offset + 50.0
+        hist[1800:2000] = offset
+        # block 1 tail [1600:1800] vs [1800:2000]: fails (rel > 0.05);
+        # blocks 2 and 3 tail windows are constant -> pass -> first stop k=3.
+        return hist
+    return np.full(4000, offset, dtype=float)
+
+
 def _make_results_tree(base: Path, plan: dict) -> dict:
     root = base / "results"
     root.mkdir(parents=True, exist_ok=True)
     for cell in plan["cells"]:
-        hist = np.concatenate(
-            [
-                np.linspace(100.0 - cell["cell_index"], 50.0 - cell["cell_index"], 1600),
-                np.full(STAGE.ADVI_N - 1600, 50.0 - cell["cell_index"]),
-            ]
-        )
+        hist = _synthetic_hist(int(cell["cell_index"]))
         elbo_summary = STAGE.elbo_summary_from_hist(hist)
         boundary = [_boundary_row(cell, comp) for comp in cell["components"]]
+        n_iterations = len(hist)
+        n_blocks = n_iterations // STAGE.ADVI_BLOCK_SIZE
         diagnostics = {
-            "schema": "vangja-seasonal-diagnostics-cell-1.0",
+            "schema": "vangja-seasonal-diagnostics-cell-2.0",
             "task_id": STAGE.TASK_ID,
             "stage": STAGE.STAGE,
             "design_sha256": STAGE.FROZEN_DESIGN_SHA,
@@ -167,7 +179,11 @@ def _make_results_tree(base: Path, plan: dict) -> dict:
             "inference_class": STAGE.EXPECTED_INFERENCE_CLASS,
             "settings": {
                 "method": STAGE.EXPECTED_INFERENCE_METHOD,
-                "n": STAGE.ADVI_N,
+                "n_initial": STAGE.ADVI_INITIAL_N,
+                "block_size": STAGE.ADVI_BLOCK_SIZE,
+                "max_blocks": STAGE.ADVI_MAX_BLOCKS,
+                "n_max": STAGE.ADVI_MAX_N,
+                "settle_consecutive": STAGE.ADVI_SETTLE_CONSECUTIVE,
                 "samples": STAGE.ADVI_SAMPLES,
                 "cores": STAGE.CORES,
                 "save_uncertainty": False,
@@ -175,6 +191,8 @@ def _make_results_tree(base: Path, plan: dict) -> dict:
             },
             "elbo": [float(v) for v in hist],
             "elbo_summary": elbo_summary,
+            "n_iterations": n_iterations,
+            "n_blocks": n_blocks,
             "boundary": boundary,
             "environment": {},
             "fit_info": {},
@@ -183,7 +201,7 @@ def _make_results_tree(base: Path, plan: dict) -> dict:
         diag_path = root / f"diagnostics_{cell['tag']}.json"
         _write_json(diag_path, diagnostics)
         manifest = {
-            "schema": "vangja-seasonal-diagnostics-manifest-1.0",
+            "schema": "vangja-seasonal-diagnostics-manifest-2.0",
             "task_id": STAGE.TASK_ID,
             "stage": STAGE.STAGE,
             "design_sha256": STAGE.FROZEN_DESIGN_SHA,
@@ -197,7 +215,9 @@ def _make_results_tree(base: Path, plan: dict) -> dict:
             "inference_method": STAGE.EXPECTED_INFERENCE_METHOD,
             "inference_class": STAGE.EXPECTED_INFERENCE_CLASS,
             "n_draws": STAGE.ADVI_SAMPLES,
-            "n_iterations": STAGE.ADVI_N,
+            "n_iterations": n_iterations,
+            "n_blocks": n_blocks,
+            "elbo_summary": elbo_summary,
             "diagnostics_sha256": _sha(diag_path),
             "cap_active_components": [
                 row["component"] for row in boundary if row["cap_active"]
@@ -390,7 +410,23 @@ def test_plan_enumerates_10_cells_and_is_deterministic(tmp_path, monkeypatch):
     assert plan["counts"]["smart_home_cells"] == 6
     assert plan["counts"]["boundary_rows"] == 20
     assert plan["counts"]["cap_active_rows"] == 1
-    assert plan["counts"]["elbo_trace_rows"] == 2010
+    assert plan["counts"]["elbo_trace_rows_min"] == 410
+    assert plan["counts"]["elbo_trace_rows_max"] == 6010
+    settings = plan["settings"]
+    assert settings["n_initial"] == STAGE.ADVI_INITIAL_N == 2000
+    assert settings["block_size"] == STAGE.ADVI_BLOCK_SIZE == 2000
+    assert settings["max_blocks"] == STAGE.ADVI_MAX_BLOCKS == 30
+    assert settings["n_max"] == STAGE.ADVI_MAX_N == 60000
+    assert settings["min_stop_n"] == STAGE.ADVI_MIN_N == 4000
+    assert settings["settle_consecutive"] == STAGE.ADVI_SETTLE_CONSECUTIVE == 2
+    assert settings["elbo_tail_window"] == STAGE.ELBO_TAIL_WINDOW == 200
+    assert settings["elbo_tail_rel_tol"] == STAGE.ELBO_TAIL_REL_TOL == 0.05
+    assert settings["elbo_checkpoint_stride"] == 100
+    for cell in plan["cells"]:
+        assert cell["expected_n_iterations"]["initial_n"] == 2000
+        assert cell["expected_n_iterations"]["block_size"] == 2000
+        assert cell["expected_n_iterations"]["max_blocks"] == 30
+        assert cell["expected_n_iterations"]["n_max"] == 60000
     cells = plan["cells"]
     assert len(cells) == 10
     assert len({c["tag"] for c in cells}) == 10
@@ -490,7 +526,7 @@ def test_preflight_rejects_wrong_config_design_and_bundles(tmp_path):
     sidecar = tmp_path / "DESIGN.sha256"
     design.write_text("tampered design\n")
     sidecar.write_text(_sha(design) + "  DESIGN.md\n")
-    assert "!= frozen T-035 design" in _system_exit_message(
+    assert "!= frozen T-035 repair design" in _system_exit_message(
         lambda: STAGE.design_digest(design, sidecar)
     )
     sidecar.write_text("0" * 64 + "  DESIGN.md\n")
@@ -642,63 +678,209 @@ def test_prepare_caches_snapshot_unchanged(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_elbo_capture_wrapper_records_hist_and_restores_state():
-    hist = np.array([10.0, 9.0, 8.5, 8.0])
-    calls = []
+def test_elbo_capture_wrapper_sequential_refine_and_restores_state():
+    pm_calls = []
+
+    class FakeApprox:
+        def __init__(self):
+            self.hist = None
+            self.marker = object()
+
+    def make_advi_class(pattern):
+        class FakeADVI:
+            block_pattern = list(pattern)
+
+            def __init__(self):
+                self.hist = np.array([], dtype=float)
+                self.approx = FakeApprox()
+                self.refine_calls = 0
+
+            def _block(self, idx, n):
+                rel = self.block_pattern[min(idx, len(self.block_pattern) - 1)]
+                block = np.full(n, 100.0, dtype=float)
+                if rel > 0.0:
+                    block[n - 400 : n - 200] = 100.0 * (1.0 + rel)
+                    block[n - 200 :] = 100.0
+                return block
+
+            def fit(self, n=2000, progressbar=True, **kwargs):
+                assert n == 2000
+                self.hist = self._block(0, STAGE.ADVI_BLOCK_SIZE)
+                self.approx.hist = self.hist
+                return self.approx
+
+            def refine(self, n, progressbar=True, **kwargs):
+                assert n == STAGE.ADVI_BLOCK_SIZE
+                assert progressbar is False
+                self.refine_calls += 1
+                self.hist = np.concatenate(
+                    [self.hist, self._block(self.refine_calls, STAGE.ADVI_BLOCK_SIZE)]
+                )
+                return None
+
+        return FakeADVI
 
     class FakePM:
+        def __init__(self, advi_cls):
+            self.advi_cls = advi_cls
+            self.calls = []
+
         def fit(self, *args, **kwargs):
-            calls.append((args, kwargs))
-            return SimpleNamespacePayload(hist=hist, marker=object())
+            self.calls.append((args, kwargs))
+            advi = self.advi_cls()
+            return advi.fit(args[0], progressbar=kwargs.get("progressbar", True))
 
-    class SimpleNamespacePayload:
-        def __init__(self, hist, marker):
-            self.hist = hist
-            self.marker = marker
-
-    target = FakePM()
-    original = target.fit
-    with STAGE.capture_elbo(target) as captured:
-        out = target.fit(2000, method="advi", random_seed=42, progressbar=False)
-        assert isinstance(out, SimpleNamespacePayload)
-        assert target.fit is not original
-        assert captured["hist"] is not None
-        assert np.allclose(captured["hist"], hist)
-        assert captured["calls"][-1]["n"] == 2000
-        assert captured["calls"][-1]["method"] == "advi"
-        assert captured["calls"][-1]["random_seed"] == 42
-        assert calls[0] == ((2000,), {"method": "advi", "random_seed": 42, "progressbar": False})
-        assert out.hist is hist
+    # stop at k=2: blocks 1 and 2 both pass -> one refine block
+    AdvI2 = make_advi_class([0.0, 0.0])
+    pm = FakePM(AdvI2)
+    original_pm = pm.fit
+    original_advi = AdvI2.fit
+    with STAGE.capture_elbo(pm, AdvI2) as cap:
+        out = pm.fit(2000, method="advi", random_seed=42, progressbar=False)
+        assert pm.fit is not original_pm
+        assert AdvI2.fit is not original_advi
+        assert cap["advi_calls"] == 1
+        assert cap["refine_calls"] == 1
+        assert cap["blocks"] == 2
+        assert cap["settled"] is True
+        assert cap["first_settled_block"] == 2
+        assert len(cap["hist"]) == 4000
+        assert len(cap["checkpoint_history"]) == 2
+        assert all(rec["passed"] for rec in cap["checkpoint_history"])
+        assert pm.calls[0] == (
+            (2000,),
+            {"method": "advi", "random_seed": 42, "progressbar": False},
+        )
+        assert out.hist is not None and len(out.hist) == 4000
         assert out.marker is not None
-    assert target.fit.__func__ is original.__func__
-    # Restores state even when the underlying fit raises.
-    class Boom:
-        def __init__(self):
-            self.fit = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
+    assert pm.fit.__func__ is original_pm.__func__
+    assert AdvI2.fit is original_advi
+    # restore via instance attribute vs class: use class to check function identity
+    # (capture restored the class attribute exactly)
 
-    boom = Boom()
-    boom_orig = boom.fit
-    with pytest.raises(RuntimeError), STAGE.capture_elbo(boom):
-        boom.fit(1, method="advi")
-    assert boom.fit is boom_orig
+    # stop at k=3: block 1 fails, blocks 2 and 3 pass -> two refine blocks
+    AdvI3 = make_advi_class([0.2, 0.0, 0.0])
+    pm3 = FakePM(AdvI3)
+    with STAGE.capture_elbo(pm3, AdvI3) as cap:
+        pm3.fit(2000, method="advi", random_seed=7, progressbar=False)
+        assert cap["blocks"] == 3
+        assert cap["refine_calls"] == 2
+        assert cap["first_settled_block"] == 3
+        assert cap["checkpoint_history"][0]["passed"] is False
+        assert cap["checkpoint_history"][1]["passed"] is True
+        assert cap["checkpoint_history"][2]["passed"] is True
+
+    # never two consecutive passes: runs to 30 blocks / 60000 iterations cap
+    AdvICap = make_advi_class([0.2, 0.0] * 15)
+    pm_cap = FakePM(AdvICap)
+    with STAGE.capture_elbo(pm_cap, AdvICap) as cap:
+        pm_cap.fit(2000, method="advi", random_seed=3, progressbar=False)
+        assert cap["blocks"] == STAGE.ADVI_MAX_BLOCKS == 30
+        assert cap["refine_calls"] == 29
+        assert cap["settled"] is False
+        assert cap["first_settled_block"] is None
+        assert len(cap["hist"]) == STAGE.ADVI_MAX_N == 60000
+        assert len(cap["checkpoint_history"]) == 30
+
+    # receives wrong n -> wrapper refuses before running original fit
+    AdvIBadN = make_advi_class([0.0, 0.0])
+    with pytest.raises(RuntimeError, match="ADVI.fit initial n"):
+        with STAGE.capture_elbo(FakePM(AdvIBadN), AdvIBadN) as _cap:
+            advi = AdvIBadN()
+            advi.fit(1000, progressbar=False)
+
+    # Restores both methods even when the underlying fit raises.
+    class BoomPM:
+        def fit(self, *args, **kwargs):
+            raise RuntimeError("boom")
+
+    AdvIBoom = make_advi_class([0.0, 0.0])
+    boom_pm = BoomPM()
+    boom_advi_orig = AdvIBoom.fit
+    with pytest.raises(RuntimeError), STAGE.capture_elbo(boom_pm, AdvIBoom):
+        boom_pm.fit(2000, method="advi", random_seed=1, progressbar=False)
+    assert AdvIBoom.fit is boom_advi_orig
+    assert "fit" in vars(boom_pm)
 
 
-def test_elbo_summary_fields_and_flags():
-    hist = np.concatenate(
-        [np.linspace(50.0, 100.0, 1600), np.full(STAGE.ADVI_N - 1600, 100.0)]
-    )
+def test_elbo_summary_fields_and_flags_variable_lengths():
+    hist = np.full(4000, 100.0)
     summary = STAGE.elbo_summary_from_hist(hist)
-    assert summary["n_iterations"] == STAGE.ADVI_N
+    assert summary["n_iterations"] == 4000
+    assert summary["n_blocks"] == 2
+    assert summary["block_size"] == 2000
+    assert summary["max_blocks"] == 30
+    assert summary["settle_consecutive"] == 2
     assert summary["finite"] is True
     assert summary["elbo_flag"] == "ok"
     assert summary["monotonicity_fraction"] == 1.0
-    assert summary["tail_rel_change"] <= STAGE.ELBO_TAIL_REL_TOL
+    assert summary["tail_rel_change"] == pytest.approx(0.0)
+    assert summary["settled_flag"] is True
     assert summary["converged_flag"] is True
+    assert summary["first_settled_block"] == 2
+    assert summary["first_settled_iteration"] == 4000
+    assert len(summary["settle_checkpoint_history"]) == 2
+
+    # A failed first block followed by one passing block (n=4000) is NOT
+    # settled: there are not two consecutive passing checkpoints yet.
+    failed_first = np.full(4000, 100.0)
+    failed_first[1600:1800] = 120.0
+    failed_first[1800:2000] = 100.0
+    s2 = STAGE.elbo_summary_from_hist(failed_first)
+    assert s2["elbo_flag"] == "ok"
+    assert s2["settled_flag"] is False
+    assert s2["converged_flag"] is False
+    assert s2["first_settled_block"] is None
+    assert s2["first_settled_iteration"] is None
+    assert s2["settle_checkpoint_history"][0]["passed"] is False
+    assert s2["settle_checkpoint_history"][1]["passed"] is True
+
+    # Late stop: would have stopped at block 2 but trace length is 3 blocks.
+    late = np.full(6000, 100.0)
+    s3 = STAGE.elbo_summary_from_hist(late)
+    assert s3["n_blocks"] == 3
+    assert s3["elbo_flag"] == "ok"
+    assert s3["settled_flag"] is False
+    assert s3["converged_flag"] is False
+    assert s3["first_settled_block"] is None
+
+    # Block 30 cap with alternating pass/fail never settles.
+    alternating = []
+    for idx in range(30):
+        block = np.full(STAGE.ADVI_BLOCK_SIZE, 100.0)
+        if idx % 2 == 0:
+            block[1600:1800] = 120.0
+        alternating.append(block)
+    cap_hist = np.concatenate(alternating)
+    s4 = STAGE.elbo_summary_from_hist(cap_hist)
+    assert s4["n_iterations"] == 60000
+    assert s4["n_blocks"] == 30
+    assert s4["elbo_flag"] == "ok"
+    assert s4["settled_flag"] is False
+    assert s4["converged_flag"] is False
+    assert s4["first_settled_block"] is None
+    assert len(s4["settle_checkpoint_history"]) == 30
+
+    # Invalid length / nonfinite precedence.
+    assert STAGE.elbo_summary_from_hist(np.full(2000, 1.0))["elbo_flag"] == "length_mismatch"
     bad = hist.copy()
     bad[10] = np.nan
-    assert STAGE.elbo_summary_from_hist(bad)["elbo_flag"] == "nonfinite"
-    short = hist[:100]
-    assert STAGE.elbo_summary_from_hist(short)["elbo_flag"] == "length_mismatch"
+    bad_summary = STAGE.elbo_summary_from_hist(bad)
+    assert bad_summary["finite"] is False
+    assert bad_summary["elbo_flag"] == "nonfinite"
+    assert bad_summary["converged_flag"] is False
+    assert STAGE.elbo_summary_from_hist(np.array([]))["elbo_flag"] == "length_mismatch"
+
+
+def test_elbo_checkpoint_grid_and_trace_is_deterministic():
+    assert STAGE.elbo_checkpoint_indices(4000) == tuple(
+        list(range(0, 4000, 100)) + [3999]
+    )
+    assert len(STAGE.elbo_checkpoint_indices(4000)) == 41
+    assert len(STAGE.elbo_checkpoint_indices(6000)) == 61
+    assert len(STAGE.elbo_checkpoint_indices(60000)) == 601
+    assert STAGE.elbo_checkpoint_indices(60000)[-1] == 59999
+    assert STAGE.elbo_checkpoint_indices(0) == ()
 
 
 # ---------------------------------------------------------------------------
@@ -827,9 +1009,13 @@ def _decision_inputs():
     elbo = [
         {
             "tag": f"c{i}",
-            "n_iterations": STAGE.ADVI_N,
+            "n_iterations": 4000,
+            "n_blocks": 2,
             "finite": True,
             "tail_rel_change": 0.01,
+            "elbo_flag": "ok",
+            "settled_flag": True,
+            "converged_flag": True,
         }
         for i in range(STAGE.PLANNED_CELLS)
     ]
@@ -873,15 +1059,43 @@ def test_smoothing_decision_rule_non_failure_and_failure_variants():
     assert ok["rationale"] and ok["residual_risk"]
     assert "no src/config/model smoothing" in ok["statement"].lower()
 
-    # Diagnostic-validity trigger: unsettled ELBO tail
+    assert ok["rule"]["elbo_tail_window"] == 200
+    assert ok["rule"]["elbo_tail_rel_tol"] == 0.05
+    assert ok["rule"]["elbo_block_size"] == 2000
+    assert ok["rule"]["elbo_max_blocks"] == 30
+    assert ok["rule"]["elbo_settle_consecutive"] == 2
+    assert ok["rule"]["elbo_min_n"] == 4000
+    assert ok["rule"]["elbo_max_n"] == 60000
+    assert ok["evidence"]["elbo_cells_n_iterations"] == {f"c{i}": 4000 for i in range(10)}
+    assert any("optional-stopping" in risk for risk in ok["residual_risk"])
+    assert ok["smoothing_applied"] is False
+
+    # Diagnostic-validity trigger: unsettled ELBO tail / converged_flag false
     elbo_bad = [dict(r) for r in elbo]
     elbo_bad[0]["tail_rel_change"] = 0.2
+    elbo_bad[0]["converged_flag"] = False
+    elbo_bad[0]["settled_flag"] = False
     dec = STAGE.evaluate_smoothing_decision(cells, elbo_bad, boundary, map_rows, nuts)
     assert dec["decision"] == "failure_requires_amendment"
     assert dec["trigger_names"] == ["elbo_tail_not_settled"]
     assert dec["trigger_class"] == ["diagnostic_validity"]
     assert any("repair/rerun" in s for s in dec["smallest_decision"])
     assert dec["smoothing_applied"] is False
+
+    # Invalid length / elbo_flag non-ok also fires trigger 1 (and trigger 2
+    # deterministically because converged_flag is false).
+    elbo_bad_len = [dict(r) for r in elbo]
+    elbo_bad_len[0]["n_iterations"] = 2000
+    elbo_bad_len[0]["n_blocks"] = 1
+    elbo_bad_len[0]["elbo_flag"] = "length_mismatch"
+    elbo_bad_len[0]["settled_flag"] = False
+    elbo_bad_len[0]["converged_flag"] = False
+    dec_len = STAGE.evaluate_smoothing_decision(
+        cells, elbo_bad_len, boundary, map_rows, nuts
+    )
+    assert "elbo_nonfinite_or_length" in dec_len["trigger_names"]
+    assert "elbo_tail_not_settled" in dec_len["trigger_names"]
+    assert dec_len["smoothing_applied"] is False
 
     # Potential-specific trigger: near-kink concentration
     boundary_kink = [dict(r) for r in boundary]
@@ -1086,7 +1300,8 @@ def test_collect_is_deterministic_byte_identical_and_check_green(synthetic, tmp_
     assert result["tables_recomputed_from_results"] is True
     assert result["cells_checked"] == 10
     assert result["boundary_rows"] == 20
-    assert result["elbo_trace_rows"] == 2010
+    # cell 0 stops at 6000 (61 grid rows) and the other 9 at 4000 (41 each)
+    assert result["elbo_trace_rows"] == 61 + 9 * 41 == 430
     assert result["nuts_rows"] == 34
     assert result["decision"] == "smoothing_not_required"
     assert _snapshot_tree(root) == results_before
@@ -1178,6 +1393,16 @@ def test_check_rejects_tampered_inputs_manifest_design_and_decision(synthetic):
         lambda: STAGE.check(bundle_dir=bundle, results_root=root, verify_frozen=False)
     )
     assert "boundary_primary_tol" in msg or "threshold/decision wiring" in msg
+    # tampered stopping-rule wiring (max blocks / consecutive checkpoints)
+    STAGE.collect(results_root=root, bundle_dir=bundle, verify_frozen=False)
+    decision = json.loads(decision_path.read_text(encoding="utf-8"))
+    decision["rule"]["elbo_settle_consecutive"] = 1
+    _write_json(decision_path, decision)
+    _reseal_bundle(bundle)
+    msg = _system_exit_message(
+        lambda: STAGE.check(bundle_dir=bundle, results_root=root, verify_frozen=False)
+    )
+    assert "elbo_settle_consecutive" in msg
     # tampered decision outcome
     STAGE.collect(results_root=root, bundle_dir=bundle, verify_frozen=False)
     decision = json.loads(decision_path.read_text(encoding="utf-8"))
@@ -1252,6 +1477,36 @@ def test_missing_cell_collect_fails_naming_cell(synthetic, tmp_path):
         lambda: STAGE.build_tables(root, synthetic["plan"])
     )
     assert tag in msg
+
+
+def test_v1_evidence_pins_preserved_and_tamper_rejected(tmp_path):
+    src = STAGE.BUNDLE_DIR / STAGE.V1_EVIDENCE_DIR_NAME
+    assert src.is_dir()
+    bundle_a = tmp_path / "a"
+    shutil.copytree(src, bundle_a / STAGE.V1_EVIDENCE_DIR_NAME)
+    info = STAGE._verify_v1_evidence(bundle_a)
+    assert info["design_sha256"] == STAGE.V1_DESIGN_SHA
+    assert info["sidecar_sha256"] == STAGE.V1_DESIGN_SIDECAR_SHA
+    assert info["manifest_sha256"] == STAGE.V1_MANIFEST_SHA
+    assert info["files"] == STAGE.V1_ARCHIVE_FILES == 14
+    assert info["sums_entries"] == STAGE.V1_SUMS_ENTRIES == 13
+    assert info["v1_decision"] == "failure_requires_amendment"
+
+    # tampered archive file (even with untouched pins) fails SHA256SUMS check
+    (bundle_a / STAGE.V1_EVIDENCE_DIR_NAME / "README.md").write_text("tampered\n")
+    msg = _system_exit_message(lambda: STAGE._verify_v1_evidence(bundle_a))
+    assert "v1 failure evidence" in msg
+
+    # tampered v1 DESIGN content fails pinned design sha
+    bundle_b = tmp_path / "b"
+    shutil.copytree(src, bundle_b / STAGE.V1_EVIDENCE_DIR_NAME)
+    (bundle_b / STAGE.V1_EVIDENCE_DIR_NAME / "DESIGN.md").write_text("tampered\n")
+    msg = _system_exit_message(lambda: STAGE._verify_v1_evidence(bundle_b))
+    assert "DESIGN.md sha256" in msg
+
+    # missing archive directory fails preflight class
+    msg = _system_exit_message(lambda: STAGE._verify_v1_evidence(tmp_path / "missing"))
+    assert "v1 failure evidence directory missing" in msg
 
 
 def test_committed_bundle_check_when_present():
