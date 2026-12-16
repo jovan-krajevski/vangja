@@ -28,12 +28,22 @@
 
 ## 1. Scope, question and why no new fit is needed
 
-P1-11 asks whether the posterior-mean / posterior-sd **parametric transfer**
-(`tune_method='parametric'`, posterior-moment matching, not the MAP mode) is
-inadequate for any **important transferred parameter** because its source
-posterior marginal is strongly skewed or multimodal. The frozen transfer paths
-consume source posterior moments for exactly two declared variable sets on the
-stocks panel and one on the smart-home panel:
+P1-11 asks whether the posterior-mean / posterior-sd **moment-matching
+parametric transfer** is inadequate for any **important transferred
+parameter** because its source posterior marginal is strongly skewed or
+multimodal. Precisely: the frozen finalist transfers in this study use
+`tune_method="prior_from_idata"` (joint multivariate-normal prior built from
+source posterior moments; the committed `transferred_prior` rows are labelled
+`prior_from_idata_mvn`), not the package's `tune_method="parametric"` path
+(`stocks/config.py:89,105,165,178,193,207,222,238`;
+`smart_home/config.py:81,154,168,182`). The package's `parametric` path is an
+independent mean/sd approximation over the **same declared source variables**.
+This inspection targets the source-marginal shape feeding moment-matching
+transfer; both paths share the same declared variable sets below, and this
+task changes no frozen config and fits no estimator.
+
+The frozen transfer paths consume source posterior moments for exactly two
+declared variable sets on the stocks panel and one on the smart-home panel:
 
 - **Stocks** (`fixed_case_studies/stocks/runner.py`; `stocks/config.py`):
   `lt_0 - slope` (scalar, size 1) and `fs_0 - beta` (12 yearly Fourier
@@ -150,9 +160,14 @@ for each declared variable in declaration order,
 then `np.asarray(..., dtype=float).reshape(n_draws, -1)`; concatenate blocks
 along axis 1; compute `sha256(np.ascontiguousarray(joint, dtype=np.float64).tobytes())`.
 This recomputed `source_draws_sha256` must equal the committed
-`source_draws_sha256` value in `section11/index.csv` /
-`section11_smart_home/index.csv` and in every matching `transferred_prior_*.json`
-(`dropped == []`, declared variables/shapes and `n_draws` must match).
+transferred-prior metadata: `source_posterior` rows in
+`section11/index.csv` / `section11_smart_home/index.csv` leave the
+`source_draws_sha256` column blank, while the 48 stock + 9 smart-home
+`transferred_prior` rows record the values. Every matching
+`transferred_prior_*.json` must have `dropped == []`, the declared
+variables/shapes, `n_draws`, and `source_draws_sha256` equal to the recomputed
+digest, and the 24 / 2 distinct recomputed digests must equal the 24 / 2
+distinct values recorded by those translated-prior rows.
 
 ### 2.4 Census, collapse and exact expected counts
 
@@ -258,6 +273,14 @@ convention), and central moments `m_k = (1/n) sum_i (x_i - mean)^k` for
    `BC = (g1^2 + 1) / (g2 + 3)`.
    Defined iff both `g1` and `g2` are defined and `g2 + 3 > 0`.
 
+**Operational definition and BC caveat.** `bimodal=true` means only that the
+pre-registered Sarle coefficient using the stated bias-corrected `g1`/`g2`
+is `>= 5/9`. Sarle's BC is a moment-based heuristic, **not a multimodality
+test**, was not calibrated for these Vangja posteriors, and can be driven by
+skewness or heavy tails rather than a true second mode. This limit is
+recorded in `protocol_gaps.csv` and in the `non_claims` of
+`sensitivity_decision.json`; the formula/threshold/mapping are unchanged.
+
 **Guards (frozen before computation):**
 
 - `n < 3`: `g1 = null`, `skew_reason = "insufficient_n"`; `n < 4`:
@@ -307,9 +330,11 @@ claimed posterior.
   enter the trigger.
 - **Mechanical decision mapping** (applied mechanically to the computed
   evidence; no discretionary override after seeing values):
-  1. If `n_evidence_eligible_sources == 0` -> **`inconclusive`**. Smallest
-     human decision: authorize a source refit/valid source panel or accept
-     that the inspection cannot decide; STOP BLOCKED.
+  1. If `n_evidence_eligible_sources == 0`, **or** any evidence-eligible
+     source has an undefined `g1` or `BC` on any declared scalar (guard
+     fired), -> **`inconclusive`**. Smallest human decision: authorize a
+     source refit/valid source panel or accept that the inspection cannot
+     decide; STOP BLOCKED.
   2. Else if any evidence-eligible source has `source_flagged = true` ->
      **`sensitivity_required`**. Record the triggering source ids, scalar
      cell ids, statistics/thresholds and evidence in
@@ -318,21 +343,27 @@ claimed posterior.
      pre-registered compared alternative-approximation sensitivity/model
      change for the flagged transferred variables/sources (no fit in this
      task; P1-11 remains open).
-  3. Else (at least one evidence-eligible source and none flagged) ->
-     **`sensitivity_not_required`**. Rationale: no evidence-eligible
+  3. Else (at least one evidence-eligible source, all defined, none flagged)
+     -> **`sensitivity_not_required`**. Rationale: no evidence-eligible
      (well-mixed) source posterior has any declared transferred scalar with
      `|g1| >= 1.0` or `BC >= 5/9`; moment matching is not indicated by the
      pre-registered shape rule on the usable evidence. Residual risk is
-     recorded explicitly: 24/24 stocks sources are under-mixed (0 usable), so
-     their shape statistics are descriptive-only on retained draws with no
-     posterior-validity claim and do not establish absence of skewness/
-     multimodality for stock transfer; only 2 distinct smart-home source draw
-     sets exist over 3 split labels; no alternative approximation or compared
-     model was run; neither moment matching nor the absence of any future
-     sensitivity need is validated; one frozen source panel; no covariance,
-     joint-vs-marginal, calibration, coverage, CRPS, PIT, sharpness,
-     interval-validity, accuracy, significance, causal, selection, ranking,
-     re-scoring, seed-distribution, §11 or new-confirmation claim.
+     recorded explicitly: the outcome is scoped to the **2 usable smart-home
+     temperature draw sets** (same temperature model, same seed 42,
+     overlapping context windows; not independent studies or populations); 24/24 stocks
+     sources are under-mixed (0 usable), so their shape statistics are
+     descriptive-only on retained draws with no posterior-validity claim and
+     do not establish absence of skewness/multimodality for stock transfer;
+     only 2 distinct smart-home source draw sets exist over 3 split labels;
+     the inspection is marginal-only (joint dependence/multimodal structure
+     not tested); shape point estimates use autocorrelated MCMC draws with no
+     uncertainty intervals; smart-home diagnostics are recomputed from
+     retained draws with `fit_info_sha256=null`; no alternative approximation
+     or compared model was run; neither moment matching nor the absence of
+     any future sensitivity need is validated; one frozen source panel; no
+     covariance, joint-vs-marginal, calibration, coverage, CRPS, PIT,
+     sharpness, interval-validity, accuracy, significance, causal, selection,
+     ranking, re-scoring, seed-distribution, §11 or new-confirmation claim.
 
 The decision outcome does **not** authorize any fit or model/src/config
 change. Only on `sensitivity_not_required` does this task proceed to a closure
@@ -353,7 +384,7 @@ Committed bundle `fixed_case_studies/parametric_sensitivity/`:
 | `summary_by_source.csv` | **26 rows** per source: declared scalar count, counts/fractions flagged (strong skew, bimodal, either), max `|g1|`, max `BC`, usability/evidence-eligible/descriptive-only, source_flagged, counts_toward_decision |
 | `accounting.csv` | **4 rows** (stocks `lt_0 - slope`, stocks `fs_0 - beta`, smart_home `fs_0 - beta`, `total`): expected/accounted sources and scalars, dropped scalars (=0), flagged counts/fractions, max `|g1|`/`BC`, eligible/descriptive counts, max tolerance checks; proves 24 x 13 + 2 x 10 = 332 scalar rows with 0 drops |
 | `sensitivity_decision.json` | pre-registered rule/thresholds, counts, per-source/trigger evidence, `decision` in `sensitivity_not_required` / `sensitivity_required` / `inconclusive`, rationale, residual risk, smallest decision (when required/inconclusive), explicit no-fit/no-alternative-approximation/no-model-change/no-protocol-amendment flags and non-claims |
-| `protocol_gaps.csv` | explicit gaps/limits: 0/24 stocks sources usable/under-mixed; stock shape statistics descriptive only; 3 smart-home split labels collapse to 2 draw sets; one frozen source panel; no new fit; no alternative approximation run; no full-panel/other-study claim; no paper/CLAIMS; machine-local retained draws + clone fixed-point ceiling |
+| `protocol_gaps.csv` | explicit gaps/limits: 0/24 stocks sources usable/under-mixed; stock shape statistics descriptive only; 3 smart-home split labels collapse to 2 draw sets; decision scope is only the 2 usable smart-home temperature draw sets (same model/seed, overlapping context windows; not independent studies/populations); marginal-only inspection (joint dependence not tested); autocorrelated MCMC draws with no uncertainty intervals; smart-home diagnostics recomputed from retained draws with `fit_info_sha256=null`; Sarle BC is a moment-based heuristic not a multimodality test/calibration; one frozen source panel; no new fit; no alternative approximation run; no full-panel/other-study claim; no paper/CLAIMS; machine-local retained draws + clone fixed-point ceiling |
 | `failures.csv` | header-only (`failure_id,source_id,study,stage,error`) when 0 failures (normally 0; any failure aborts with named error, never silently dropped) |
 | `MANIFEST.json` | schema, task_id, base_sha, code_head_sha, branch, stage, exact commands/environment, seeds (none drawn; frozen base seed 42 unused), DESIGN sha, frozen input digests incl every retained source/transferred prior digest and snapshot digests, source_draws_sha256 per source, counts, thresholds, decision summary, non-claims, bundle file digests, fixed-point statement |
 | `SHA256SUMS` | sha256 of every bundle file except `SHA256SUMS` itself (and `MANIFEST.json` is included); fixed point = `MANIFEST.json` + `SHA256SUMS` |
@@ -407,8 +438,14 @@ other frozen bundles.
 No new fit/refit/sampler/ADVI/MAP/NUTS source or target fit; no data
 fetch/network/GPU/HPC; no protocol/frozen/config/src/model/transfer-potential
 change; no alternative-approximation or compared-model run; no claim that
-moment matching is validated or that sensitivity is never needed; no
-posterior-validity claim for under-mixed stocks sources; no covariance or
+moment matching is validated or that sensitivity is never needed; `bimodal`
+means only the Sarle moment-ratio heuristic `BC >= 5/9`, not a statistical
+test of multimodality or a calibrated posterior-shape classification;
+inspection is marginal-only with autocorrelated draws and no uncertainty
+intervals; the decision is scoped to the 2 usable smart-home temperature
+draw sets (same model/seed, overlapping context windows, not independent
+studies/populations); no posterior-validity claim for under-mixed stocks
+sources; no covariance or
 joint-vs-marginal transfer claim (T-034 `no_empirical_claim`); no
 calibration/coverage/CRPS/PIT/sharpness/interval-validity claim (P2-1); no
 seasonal-potential claim (P1-8); no forecast accuracy/significance/
