@@ -1034,6 +1034,7 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/stocks/11_negative_transfer.py",
         "fixed_case_studies/stocks/12_four_arm.py",
         "fixed_case_studies/stocks/13_covariance_comparison.py",
+        "fixed_case_studies/stocks/14_seasonal_diagnostics.py",
         "fixed_case_studies/stocks/__init__.py",
         "fixed_case_studies/stocks/config.py",
         "fixed_case_studies/stocks/runner.py",
@@ -1971,7 +1972,11 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "design, status or rule change); T-034 added "
             "fixed_case_studies/stocks/13_covariance_comparison.py to the same "
             "WS-I-011 citation set and refreshed this bundle with run_audit.py "
-            "--write (no design, status or rule change). All were "
+            "--write (no design, status or rule change); T-035 added "
+            "fixed_case_studies/stocks/14_seasonal_diagnostics.py to the same "
+            "WS-I-011 citation set and refreshed this bundle with run_audit.py "
+            "--write (attempt 1; README update and final reseal in a later "
+            "attempt; no design, status or rule change). All were "
             "forced by "
             "tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space "
             "or the cited-path pin; no finding status or MANIFEST.logs count "

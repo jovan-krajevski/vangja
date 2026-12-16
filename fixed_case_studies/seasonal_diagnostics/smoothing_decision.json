@@ -1,0 +1,138 @@
+{
+  "decision": "smoothing_not_required",
+  "evidence": {
+    "boundary_concentration_frac": 0.5,
+    "boundary_primary_tol": 0.01,
+    "boundary_rows": 20,
+    "boundary_undefined_cap_active_rows": [],
+    "cap_active_boundary_rows": 1,
+    "cap_active_max_frac_active": 0.0,
+    "cap_active_max_frac_near_boundary": 0.0,
+    "elbo_block_size": 2000,
+    "elbo_cells": 10,
+    "elbo_cells_n_blocks": {
+      "main__origin_apr__seed42__seasonal_diagnostics": 4,
+      "main__origin_jul__seed42__seasonal_diagnostics": 2,
+      "main__primary__seed42__seasonal_diagnostics": 4,
+      "no_transfer__2023-01-01__seed43__seasonal_diagnostics": 4,
+      "no_transfer__origin_apr__seed42__seasonal_diagnostics": 4,
+      "no_transfer__origin_jul__seed42__seasonal_diagnostics": 3,
+      "no_transfer__primary__seed42__seasonal_diagnostics": 4,
+      "seasonal_reg_on__2023-01-01__seed42__seasonal_diagnostics": 4,
+      "target_only__2023-01-01__seed45__seasonal_diagnostics": 3,
+      "transfer_only__2023-01-01__seed44__seasonal_diagnostics": 2
+    },
+    "elbo_cells_n_iterations": {
+      "main__origin_apr__seed42__seasonal_diagnostics": 8000,
+      "main__origin_jul__seed42__seasonal_diagnostics": 4000,
+      "main__primary__seed42__seasonal_diagnostics": 8000,
+      "no_transfer__2023-01-01__seed43__seasonal_diagnostics": 8000,
+      "no_transfer__origin_apr__seed42__seasonal_diagnostics": 8000,
+      "no_transfer__origin_jul__seed42__seasonal_diagnostics": 6000,
+      "no_transfer__primary__seed42__seasonal_diagnostics": 8000,
+      "seasonal_reg_on__2023-01-01__seed42__seasonal_diagnostics": 8000,
+      "target_only__2023-01-01__seed45__seasonal_diagnostics": 6000,
+      "transfer_only__2023-01-01__seed44__seasonal_diagnostics": 4000
+    },
+    "elbo_max_blocks": 30,
+    "elbo_max_n": 60000,
+    "elbo_max_tail_rel_change": 0.03667414661577293,
+    "elbo_min_n": 4000,
+    "elbo_nonfinite_or_length_cells": [],
+    "elbo_settle_consecutive": 2,
+    "elbo_tail_not_settled_cells": [],
+    "elbo_tail_rel_tol": 0.05,
+    "elbo_tail_window": 200,
+    "map_cap_active_configs": [
+      "seasonal_reg_on"
+    ],
+    "map_n_at_transform_boundary": 0,
+    "map_nonfinite_jac_l2": 0,
+    "nuts_cap_active_rows": 0,
+    "nuts_rows": 34
+  },
+  "model_change_applied": false,
+  "non_claims": [
+    "This D-051 repair design changes only the pre-registered ADVI iteration schedule/completion rule; the v1 DESIGN/thresholds/decision rule and bundle are preserved byte-identical under failure_evidence_v1/ as failure_requires_amendment evidence and are never edited. No smoothing, seasonal-potential model change, protocol amendment, frozen/sealed-bundle edit or src/config edit was made.",
+    "No configuration is selected, ranked or re-scored; SELECTED_CONFIG remains seasonal_reg_on; frozen confirmation numbers are unchanged; these 10 cells are a separate seasonal_diagnostics panel, never pooled with, substituted for or compared as confirmation or posterior-predictive panels.",
+    "No new confirmation claim or paper/CLAIMS.json edit.",
+    "Existing sealed NUTS diagnostics are all cap-inactive (24 ^GSPC sources under-mixed 0/24 usable; 2 distinct temperature source fits well mixed; 8 synthetic target cells cap-inactive 0/8 usable); no cap-active real-target NUTS fit exists and no cap-attributable NUTS mixing claim is made.",
+    "Mean-field diagonal ADVI is an approximation, not a NUTS posterior; no convergence, posterior-validity, covariance-preservation or interval-validity claim; converged_flag is a mechanical ELBO block-settling flag only, and the reported final tail_rel_change is conditioned on the sequential stopping rule (two consecutive passing checkpoints over up to 29 block endpoints), which reduces but does not eliminate optional-stopping/selection bias and is not an unbiased convergence estimate.",
+    "No calibration/coverage/CRPS/PIT/sharpness/interval-validity/covariance/accuracy/significance/selection/causal/seed-distribution/section-11/new-confirmation claim; one fixed origin/split panel, no full-panel claim.",
+    "No smoothing is applied and no compared smoothed-model run is performed; smoothing_not_required means only that the unchanged pre-registered rule did not trigger under the repair protocol on this fixed panel, not that the piecewise potential is validated or that smoothing is never needed."
+  ],
+  "rationale": "Pre-registered repair rule not triggered on the fixed 10-cell panel: all 10 ELBO traces finite, valid block lengths and settled under the unchanged tail criterion (window 200, tol 0.05) at two consecutive block endpoints within 30 blocks (n_iterations range 4000-8000; max final tail_rel_change 0.03667414661577293 <= 0.05); 1 cap-active boundary row(s) have margin_status=ok with max frac_active 0.0 and max frac_near_boundary 0.0 (not both >= 0.5); cap-active MAP summary has n_at_transform_boundary=0 and n_nonfinite_jac_l2=0; all 34 sealed NUTS rows are cap-inactive. Baseline remains unsmoothed; no src/config/model smoothing was applied and no smoothing comparison was run.",
+  "residual_risk": [
+    "Mean-field diagonal ADVI is an approximation, not a NUTS posterior; boundary fractions describe the variational posterior on one fixed panel only.",
+    "No cap-active real-target NUTS fit exists; existing 24 ^GSPC + 2 distinct temperature NUTS sources and 8 synthetic target NUTS cells are all cap-inactive, so no cap-attributable NUTS mixing claim is possible.",
+    "One fixed origin/split panel (4 stocks cells at 2023-01-01, 6 smart-home cells seed 42); no full-panel or seed-distribution claim.",
+    "No compared smoothed-model run; smoothing_not_required means only that the pre-registered rule did not trigger on this fixed panel, not that the potential is validated or smoothing never needed.",
+    "Cells and pooled draw x group pairs are dependent (shared source/origin/data, primary==origin_apr training window, hierarchical parameters); descriptive only, no CI/SE/significance.",
+    "The reported final tail_rel_change is conditioned on the sequential stopping rule (two consecutive passing checkpoints over up to 29 block endpoints); stopping reduces but does not eliminate optional-stopping/selection bias and is not an unbiased convergence estimate. The mechanical flag is a diagnostic gate only, not a posterior-validity claim."
+  ],
+  "rule": {
+    "baseline": "unsmoothed model; smoothing is a compared model change requiring a separate amendment/task and is never silently applied",
+    "boundary_concentration_frac": 0.5,
+    "boundary_primary_tol": 0.01,
+    "boundary_secondary_tols": [
+      0.005,
+      0.02
+    ],
+    "elbo_block_size": 2000,
+    "elbo_max_blocks": 30,
+    "elbo_max_n": 60000,
+    "elbo_min_n": 4000,
+    "elbo_settle_consecutive": 2,
+    "elbo_tail_rel_tol": 0.05,
+    "elbo_tail_window": 200,
+    "map_critical_fields": [
+      "n_at_transform_boundary",
+      "n_nonfinite_jac_l2"
+    ],
+    "triggers": [
+      {
+        "class": "diagnostic_validity",
+        "condition": "any cell ELBO not finite, elbo_flag != ok, or n_iterations not a multiple of 2000 in [4000, 60000]",
+        "name": "elbo_nonfinite_or_length"
+      },
+      {
+        "class": "diagnostic_validity",
+        "condition": "any cell does not satisfy the unchanged tail criterion (window 200, rel <= 0.05) at two consecutive block endpoints (converged_flag/settled_flag false) at its recorded stop within 30 blocks",
+        "name": "elbo_tail_not_settled"
+      },
+      {
+        "class": "potential_specific",
+        "condition": "any cap-active boundary row margin_status != ok",
+        "name": "boundary_margin_undefined"
+      },
+      {
+        "class": "potential_specific",
+        "condition": "any cap-active boundary row frac_active >= 0.5 AND frac_near_boundary >= 0.5 at |m| <= 0.01",
+        "name": "boundary_near_kink_concentration"
+      },
+      {
+        "class": "potential_specific",
+        "condition": "cap-active stocks config MAP summary n_at_transform_boundary > 0 or n_nonfinite_jac_l2 > 0",
+        "name": "map_gradient_failure"
+      },
+      {
+        "class": "diagnostic_validity",
+        "condition": "any sealed NUTS summary row cap_active=true",
+        "name": "nuts_cap_active_row_present"
+      },
+      {
+        "class": "diagnostic_validity",
+        "condition": "missing/inconsistent 10-cell, 20-boundary, 4-MAP, 34-NUTS accounting",
+        "name": "decision_table_mismatch"
+      }
+    ]
+  },
+  "schema": "vangja-seasonal-diagnostics-decision-2.0",
+  "smallest_decision": [],
+  "smoothing_applied": false,
+  "statement": "No src/config/model smoothing was applied; smoothing_applied=false and model_change_applied=false.",
+  "task_id": "T-035",
+  "trigger_class": [],
+  "trigger_names": [],
+  "triggers": []
+}
