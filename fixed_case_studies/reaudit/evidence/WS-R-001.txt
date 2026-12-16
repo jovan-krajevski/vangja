@@ -2,7 +2,7 @@
 # title: PyMC not a declared dependency; the sampler stack floats on every install
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 6f0de97f3e9f969d8cc569f8830eb50937ed6866
+# audited_sha: 31816dcf0de1553b7239f696b62d97a55dc18f32
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-034-p13-covariance-eval
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
