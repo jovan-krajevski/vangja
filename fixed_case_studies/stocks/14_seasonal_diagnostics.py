@@ -1134,7 +1134,11 @@ def _verify_source_frozen_dir(directory: Path | None = None) -> dict:
                 f"{expected}"
             )
         entries[name] = {"sha256": digest, "bytes": path.stat().st_size}
-    return {"dir": _display_path(source_dir), "entries": entries}
+    return {
+        "dir": _display_path(source_dir),
+        "entries": entries,
+        "files": {name: entry["sha256"] for name, entry in entries.items()},
+    }
 
 
 def _verify_temp_frozen_dir(directory: Path | None = None) -> dict:
@@ -1153,7 +1157,11 @@ def _verify_temp_frozen_dir(directory: Path | None = None) -> dict:
                 f"{expected}"
             )
         entries[name] = {"sha256": digest, "bytes": path.stat().st_size}
-    return {"dir": _display_path(temp_dir), "entries": entries}
+    return {
+        "dir": _display_path(temp_dir),
+        "entries": entries,
+        "files": {name: entry["sha256"] for name, entry in entries.items()},
+    }
 
 
 def _verify_exact_entries(
@@ -3597,7 +3605,13 @@ def evaluate_smoothing_decision(
             "Mean-field diagonal ADVI is an approximation, not a NUTS posterior; boundary fractions describe the variational posterior on one fixed panel only.",
             "No cap-active real-target NUTS fit exists; existing 24 ^GSPC + 2 distinct temperature NUTS sources and 8 synthetic target NUTS cells are all cap-inactive, so no cap-attributable NUTS mixing claim is possible.",
             "One fixed origin/split panel (4 stocks cells at 2023-01-01, 6 smart-home cells seed 42); no full-panel or seed-distribution claim.",
-            "No compared smoothed-model run; smoothing_not_required means only that the pre-registered rule did not trigger on this fixed panel, not that the potential is validated or smoothing never needed.",
+            (
+                "No compared smoothed-model run; the pre-registered rule triggered "
+                "(failure_requires_amendment, see triggers/smallest_decision), so no "
+                "smoothing conclusion is drawn and this does not validate the potential."
+                if decision == "failure_requires_amendment"
+                else "No compared smoothed-model run; smoothing_not_required means only that the pre-registered rule did not trigger on this fixed panel, not that the potential is validated or smoothing never needed."
+            ),
             "Cells and pooled draw x group pairs are dependent (shared source/origin/data, primary==origin_apr training window, hierarchical parameters); descriptive only, no CI/SE/significance.",
         ],
         "non_claims": list(NON_CLAIMS),
@@ -4193,7 +4207,11 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
         "- Existing NUTS diagnostics are cap-inactive (no cap-active real-target NUTS fit; no cap-attributable NUTS mixing claim).",
         "- Mean-field diagonal ADVI is an approximation, not a NUTS posterior; `converged_flag` is a mechanical ELBO-tail flag only.",
         "- One fixed origin/split panel; cells and pooled draw x group pairs are dependent and descriptive only; no full-panel, seed-distribution or significance claim.",
-        "- No smoothing comparison was run; `smoothing_not_required` means the pre-registered rule did not trigger on this panel, not that the piecewise potential is validated or that smoothing is never needed.",
+        (
+            "- No smoothing comparison was run; the pre-registered rule triggered (`failure_requires_amendment`), so no smoothing conclusion is drawn, no smoothing was applied, and this does not validate the piecewise potential."
+            if decision["decision"] == "failure_requires_amendment"
+            else "- No smoothing comparison was run; `smoothing_not_required` means the pre-registered rule did not trigger on this panel, not that the piecewise potential is validated or that smoothing is never needed."
+        ),
         "- No calibration/coverage/CRPS/PIT/sharpness/interval-validity/covariance/accuracy/significance/selection/causal/section-11/new-confirmation/paper claim is made; raw payloads/results trees are gitignored/machine-local.",
         "",
         "## Files and reproduction",

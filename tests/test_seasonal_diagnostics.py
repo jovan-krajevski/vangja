@@ -1262,3 +1262,31 @@ def test_committed_bundle_check_when_present():
         return
     result = STAGE.check(bundle_dir=BUNDLE, results_root=results)
     assert result["ok"] is True
+
+
+def test_verify_frozen_dirs_expose_files_digest_map(tmp_path, monkeypatch):
+    import hashlib
+
+    source_dir = tmp_path / "source"
+    source_dir.mkdir()
+    source_files = {}
+    for name in STAGE.FROZEN_SOURCE_DIGESTS:
+        payload = f"source:{name}".encode()
+        (source_dir / name).write_bytes(payload)
+        source_files[name] = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr(STAGE, "FROZEN_SOURCE_DIGESTS", source_files)
+    info = STAGE._verify_source_frozen_dir(source_dir)
+    assert info["files"] == source_files
+    assert {name: entry["sha256"] for name, entry in info["entries"].items()} == source_files
+
+    temp_dir = tmp_path / "temp"
+    temp_dir.mkdir()
+    temp_files = {}
+    for name in STAGE.FROZEN_TEMP_DIGESTS:
+        payload = f"temp:{name}".encode()
+        (temp_dir / name).write_bytes(payload)
+        temp_files[name] = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr(STAGE, "FROZEN_TEMP_DIGESTS", temp_files)
+    info = STAGE._verify_temp_frozen_dir(temp_dir)
+    assert info["files"] == temp_files
+    assert {name: entry["sha256"] for name, entry in info["entries"].items()} == temp_files
