@@ -1,4 +1,4 @@
-origin,source_usable,max_abs_offdiag,median_abs_offdiag,n_pairs,per_origin_rule_holds,counts_toward_covariance,max_r_hat,min_ess_bulk,min_ess_tail,min_bfmi,n_divergences,n_max_tree_depth_hits
+origin,source_usable,max_abs_offdiag,median_abs_offdiag,n_pairs,correlation_rule_holds,counts_toward_covariance,max_r_hat,min_ess_bulk,min_ess_tail,min_bfmi,n_divergences,n_max_tree_depth_hits
 2023-01-01,False,0.9419922690896887,0.1913861766552753,78,True,False,1.282326450242016,5.873460040628217,10.769351114075167,1.0448474897895594,0,985
 2023-02-01,False,0.9128516010698933,0.17757587833738314,78,True,False,1.181217665270357,9.67943944678942,15.032094759440612,0.949339522113969,0,984
 2023-03-01,False,0.9448975085500221,0.15747123170883365,78,True,False,1.2131331786647441,7.171238711361879,9.334276145036299,1.1116747823505513,0,984

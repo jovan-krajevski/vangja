@@ -20,6 +20,10 @@
       "transfer_only_marginal": -0.44347625515568867
     }
   },
+  "column_semantics": {
+    "correlation_rule_holds": "max_abs_offdiag >= 0.30 and median_abs_offdiag >= 0.10 (correlation thresholds only)",
+    "counts_toward_covariance": "source_usable AND correlation_rule_holds (DESIGN.md \u00a76 combined per-origin rule); 0/24 sources usable so 0/24 origins count"
+  },
   "covariance_meaningful": false,
   "covariance_usable": false,
   "expected_origins": [
@@ -57,195 +61,195 @@
   "n_sources_usable": 0,
   "per_origin": {
     "2023-01-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.9419922690896887,
       "median_abs_offdiag": 0.1913861766552753,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-02-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.9128516010698933,
       "median_abs_offdiag": 0.17757587833738314,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-03-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.9448975085500221,
       "median_abs_offdiag": 0.15747123170883365,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-04-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.9189537712302996,
       "median_abs_offdiag": 0.2208995280320285,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-05-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8796704380675936,
       "median_abs_offdiag": 0.2849960136003648,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-06-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8870501687955128,
       "median_abs_offdiag": 0.21880019631618242,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-07-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.7924175422769903,
       "median_abs_offdiag": 0.20646031389296216,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-08-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.7452203451177677,
       "median_abs_offdiag": 0.16391840731558377,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-09-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8920400941033984,
       "median_abs_offdiag": 0.1776267247392739,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-10-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.7560804224897837,
       "median_abs_offdiag": 0.1952749697805496,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-11-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.9253835786489041,
       "median_abs_offdiag": 0.15609938737438178,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2023-12-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8781822479398812,
       "median_abs_offdiag": 0.16496883313899868,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-01-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.80686136844656,
       "median_abs_offdiag": 0.16997936958456739,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-02-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.870466112410921,
       "median_abs_offdiag": 0.13113861273263383,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-03-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8789018466455537,
       "median_abs_offdiag": 0.22409085579444366,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-04-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.9411002435503459,
       "median_abs_offdiag": 0.18916476905114282,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-05-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8818236890780137,
       "median_abs_offdiag": 0.12353491745422177,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-06-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8185614656172806,
       "median_abs_offdiag": 0.20907498395599797,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-07-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.875341761198634,
       "median_abs_offdiag": 0.12138939509165411,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-08-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8855005184236268,
       "median_abs_offdiag": 0.1496589655286037,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-09-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8781878212873957,
       "median_abs_offdiag": 0.11928053175625292,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-10-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.7254197008649946,
       "median_abs_offdiag": 0.12351342233053536,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-11-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.8936909349814496,
       "median_abs_offdiag": 0.14735203977952177,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     },
     "2024-12-01": {
+      "correlation_rule_holds": true,
       "counts_toward_covariance": false,
       "max_abs_offdiag": 0.9358443202012366,
       "median_abs_offdiag": 0.11330133820569852,
       "n_pairs": 78,
-      "per_origin_rule_holds": true,
       "source_usable": false
     }
   },

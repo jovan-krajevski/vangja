@@ -2,7 +2,7 @@
 
 - **Task:** T-034 (PLAN P1-3, PROTOCOL §8).
 - **Frozen design:** `fixed_case_studies/covariance_comparison/DESIGN.md` (sha256 `3d6d30d0f129a2dc360538287e8944fbb4df408d4df79ec3f95327ab9450ba11`, committed at T-023 before any marginal fit; no amendment).
-- **Bundle MANIFEST sha256:** `41b305f2ab5f937cca1db13aa99e7ea460769f55bbb0355ed9e8c421feb0f13c` (`MANIFEST.json`).
+- **Bundle MANIFEST sha256:** `3b3f2c03218ee7966abf74dce2f054d2ec958a754a31c4b036d7d844fec8941f` (`MANIFEST.json`).
 - **Stage:** `fixed_case_studies/stocks/13_covariance_comparison.py` (stage label `covariance_evaluation`, tests `tests/test_covariance_evaluation.py`).
 - **Base sha:** `85e07d0ff1a5f4604dbeb4c5629ace7d75a2ec72`; branch `work/T-034-p13-covariance-eval`; fit-run commit `c1267b05f930d46f649e1ad3cf10b55b6854dc69`.
 
@@ -16,7 +16,7 @@ Exactly the 48 frozen marginal MAP target cells = 24 frozen confirmation origins
 
 > attempted; no source posterior meets the usability gate, so no covariance evidence exists
 
-- Pre-declared gate evidence: 0 of 24 reused sources pass the strict usability gate (max R-hat < 1.01, min ESS-bulk/tail > 400, min BFMI > 0.3, 0 divergences, 0 tree-depth hits), so `covariance_usable=false` and `covariance_meaningful=false`; 0 of 24 origins satisfy the per-origin correlation rule. `main` is unreachable in this MAP-only design (calibration and robustness untested; `transfer_only` carries a prior-width confound).
+- Pre-declared gate evidence: 0 of 24 reused sources pass the strict usability gate (max R-hat < 1.01, min ESS-bulk/tail > 400, min BFMI > 0.3, 0 divergences, 0 tree-depth hits), so `covariance_usable=false` and `covariance_meaningful=false`; 24 of 24 origins pass the per-origin correlation thresholds (max |rho| >= 0.30 and median |rho| >= 0.10), but 0 of 24 count toward the covariance leg / satisfy the combined per-origin rule (requires a usable source). `main` is unreachable in this MAP-only design (calibration and robustness untested; `transfer_only` carries a prior-width confound).
 
 ## Descriptive point-forecast contrast (not a covariance or significance claim)
 
@@ -35,7 +35,7 @@ Difference definition: `rel_mae(marginal) - rel_mae(joint)`; positive favours th
 
 ## Covariance summary (24 unique joint priors)
 
-Pooled joint off-diagonal |rho| quantiles: {"max_abs_offdiag": 0.9448975085500221, "median_abs_offdiag": 0.16951879370750744, "n_pairs": 1872, "prop_abs_offdiag_ge_0p30": 0.297008547008547, "quantiles_abs_offdiag": {"q0": 6.210276088572958e-05, "q100": 0.9448975085500221, "q25": 0.0768842507418198, "q50": 0.16951879370750744, "q75": 0.33885072293868207}} (`covariance_summary.json`). Per-variable blocks are in `covariance_summary.json` (`pooled_prior_quantiles.per_variable`); the trend slope block is 1x1 and has no off-diagonal pairs by construction. `covariance_per_origin.csv` lists all 24 origins (source usability, max/median |rho|, per-origin rule, counts toward the leg plus the source diagnostics). This describes the joint *prior* each target fit received, not covariance preservation in the target posterior.
+Pooled joint off-diagonal |rho| quantiles: {"max_abs_offdiag": 0.9448975085500221, "median_abs_offdiag": 0.16951879370750744, "n_pairs": 1872, "prop_abs_offdiag_ge_0p30": 0.297008547008547, "quantiles_abs_offdiag": {"q0": 6.210276088572958e-05, "q100": 0.9448975085500221, "q25": 0.0768842507418198, "q50": 0.16951879370750744, "q75": 0.33885072293868207}} (`covariance_summary.json`). Per-variable blocks are in `covariance_summary.json` (`pooled_prior_quantiles.per_variable`); the trend slope block is 1x1 and has no off-diagonal pairs by construction. `covariance_per_origin.csv` lists all 24 origins: 24/24 pass the correlation thresholds and 0/24 count toward the covariance leg (`correlation_rule_holds` = correlation thresholds only; `counts_toward_covariance` = `source_usable` AND `correlation_rule_holds`, the DESIGN.md §6 combined rule; plus the source diagnostics). This describes the joint *prior* each target fit received, not covariance preservation in the target posterior.
 
 ## Protocol §8 save items and gaps
 
@@ -79,8 +79,8 @@ Pooled joint off-diagonal |rho| quantiles: {"max_abs_offdiag": 0.944897508550022
 |---|---|
 | `cells.csv` | `ecdaddf2a56234f42d1739de4c08eaf293d66b7985ac9477db7f6ccd188ba044` |
 | `classification.csv` | `38e6d36c9b81b5956bf64dd35fe85f549e8a7a555b55b83b06bb34dae12491bd` |
-| `covariance_per_origin.csv` | `b01b4c8b4895001d7545dde595582fce488656aebe4f5f4252c3c658c540fe2f` |
-| `covariance_summary.json` | `6bde5b094b820fbb432b18347e5b6d843762ca241b517092c546ca4ea6176a9b` |
+| `covariance_per_origin.csv` | `f0da7bf1173c9cdd0860c03c7f89e2e1fc1dbad1b5ee36e0739dace83306e295` |
+| `covariance_summary.json` | `919acfa6e4a5a5fae82e590338b9fb15045ab75a4c16a65c441c7bb3c6742411` |
 | `failures.csv` | `ae0bb8752bd2a04ac63226db3ddd2460033d60a158a50db4d7eae047ea127164` |
 | `joint_verification.csv` | `9ee5a95fe451a163b535cb0ebd3e90b00cb47106204e7e4ac1000e4db3b1c35a` |
 | `map_optimizer_diagnostics.csv` | `80387dba996a690c5792f3181f673e92be8d2ef9225ecac681ced3ffad91cc49` |
@@ -88,7 +88,7 @@ Pooled joint off-diagonal |rho| quantiles: {"max_abs_offdiag": 0.944897508550022
 | `paired_summary.json` | `7b932fc4d20f8719e445d8c7b51dca949b64725711415cf5489884e2cdf06a29` |
 | `pairing_accounting.csv` | `e9e7da09951690db6f4500c7a38839f0a042f8b89f93e45712b59670e8da74af` |
 | `protocol_gaps.csv` | `5e5589d268d6d633e8a504a763db03a42cd6db2e9c78f30f31c02e983dd3bb30` |
-| `MANIFEST.json` | `41b305f2ab5f937cca1db13aa99e7ea460769f55bbb0355ed9e8c421feb0f13c` |
+| `MANIFEST.json` | `3b3f2c03218ee7966abf74dce2f054d2ec958a754a31c4b036d7d844fec8941f` |
 
 Raw units/forecasts/uncertainty payloads are gitignored and machine-local under `fixed_case_studies/stocks/results/covariance_evaluation/`; this bundle commits only the thin tables, MANIFEST and SHA256SUMS. Reproduce:
 
