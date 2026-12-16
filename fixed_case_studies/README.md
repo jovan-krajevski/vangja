@@ -301,15 +301,45 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   writes `plan.json` plus a gate-shaped manifest (DESIGN sha256, code head,
   frozen input and source-cache digests). It fits nothing, reads no
   dataset/market data (only the committed frozen metadata it hashes) and
-  cannot select or score. **P0-17 is pipeline plus design only**: the 48
-  marginal fits are the P1-3 experiment, and no marginal cell has been
-  fitted or inspected. The committed §11 source diagnostics already fail the
-  design's pre-declared usability gate on all 24 sources (max R-hat 1.074–1.459,
-  min ESS-bulk 4.35–37.7, 974–992/1000 max-tree-depth hits), so the covariance
-  leg is `no empirical covariance claim` before any marginal fit and the 48
-  fits buy only a descriptive forecast contrast. Because every target is MAP
-  and the individual-pooling twin carries a prior-width confound, "main" is
-  not reachable from this run.
+  cannot select or score. **P0-17 is pipeline plus design only**; the 48
+  marginal fits were the P1-3 experiment and **T-034 has now executed them**
+  (`E-0020`, fit-run commit `c1267b0`; thin bundle
+  `fixed_case_studies/covariance_evaluation/`, `MANIFEST.json` sha256
+  `41b305f2ab5f937cca1db13aa99e7ea460769f55bbb0355ed9e8c421feb0f13c`): the 48
+  marginal MAP target cells = 24 frozen confirmation origins × 2 marginal
+  twins, `tune_method='parametric'`, target seeds `seed_for(oi,0)` /
+  `seed_for(oi,2)`, `save_uncertainty=True`, reusing the 24 cached NUTS `^GSPC`
+  source triples read-only (no source refit, no network) and writing only the
+  separate gitignored `stocks/results/covariance_evaluation/` tree; 48/48
+  manifests/units/forecasts/uncertainty payloads present, 0 exclusions, 0
+  failures (`cells.csv`, `failures.csv`). All 48 joint comparator unit panels
+  match committed `confirmation/cells.csv` digests and all 48 joint priors
+  match `section11/index.csv` (24 unique priors, one per origin);
+  `joint_verification.csv` records the match. The committed §11 source
+  diagnostics fail the design's strict usability gate on all 24 sources (0/24
+  usable; max R-hat 1.074–1.459, min ESS-bulk 4.35–37.7, 974–992/1000
+  max-tree-depth hits), so `covariance_usable=false`,
+  `covariance_meaningful=false`, and the pre-declared selected outcome is
+  `no_empirical_claim` with the exact wording "attempted; no source posterior
+  meets the usability gate, so no covariance evidence exists" (`classification.csv`
+  reports all four PROTOCOL §8 options with numbers; `covariance_per_origin.csv`
+  and `covariance_summary.json` summarize the 24 unique joint priors with the
+  frozen 24-origin denominator). Because every target is MAP and the
+  individual-pooling twin carries a prior-width confound, "main" is not
+  reachable from this run; the calibration/uncertainty PROTOCOL §8 save item is
+  unmet because targets are MAP (`protocol_gaps.csv`). The 48 fits buy only the
+  descriptive point-forecast contrast (file-drawer condition: reported, never
+  suppressed): pooled paired median difference rel-MAE (marginal − joint)
+  `-0.061600697155400286` over 22,842 paired units (`paired_summary.csv` /
+  `paired_summary.json`; per-twin `seasonal_reg_on_marginal`
+  `-0.018005090517550393`, `transfer_only_marginal` `-0.44347625515568867`;
+  `practical_gain=false`; `sign_disagreement_across_twins=false`; pre-declared
+  sign-aware wording "the paired median and the difference of per-arm medians
+  disagree in sign for ['seasonal_reg_on_marginal']; no practical-gain
+  wording"). The 2000-iteration seed-0 half-year block bootstrap interval is
+  descriptive only. No covariance-preservation, calibration, coverage, CRPS,
+  PIT, sharpness, interval-validity, accuracy, significance, selection, causal,
+  seed-distribution, §11, new confirmation or paper/CLAIMS.json claim is made.
 - What a stocks finalist cell **now writes** (code: `common.save_uncertainty_artifacts`,
   wired into `stocks/runner.py::run_cell(save_uncertainty=True)` and on by
   default for `03_run_confirmation.py`): `source_posterior_<tag>.nc` (the
@@ -346,12 +376,15 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   the transferred prior dimensions — 2 variables / 13 coefficients in every
   transfer cell); the 48 `no_transfer`/`target_only` cells have
   no transferred prior by frozen design and record the structural gap. It
-  remains emission plus design: **no joint-vs-marginal comparison has been
-  run** (the 48 marginal fits are P1-3), and no covariance-preservation,
-  calibration or accuracy claim is made or supported. The 24 source fits are
-  badly under-mixed (min ESS-bulk 4.35; 41–44 of 46 parameters below ESS 400),
-  so the saved joint covariance is the prior the target fit received, not
-  a stable estimate of the source posterior.
+  remained emission only until T-034 ran the frozen 48-cell comparison (see
+  the bullet above): the thin `covariance_evaluation/` bundle now reports the
+  pre-declared `no_empirical_claim` classification and the descriptive
+  point-forecast contrast, and no covariance-preservation, calibration or
+  accuracy claim is made or supported. The 24 source fits are badly
+  under-mixed (min ESS-bulk 4.35; 41–44 of 46 parameters below ESS 400), so
+  the saved joint covariance is the prior the target fit received, not a
+  stable estimate of the source posterior. Smart-home covariance evidence is
+  not part of this stock design.
 - The **smart-home** run T-022 (`E-0013`) likewise wrote `transferred_prior_<tag>.json`
   for the 9 `main` cells of the frozen retrospective matrix (the 9
   `no_transfer` cells have the structural gap), reusing the three cached
@@ -1034,6 +1067,26 @@ on the frozen retrospective development origins (MAP targets,
 reuses the 72 frozen arms 1-3 development cells read-only; post-hoc
 descriptive analysis only, no confirmation origin, no selection/ranking/
 re-scoring, no network/GPU/HPC, no `paper/**` or `CLAIMS.json` edit (§3.13).
+The covariance-transfer comparison stage (T-034, P1-3) is implemented by
+`fixed_case_studies/stocks/13_covariance_comparison.py` (tests in
+`tests/test_covariance_evaluation.py`; committed bundle
+`fixed_case_studies/covariance_evaluation/` at `MANIFEST.json` sha256
+`41b305f2ab5f937cca1db13aa99e7ea460769f55bbb0355ed9e8c421feb0f13c`; the bundle
+README carries the reproduce commands). It fits the 48 frozen marginal MAP
+target cells = 24 frozen confirmation origins × 2 marginal twins
+(`seasonal_reg_on_marginal`, `transfer_only_marginal`; `tune_method='parametric'`)
+with `save_uncertainty=True`, reusing the 24 cached `^GSPC` NUTS source triples
+read-only (no source refit) and the frozen joint comparator payloads read-only
+(no joint refit or re-scoring), writing only a separate gitignored results
+tree. It reports the pre-declared classification `no_empirical_claim`
+("attempted; no source posterior meets the usability gate, so no covariance
+evidence exists"; 0/24 usable sources; all four PROTOCOL §8 rows reported with
+numbers) and the descriptive point-forecast contrast only (pooled paired median
+difference rel-MAE `-0.061600697155400286`, 22,842 paired units; `practical_gain=false`);
+no covariance-preservation, calibration, coverage, CRPS, PIT, sharpness,
+interval-validity, accuracy, significance, selection, ranking, re-scoring,
+causal, seed-distribution, §11 or new confirmation claim; smart-home covariance
+is not part of this stock design; no `paper/**` or `CLAIMS.json` edit.
 `07_calibration.py`
 remains unimplemented and the §5.1 code block above stays at the six pinned
 commands (G1). The
@@ -1137,7 +1190,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | negative-transfer regimes (P1-6) | §3.12 + `negative_transfer/` (MANIFEST sha256 `0b24a4cc...`; post-hoc descriptive analysis of the two frozen finalist pairs from committed paired CSVs, 11,421 units/pair, 0 exclusions/drops, rates 0.089572 / 0.793976, three pre-declared outcome-blind regime dimensions; no significance/CI/heterogeneity/calibration/covariance/seed/§11/new confirmation claim; dependence-aware inference remains P1-7) |
 | transfer vs hierarchy attribution (F-16) | §3.4 + §3.13 + `four_arm/` (MANIFEST sha256 `a08e3946...`; post-hoc descriptive four-arm ablation on 24 retrospective development origins: 24 new `combined` MAP cells + 72 frozen arms 1-3 reused read-only, 8,925 units/arm, 0 exclusions/failures, medians target_only 1.304893 / transfer_only 1.225978 / context_group 4.424018 / combined 1.251452; non-factorial frozen config disclosed, descriptive contrasts only, no significance/CI/causal/confirmation/selection/ranking/re-scoring/seed/§11/paper claim) |
 | four-arm attribution stage (P1-5) | §3.13 + `stocks/12_four_arm.py` + tests/test_four_arm.py |
-| covariance evidence (F-8) | §3.9 + NUTS sources on confirmation + frozen `covariance_comparison/DESIGN.md` (design and planner only; the 48 marginal fits are P1-3) |
+| covariance evidence (F-8) | §3.9 + `covariance_evaluation/` (MANIFEST sha256 `41b305f2...`; T-034 fitted 48 marginal MAP target cells = 24 frozen confirmation origins × 2 twins, cached NUTS sources reused read-only, 0/24 usable -> pre-declared `no_empirical_claim`: `attempted; no source posterior meets the usability gate, so no covariance evidence exists`, all four PROTOCOL §8 rows reported with descriptive point-forecast contrast only; MAP-only targets so calibration/uncertainty save item unmet; no covariance-preservation/calibration/accuracy/significance/selection/§11/paper claim) + `stocks/13_covariance_comparison.py` + `tests/test_covariance_evaluation.py` |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
 | dependence-aware inference (P0-18) | §3.8 + `common.two_way_block_bootstrap` |
 

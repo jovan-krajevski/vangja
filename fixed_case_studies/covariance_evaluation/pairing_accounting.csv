@@ -1,0 +1,4 @@
+scope,n_cells,n_joint_rows,n_marginal_rows,n_joint_excluded,n_marginal_excluded,n_joint_non_finite,n_marginal_non_finite,n_paired,n_joint_only,n_marginal_only,n_unexplained_unpaired
+seasonal_reg_on_marginal,24,11421,11421,0,0,0,0,11421,0,0,0
+transfer_only_marginal,24,11421,11421,0,0,0,0,11421,0,0,0
+pooled,48,22842,22842,0,0,0,0,22842,0,0,0
