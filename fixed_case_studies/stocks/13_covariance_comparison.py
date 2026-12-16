@@ -257,7 +257,7 @@ COVARIANCE_PER_ORIGIN_COLUMNS = [
     "max_abs_offdiag",
     "median_abs_offdiag",
     "n_pairs",
-    "per_origin_rule_holds",
+    "correlation_rule_holds",
     "counts_toward_covariance",
     "max_r_hat",
     "min_ess_bulk",
@@ -2747,7 +2747,7 @@ def build_bundle_tables(
                 "max_abs_offdiag": block["max_abs_offdiag"],
                 "median_abs_offdiag": block["median_abs_offdiag"],
                 "n_pairs": block["n_pairs"],
-                "per_origin_rule_holds": block["per_origin_rule_holds"],
+                "correlation_rule_holds": block["per_origin_rule_holds"],
                 "counts_toward_covariance": block["counts_toward_covariance"],
                 "max_r_hat": diag.get("max_r_hat"),
                 "min_ess_bulk": diag.get("min_ess_bulk"),
@@ -2757,6 +2757,27 @@ def build_bundle_tables(
                 "n_max_tree_depth_hits": diag.get("n_max_tree_depth_hits"),
             }
         )
+    # Make the exposed field names match their actual semantics: the frozen
+    # compare helper's per_origin_rule_holds is the correlation-threshold rule
+    # alone, while counts_toward_covariance is the DESIGN.md §6 combined rule
+    # (source usable AND correlation thresholds). Keep compare.py untouched.
+    covariance["per_origin"] = {
+        origin: {
+            ("correlation_rule_holds" if key == "per_origin_rule_holds" else key): value
+            for key, value in block.items()
+        }
+        for origin, block in covariance["per_origin"].items()
+    }
+    covariance["column_semantics"] = {
+        "correlation_rule_holds": (
+            "max_abs_offdiag >= 0.30 and median_abs_offdiag >= 0.10 "
+            "(correlation thresholds only)"
+        ),
+        "counts_toward_covariance": (
+            "source_usable AND correlation_rule_holds (DESIGN.md §6 combined "
+            "per-origin rule); 0/24 sources usable so 0/24 origins count"
+        ),
+    }
     outcome_key = compare.classify(
         comparison_performed=True,
         covariance_usable=covariance["covariance_usable"],
@@ -3180,6 +3201,13 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
     accounting = tables["pairing_accounting"]
     pooled_acc = next(r for r in accounting if r["scope"] == "pooled")
     cov = tables["covariance_summary"]
+    cov_origin = cov.get("per_origin") or {}
+    n_corr_rule = sum(
+        1 for block in cov_origin.values() if block.get("correlation_rule_holds")
+    )
+    n_count_cov = sum(
+        1 for block in cov_origin.values() if block.get("counts_toward_covariance")
+    )
     lines = [
         "# Joint-vs-marginal covariance-transfer evaluation (T-034 / P1-3)",
         "",
@@ -3222,10 +3250,14 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
         f"{classification['n_origins']} reused sources pass the strict usability "
         "gate (max R-hat < 1.01, min ESS-bulk/tail > 400, min BFMI > 0.3, 0 "
         "divergences, 0 tree-depth hits), so `covariance_usable=false` and "
-        f"`covariance_meaningful=false`; {classification['n_origins_meaningful']} of "
-        f"{classification['n_origins']} origins satisfy the per-origin correlation "
-        "rule. `main` is unreachable in this MAP-only design (calibration and "
-        "robustness untested; `transfer_only` carries a prior-width confound).",
+        f"`covariance_meaningful=false`; {n_corr_rule} of "
+        f"{classification['n_origins']} origins pass the per-origin correlation "
+        "thresholds (max |rho| >= 0.30 and median |rho| >= 0.10), but "
+        f"{n_count_cov} of {classification['n_origins']} count toward the "
+        "covariance leg / satisfy the combined per-origin rule (requires a "
+        "usable source). `main` is unreachable in this MAP-only design "
+        "(calibration and robustness untested; `transfer_only` carries a "
+        "prior-width confound).",
         "",
         "## Descriptive point-forecast contrast (not a covariance or significance claim)",
         "",
@@ -3280,10 +3312,14 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
         "(`covariance_summary.json`). Per-variable blocks are in "
         "`covariance_summary.json` (`pooled_prior_quantiles.per_variable`); the "
         "trend slope block is 1x1 and has no off-diagonal pairs by construction. "
-        "`covariance_per_origin.csv` lists all 24 origins (source usability, "
-        "max/median |rho|, per-origin rule, counts toward the leg plus the source "
-        "diagnostics). This describes the joint *prior* each target fit received, "
-        "not covariance preservation in the target posterior.",
+        f"`covariance_per_origin.csv` lists all 24 origins: {n_corr_rule}/24 pass "
+        "the correlation thresholds and "
+        f"{n_count_cov}/24 count toward the covariance leg "
+        "(`correlation_rule_holds` = correlation thresholds only; "
+        "`counts_toward_covariance` = `source_usable` AND `correlation_rule_holds`, "
+        "the DESIGN.md §6 combined rule; plus the source diagnostics). This "
+        "describes the joint *prior* each target fit received, not covariance "
+        "preservation in the target posterior.",
         "",
         "## Protocol §8 save items and gaps",
         "",
@@ -3689,6 +3725,16 @@ def _validate_committed_tables(
         )
     if sum(1 for r in cov_rows if str(r.get("source_usable")) == "True") != 0:
         errors.append("covariance_per_origin.csv: source_usable true but expected 0/24")
+    if sum(1 for r in cov_rows if str(r.get("correlation_rule_holds")) == "True") != EXPECTED_ORIGINS:
+        errors.append(
+            "covariance_per_origin.csv: expected 24/24 origins passing the "
+            "correlation thresholds"
+        )
+    if sum(1 for r in cov_rows if str(r.get("counts_toward_covariance")) == "True") != 0:
+        errors.append(
+            "covariance_per_origin.csv: expected 0/24 origins counting toward "
+            "the covariance leg (0/24 usable sources)"
+        )
     opt_rows = tables.get("map_optimizer_diagnostics.csv", [])
     if opt_rows:
         n_marg = sum(1 for r in opt_rows if r.get("cell_type") == "marginal")

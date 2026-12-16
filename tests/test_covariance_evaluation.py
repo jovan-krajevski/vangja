@@ -824,6 +824,16 @@ def test_synthetic_bundle_recomputation_and_positive_contrast_stays_no_claim(tmp
     assert cov["n_sources_usable"] == 0
     assert cov["covariance_usable"] is False
     assert cov["covariance_meaningful"] is False
+    first_block = cov["per_origin"][cov_config.origins()[0]]
+    assert first_block["correlation_rule_holds"] is True
+    assert first_block["counts_toward_covariance"] is False
+    assert "per_origin_rule_holds" not in first_block
+    assert "source_usable" in cov["column_semantics"]["counts_toward_covariance"]
+    cov_rows = STAGE._read_csv_rows(bundle / "covariance_per_origin.csv")
+    assert len(cov_rows) == 24
+    assert all(r["correlation_rule_holds"] == "True" for r in cov_rows)
+    assert all(r["counts_toward_covariance"] == "False" for r in cov_rows)
+    assert "per_origin_rule_holds" not in cov_rows[0]
     cls_rows = STAGE._read_csv_rows(bundle / "classification.csv")
     assert [r["key"] for r in cls_rows] == [
         "main",
