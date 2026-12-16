@@ -2,7 +2,7 @@
 # title: Test-set config selection, no validation split; Vangja pool ~1,296x the baseline's
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 0e5964af0e897efde37fa9bbeccfc434c0558153
+# audited_sha: 6e8d78e442d8e5a11fb3d20ed68a41b0bed3f093
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-035-p18-seasonal-diagnostics
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-035
@@ -33,7 +33,7 @@ collected 1 item
 
 tests/test_reaudit_findings.py .                                         [100%]
 
-============================== 1 passed in 1.70s ===============================
+============================== 1 passed in 1.65s ===============================
 --- pre-fix historical snapshot ---
 (empty above: fixed_case_studies did not exist at 8028c51)
 1:from itertools import product

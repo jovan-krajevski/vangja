@@ -2,7 +2,7 @@
 # title: Smart-home 'best per-series' MAPE != ablation 'reference' MAPE; paper silent
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 0e5964af0e897efde37fa9bbeccfc434c0558153
+# audited_sha: 6e8d78e442d8e5a11fb3d20ed68a41b0bed3f093
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-035-p18-seasonal-diagnostics
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-035
