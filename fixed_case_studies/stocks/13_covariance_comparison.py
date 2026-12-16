@@ -24,6 +24,7 @@ usability gate) and the descriptive point-forecast contrast.  No paper edit.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import json
@@ -1679,6 +1680,7 @@ def write_plan(out_dir: Path | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 
+@contextlib.contextmanager
 def offline_loader_guard():
     """Force the cache-only loader path: yfinance.download returns an empty frame."""
     import yfinance as yf
