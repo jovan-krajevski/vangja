@@ -679,8 +679,6 @@ def test_prepare_caches_snapshot_unchanged(tmp_path, monkeypatch):
 
 
 def test_elbo_capture_wrapper_sequential_refine_and_restores_state():
-    pm_calls = []
-
     class FakeApprox:
         def __init__(self):
             self.hist = None
@@ -688,9 +686,8 @@ def test_elbo_capture_wrapper_sequential_refine_and_restores_state():
 
     def make_advi_class(pattern):
         class FakeADVI:
-            block_pattern = list(pattern)
-
             def __init__(self):
+                self.block_pattern = list(pattern)
                 self.hist = np.array([], dtype=float)
                 self.approx = FakeApprox()
                 self.refine_calls = 0
@@ -716,7 +713,6 @@ def test_elbo_capture_wrapper_sequential_refine_and_restores_state():
                 self.hist = np.concatenate(
                     [self.hist, self._block(self.refine_calls, STAGE.ADVI_BLOCK_SIZE)]
                 )
-                return None
 
         return FakeADVI
 
@@ -784,10 +780,12 @@ def test_elbo_capture_wrapper_sequential_refine_and_restores_state():
 
     # receives wrong n -> wrapper refuses before running original fit
     AdvIBadN = make_advi_class([0.0, 0.0])
-    with pytest.raises(RuntimeError, match="ADVI.fit initial n"):
-        with STAGE.capture_elbo(FakePM(AdvIBadN), AdvIBadN) as _cap:
-            advi = AdvIBadN()
-            advi.fit(1000, progressbar=False)
+    with (
+        pytest.raises(RuntimeError, match="ADVI.fit initial n"),
+        STAGE.capture_elbo(FakePM(AdvIBadN), AdvIBadN) as _cap,
+    ):
+        advi = AdvIBadN()
+        advi.fit(1000, progressbar=False)
 
     # Restores both methods even when the underlying fit raises.
     class BoomPM:

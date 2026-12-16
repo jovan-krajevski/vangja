@@ -2261,7 +2261,6 @@ def _fit_with_elbo(model, data: pd.DataFrame, kwargs: dict) -> dict:
             f"fit kwargs n {kwargs.get('n')!r} != pre-registered "
             f"ADVI_INITIAL_N {ADVI_INITIAL_N}"
         )
-    captured: dict = {}
     with capture_elbo() as cap:
         model.fit(data, **kwargs)
     if cap.get("advi_calls") != 1:
@@ -5084,9 +5083,13 @@ def _validate_committed_tables(
                     f"elbo_summary.csv row {tag}: checkpoint block {idx} passed "
                     f"{rec_passed} != expected {expected_passed}"
                 )
-            if idx >= 2 and history[idx - 2].get("passed") and history[idx - 1].get("passed"):
-                if first_stop_block is None:
-                    first_stop_block = idx
+            if (
+                idx >= 2
+                and history[idx - 2].get("passed")
+                and history[idx - 1].get("passed")
+                and first_stop_block is None
+            ):
+                first_stop_block = idx
         expected_settled = bool(
             valid_n
             and first_stop_block is not None
