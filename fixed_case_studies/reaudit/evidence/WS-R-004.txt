@@ -2,24 +2,24 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: d40b91f2f33708d6e76355ac1bce5c4736bc186d
+# audited_sha: 9f76adb4cf3e1e5dc30d9c902c28193e56924b55
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-034-p13-covariance-eval
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
+# branch: work/T-035-p18-seasonal-diagnostics
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-035
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "random_seed" src/vangja/time_series.py | head -18; echo '---'; grep -rn "BASE_SEED\|seed_for" fixed_case_studies/common.py fixed_case_studies/stocks/runner.py | head; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "random_seed" || true
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-035
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 9 items
 
 tests/test_time_series.py .........                                      [100%]
 
-============================== 9 passed in 3.71s ===============================
+============================== 9 passed in 3.64s ===============================
 ---
 103:    start of a multi-start fit pass the identical ``random_seed`` to the
 655:        random_seed: int | np.random.Generator | None = None,

@@ -2,24 +2,24 @@
 # title: FourierSeasonality lam inconsistent across pooling modes (~22x) & undocumented
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: d40b91f2f33708d6e76355ac1bce5c4736bc186d
+# audited_sha: 9f76adb4cf3e1e5dc30d9c902c28193e56924b55
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-034-p13-covariance-eval
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
+# branch: work/T-035-p18-seasonal-diagnostics
+# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-035
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestSeasonalRegularizationScale -q; echo '---'; grep -n "lam = " -A 4 src/vangja/components/fourier_seasonality.py
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-034
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-035
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 9 items
 
 tests/test_regularization.py .........                                   [100%]
 
-============================== 9 passed in 2.48s ===============================
+============================== 9 passed in 2.49s ===============================
 ---
 325:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
 326-                pm.Potential(
