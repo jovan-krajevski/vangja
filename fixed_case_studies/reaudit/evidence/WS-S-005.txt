@@ -2,7 +2,7 @@
 # title: fit() exposes no target_accept; NUTS stuck at the default 0.8
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 81991403caa203ba94d6ee72bdd47a34a0cd1a51
+# audited_sha: 7bf1ecb0658cc7b21949d188d637cffac8e8cf23
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-036-p111-parametric-sensitivity
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-036
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_time_series.py .                                              [100%]
 
-============================== 1 passed in 1.65s ===============================
+============================== 1 passed in 1.66s ===============================
 ---
 656:        target_accept: float | None = None,
 733:        target_accept: float | None

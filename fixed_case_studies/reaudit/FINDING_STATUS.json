@@ -3,7 +3,7 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "81991403caa203ba94d6ee72bdd47a34a0cd1a51",
+  "audited_sha": "7bf1ecb0658cc7b21949d188d637cffac8e8cf23",
   "branch": "work/T-036-p111-parametric-sensitivity",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
