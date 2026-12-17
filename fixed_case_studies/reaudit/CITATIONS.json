@@ -1,5 +1,5 @@
 {
-  "audited_sha": "edb831cae2484245773ccf5a0c08fee656e9b5b2",
+  "audited_sha": "4072e034dfd60ce5f934fd540b06ddb14155d3e5",
   "citations": {
     "F-11": {
       "src/vangja/time_series.py": "fc6b688e57f435020b24738439274a490a4318aa3b460a9ac2ec4a147bced309",
@@ -137,6 +137,7 @@
       "fixed_case_studies/stocks/14_seasonal_diagnostics.py": "0bb694b291d5934deb1a0aed48d3c57fc4a9dd59dd7cd8f3932fa29d377a4f02",
       "fixed_case_studies/stocks/15_parametric_sensitivity.py": "7c4623a17ac5d497ad29be57db7e4d2ddadc314a505b9fdba78fe761c301d24b",
       "fixed_case_studies/stocks/16_calibration.py": "ebda142a7929a81db883d5fc39bc372aed76af36e7f4981d9b3e8a8492ad2288",
+      "fixed_case_studies/stocks/17_scaling_sensitivity.py": "0c7b825de8030509e75bd870cac12b722a585fcc058f487303a43290a883e870",
       "fixed_case_studies/stocks/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "fixed_case_studies/stocks/config.py": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
       "fixed_case_studies/stocks/runner.py": "7c721fd54bfb934c398771a314e596326950c1f5b3fb36dd43a103b99d1b2a26"
