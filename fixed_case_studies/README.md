@@ -483,8 +483,10 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   re-scoring. These cells are a separate descriptive panel, never pooled
   with or substituted for the frozen confirmation/seed_robustness/
   retrospective panels; no selection, ranking or re-scoring, no new
-  confirmation claim, no calibration/coverage/CRPS/PIT/sharpness/
-  interval-validity claim (P2-1 later), no covariance, seed-distribution or
+  confirmation claim; calibration/coverage/CRPS/PIT/sharpness are reported
+  descriptively for the 10-cell mean-field ADVI panel in §3.16
+  (`calibration/`, MANIFEST sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`), with no full-panel,
+  calibrated-interval validity, covariance, seed-distribution or
   uncertainty-validity claim; smart home is retrospective/illustrative.
 - **Repeated-seed robustness (P1-10, T-030).** The thin bundle
   `repeated_seeds/` (`MANIFEST.json` sha256
@@ -572,17 +574,17 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   full failure accounting: `map_multistart/summary_by_config.csv`,
   `distinct_solutions.csv`, `forecast_variability.csv`,
   `representative_failures.csv`, `reproduction_check.csv`.
-- `stocks/07_calibration.py` remains unimplemented; calibration/coverage,
-  CRPS, PIT and sharpness are still absent. Posterior-predictive draws now
-  exist only for the pre-registered 10-cell mean-field ADVI panel
+- The P2-1 calibration/UQ analysis is now implemented in §3.16
+  (`stocks/16_calibration.py` + `calibration/`, MANIFEST sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`).
+  It scores **only** the pre-registered 10-cell mean-field ADVI panel
   (`posterior_predictive/`, MANIFEST sha256 `3238524c...`; 4/96 stocks
-  finalist cells at one origin and 6/18 smart-home finalist cells at seed
-  42; 23/24 stocks origins and 2/3 smart-home seeds remain MAP-only); no
-  full-panel posterior-predictive, NUTS-posterior or calibration claim is
-  made.
-- Empirical coverage/width of the MAP residual-based intervals on the test
-  set and CRPS/PIT from posterior-predictive draws are **not** computed;
-  that remains the planned P2-1 calibration analysis.
+  finalist cells at origin 2023-01-01 and 6/18 smart-home finalist cells at
+  seed 42 = 8 distinct prediction sets; 23/24 stocks origins and 2/3
+  smart-home seeds remain MAP-only). The 96+18 MAP `map_residual_heuristic`
+  §11 payloads are verified and accounted but are **not** scored as
+  probabilistic intervals (sealed non-claims; recorded as protocol gaps in
+  `calibration/protocol_gaps.csv`). No full-panel posterior-predictive,
+  NUTS-posterior or calibrated-interval validity claim is made.
 - What a finalist cell **does** now write (same `save_uncertainty_artifacts`
   helper): `predictive_draws_<tag>.npz` with an explicit label —
   `map_residual_heuristic` for the current all-MAP target path (the file's own
@@ -597,8 +599,16 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `days_ahead` and the error columns. `TimeSeriesModel.predict_uncertainty`'s
   own MCMC interval path still propagates the conditional mean without adding
   observation noise; that pre-existing behaviour is not changed here and §12
-  must not score those intervals as posterior predictive. Coverage, CRPS, PIT
-  and sharpness remain absent; they need the authorized run.
+  must not score those intervals as posterior predictive. Descriptive
+  coverage, sharpness, CRPS, log score and PIT are reported in §3.16
+  (`calibration/`, MANIFEST sha256
+  `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) for
+  the 10-cell mean-field ADVI `posterior_predictive` panel only; the 96+18
+  MAP `map_residual_heuristic` §11 payloads are verified and accounted but
+  not scored as probabilistic intervals. Delivered MAP-heuristic interval
+  calibration remains a protocol gap
+  (`calibration/protocol_gaps.csv`, `map_heuristic_interval_calibration`)
+  needing new posterior-predictive/NUTS target fits (no refit performed).
 - The paper must disclose that the MAP interval path is a residual
   heuristic unless the calibration results say otherwise.
 
@@ -732,15 +742,18 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   pre-declared `no_empirical_claim`; no covariance-preservation claim).
   Still absent: full-panel NUTS posterior predictives, usable-source
   category-6 covariance evidence beyond the attempted T-034 comparison, and
-  calibration/coverage/CRPS/PIT/sharpness (`07_calibration.py` not
-  implemented; P2-1 later). The repeated-seed stocks
+  full-panel MAP-heuristic interval calibration. The P2-1 stored-artifact
+  calibration analysis is reported in `calibration/` (§3.16, MANIFEST sha256
+  `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) for the 10-cell ADVI panel only, with the 114 MAP-heuristic §11
+  payloads accounted but not scored. The repeated-seed stocks
   finalists (P1-10) are present as the descriptive `repeated_seeds/` bundle
   (§3.10); B-15c (the smart-home §11 set) is present; the stocks bundle
   `section11/README.md` still lists it as absent because that frozen file
-  predates this run. No calibration, coverage, CRPS, PIT, sharpness,
-  covariance-preservation, interval-validity, posterior-predictive-validity
-  or inferential seed-variability claim is made; smart home is
-  retrospective/illustrative.
+  predates this run. No full-panel calibration/coverage/CRPS/PIT/sharpness
+  claim (the 10-cell ADVI descriptive evidence is §3.16), no
+  covariance-preservation, calibrated-interval-validity,
+  posterior-predictive-validity or inferential seed-variability claim is
+  made; smart home is retrospective/illustrative.
 - Reproduce/verify the index:
   `uv run python fixed_case_studies/section11/build_index.py --check`
   (re-hashes every referenced artifact when the gitignored results tree is
@@ -1102,6 +1115,115 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   header-only, `SHA256SUMS` 11 entries; reproduce commands in the bundle
   README).
 
+### 3.16 Calibration and uncertainty analysis (P2-1, T-037)
+
+- **What it is.** The pre-registered stored-artifact calibration/UQ analysis
+  (`fixed_case_studies/calibration/DESIGN.md` sha256
+  `875c1dfbd3f39b3fa9b2a422e43fece627cabc4d0475e6b171eac06ff83dead8`, sidecar
+  `89ccff147f9cec2510a8cf4c68fcd29d4478780a250309908d63788e6c52dca6`;
+  methodologist-confirmed before any statistic with no protocol amendment) is
+  implemented by `fixed_case_studies/stocks/16_calibration.py` (tests
+  `tests/test_calibration.py`, stage label `calibration`, analysis id
+  `calibration_analysis`). Committed thin bundle:
+  `fixed_case_studies/calibration/`, **MANIFEST.json sha256
+  `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`** (`SHA256SUMS` 18 entries covering all 19 bundle files except itself). No new fit/sampler/refit, no
+  alternative approximation, no data fetch/network/GPU/HPC, no results-tree
+  write, no model/src/config/frozen/protocol/paper edit.
+- **Census and accounting.** 124 predictive payload cells / 248
+  predictive+per-horizon files = 96 stocks section11 (24 frozen origins × 4
+  configs, MAP) + 18 smart-home section11_smart_home (2 configs × 3 splits ×
+  3 seeds, MAP) + 10 posterior_predictive cells (4 stocks at origin
+  `2023-01-01` seeds 42/43/44/45 + 6 smart-home seed 42) = 116 canonical
+  distinct sets after 8 `origin_apr` duplicates (`primary == origin_apr`
+  byte-identical, deduped out of aggregates); every input sha256 verified
+  against its sealed index/MANIFEST record; 0 silent drops
+  (`calibration/cells.csv` 124 rows, `calibration/accounting.csv` 140 rows,
+  `calibration/failures.csv` header-only).
+- **Artifact-class separation (sealed non-claim resolution).** Only the 10
+  `posterior_predictive` / `vi_meanfield` / `usable_for_interval_scores=true`
+  / `includes_observation_noise=true` cells (8 canonical sets; mean-field
+  diagonal ADVI, 200 draws, n=2000 iterations, 10-cell partial panel) are
+  scored with proper probabilistic scores. The 114 MAP
+  `map_residual_heuristic` / `map_point` / `usable_for_interval_scores=false`
+  cells (96+18) are **not** scored — neither probabilistically nor as a
+  heuristic-only diagnostic — per the sealed section11/section11_smart_home
+  non-claims; they are accounted with status
+  `accounted_not_scored_artifact_class`, and the gap that delivered
+  MAP-heuristic interval calibration cannot be validated without new
+  posterior-predictive/NUTS target fits is recorded in
+  `calibration/protocol_gaps.csv` (`map_heuristic_non_scoring_resolution`,
+  `map_heuristic_interval_calibration`).
+- **Pre-registered results (descriptive, dependent points, no pass/fail
+  trigger).** All 10 Class A cells computed (477,512 evaluation rows; 0
+  excluded; 0 CRPS undefined; 0 log-score undefined). Coverage at nominal
+  0.95 over all horizons (`calibration/coverage_summary.csv`): stocks
+  `seasonal_reg_on` 0.8450338983050848 (`overconfidence_delta` 0.10496610169491516),
+  `no_transfer` 0.9999830508474576, `transfer_only` 1.0, `target_only` 1.0;
+  smart-home `primary` `main` 0.9230769230769231 / `no_transfer`
+  0.9605769230769231, `origin_jul` both 1.0. Across all `horizon_bin` rows,
+  proper CRPS means (`calibration/crps_summary.csv`) range from
+  0.3199697817206159 to 44496.535826306266 (stored scaled units, not
+  comparable across studies; the `horizon_bin=all` rows span
+  0.3296414488586426 to 15721.553894488055); log scores
+  (`calibration/log_score_summary.csv`, conditional on the `f(y)>=1e-12`
+  density guard) range across all `horizon_bin` rows from -13.70058393215029
+  to -0.3151708130815404 (all-horizon rows -11.5155832578004 to
+  -0.3647564283137664); PIT histograms are in `calibration/pit_summary.csv`
+  (descriptive only: no p-value, uniformity or calibrated-validity claim).
+  `calibration/sharpness_summary.csv` (152 rows) and
+  `calibration/horizon_calibration.csv` (1,858 daily/level rows) carry the
+  width and horizon breakdowns; `calibration/target_calibration.csv` (1,904
+  per-target rows) carries the per-series breakdown with the `MIN_N_POINTS=10`
+  small-n guard.
+- **Transfer / overconfidence.** `calibration/transfer_contrast.csv` pairs the
+  frozen `FINALIST_PAIRS` (`seasonal_reg_on` vs `no_transfer`,
+  `transfer_only` vs `target_only`) at the stored stocks origin and
+  `main` vs `no_transfer` on the two canonical smart-home splits; paired
+  per-series differences with `MIN_PAIRED_UNITS=2`, explicitly between frozen
+  config pairs (differing target seeds, active `fs_loss_factor`/`lt_loss_factor`
+  and 0/24-usable cached sources), not a pure prior-only/seed-controlled
+  contrast. Coverage difference means: stocks `seasonal_reg_on` −
+  `no_transfer` -0.15494915254237288 (paired overconfidence difference
+  +0.15494915254237288, 472 paired series), `transfer_only` − `target_only`
+  0.0, smart-home `primary` `main` − `no_transfer` -0.0375 (4 paired series),
+  `origin_jul` 0.0. Description only — no significance/CI/multiplicity claim.
+- **Negative-transfer uncertainty.** `calibration/negative_transfer_uncertainty.csv`
+  reports the committed paired-confirmation strata (`diff_rel_mae > 0`
+  negative vs `<=0` non-negative) for both pairs and, at the single stored
+  origin `2023-01-01`, pools ADVI class-A points by the frozen MAP outcome
+  stratum (mixed provenance, post-hoc): `seasonal_reg_on` negative vs
+  non-negative coverage delta +0.0751659324522761 (18 vs 454 series);
+  `transfer_only` delta 0.0 (322 vs 150 series); 0 unmatched series. The
+  other 23 origins have no posterior-predictive draws -> protocol gap
+  (`negative_transfer_other_origins`).
+- **Seed and source-approximation sensitivity.**
+  `calibration/seed_source_sensitivity.csv` (127 rows): T-030 committed
+  repeated-seed summaries show max across-seed ranges 0.0 (stocks and
+  smart-home MAP panels; determinism/plumbing, not a seed distribution or
+  uncertainty estimate; no interval seed replicates); the interval-level
+  source-approximation sensitivity (joint vs marginal transferred prior) is
+  an explicit gap because no marginal posterior-predictive draws exist, with
+  the T-034 `covariance_evaluation` MAP point-accuracy evidence
+  (`no_empirical_claim`, 0/24 usable sources) reported separately and never
+  as interval/coverage/CRPS evidence (`source_approximation_interval`).
+- **Protocol gaps and non-claims.** `calibration/protocol_gaps.csv` contains
+  all 13 pinned `gap_id`s (MAP-heuristic non-scoring resolution and
+  unvalidated calibration, category 3 absent, category 6 absent / 0-of-24
+  usable NUTS sources, 10-cell partial ADVI panel / 23-of-24 origins and
+  2-of-3 seeds MAP-only, mean-field diagonal ADVI with no ELBO convergence
+  trace, no NUTS target posterior, `primary==origin_apr` duplicate, interval
+  seed replicates, other-origin negative-transfer analysis,
+  source-approximation interval, calibration scope, no paper/CLAIMS edit).
+  Descriptive only; no calibrated-interval validity claim beyond — or even
+  for — the computed panel, no full-panel/NUTS-posterior/covariance/
+  joint-vs-marginal/accuracy/significance/causal/selection/ranking/
+  re-scoring/new-confirmation/paper claim; smart home is
+  retrospective/illustrative. Reproduce/verify commands are in
+  `calibration/README.md` (`--preflight`, `--plan`, `--build`/`--collect`,
+  `--check`); `--check` recomputes every table byte-identically from the
+  read-only retained inputs and verifies the fixed point (a clean clone is
+  limited to committed index hashes, tables and the fixed point).
+
 ---
 
 ## 4. Frozen configurations and why (the a priori choices)
@@ -1200,9 +1322,11 @@ Script names corrected by **T-011 (B-04a)**: this list previously named
 `02_select_hyperparams.py` ... `09_report.py`, none of which exist. The
 stock hyperparameter selection is `fixed_case_studies/prior_selection/run.py
 --study stocks` (NUTS verification is on by default; `--no-verify` skips it
-— see §5.3); the remaining targeted analyses (covariance, calibration) are
-**not implemented as scripts**; `combined` is the four-arm descriptive
-ablation of §3.13 implemented by `12_four_arm.py`. The negative-control
+— see §5.3); the remaining targeted analyses are separate stages
+`fixed_case_studies/stocks/13_covariance_comparison.py` (§3.9) and
+`fixed_case_studies/stocks/16_calibration.py` (§3.16); `combined` is the
+four-arm descriptive ablation of §3.13 implemented by `12_four_arm.py`. The
+negative-control
 sensitivity of §3.6 is implemented by
 `fixed_case_studies/stocks/05_run_ablations.py` (T-029; tests in
 `tests/test_run_ablations.py`; committed bundle
@@ -1327,15 +1451,16 @@ performed (§3.14). The parametric-transfer sensitivity inspection (T-036,
   alternative approximation/model change; no covariance/calibration/accuracy/
   significance/selection/ranking/re-scoring/section-11/new-confirmation/paper
   claim; §3.15).
-`07_calibration.py`
-remains unimplemented and the §5.1 code block above stays at the six pinned
-commands (G1). The
-tail of the old list named `06_run_ablations.py`,
-`07_covariance_transfer.py` and `08_calibration.py`; the sections that plan
-the last two call them `06_covariance_transfer.py` (§3.9) and
-`07_calibration.py` (§3.10), and the §5.5 table repeats those names
-in the F-15 and F-8 rows. §6 is the list of manuscript
-corrections and says nothing about these scripts.
+The §5.1 code block above stays at the **six pinned commands (G1)**; the
+P2-1 calibration/UQ stage `fixed_case_studies/stocks/16_calibration.py`
+(`--preflight|--plan|--build|--check`, bundle `calibration/` at MANIFEST
+sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) is documented in §3.16 and the bundle README and is not a
+new §5.1 command. The legacy placeholder names `07_calibration.py` and
+`06_covariance_transfer.py` were never created (their stage is now
+`16_calibration.py`; §3.9/§3.16); the tail of the old list named
+`06_run_ablations.py`, `07_covariance_transfer.py` and `08_calibration.py`.
+§6 is the list of manuscript corrections and says nothing about these
+scripts.
 
 `01_fetch_data.py` and `04_run_baselines.py` take `--origins`, the two model
 scripts take `--origins` / `--configs`, and every model/baseline run
@@ -1425,8 +1550,8 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | seeds/target_accept/NUTS dispatch (F-11) | §3.11 + `fit()` fix + tests |
 | Relative MAE primary metric (F-13) | §3.2 + `utils.relative_mae` + tests |
 | honest baselines (F-14) | §3.4, §3.5 — relabelled arms; no Prophet claim |
-| calibrated uncertainty (F-15) | §3.10 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`; no calibration/coverage claim) + planned `07_calibration.py` (not yet implemented) |
-| posterior-predictive finalists (P1-4) | §3.10 + `posterior_predictive/` (MANIFEST sha256 `3238524c...`; 10/10 grid cells = 4 stocks at `2023-01-01` + 6 smart-home seed 42, the latter four distinct data/config prediction sets; categories 1/2/4/5 partial, 3/6 absent; mean-field ADVI, no convergence/calibration/covariance claim) |
+| calibrated uncertainty (F-15) | §3.10 + §3.16 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`) + `calibration/` (MANIFEST sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`; T-037 P2-1 stored-artifact analysis: 124 cells / 248 files accounted, 10 ADVI cells / 8 canonical sets scored descriptively for coverage/sharpness/CRPS/log score/PIT/horizon/target/transfer/overconfidence/negative-transfer/seed/source-gap, 114 MAP-heuristic cells accounted but not scored, 13 protocol gaps, 0 silent drops; descriptive only, no full-panel/NUTS/calibrated-interval validity/covariance claim; stage `stocks/16_calibration.py` + `tests/test_calibration.py`; legacy `07_calibration.py` placeholder replaced) |
+| posterior-predictive finalists (P1-4) | §3.10 + `posterior_predictive/` (MANIFEST sha256 `3238524c...`; 10/10 grid cells = 4 stocks at `2023-01-01` + 6 smart-home seed 42, the latter four distinct data/config prediction sets; categories 1/2/4/5 partial, 3/6 absent; mean-field ADVI, no convergence/covariance claim) + §3.16 calibration analysis of this partial panel (no full-panel or calibrated-interval validity claim) |
 | negative-transfer regimes (P1-6) | §3.12 + `negative_transfer/` (MANIFEST sha256 `0b24a4cc...`; post-hoc descriptive analysis of the two frozen finalist pairs from committed paired CSVs, 11,421 units/pair, 0 exclusions/drops, rates 0.089572 / 0.793976, three pre-declared outcome-blind regime dimensions; no significance/CI/heterogeneity/calibration/covariance/seed/§11/new confirmation claim; dependence-aware inference remains P1-7) |
 | transfer vs hierarchy attribution (F-16) | §3.4 + §3.13 + `four_arm/` (MANIFEST sha256 `a08e3946...`; post-hoc descriptive four-arm ablation on 24 retrospective development origins: 24 new `combined` MAP cells + 72 frozen arms 1-3 reused read-only, 8,925 units/arm, 0 exclusions/failures, medians target_only 1.304893 / transfer_only 1.225978 / context_group 4.424018 / combined 1.251452; non-factorial frozen config disclosed, descriptive contrasts only, no significance/CI/causal/confirmation/selection/ranking/re-scoring/seed/§11/paper claim) |
 | four-arm attribution stage (P1-5) | §3.13 + `stocks/12_four_arm.py` + tests/test_four_arm.py |

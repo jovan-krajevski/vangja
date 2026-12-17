@@ -58,7 +58,26 @@ fixed_case_studies/common.py
 # exit_code: 0
 # --- output ---
  fixed_case_studies/READINESS_AUDIT.md              |   254 +
- fixed_case_studies/README.md                       |  1137 +-
+ fixed_case_studies/README.md                       |  1264 +-
+ fixed_case_studies/calibration/DESIGN.md           |   550 +
+ fixed_case_studies/calibration/DESIGN.sha256       |     1 +
+ fixed_case_studies/calibration/MANIFEST.json       |  1520 ++
+ fixed_case_studies/calibration/README.md           |    63 +
+ fixed_case_studies/calibration/SHA256SUMS          |    18 +
+ fixed_case_studies/calibration/accounting.csv      |   141 +
+ fixed_case_studies/calibration/cells.csv           |   125 +
+ .../calibration/coverage_summary.csv               |   153 +
+ fixed_case_studies/calibration/crps_summary.csv    |    39 +
+ fixed_case_studies/calibration/failures.csv        |     1 +
+ .../calibration/horizon_calibration.csv            |  1859 ++
+ .../calibration/log_score_summary.csv              |    39 +
+ .../calibration/negative_transfer_uncertainty.csv  |    15 +
+ fixed_case_studies/calibration/pit_summary.csv     |     9 +
+ fixed_case_studies/calibration/protocol_gaps.csv   |    14 +
+ .../calibration/seed_source_sensitivity.csv        |   128 +
+ .../calibration/sharpness_summary.csv              |   153 +
+ .../calibration/target_calibration.csv             |  1905 ++
+ .../calibration/transfer_contrast.csv              |    17 +
  fixed_case_studies/common.py                       |  1092 +-
  fixed_case_studies/confirmation/MANIFEST.json      |   957 +
  fixed_case_studies/confirmation/README.md          |   189 +
@@ -347,6 +366,7 @@ fixed_case_studies/common.py
  .../stocks/13_covariance_comparison.py             |  4114 +++++
  .../stocks/14_seasonal_diagnostics.py              |  5835 ++++++
  .../stocks/15_parametric_sensitivity.py            |  3762 ++++
+ fixed_case_studies/stocks/16_calibration.py        |  3245 ++++
  fixed_case_studies/stocks/provenance/MANIFEST.json |   472 +
  fixed_case_studies/stocks/provenance/README.md     |   281 +
  fixed_case_studies/stocks/provenance/SHA256SUMS    |     5 +
@@ -358,6 +378,7 @@ fixed_case_studies/common.py
  src/vangja/components/fourier_seasonality.py       |    40 +
  src/vangja/components/linear_trend.py              |    92 +
  src/vangja/time_series.py                          |   808 +-
+ tests/test_calibration.py                          |   719 +
  tests/test_confirmation_readiness.py               |  1321 ++
  tests/test_confirmation_run.py                     |   948 +
  tests/test_covariance_comparison.py                |   659 +
@@ -386,7 +407,7 @@ fixed_case_studies/common.py
  tests/test_section11_smart_home.py                 |   979 +
  tests/test_time_series.py                          |   179 +
  tests/test_uncertainty_artifacts.py                |  1294 ++
- 329 files changed, 167134 insertions(+), 191 deletions(-)
+ 350 files changed, 177974 insertions(+), 192 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -399,6 +420,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-7bf1ecb0658cc7b21949d188d637cffac8e8cf23
-work/T-036-p111-parametric-sensitivity
+958199cc6579c63f491071265c4c7f9f6f1b6961
+work/T-037-p21-calibration
 
