@@ -1,10 +1,10 @@
 # fix_claim: P0-13
 # claim: fit(include_source_in_target=True, source_data=...) appends the context as a hierarchical group
 # verdict: supported
-# audited_sha: 7bf1ecb0658cc7b21949d188d637cffac8e8cf23
+# audited_sha: 97ebcddea49752f9d26ca14f130dcaf59d3d88e0
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "include_source_in_target\|source_data" src/vangja/time_series.py | head -15; echo '---'; uv run pytest tests/test_time_series.py::TestIncludeSourceInTarget -q
-# exit_code: 0
+# exit_code: 2
 # --- output ---
 657:        include_source_in_target: bool = False,
 658:        source_data: pd.DataFrame | None = None,
@@ -18,16 +18,8 @@
 755:            source_df = source_data[["ds", "y"]].dropna().copy()
 805:            "include_source_in_target": include_source_in_target,
 ---
-============================= test session starts ==============================
-platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-036
-configfile: pyproject.toml
-plugins: cov-7.1.0, zarr-3.3.0
-collected 2 items
-
-tests/test_time_series.py ..                                             [100%]
-
-============================== 2 passed in 2.29s ===============================
+error: Failed to spawn: `pytest`
+  Caused by: No such file or directory (os error 2)
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'include_source_in_target' --oneline -- src/vangja/time_series.py

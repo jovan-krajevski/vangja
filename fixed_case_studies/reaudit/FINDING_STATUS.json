@@ -3,8 +3,8 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "7bf1ecb0658cc7b21949d188d637cffac8e8cf23",
-  "branch": "work/T-036-p111-parametric-sensitivity",
+  "audited_sha": "97ebcddea49752f9d26ca14f130dcaf59d3d88e0",
+  "branch": "work/T-037-p21-calibration",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
     ".pi/audit/calibration/historical-8028c51/ is a harness-calibration register with a different ID space and is not the findings list"
