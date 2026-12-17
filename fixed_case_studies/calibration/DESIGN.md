@@ -59,6 +59,14 @@ and after a build (pre/post snapshot; any change fails named and STOPs).
 | `repeated_seeds/MANIFEST.json` | `f0192e459f4885ebfbf0294be4e27a7a20366256d4ab42a38c40ca09669690a3` |
 | `repeated_seeds/DESIGN.md` | `10f0996772771fbc880e85c86c3ddf8512af53431ab65987275403fc62638c3b` |
 | `covariance_evaluation/MANIFEST.json` | `3b3f2c03218ee7966abf74dce2f054d2ec958a754a31c4b036d7d844fec8941f` |
+| `covariance_comparison/DESIGN.md` (sha256 also recorded in its `DESIGN.sha256`, sidecar sha `caeb17349b72bd666356b55e81acb99f8a3d886ad19df09591f0445af25b50e5`; this directory is not in the `SHA256SUMS` bundle list) | `3d6d30d0f129a2dc360538287e8944fbb4df408d4df79ec3f95327ab9450ba11` |
+| `mechanism/summary/MANIFEST.json` | `28723da2079e9c5ebac3eae8042191a7fee2db6fa38d92d64d25c610c9a52d77` |
+| `map_multistart/MANIFEST.json` | `64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3` |
+| `negative_control/MANIFEST.json` | `5cbfe7243e3585a76b9979459fd626bd2c60f1bcb498cc34b72dcfe31ed8f59d` |
+| `negative_transfer/MANIFEST.json` | `0b24a4cc15afbdff15548e8f20f42dd8fda6ffeb035678c8020b3df4fc870fc3` |
+| `four_arm/MANIFEST.json` | `a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1` |
+| `seasonal_diagnostics/MANIFEST.json` | `14c54fd8eeb68d2b2afe77baf542096b5ed4802ae04712ea658c3b8937d21238` |
+| `parametric_sensitivity/MANIFEST.json` | `0c80ae8d8b3bcdf5ac9ad498825ab355666ca8d3839eb2e866d105593cafe9cb` |
 
 Sealed bundles `confirmation`, `section11`, `section11_smart_home`,
 `map_multistart`, `historical_provenance`, `negative_control`,
@@ -76,9 +84,22 @@ after.
 - Smart-home section11 results root (T-022 worktree
   `fixed_case_studies/smart_home/results/main/`): 18 + 18 files.
 - Posterior-predictive results root (T-031 worktree
-  `fixed_case_studies/stocks/results/posterior_predictive/`): 10 + 10 files,
-  plus the 10 cell manifests, 10 `source_posterior_*.nc` and 10
-  `transferred_prior_*.json` named by `posterior_predictive/index.csv`.
+  `fixed_case_studies/stocks/results/posterior_predictive/`): 10
+  `predictive_draws_*.npz` + 10 `per_horizon_errors_*.csv` (20 files), plus
+  10 cell manifests and 10 `source_posterior_*.nc` named by
+  `posterior_predictive/index.csv`, and **5** `transferred_prior_*.json`
+  (stocks `seasonal_reg_on`, `transfer_only`; smart-home `main` × 3 splits).
+  The other 5 cells (`no_transfer`, `target_only`, and `no_transfer`
+  smart-home × 3 splits) have the structural no-transfer prior absence
+  (`transferred_prior_path` blank) — that structural absence is expected and
+  is not a missing-file STOP. `predictive_draws`, `source_posterior`, cell
+  manifests and (where present) `transferred_prior` digests are verified from
+  `posterior_predictive/index.csv` columns and `MANIFEST.json:payloads`;
+  `posterior_predictive/index.csv` has no `per_horizon_errors` rows, so the
+  10 per-horizon-errors digests are verified from
+  `posterior_predictive/MANIFEST.json:payloads.<tag>.files.per_horizon_errors`
+  (and cross-checked against the cell manifests). Every digest and payload
+  shape/label must match.
 - Optional chosen stored inputs: committed `covariance_evaluation/cells.csv`,
   `paired_summary.csv`, `paired_summary.json`, `protocol_gaps.csv`,
   `classification.csv` and `repeated_seeds/summary_by_config.csv`,
@@ -88,7 +109,10 @@ after.
   When the T-034 covariance-evaluation results tree is present on the machine,
   its 48 retained `predictive_draws_*` and 48 `per_horizon_errors_*` files are
   also sha256-verified against `covariance_evaluation/cells.csv`; absence of
-  that optional results tree is recorded, never fetched.
+  that optional results tree is recorded only in the gitignored
+  preflight/work artifacts, never fetched, and never affects the committed
+  bundle: two `--build` runs are byte-identical whether or not the optional
+  results tree exists on the host.
 
 Preflight fails with a named error and STOPs on any missing file, wrong
 sha256, wrong index/manifest/diagnostics/requirements row count, wrong
@@ -158,7 +182,11 @@ sharpness. No pooling or blending across artifact classes or across the stocks
 and smart_home panels.
 
 **Mechanical class gate.** Before any score is computed the stage asserts, per
-cell: file sha256 matches its index row; npz `label=="posterior_predictive"`,
+cell: `predictive_draws` (plus source/manifest/prior where present) sha256
+matches its `posterior_predictive/index.csv` row and `MANIFEST.json:payloads`,
+and `per_horizon_errors` sha256 matches
+`MANIFEST.json:payloads.<tag>.files.per_horizon_errors`; npz
+`label=="posterior_predictive"`,
 `inference_class=="vi_meanfield"`,
 `usable_for_interval_scores==True`,
 `includes_observation_noise==True`; a `map_residual_heuristic` /
@@ -246,8 +274,13 @@ Stability guards: `sd <= 0` (`zero_variance`), `bw < 1e-9`
 (`bandwidth_below_threshold`), non-finite density or `f(y) < 1e-12`
 (`density_below_threshold` / `nonfinite`), `nonfinite` draws/truth,
 `M < 2` (`insufficient_draws`) -> log score undefined (blank, flagged,
-counted). Defined values are aggregated mean/median/q25/q75/n. Reported in
-`log_score_summary.csv` with the same strata as CRPS.
+counted). Defined values are aggregated mean/median/q25/q75/n, **conditional on the
+`f(y) >= 1e-12` density guard** (undefined counts reported in every row).
+Reported in `log_score_summary.csv` (a required extra §12 table included in
+`MANIFEST.json`, `SHA256SUMS`, `--check` and the bundle README) with the same
+strata as CRPS. Log score, CRPS and width magnitudes are on the **stored
+scaled units** (stocks rescaled to the S&P training range; smart home kW) and
+are **not comparable across studies**.
 
 ### 4.6 PIT (descriptive only)
 
@@ -263,21 +296,26 @@ descriptively only.
 ### 4.7 Strata, horizon bins, target rows, dependence
 
 - Reported strata for coverage/sharpness:
-  `(study, artifact_class, config, prior_regime, nominal_level, horizon_bin)`;
-  for CRPS/log score: `(study, artifact_class, config, prior_regime,
-  horizon_bin)`; for PIT: `(study, class, config, prior_regime, bin='all')`.
-  `prior_regime` is `transferred_prior` for configs with a transfer potential
-  (`seasonal_reg_on`, `transfer_only`, `main`) and `no_transfer_prior` for
-  `no_transfer`, `target_only`. Rows are produced for each horizon bin and an
-  `all` row (`horizon_bin="all"`). Stocks and smart_home are always separate;
-  no cross-panel pooling.
+  `(study, origin_or_split, artifact_class, config, prior_regime, nominal_level,
+  horizon_bin)`; for CRPS/log score:
+  `(study, origin_or_split, artifact_class, config, prior_regime,
+  horizon_bin)`; for PIT: `(study, origin_or_split, class, config,
+  prior_regime, horizon_bin='all')`. `origin_or_split` is `2023-01-01` for the
+  stocks panel and the canonical split label (`primary` or `origin_jul`) for
+  smart home, so the two smart-home canonical splits are never pooled across
+  overlapping test dates. `prior_regime` is `transferred_prior` for configs
+  with a transfer potential (`seasonal_reg_on`, `transfer_only`, `main`) and
+  `no_transfer_prior` for `no_transfer`, `target_only`. Rows are produced for
+  each horizon bin and an `all` row (`horizon_bin="all"`). Stocks and smart
+  home are always separate; no cross-panel pooling.
 - Horizon bins on the calendar-day step `h` (frozen):
   `1-30` (`1 <= h <= 30`), `31-90` (`31 <= h <= 90`), `91-180` (`91 <= h <= 180`),
   `181-365` (`181 <= h <= 365`), plus `all`.
 - `horizon_calibration.csv`: daily `h` axis at `PRIMARY_LEVEL=0.95` per
-  `(study, config, h)`: `n_points`, `n_scored`, `coverage_95`,
-  `overconfidence_delta_95`, `width_mean`, `crps_mean`, `log_score_mean`,
-  flags. Aggregated over canonical distinct cells of Class A.
+  `(study, origin_or_split, config, h)`: `n_points`, `n_scored`,
+  `coverage_95`, `overconfidence_delta_95`, `width_mean`, `crps_mean`,
+  `log_score_mean`, flags. Aggregated over canonical distinct cells of
+  Class A.
 - `target_calibration.csv`: per `(study, canonical cell, config, target
   series)` at `PRIMARY_LEVEL=0.95`: `n_points`, `n_scored`, `n_excluded`,
   `coverage_95`, `overconfidence_delta_95`, `width_mean`, `width_median`,
@@ -293,8 +331,8 @@ descriptively only.
 
 ### 4.8 Transfer-vs-no-transfer uncertainty and overconfidence from transferred priors
 
-Pre-registered paired configs, matching frozen `PAIRED_CONFIGS`
-(`fixed_case_studies/stocks/config.py:255-256`) and the smart-home finalist
+Pre-registered paired configs, matching frozen `FINALIST_PAIRS`
+(`fixed_case_studies/stocks/config.py:254-257`) and the smart-home finalist
 pair:
 
 - stocks (origin 2023-01-01, Class A only):
@@ -321,6 +359,19 @@ is the coverage-summary `overconfidence_delta` for `prior_regime=
 transferred_prior` plus the paired overconfidence contrast, with the positive
 sign convention above.
 
+**Limitations of the contrast (pre-declared).** The two stocks arms use
+different frozen target seeds (`seasonal_reg_on` 42 vs `no_transfer` 43;
+`transfer_only` 44 vs `target_only` 45). The frozen pairs differ in active
+regularisation potentials and/or pooling besides the transfer prior:
+`seasonal_reg_on` vs `no_transfer` has `fs_loss_factor` 1 vs 0 (both
+`lt_loss_factor` 1, both partial pooling); `transfer_only` vs `target_only`
+has `lt_loss_factor` 1 vs 0 (both `fs_loss_factor` 0, both individual
+pooling) (`fixed_case_studies/stocks/config.py:98-209`). The stock transfer
+arms' priors come from the cached `^GSPC` NUTS sources that fail the strict
+usability gate (0/24 usable, under-mixed). Therefore the contrast is between
+the frozen configuration pairs, **not** a pure prior-only or seed-controlled
+contrast.
+
 ### 4.9 Negative-transfer uncertainty (descriptive, post-hoc)
 
 Committed `confirmation/paired_confirmation.csv` (seasonal_reg_on vs
@@ -343,9 +394,22 @@ no new confirmation claim.
    with pair 2): join the per-series stratum label from the matching
    `(pair, origin=2023-01-01)` row and report, per stratum, `n_series`,
    `n_points`, `n_scored`, `coverage_95`, `overconfidence_delta_95`,
-   `width_mean`, `crps_mean`, `log_score_mean` and the negative-minus-
-   non-negative descriptive delta (blank/flagged if `MIN_N_POINTS` or
-   `MIN_PAIRED_UNITS` not met).
+   `width_mean`, `crps_mean`, `log_score_mean`. The **pooled point-level
+   descriptive delta** is pinned as `delta_metric = metric(negative stratum
+   pooled points) − metric(non-negative stratum pooled points)` for
+   `coverage_95`, `overconfidence_delta_95` (equivalently `-delta_coverage_95`),
+   `width_mean`, `crps_mean`, `log_score_mean`; it is **not** a mean of
+   per-series aggregates. Guard: each stratum must have `MIN_N_POINTS=10`
+   scored points and at least `MIN_PAIRED_UNITS=2` distinct series, else the
+   delta is blank and flagged `insufficient_n` (counts still reported).
+   Series in the per-horizon file with no matching `(pair, origin=2023-01-01)`
+   label (join miss) are counted under stratum `unmatched` in
+   `accounting.csv`/`failures.csv`, not silently dropped. The stratum labels
+   come from the frozen **MAP** confirmation paired outcomes at `2023-01-01`
+   while the scored predictive draws are **ADVI** Class A draws — a
+   mixed-provenance, post-hoc descriptive stratification on an
+   already-observed outcome, which cannot support a calibration-validity or
+   confirmatory negative-transfer claim.
 3. Any interval/posterior-predictive negative-transfer analysis at the other
    23 origins is impossible from stored artifacts (MAP-only) and is recorded
    in `protocol_gaps.csv`.
@@ -406,12 +470,31 @@ Pre-declared operationalization:
   non-zero naming the row/cell/field. Guards/undefined values are blank and
   flagged and counted in `accounting.csv`, never imputed or silently dropped.
 
+**Pinned `protocol_gaps.csv` row set (verified mechanically; every row must be
+present exactly once with non-empty reason and evidence).** Required
+`gap_id`s: `map_heuristic_non_scoring_resolution`,
+`map_heuristic_interval_calibration`,
+`category_3_probabilistic_baseline_absent`,
+`category_6_covariance_capable_source_absent` (0/24 usable stock NUTS
+sources), `posterior_predictive_partial_panel` (10-cell mean-field ADVI panel;
+23/24 stock origins and 2/3 smart-home seeds MAP-only),
+`mean_field_advi_no_convergence` (diagonal mean-field ADVI, no ELBO trace),
+`no_nuts_target_posterior`, `primary_origin_apr_duplicate` (identical split,
+duplicate cells deduped), `interval_seed_replicates` (zero seed variability by
+MAP determinism/plumbing), `negative_transfer_other_origins` (23/24 origins
+MAP-only), `source_approximation_interval` (no marginal posterior-predictive
+draws; T-034 point-accuracy evidence only, no covariance/joint-vs-marginal
+claim), `calibration_scope` (descriptive only; no calibrated-interval validity
+claim beyond the scored panel) and `no_paper_claims` (no paper/CLAIMS.json
+edit). Additional rows are allowed only with the same non-empty fields.
+
 ## 5. Explicit non-claims
 
-No full-panel posterior-predictive calibration; no calibrated-interval
-validity claim beyond the scored evidence of the 10-cell mean-field-ADVI
-panel; no NUTS-posterior or VI-convergence claim (mean-field diagonal ADVI,
-2000 iterations, 200 draws, no ELBO convergence trace); no claim that the MAP
+No full-panel posterior-predictive calibration; descriptive only — **no
+calibrated-interval validity claim** (including beyond the scored 10-cell
+mean-field-ADVI panel); no NUTS-posterior or VI-convergence claim (mean-field
+diagonal ADVI, 2000 iterations, 200 draws, no ELBO convergence trace); no
+claim that the MAP
 residual-heuristic draws are posterior predictives or calibrated intervals;
 no covariance or joint-vs-marginal claim (T-034 `no_empirical_claim`);
 no probabilistic-baseline claim (category 3 absent); no covariance-capable
