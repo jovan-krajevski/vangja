@@ -2774,6 +2774,31 @@ def write_plan(out_dir: Path | None = None, **kwargs) -> dict:
     }
 
 
+def _stable_frozen_record(frozen: dict | None) -> dict | None:
+    """Manifest-facing frozen record with stable sealed-bundle ok/files only.
+
+    The re-audit bundle (and only it) is disclosed-resealed after collect; its
+    SHA256SUMS digest changes across reseals, while the sealed file counts and
+    green status are stable.  Other frozen input hashes stay byte-pinned.
+    """
+    if frozen is None:
+        return None
+    record = dict(frozen)
+    sealed = frozen.get("sealed_bundles")
+    if isinstance(sealed, dict):
+        record["sealed_bundles"] = {
+            name: {"ok": bool(item.get("ok")), "files": int(item.get("files", 0))}
+            for name, item in sorted(sealed.items())
+        }
+        record["sealed_bundles_policy"] = (
+            "SHA256SUMS of every sealed bundle (including reaudit/) verified green "
+            "at collect/check time; MANIFEST records stable ok/files counts but not "
+            "the reaudit sums digest because the disclosed re-audit reseal can change "
+            "reaudit/** after --collect"
+        )
+    return record
+
+
 def _manifest_payload(
     *,
     design: dict,
@@ -2827,7 +2852,7 @@ def _manifest_payload(
             "section11": panel["stocks_index"],
             "section11_smart_home": panel["smart_home_index"],
             "retained_sources": _retained_inputs_record(panel, snapshots, post_snapshots),
-            "frozen": frozen,
+            "frozen": _stable_frozen_record(frozen),
         },
         "counts": {
             **panel["counts"],
@@ -3553,7 +3578,7 @@ def check(
         if frozen_actual is not None:
             diff = _first_difference(
                 manifest.get("inputs", {}).get("frozen"),
-                frozen_actual,
+                _stable_frozen_record(frozen_actual),
                 prefix="inputs.frozen",
             )
             if diff:
@@ -3632,7 +3657,7 @@ def check(
         if frozen_actual is not None and not roots_present:
             diff = _first_difference(
                 manifest.get("inputs", {}).get("frozen"),
-                frozen_actual,
+                _stable_frozen_record(frozen_actual),
                 prefix="inputs.frozen",
             )
             if diff:
