@@ -1,0 +1,5 @@
+scope,study,variable,expected_sources,accounted_sources,expected_scalars,accounted_scalars,dropped_scalars,counts_ok,strong_skew_count,bimodal_count,flagged_count,frac_strong_skew,frac_bimodal,frac_flagged,max_abs_skewness,max_bimodality_coefficient,eligible_sources,eligible_scalars,eligible_flagged_scalars,descriptive_only_sources,descriptive_only_scalars,descriptive_only_flagged_scalars,thresholds_match
+stocks::lt_0 - slope,stocks,lt_0 - slope,24,24,24,24,0,true,0,0,0,0.0,0.0,0.0,0.4888606049076547,0.42091568888232894,0,0,0,24,24,0,true
+stocks::fs_0 - beta,stocks,fs_0 - beta,24,24,288,288,0,true,0,0,0,0.0,0.0,0.0,0.7753171139848603,0.4539101374166998,0,0,0,24,288,0,true
+smart_home::fs_0 - beta,smart_home,fs_0 - beta,2,2,20,20,0,true,0,0,0,0.0,0.0,0.0,0.11867723101905048,0.3614820891903374,2,20,0,0,0,0,true
+total::all,stocks+smart_home,all,26,26,332,332,0,true,0,0,0,0.0,0.0,0.0,0.7753171139848603,0.4539101374166998,2,20,0,24,312,0,true
