@@ -442,6 +442,6 @@ fixed_case_studies/common.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-4072e034dfd60ce5f934fd540b06ddb14155d3e5
+c4b4e2be681b41ab2a25a5ec580b0684b7fabb4a
 work/T-039-p24-scaling-sensitivity
 

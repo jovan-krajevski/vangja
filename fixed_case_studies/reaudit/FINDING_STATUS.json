@@ -3,7 +3,7 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "4072e034dfd60ce5f934fd540b06ddb14155d3e5",
+  "audited_sha": "c4b4e2be681b41ab2a25a5ec580b0684b7fabb4a",
   "branch": "work/T-039-p24-scaling-sensitivity",
   "source_registers": [
     "Vangja-project/audit/FINDINGS.md \u00a7A.1 (27 confirmed S1 findings)",
