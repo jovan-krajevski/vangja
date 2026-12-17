@@ -1,10 +1,10 @@
 # fix_claim: F-4
 # claim: negative quadratic -phi*(w-w_transferred)^2 in all three pooling modes
 # verdict: supported
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestTrendRegularization -q
-# exit_code: 2
+# exit_code: 0
 # --- output ---
 488:                    f"{slope_key} - loss",
 489-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
@@ -24,8 +24,16 @@
 751-                )
 752-
 ---
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 10 items
+
+tests/test_regularization.py ..........                                  [100%]
+
+============================== 10 passed in 2.06s ==============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py

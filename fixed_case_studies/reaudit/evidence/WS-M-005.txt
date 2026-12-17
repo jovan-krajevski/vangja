@@ -2,7 +2,7 @@
 # title: No CIs, SDs, paired tests, or multiplicity correction anywhere
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-037-p21-calibration
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
@@ -10,6 +10,16 @@
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestPairedComparison::test_paired_differences_and_bootstrap -q; echo '---'; grep -n "def paired_transfer_comparison" -A 25 fixed_case_studies/common.py | head -30; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/smart_home/run_vangja.py | grep -c "bootstrap\|ci_\|std(" || true
 # exit_code: 0
 # --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_fixed_case_studies.py .                                       [100%]
+
+============================== 1 passed in 2.18s ===============================
 ---
 633:def paired_transfer_comparison(
 634-    unit_df: pd.DataFrame,
@@ -39,8 +49,6 @@
 658-                "diff_rel_mae",
 --- pre-fix historical snapshot ---
 0
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
 
 
 # --- fix derivation (git log -S) ---

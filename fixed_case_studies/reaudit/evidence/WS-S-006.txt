@@ -2,7 +2,7 @@
 # title: Headline numbers are MAP point estimates, not Bayesian posteriors
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-037-p21-calibration
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
@@ -10,6 +10,26 @@
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_reaudit_findings.py::test_s006_map_estimates_are_labelled -q; uv run pytest tests/test_fixed_case_studies.py::test_stocks_run_cell_does_not_materialize_dense_inverse_hessian -q; echo '---'; grep -n "MAP is a point estimate" fixed_case_studies/README.md; grep -n "method: str = .mapx." fixed_case_studies/stocks/runner.py; grep -n "fit_info" fixed_case_studies/common.py | head; echo '--- pre-fix historical snapshot ---'; git show 74962f7:case_studies/stocks/run_vangja.py | grep -n "method=\"mapx\"" | head -3 || true
 # exit_code: 0
 # --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py .                                         [100%]
+
+============================== 1 passed in 0.02s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_fixed_case_studies.py .                                       [100%]
+
+============================== 1 passed in 9.08s ===============================
 ---
 535:- MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
 278:    method: str = "mapx",
@@ -22,8 +42,4 @@
 1821:        "fit_info": getattr(model, "fit_info", {}),
 --- pre-fix historical snapshot ---
 383:            method="mapx",
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
 

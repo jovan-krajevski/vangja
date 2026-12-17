@@ -2,9 +2,9 @@
 
 - **Task:** T-037, PLAN P2-1 (`Vangja-project/REVIEW/PLAN.md:320-327`) and PROTOCOL §12 (`PROTOCOL.md:299-308`).
 - **Pre-registered design:** `fixed_case_studies/calibration/DESIGN.md` (sha256 `875c1dfbd3f39b3fa9b2a422e43fece627cabc4d0475e6b171eac06ff83dead8`, sidecar `89ccff147f9cec2510a8cf4c68fcd29d4478780a250309908d63788e6c52dca6`), methodologist-confirmed before any statistic with no protocol amendment.
-- **Bundle MANIFEST sha256:** `e0833bc4fe11add5d965ca765814fff05608ff297c31a28f34ffaa198d7b4e0a` (`MANIFEST.json`).
+- **Bundle MANIFEST sha256:** `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e` (`MANIFEST.json`).
 - **Stage:** `fixed_case_studies/stocks/16_calibration.py` (stage label `calibration`, analysis id `calibration_analysis`; tests `tests/test_calibration.py`).
-- **Base sha:** `32bdaadc1a474ee92df0a2462778abf8a98a07ff`; branch `work/T-037-p21-calibration`; code head sha `dda611d80161e77a923a33709dd82234677fd6de`.
+- **Base sha:** `32bdaadc1a474ee92df0a2462778abf8a98a07ff`; branch `work/T-037-p21-calibration`; code head sha `0b7ec3e19f4e5e749315509acce8abdd7372143c`.
 - **Diagnostic only:** no new fit, sampler (ADVI/MAP/NUTS), source/target refit, alternative approximation, data fetch, network, GPU/HPC, results-tree write, model/src/config/frozen/protocol/paper edit.
 
 ## What was analyzed (retained stored artifacts, read-only)

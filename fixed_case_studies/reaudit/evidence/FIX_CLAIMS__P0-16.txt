@@ -1,10 +1,10 @@
 # fix_claim: P0-16
 # claim: public get_sp500_tickers_at_date() reconstructs membership at a historical date
 # verdict: supported
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "def get_sp500_tickers_at_date\|def get_sp500_tickers_for_range" -A 4 src/vangja/datasets/stocks.py; echo '---'; uv run pytest tests/test_stocks.py::TestGetSP500ConstituentsAtDate -q
-# exit_code: 2
+# exit_code: 0
 # --- output ---
 490:def get_sp500_tickers_at_date(
 491-    target_date: str | datetime | pd.Timestamp,
@@ -18,8 +18,16 @@
 524-    cache_path: Path | None = None,
 525-) -> list[str]:
 ---
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 3 items
+
+tests/test_stocks.py ...                                                 [100%]
+
+============================== 3 passed in 1.66s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'get_sp500_tickers_at_date' --oneline -- src/vangja/datasets/stocks.py

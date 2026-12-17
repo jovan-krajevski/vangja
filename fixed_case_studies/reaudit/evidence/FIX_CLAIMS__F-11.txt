@@ -1,10 +1,10 @@
 # fix_claim: F-11
 # claim: fit() accepts random_seed and target_accept; seeds threaded to MAP/VI/MCMC/predictive; nuts_sampler no longer collides with an explicit step; fit_info records optimizer diagnostics and versions
 # verdict: supported
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "random_seed\|target_accept\|nuts_sampler\|fit_info" src/vangja/time_series.py | head -25; echo '---'; uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q
-# exit_code: 2
+# exit_code: 0
 # --- output ---
 86:# ``fit_info['map_multistart']`` and the delivered MAP point is the start
 103:    start of a multi-start fit pass the identical ``random_seed`` to the
@@ -32,8 +32,16 @@
 797:        self.fit_info: dict = {
 799:            "random_seed": (
 ---
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 9 items
+
+tests/test_time_series.py .........                                      [100%]
+
+============================== 9 passed in 3.65s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'self.target_accept = target_accept' --oneline -- src/vangja/time_series.py

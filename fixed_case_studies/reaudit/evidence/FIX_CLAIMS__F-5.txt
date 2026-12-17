@@ -1,10 +1,10 @@
 # fix_claim: F-5
 # claim: one per-grid-point normalization (1/n_t)*min(0,||f_old||^2-||f_new||^2), identical across pooling modes, gated per series on period>2*n_obs
 # verdict: corrected
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "lam = \|n_t = len(reg_ds)\|n_obs_min" -A 3 src/vangja/components/fourier_seasonality.py; echo '---'; uv run pytest tests/test_regularization.py::TestSeasonalRegularizationScale -q
-# exit_code: 2
+# exit_code: 0
 # --- output ---
 323:                n_t = len(reg_ds)
 324:                n_obs_min = int(data.groupby("series").size().min())
@@ -25,8 +25,16 @@
 512-                        (
 513-                            1.0 / n_t
 ---
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 9 items
+
+tests/test_regularization.py .........                                   [100%]
+
+============================== 9 passed in 2.48s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'n_obs_min' --oneline -- src/vangja/components/fourier_seasonality.py

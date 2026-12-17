@@ -2,7 +2,7 @@
 # title: Furnace MAPEs 85%-391% degenerate; drive the '78% reduction' headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-037-p21-calibration
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
@@ -10,6 +10,16 @@
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_fixed_case_studies.py::TestDenominatorRule::test_near_zero_persistence_excluded -q; echo '---'; grep -n "epsilon\|relative_mae\|median" fixed_case_studies/common.py | head -15; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/utils.py | grep -n "mean_absolute_percentage_error" | head -3 || true
 # exit_code: 0
 # --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_fixed_case_studies.py .                                       [100%]
+
+============================== 1 passed in 1.71s ===============================
 ---
 8:  the *scaled* target (the scale used for fitting). Aggregates: median
 391:    epsilon: float = REL_MAE_EPSILON,
@@ -29,8 +39,6 @@
 --- pre-fix historical snapshot ---
 39:    mean_absolute_percentage_error,
 315:        metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
 
 
 # --- fix derivation (git log -S) ---

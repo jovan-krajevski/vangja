@@ -3,7 +3,7 @@
   "analysis_label": "calibration_analysis",
   "base_sha": "32bdaadc1a474ee92df0a2462778abf8a98a07ff",
   "branch": "work/T-037-p21-calibration",
-  "code_head_sha": "dda611d80161e77a923a33709dd82234677fd6de",
+  "code_head_sha": "0b7ec3e19f4e5e749315509acce8abdd7372143c",
   "commands": {
     "build": "uv run python fixed_case_studies/stocks/16_calibration.py --build",
     "check": "uv run python fixed_case_studies/stocks/16_calibration.py --check",
@@ -41,8 +41,8 @@
   "files": {
     "DESIGN.md": "875c1dfbd3f39b3fa9b2a422e43fece627cabc4d0475e6b171eac06ff83dead8",
     "DESIGN.sha256": "89ccff147f9cec2510a8cf4c68fcd29d4478780a250309908d63788e6c52dca6",
-    "accounting.csv": "5337886669d737be2cad1199648581098999bdcca299bae7a8d25b3c1299e8b2",
-    "cells.csv": "d36ee4fb050dc0f61173e8e6c7845b853c071c4e375424be96fc6f7d5567def4",
+    "accounting.csv": "71c87a5dc6863d822e2cef94eba4d654c93e41a7fd68b06906926c805d9942e3",
+    "cells.csv": "29fc904c52dd15d5710c52dca2ec432b6d4503584b52dacb5e84b0e520bf12ad",
     "coverage_summary.csv": "d98d6971e15c47d50e6ec80cff72714597d4040fae7f1bf003f5e0c1d19dcabf",
     "crps_summary.csv": "a23c04f5325084209a3f63caf6c2765b3b3bda4d3c103c3ad0baf2446282107c",
     "failures.csv": "93dddd0fcfda3513332b3bcc638d25646594aba5f8bfc17ff2fe5ceb922af766",
@@ -51,7 +51,7 @@
     "negative_transfer_uncertainty.csv": "df09a8c0d108fc5dc012eff0935d53a98bb4ad7ed5d44993bf88302412c22141",
     "pit_summary.csv": "c1f3af707f43a48bde9455cba6acaa20d4ceb7c9946e66c9e6f97c7ecdba8097",
     "protocol_gaps.csv": "ce576b09b844d84114cdd0a1468a7be12bdeebbf49462c855107afdeb2b916de",
-    "seed_source_sensitivity.csv": "45cd4dad4a6ab2ccf8e20ad42e1e8c460d06f21ceb5e349eaffbbfa9036c2926",
+    "seed_source_sensitivity.csv": "f82710486ced7c92100e0a5f8cdbb5b8102fb890c04eb8d73a184b9504b58a3b",
     "sharpness_summary.csv": "b5272b30c163fd84c810d1c0a12a081255a1a797cb5f48f1453efe9637ad2f60",
     "target_calibration.csv": "6e20ad03a0622839a4d2f8efccf86463ea4cf8b1f1e1642d228af8ae70312136",
     "transfer_contrast.csv": "3b076c6e1abbbe0d3682d11807296ad7ce83f8f037e649611fec791e808c2a54"
@@ -1451,7 +1451,7 @@
     "stocks_section11_rule": "runner.seed_for(origin_index, config_index) + one source seed per origin (unchanged frozen values indexed in cells.csv)"
   },
   "stage": "calibration",
-  "stage_code_sha256": "3cc9c89f0b5d7deed30cd2c02bb61f53f8c86b47247acec78b40a228dda0d60b",
+  "stage_code_sha256": "ebda142a7929a81db883d5fc39bc372aed76af36e7f4981d9b3e8a8492ad2288",
   "stage_label": "calibration",
   "study": "stocks+smart_home",
   "table_rows": {

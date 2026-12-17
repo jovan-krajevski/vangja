@@ -2,7 +2,7 @@
 # title: No random seed anywhere - fit(), runners, SLURM, container all unseeded
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-037-p21-calibration
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
@@ -10,6 +10,16 @@
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "random_seed" src/vangja/time_series.py | head -18; echo '---'; grep -rn "BASE_SEED\|seed_for" fixed_case_studies/common.py fixed_case_studies/stocks/runner.py | head; echo '--- pre-fix historical snapshot ---'; git show 8028c51:src/vangja/time_series.py | grep -c "random_seed" || true
 # exit_code: 0
 # --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 9 items
+
+tests/test_time_series.py .........                                      [100%]
+
+============================== 9 passed in 3.64s ===============================
 ---
 103:    start of a multi-start fit pass the identical ``random_seed`` to the
 655:        random_seed: int | np.random.Generator | None = None,
@@ -39,8 +49,6 @@ fixed_case_studies/stocks/runner.py:479:def source_seed_for(origin: str, base: i
 fixed_case_studies/stocks/runner.py:487:def seed_for(origin_index: int, config_index: int, base: int = common.BASE_SEED) -> int:
 --- pre-fix historical snapshot ---
 0
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
 
 # --- discrimination transcript ---
 # pre-fix probe at 8028c51: fit(..., random_seed=...)

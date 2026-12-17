@@ -2,7 +2,7 @@
 # title: NUTS dispatch passes both step=pm.NUTS() and nuts_sampler; 3/4 backends unusable
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-037-p21-calibration
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
@@ -10,14 +10,22 @@
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch -q; echo '---'; grep -n "nuts_sampler=nuts_sampler\|step=step\|nuts_sampler_kwargs\|blackjax" src/vangja/time_series.py | head -12
 # exit_code: 0
 # --- output ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 9 items
+
+tests/test_time_series.py .........                                      [100%]
+
+============================== 9 passed in 3.71s ===============================
 ---
 736:            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
 774:                f"{supported_samplers}. The 'blackjax' backend is not supported: "
 775:                "PyMC 6.4's blackjax wrapper is incompatible with blackjax>=1.5 "
 1047:                        nuts_sampler=nuts_sampler,
 1064:                        step=step,
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
 
 # --- discrimination transcript ---
 # discrimination demo: WS-I-002

@@ -2,7 +2,7 @@
 # title: 'Prophet'/'TimeSeers' baselines are Vangja components, not the packages
 # status: fixed
 # disposition: routed:B-05
-# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
+# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-037-p21-calibration
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
@@ -31,12 +31,20 @@
 259-    # Smart home (daily, period 7).
 260-    "snaive_7": "Seasonal naive, 7-day cycle",
 ---
+============================= test session starts ==============================
+platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
+configfile: pyproject.toml
+plugins: cov-7.1.0, zarr-3.3.0
+collected 1 item
+
+tests/test_reaudit_findings.py .                                         [100%]
+
+============================== 1 passed in 0.02s ===============================
 --- pre-fix historical snapshot ---
 5:from vangja import FlatTrend, FourierSeasonality
 6:from vangja.datasets import load_smart_home_readings
 7:from vangja.utils import metrics
-error: Failed to spawn: `pytest`
-  Caused by: No such file or directory (os error 2)
 
 
 # --- fix derivation (git log -S) ---
