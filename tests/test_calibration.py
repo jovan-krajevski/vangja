@@ -136,7 +136,6 @@ def panel(tmp_path_factory):
     s11.mkdir(exist_ok=True)
     ds_stock = [f"2023-01-{day:02d}" for day in range(1, H + 1)]
     s11_rows = []
-    draws_stock = np.asarray([[[0.0, 1.0, 2.0, 3.0] + [0.0] * (H - 4)] for _ in range(G_STOCK)]).reshape(G_STOCK, H)
     for oi, origin in enumerate(ORIGINS):
         for ci, cfg in enumerate(STOCK_CONFIGS):
             tag = f"{cfg}__{origin}__seed{42 + oi * 100 + ci}"
@@ -229,7 +228,6 @@ def panel(tmp_path_factory):
     pp_rows = []
     payloads = {}
     draws_val = np.asarray([0.0, 1.0, 2.0, 3.0])
-    ds_pp = ds_stock
     for tagbase, study, origin, tseed, sseed in PP_TAGS:
         tag = f"{tagbase}__{origin}__seed{tseed}__posterior_predictive"
         series = ["S0", "S1"] if study == "stock" else ["Fridge [kW]"]
@@ -476,12 +474,12 @@ def test_build_accounts_124_cells_0_drops_and_scores_only_class_a(built):
     _, crps = STAGE._read_csv(bundle / "crps_summary.csv")
     assert crps and all(r["artifact_class"] == "posterior_predictive" for r in crps)
     # synthetic draws [0,1,2,3], truth 1.5 -> all levels covered, CRPS 2.5
-    stock = [r for r in cov if r["study"] == "stocks" and r["config"] == "seasonal_reg_on"
-             and r["nominal_level"] == "0.95" and r["horizon_bin"] == "all"][0]
+    stock = next(r for r in cov if r["study"] == "stocks" and r["config"] == "seasonal_reg_on"
+                 and r["nominal_level"] == "0.95" and r["horizon_bin"] == "all")
     assert float(stock["empirical_coverage"]) == 1.0
     assert float(stock["overconfidence_delta"]) == pytest.approx(-0.05)
-    c_stock = [r for r in crps if r["study"] == "stocks" and r["config"] == "seasonal_reg_on"
-               and r["horizon_bin"] == "all"][0]
+    c_stock = next(r for r in crps if r["study"] == "stocks" and r["config"] == "seasonal_reg_on"
+                   and r["horizon_bin"] == "all")
     assert float(c_stock["crps_mean"]) == pytest.approx(0.375)
     _, acc = STAGE._read_csv(bundle / "accounting.csv")
     acc_map = {(r["scope"], r["item"]): r for r in acc}
@@ -572,7 +570,7 @@ def test_preflight_rejects_missing_mismatched_stray_payloads(panel, tmp_path):
     # missing predictive draws
     sroot = tmp_path / "sroot_missing"
     shutil.copytree(panel["sroot"], sroot)
-    victim = sorted(sroot.glob("predictive_draws_*.npz"))[0]
+    victim = min(sroot.glob("predictive_draws_*.npz"))
     victim.unlink()
     kw = _kwargs(panel, tmp_path / "art1", stocks_results_root=sroot)
     msg = _sys_exit(STAGE.run_preflight, write=True, **kw)
@@ -580,7 +578,7 @@ def test_preflight_rejects_missing_mismatched_stray_payloads(panel, tmp_path):
     # sha mismatch
     sroot2 = tmp_path / "sroot_mismatch"
     shutil.copytree(panel["sroot"], sroot2)
-    victim2 = sorted(sroot2.glob("per_horizon_errors_*.csv"))[0]
+    victim2 = min(sroot2.glob("per_horizon_errors_*.csv"))
     victim2.write_text(victim2.read_text() + "extra\n", encoding="utf-8")
     kw = _kwargs(panel, tmp_path / "art2", stocks_results_root=sroot2)
     msg = _sys_exit(STAGE.run_preflight, write=True, **kw)
@@ -619,7 +617,7 @@ def test_preflight_rejects_bad_sealed_bundle_low_disk_and_active_experiment(pane
     # artifact gate refuses mismatched file before computing
     sroot = tmp_path / "sroot_bad"
     shutil.copytree(panel["sroot"], sroot)
-    victim = sorted(sroot.glob("predictive_draws_*.npz"))[0]
+    victim = min(sroot.glob("predictive_draws_*.npz"))
     victim.write_text("not an npz", encoding="utf-8")
     kw = _kwargs(panel, tmp_path / "art4", stocks_results_root=sroot)
     msg = _sys_exit(STAGE.collect, bundle_dir=tmp_path / "no_bundle", **kw)
@@ -704,7 +702,7 @@ def test_check_rejects_tampered_manifest_design_thresholds_and_digests(built, pa
     # tampered input file digest (retained payload tampered)
     sroot = tmp_path / "sroot_bad"
     shutil.copytree(panel["sroot"], sroot)
-    victim = sorted(sroot.glob("predictive_draws_*.npz"))[0]
+    victim = min(sroot.glob("predictive_draws_*.npz"))
     victim.write_text("bad", encoding="utf-8")
     msg = _sys_exit(STAGE.check, bundle_dir=built["bundle"], **_kwargs(panel, tmp_path / "art", stocks_results_root=sroot))
     assert "sha mismatch" in msg or "retained" in msg
@@ -712,7 +710,6 @@ def test_check_rejects_tampered_manifest_design_thresholds_and_digests(built, pa
 
 def test_forbidden_flags_rejected_and_no_results_tree_write(panel, built):
     for flag, val in (("--max-stocks", "1"), ("--horizon-days", "10"), ("--select", "x"), ("--rank", "x"), ("--rescore", "x")):
-        argv = [flag, val, "--build"] if flag != "--build" else [flag]
         with pytest.raises(SystemExit):
             STAGE.parse_args(["--build", flag, val])
     # parser options do not expose any override

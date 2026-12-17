@@ -936,7 +936,7 @@ def verify_retained_payloads(
                 usable = bool(np.asarray(z["usable_for_interval_scores"]).item())
                 includes_noise = bool(np.asarray(z["includes_observation_noise"]).item())
                 draw_shape = [int(x) for x in z["draws"].shape]
-        except Exception as exc:
+        except (OSError, ValueError, KeyError, EOFError) as exc:
             _fail(f"unreadable predictive_draws for cell {cell['cell_id']}: {exc}")
         if label != cell["label"]:
             _fail(f"cell {cell['cell_id']}: npz label {label!r} != {cell['label']!r}")
@@ -1269,7 +1269,7 @@ def interval_bounds(draws: np.ndarray, level: float) -> tuple[np.ndarray, np.nda
 def crps_empirical(draws: np.ndarray, y: np.ndarray) -> np.ndarray:
     """Exact empirical/quantile CRPS for draws shape (N, M), y shape (N,)."""
     x = np.sort(np.asarray(draws, dtype=np.float64), axis=1)
-    n, m = x.shape
+    _, m = x.shape
     idx = np.arange(1, m + 1, dtype=np.float64)
     term1 = np.abs(x - np.asarray(y, dtype=np.float64)[:, None]).mean(axis=1)
     term2 = (x * (2.0 * idx - m - 1.0)).sum(axis=1) / (m * m)
@@ -2041,6 +2041,15 @@ def _aggregate_scored(cell_results: list[dict]) -> dict:
     }
 
 
+def _stratum_delta(neg: dict, nonneg: dict, key: str, ok: bool):
+    if not ok:
+        return None
+    a, b = neg.get(key), nonneg.get(key)
+    if a is None or b is None:
+        return None
+    return float(a) - float(b)
+
+
 def _negative_transfer_tables(
     paths: dict, pins_obs: dict, scored_agg: dict, accounting: list[dict]
 ) -> tuple[list[dict], list[dict]]:
@@ -2162,13 +2171,11 @@ def _negative_transfer_tables(
             and nonneg["n_series"] >= MIN_PAIRED_UNITS
         )
         delta_insuff = 0 if delta_ok else 1
-        def _delta(key):
-            if not delta_ok:
-                return None
-            a, b = neg[key], nonneg[key]
-            if a is None or b is None:
-                return None
-            return float(a) - float(b)
+        delta_cov = _stratum_delta(neg, nonneg, "coverage_95", delta_ok)
+        delta_oc = _stratum_delta(neg, nonneg, "overconfidence_delta_95", delta_ok)
+        delta_w = _stratum_delta(neg, nonneg, "width_mean", delta_ok)
+        delta_c = _stratum_delta(neg, nonneg, "crps_mean", delta_ok)
+        delta_l = _stratum_delta(neg, nonneg, "log_score_mean", delta_ok)
         rows.append(
             {
                 "row_type": "advi_stratum_delta", "study": "stocks",
@@ -2182,11 +2189,11 @@ def _negative_transfer_tables(
                 "n_points": neg["n_points"] + nonneg["n_points"],
                 "n_scored": neg["n_points"] + nonneg["n_points"],
                 "n_insufficient_n": delta_insuff,
-                "delta_coverage_95": _delta("coverage_95"),
-                "delta_overconfidence_delta_95": _delta("overconfidence_delta_95"),
-                "delta_width_mean": _delta("width_mean"),
-                "delta_crps_mean": _delta("crps_mean"),
-                "delta_log_score_mean": _delta("log_score_mean"),
+                "delta_coverage_95": delta_cov,
+                "delta_overconfidence_delta_95": delta_oc,
+                "delta_width_mean": delta_w,
+                "delta_crps_mean": delta_c,
+                "delta_log_score_mean": delta_l,
                 "flags": "insufficient_n" if delta_insuff else "",
                 "notes": (
                     "pooled point-level delta_metric = metric(negative pooled points) "
@@ -3008,7 +3015,7 @@ def check(
     bdir: Path = paths["bundle_dir"]
     if not bdir.is_dir():
         _fail(f"bundle directory missing: {bdir}")
-    design_sha, sidecar_sha = verify_design(paths)
+    design_sha, _sidecar_sha = verify_design(paths)
     verify_pins(paths, verify_frozen=verify_frozen, pins=pins)
     verify_sealed_bundles(paths, specs=sealed_specs, sealed_bundle_dirs=sealed_bundle_dirs)
     required = [
