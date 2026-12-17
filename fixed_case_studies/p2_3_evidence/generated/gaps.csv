@@ -1,0 +1,3 @@
+table,row,column,reason,missing_artifact
+main/table_posterior_predictive.tex,category_1,n_cases,"categories.csv leaves n_cases blank for category 1, which is counted in cells not cases; no number is invented",fixed_case_studies/posterior_predictive/categories.csv (n_cases blank)
+main/table_posterior_predictive.tex,category_2,n_cases,"categories.csv leaves n_cases blank for category 2, which is counted in cells not cases; no number is invented",fixed_case_studies/posterior_predictive/categories.csv (n_cases blank)
