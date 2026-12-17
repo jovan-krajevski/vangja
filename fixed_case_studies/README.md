@@ -1224,6 +1224,55 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   read-only retained inputs and verifies the fixed point (a clean clone is
   limited to committed index hashes, tables and the fixed point).
 
+### 3.17 P2-3 manuscript-evidence refresh (T-038, WORK half)
+
+- **What it is.** `fixed_case_studies/p2_3_evidence/` is the WORK-executable
+  P2-3 evidence refresh over the nine post-T-026 sealed bundles
+  (`posterior_predictive`, `calibration`, `four_arm`, `negative_transfer`,
+  `negative_control`, `repeated_seeds`, `covariance_evaluation`,
+  `seasonal_diagnostics`, `parametric_sensitivity`) plus `PROVENANCE.md`,
+  `historical_provenance` and the T-028 anchors. It is pure offline,
+  deterministic and fit-free (zero fits/experiments, no results-tree read or
+  write, no `paper/**` write). Package `MANIFEST.json` sha256
+  `f7099f54e131d31e00b5c3cce479d3a3dfa8e738ae6e4e916544f2ba432a5388`
+  (`fixed_case_studies/p2_3_evidence/MANIFEST.json`); `SHA256SUMS` records
+  repo-root-relative paths and covers every package file except itself
+  (`sha256sum -c fixed_case_studies/p2_3_evidence/SHA256SUMS`).
+- **Outputs.** Nine generated main tables (`generated/main/`):
+  `table_posterior_predictive.tex` (PROTOCOL §11 categories, partial 10-cell
+  mean-field ADVI panel), `table_calibration.tex` (T-037 descriptive
+  calibration; 124 cells / 248 files, 10 ADVI cells / 8 canonical sets scored,
+  114 MAP cells not scored, 13 protocol gaps), `table_four_arm.tex` (T-033
+  post-hoc development-only four-arm with non-factorial confounds),
+  `table_negative_transfer.tex` (T-032 pairs and outcome-blind regimes),
+  `table_negative_control.tex` (T-029 S&P-overlap negative control, 48 cells /
+  288 units per arm), `table_repeated_seeds.tex` (T-030; zero range = MAP
+  determinism/plumbing), `table_covariance_evaluation.tex` (T-034 selected
+  `no_empirical_claim`, 0/24 usable sources), `table_seasonal_diagnostics.tex`
+  (T-035 `smoothing_not_required`, cap-active boundary row, 34 cap-inactive
+  NUTS rows, no cap-active real-target NUTS fit), and
+  `table_parametric_sensitivity.tex` (T-036 `sensitivity_not_required` on 2
+  eligible sources, 0/24 stock sources usable descriptive-only). Also
+  `generated/claims_draft_p2_3.json` (`vangja-claims/1`, 371 claims / 371
+  printed table decimals, ids prefixed `p2_3/`) and `generated/gaps.csv`
+  (2 visible blank case-count gaps). Every table names its committed ceiling
+  and cannot-support limits; see the package README mapping table.
+- **Commands.** `uv run python fixed_case_studies/p2_3_evidence/build.py`
+  (default `generated/`), `--check` (re-derives every decimal from full
+  precision, verifies every bundle `MANIFEST.json` sha, the recorded per-file
+  shas, the table-decimal/claim set equality and the `MANIFEST.json` +
+  `SHA256SUMS` fixed point), `--json`, `--freeze-manifest`, and
+  `tests/test_p2_3_evidence.py`. `--check` is green at the committed head; the
+  script is import-safe and reuses the T-026 `paper_tables.build` helpers
+  without editing that package.
+- **Disclosures and handoff.** `fixed_case_studies/p2_3_evidence/DISCLOSURES.md`
+  refreshes the six B-05 disclosures with artifact paths + recomputed manifest
+  shas and a P2-3 action-item evidence checklist; it supersedes the T-026
+  `paper_tables/DISCLOSURES.md` prose for P2-3 while T-026/T-027 remain
+  historical bundles. **P2-3, B-05 and B-06 are NOT complete**: `paper/**` is
+  guard-denied in WORK, so the PAPER session must still edit and build both
+  manuscripts and merge `claims_draft_p2_3.json` into `paper/CLAIMS.json`.
+
 ---
 
 ## 4. Frozen configurations and why (the a priori choices)
@@ -1455,7 +1504,10 @@ The §5.1 code block above stays at the **six pinned commands (G1)**; the
 P2-1 calibration/UQ stage `fixed_case_studies/stocks/16_calibration.py`
 (`--preflight|--plan|--build|--check`, bundle `calibration/` at MANIFEST
 sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) is documented in §3.16 and the bundle README and is not a
-new §5.1 command. The legacy placeholder names `07_calibration.py` and
+new §5.1 command. The P2-3 evidence refresh package
+`fixed_case_studies/p2_3_evidence/build.py` (T-038, MANIFEST sha256
+`f7099f54e131d31e00b5c3cce479d3a3dfa8e738ae6e4e916544f2ba432a5388`) is
+documented in §3.17 and is not a new §5.1 command either. The legacy placeholder names `07_calibration.py` and
 `06_covariance_transfer.py` were never created (their stage is now
 `16_calibration.py`; §3.9/§3.16); the tail of the old list named
 `06_run_ablations.py`, `07_covariance_transfer.py` and `08_calibration.py`.
@@ -1566,7 +1618,12 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 ## 6. Manuscript corrections still needed (after the new results exist)
 
 `../paper/main/paper.tex` and `../paper/jss/paper.tex` must be revised against these runs (PLAN P2-3); nothing in
-the paper should be written until the confirmation results are in:
+the paper should be written until the confirmation results are in. The WORK
+half of P2-3 is now `fixed_case_studies/p2_3_evidence/` (§3.17, MANIFEST
+sha256 `f7099f54e131d31e00b5c3cce479d3a3dfa8e738ae6e4e916544f2ba432a5388`),
+which supplies nine committed tables, the `claims_draft_p2_3.json` merge
+source and refreshed `DISCLOSURES.md`; the manuscript edits and build below
+remain PAPER-only, so P2-3/B-05/B-06 are NOT complete.
 
 1. Abstract/results recomputed; no "60% better than Prophet / 20% better
    than TimeSeers" unless the official packages are actually run.
