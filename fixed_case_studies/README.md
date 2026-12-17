@@ -1234,7 +1234,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `historical_provenance` and the T-028 anchors. It is pure offline,
   deterministic and fit-free (zero fits/experiments, no results-tree read or
   write, no `paper/**` write). Package `MANIFEST.json` sha256
-  `f7099f54e131d31e00b5c3cce479d3a3dfa8e738ae6e4e916544f2ba432a5388`
+  `d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`
   (`fixed_case_studies/p2_3_evidence/MANIFEST.json`); `SHA256SUMS` records
   repo-root-relative paths and covers every package file except itself
   (`sha256sum -c fixed_case_studies/p2_3_evidence/SHA256SUMS`).
@@ -1506,7 +1506,7 @@ P2-1 calibration/UQ stage `fixed_case_studies/stocks/16_calibration.py`
 sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) is documented in §3.16 and the bundle README and is not a
 new §5.1 command. The P2-3 evidence refresh package
 `fixed_case_studies/p2_3_evidence/build.py` (T-038, MANIFEST sha256
-`f7099f54e131d31e00b5c3cce479d3a3dfa8e738ae6e4e916544f2ba432a5388`) is
+`d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`) is
 documented in §3.17 and is not a new §5.1 command either. The legacy placeholder names `07_calibration.py` and
 `06_covariance_transfer.py` were never created (their stage is now
 `16_calibration.py`; §3.9/§3.16); the tail of the old list named
@@ -1620,7 +1620,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 `../paper/main/paper.tex` and `../paper/jss/paper.tex` must be revised against these runs (PLAN P2-3); nothing in
 the paper should be written until the confirmation results are in. The WORK
 half of P2-3 is now `fixed_case_studies/p2_3_evidence/` (§3.17, MANIFEST
-sha256 `f7099f54e131d31e00b5c3cce479d3a3dfa8e738ae6e4e916544f2ba432a5388`),
+sha256 `d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`),
 which supplies nine committed tables, the `claims_draft_p2_3.json` merge
 source and refreshed `DISCLOSURES.md`; the manuscript edits and build below
 remain PAPER-only, so P2-3/B-05/B-06 are NOT complete.
