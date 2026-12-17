@@ -39,9 +39,10 @@ records all three in `scope_decisions.csv`:
    `Vangja-project/REVIEW/PLAN.md:350-355`.
 2. **Returns-based subset — `deferred`.** PLAN says "**optional**
    returns-based subset" (`Vangja-project/REVIEW/PLAN.md:350-355`) and
-   PROTOCOL §2.3 (`Vangja-project/REVIEW/PROTOCOL.md:56-58`) states that
-   retaining price levels is the frozen target and "Switching fully to returns
-   is a different study and is not required." No bounded returns run is added:
+   PROTOCOL §2.3 (`Vangja-project/REVIEW/PROTOCOL.md:55-66`, quote at
+   `:56-57`) states that retaining price levels is the frozen target and
+   "Switching fully to returns is a different study and is not required." No
+   bounded returns run is added:
    the pre-registered scaling-transform arm already occupies the single local
    experiment budget, and a returns study would change the target variable
    (a different study, not a sensitivity of the frozen one). Deferred, not
@@ -78,19 +79,20 @@ The frozen stocks chain has two sequential stages, both training-only:
    affinely:
    `y' = (y - s_min)/(s_max - s_min) * (B - A) + A`
    (`runner.py:130-137`). Test values use the **training** map only.
-2. **Joint complete maxabs scaling** — `fixed_case_studies/stocks/runner.py:271-303`
-   (`fit_target`, called by `run_cell` at `runner.py:338-363`). The target
+2. **Joint complete maxabs scaling** — `fixed_case_studies/stocks/runner.py:271-298`
+   (`fit_target`, called by `run_cell` at `runner.py:373-376`). The target
    model uses `scaler="maxabs"`, `scale_mode="complete"`,
    `sigma_pool_type="individual"` (`runner.py:283-288`), receiving the source
    model's `t_scale_params` (`runner.py:288`) and, for transfer configs,
    `idata=source_model.trace` (`runner.py:292-293`). In `TimeSeriesModel.fit`
    the complete maxabs parameters are `y_min = 0` and
    `y_max = max |y'|` over the fitted target training frame
-   (`src/vangja/time_series.py:502-523,581-588`). Because the frozen range map
-   puts every non-flat target's training maximum at `B` and all S&P prices are
-   positive (`A > 0`), the fitted target frame has `max|y'| = B`; hence
+   (`src/vangja/time_series.py:502-522,581-589`). In the frozen arm, every
+   non-flat target's training maximum is `B` and all S&P prices are positive
+   (`A > 0`), so provided no flat series left unchanged exceeds `B`, the
+   fitted target frame has `max|y'| = B` and hence
    `y_scale_params = {"scaler": "maxabs", "y_min": 0, "y_max": B}`.
-3. **Source model** — `fixed_case_studies/stocks/runner.py:191-225`
+3. **Source model** — `fixed_case_studies/stocks/runner.py:191-234`
    (`fit_source`) fits `^GSPC` with the same `scaler="maxabs"`,
    `scale_mode="complete"` (NUTS for confirmation, seeds
    `runner.source_seed_for`, `runner.py:479-485`). Its own maxabs parameters
@@ -144,6 +146,18 @@ Only training data of the origin (and the context training window) enter
 arm or prior result is used. The function is a pure function of
 `(smp_train, stocks_train, stocks_test)`.
 
+**Preflight degenerate-input gate.** `--preflight` and `--plan` load all 24
+planned origins through the frozen loader and check the transform on every
+origin before any fit: all target `sigma_i` must be finite and `> 0` (no flat
+series in the frozen panel), `D_S` and the denominator
+`max_j max_t |u_j(t)|` must be finite and `> 0`, the per-origin `c` must be
+finite and `> 0`, and the resulting training
+`max_{j,t in train_j} |y'_j(t)|` must equal `B_S` within relative tolerance
+`1e-9` (and every transformed value must be finite). If any origin fails,
+preflight/plan STOP BLOCKED naming the origin and series; the `c = 1.0`
+fallback above is never silently used on the frozen panel and would require
+a STOP and a new pre-registered design rather than proceeding.
+
 **Why the mean/sd matching plus `c`.** Matching each target's training
 mean/std to the S&P training mean/std changes the between-series scale
 alignment from *range*-based (frozen min/max) to *location/spread*-based
@@ -156,20 +170,24 @@ restores `max|y'| = B_S`.
 
 The target fit is the frozen `runner.fit_target(cfg, stocks_train, source_model,
 smp_train, seed=seed, method="mapx")` call. It applies `scaler="maxabs",
-scale_mode="complete"` to the transformed target training frame. By
-construction `max_{j,t in train_j} |y'_j(t)| = B_S`, so the target model's
-`y_scale_params` is always `{"scaler": "maxabs", "y_min": 0, "y_max": B_S}` —
-the **identical** dict to the source model's maxabs parameters (`B_S` on the
-same context window). Both source and target values are therefore scaled as
+scale_mode="complete"` to the transformed target training frame. Under the
+preflight gate above (all target `sigma_i > 0`, finite positive denominator
+and `c`), `max_{j,t in train_j} |y'_j(t)| = B_S` within `1e-9` relative
+tolerance, so the target model's `y_scale_params` is
+`{"scaler": "maxabs", "y_min": 0, "y_max": B_S}` (within floating-point
+tolerance) — the **same** parameters as the source model (`B_S` on the same
+context window). Both source and target values are therefore scaled as
 `raw / B_S` (frozen source) and `y' / B_S = c * u / B_S` (alternative target),
 with the same `t_scale_params` from the frozen source. The transferred
 `prior_from_idata` draws (end-of-history slope and yearly Fourier coefficients,
 in source `y/B_S` per normalized-time units) therefore need no rescaling and
 are applied in the same scaled space; there is no expected prior-unit
 misalignment. Had `c` been omitted, `y_max = max|u|` would differ from `B_S`
-per origin and the transferred slope/level prior would be off by
-`B_S / max|u|`; `c` removes that confound so the sensitivity isolates the
-training-value alignment transform, not an accidental prior-scale mismatch.
+per origin and the transferred slope/level prior would be off by the factor
+`B_S / max|u|` (equivalently, the uncorrected prior would be interpreted in
+units of `u/max|u|` instead of `y/B_S`); `c` removes that confound so the
+sensitivity isolates the training-value alignment transform, not an accidental
+prior-scale mismatch.
 
 Because `y_scale_params` is fixed to `(0, B_S)` and `t_scale_params` is the
 same frozen source time map, the only difference from the frozen arm per cell
@@ -268,9 +286,10 @@ repeated runs.
   (`common.py:46,383-450`); no metric, epsilon or exclusion definition changes.
 - **Per-arm summaries:** `common.aggregate_rel_mae`
   (`common.py:546-569`) gives `n_units`, `n_excluded`, median, mean, Q1, Q3
-  and `prop_below_1` for the frozen comparator and for `moment_maxabs_aligned`,
-  overall (all 96 cells) and per config (`seasonal_reg_on`, `no_transfer`,
-  `transfer_only`, `target_only`), on the units retained in each arm.
+  and `prop_below_1` for the frozen comparator and for `moment_maxabs_aligned`
+  on each arm's own retained units (overall across all 96 cells and per
+  config), in `arm_summary.csv`. Columns: `arm, transform, n_cells, n_units,
+  n_excluded, n_failures, median, mean, q1, q3, prop_below_1`.
 - **Paired difference:** `diff = rel_mae(alternative) - rel_mae(frozen)` on
   units that are present in both arms and have finite, non-excluded
   `rel_mae` in both. Positive means the alternative transform has higher
@@ -279,30 +298,48 @@ repeated runs.
   `accounting.csv`/`paired_summary.csv` (`n_unpaired_*`,
   `n_excluded_*`) and never silently dropped.
 - **Paired summary fields** (`paired_summary.csv`, one row per config plus
-  one `pooled` row): `n_paired_units`, `n_excluded_frozen`,
-  `n_excluded_alternative`, `n_unpaired_frozen`, `n_unpaired_alternative`,
-  frozen and alternative `median, mean, q1, q3, prop_below_1`,
-  `median_paired_diff`, `mean_paired_diff`, `q1_paired_diff`,
-  `q3_paired_diff`, `prop_paired_diff_lt_0`, and `sign_agreement`
-  (`True` iff `sign(median_paired_diff) == sign(alternative_median -
-  frozen_median)`; zero signs agree). `paired_summary.json` records the same
-  rows plus the transform/unit/definition metadata and the dependence caveat.
+  one `pooled` row): `scope, config, n_paired_units, n_excluded_frozen,
+  n_excluded_alternative, n_unpaired_frozen, n_unpaired_alternative,
+  frozen_median, frozen_mean, frozen_q1, frozen_q3, frozen_prop_below_1,
+  alt_median, alt_mean, alt_q1, alt_q3, alt_prop_below_1,
+  median_paired_diff, mean_paired_diff, q1_paired_diff, q3_paired_diff,
+  prop_paired_diff_lt_0, sign_agreement`. The frozen/alternative
+  median/mean/Q1/Q3/`prop_below_1` fields inside `paired_summary` are computed
+  on the **paired (retained in both arms) unit set only**, so they and
+  `sign_agreement` are directly comparable; `arm_summary.csv` separately
+  reports each arm's own retained set (which may differ once exclusions
+  differ). `sign_agreement` is `True` iff
+  `sign(median_paired_diff) == sign(alt_median - frozen_median)`; zero signs
+  agree. The `pooled` paired row is the **primary descriptive summary**;
+  per-config and per-origin rows are secondary, with no selection among rows.
+  `paired_summary.json` records the same rows plus the transform/unit/
+  definition metadata and the dependence caveat.
 - **Per-origin summary:** 24 rows (one per frozen origin, pooled over the four
-  configs) with `n_paired_units`, frozen/alternative medians,
-  `median_paired_diff`, `mean_paired_diff`, `prop_paired_diff_lt_0` and
-  `sign_agreement`; no origin-level inference.
+  configs, on the paired set) with `origin, n_paired_units, frozen_median,
+  alt_median, median_paired_diff, mean_paired_diff, prop_paired_diff_lt_0,
+  sign_agreement`; secondary, no origin-level inference.
 - **Dependence / descriptive stance:** the 96 cells and ~45,684 units are
   strongly dependent (the same ~472 target series repeated over 24 origins
   whose 365-day horizons overlap in monthly steps and share market shocks, and
   four configs sharing the same cached source per origin). The four configs
   are pre-registered comparisons, not independent replicates. All summaries
-  are **descriptive only**: no significance test, confidence interval,
-  bootstrap, p-value, multiplicity adjustment, standard error, causal claim,
-  selection, ranking or re-scoring is computed or claimed. The primary
-  summary is the paired median difference and sign agreement (with the full
-  distribution fields); the arm medians/means/IQR/prop_below_1 are reported so
-  a difference of medians and a median of paired differences can be compared
-  and any sign disagreement is visible.
+  are **descriptive only**: per PROTOCOL §9 (`Vangja-project/REVIEW/PROTOCOL.md
+  §9`) no pooled significance test is appropriate and no block bootstrap or
+  other resampling/inference is performed because no inferential claim is
+  made. No confidence interval, p-value, multiplicity adjustment, standard
+  error, causal claim, selection, ranking or re-scoring is computed or
+  claimed. The primary summary is the `pooled` paired median difference and
+  sign agreement (with the full distribution fields); the arm
+  medians/means/IQR/prop_below_1 are reported so a difference of medians and a
+  median of paired differences can be compared and any sign disagreement is
+  visible.
+
+**Estimand clarification.** Per-unit Relative MAE is invariant to a common
+positive affine rescaling of `y`, prediction and persistence, but the two
+arms apply different per-series affine maps while the transferred priors,
+regularisation targets and MAP initvals stay fixed in scaled units. The
+estimand is therefore the scaling-map x fixed-prior/regulariser/initval
+interaction in the frozen model, not a prior-free "pure scaling" effect.
 
 ## 6. Availability, exclusions, failures and accounting (no silent drops)
 
@@ -324,11 +361,18 @@ repeated runs.
   committed `failures.csv` is header-only iff zero). The planned outcome is
   96/96 cells with manifest+units+forecasts and zero failures; if any failure
   occurs it is reported in `failures.csv` and README.
-- `accounting.csv` records planned/observed cells (96), per-config cells (24
-  each), total units, excluded units per arm, paired vs unpaired units,
-  failures, hidden failures (must be 0), source-cache pre/post digest match,
-  frozen comparator units verified (96/96), and availability missing tickers
-  count (37). Any non-zero unexplained/unpaired count fails collect/check.
+- `accounting.csv` schema: `item, count, expected, status, detail` recording
+  planned/observed cells (96), per-config observed cells (24 each), total
+  units per arm, excluded units per arm, paired units, unpaired units
+  decomposed into `excluded_frozen`, `excluded_alternative` and `absent` (the
+  last must be 0), failures (0), hidden failures (0), source-cache pre/post
+  digest match, frozen comparator units verified (96/96), and availability
+  missing tickers count (37). `n_unpaired_*` in `paired_summary.csv` counts
+  units present in one arm but not paired for any reason, and is reconciled
+  against the explicit exclusion/failure/absent accounting; `--check` fails
+  only on unpaired units not explained by that accounting. `--collect` and
+  `--check` refuse any partial result with `observed_cells < 96` or any failed
+  cell (the committed bundle is all-or-nothing, never success-only).
 
 ## 7. Thin-bundle / fixed-point / `--check` contract
 
@@ -341,8 +385,20 @@ repeated runs.
   cross-check, T-021 source-cache digest/files and fit_info matches, frozen
   comparator units verified, machine-local paths/recipe), payload digests
   per cell (units/manifest/forecasts plus transform params digest), counts,
-  transform declarations, scope decisions, non-claims and the fixed-point
-  statement.
+  transform declarations, scope decisions (`scope_decisions.csv` schema:
+  `item, status, citations, reason, evidence`; one row each for
+  `scaling_transform`, `returns_based_subset`, `leave_one_stock_out_indices`),
+  non-claims and the fixed-point statement.
+- **Clean-clone / machine-local limitation.** The raw alternative units,
+  forecasts, manifests, source cache and frozen comparator units live in
+  gitignored machine-local trees (`.pi/state/worktrees/T-021/...` and this
+  task's gitignored results tree); a clean clone has only the committed thin
+  bundle and cannot re-hash those payloads or rerun table recomputation from
+  them. In that case `--check` still verifies the committed inputs, tables,
+  accounting, `DESIGN`/`MANIFEST`/`SHA256SUMS` fixed point, and reports
+  `machine_local_inputs_present=false` / `tables_recomputed_from_results=false`
+  (never silently claiming recomputation). In this workspace the
+  machine-local trees are present and are verified/recomputed.
 - **Fixed point:** `MANIFEST.json` + `SHA256SUMS` are the only self-excluded
   files. Every other bundle file (including `README.md`, `DESIGN.md`,
   `DESIGN.sha256`, all CSV/JSON tables) is listed in `SHA256SUMS`;
@@ -369,7 +425,7 @@ repeated runs.
   tag mismatch naming the cell) are archived under
   `.pi/artifacts/tasks/T-039/`, then the clean state is restored and shown.
 
-## 8. Explicit non-claims
+## 8. Explicit non-claims and inherited limitations
 
 This sensitivity makes **no** claim of confirmation, new confirmation result,
 accuracy improvement/degradation, best-configuration selection, ranking,
@@ -382,12 +438,25 @@ sensitivity/moment-matching validation, returns/subset performance, or
 leave-one-stock-out index result, and no `paper/**` or `CLAIMS.json` edit.
 Frozen confirmation numbers are unchanged (only read and digest-verified);
 the frozen-confirmation conclusion is neither re-scored nor replaced by this
-post-hoc descriptive sensitivity. The frozen 37 missing tickers are recorded,
-not proof of provider failure or pure delisting; the high-weight list is an
-approximate, not point-in-time proxy, and no weights/indices are fabricated.
-P2-4's scope is reported exactly as pre-registered here (scaling transform run
-descriptively; returns subset deferred; leave-one-stock-out infeasible), never
-overstated; P2-3/B-05/B-06 remain incomplete until PAPER.
+post-hoc descriptive sensitivity.
+
+Inherited limitations, stated explicitly: the 24 cached `^GSPC` NUTS sources
+are under-mixed per the sealed confirmation manifest `source_fits` block
+(`diagnostics_note`: "every source fit is under-mixed ... what is measured is
+the accuracy achieved with those priors, not the transfer strength or its
+uncertainty"; `max_r_hat_range` up to `1.459462`, `min_ess_bulk_range` down to
+`4.354640`). They are reused **identically** in both arms, so the sensitivity
+contrast conditions on fixed under-mixed priors and makes no
+source-posterior, posterior-validity, transfer-strength or covariance claim.
+The stocks targets inherit S&P mechanical overlap (PROTOCOL §2.4) and
+survivorship/missing-data limitations; the frozen 37 missing tickers are
+recorded availability outcomes (22 absent at all 24 origins), and the B-07
+missing-ticker cause (provider-rate-limit vs delisting) is unresolved, not
+established as pure delisting. The high-weight list is an approximate, not
+point-in-time proxy, and no weights/indices are fabricated. P2-4's scope is
+reported exactly as pre-registered here (scaling transform run descriptively;
+returns subset deferred; leave-one-stock-out infeasible), never overstated;
+P2-3/B-05/B-06 remain incomplete until PAPER.
 
 ## 9. Compute plan, single active job, and stop conditions
 
