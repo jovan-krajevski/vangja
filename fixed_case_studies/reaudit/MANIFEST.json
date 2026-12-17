@@ -3,13 +3,13 @@
   "activity": "B-03 re-audit of the 27 historical S1 findings",
   "task_id": "T-010",
   "base_sha": "f95310f609e9431e6ba17487bedd250be6f5e5e1",
-  "audited_sha": "81d9862af04ed98cbb5024b05555acd19c52d475",
-  "head_sha": "81d9862af04ed98cbb5024b05555acd19c52d475",
+  "audited_sha": "81991403caa203ba94d6ee72bdd47a34a0cd1a51",
+  "head_sha": "81991403caa203ba94d6ee72bdd47a34a0cd1a51",
   "head_sha_semantics": "the code commit the row commands ran at; the bundle is committed as its child, so the file hashes describe the PR-head tree, not this commit",
   "verify_hashes_at": "the PR head commit that adds fixed_case_studies/reaudit/",
   "fixed_point": "MANIFEST.json cannot contain its own sha256, so `files` covers every bundle file except MANIFEST.json and SHA256SUMS; SHA256SUMS covers every file including MANIFEST.json. The commit that adds MANIFEST.json and SHA256SUMS is the fixed point: at that tip and on the same branch a regeneration moves only this manifest and its SHA256SUMS line. A detached HEAD or a differently named branch also changes `branch` and `generated_at`, so re-derive the seal there instead of editing it. This follows the mechanism summary bundle's `fixed_point` and the confirmation bundle's `git.note`.",
-  "branch": "work/T-035-p18-seasonal-diagnostics",
-  "generated_at": "2026-12-16T19:46:34.649434+00:00",
+  "branch": "work/T-036-p111-parametric-sensitivity",
+  "generated_at": "2026-12-17T00:03:35.300924+00:00",
   "environment": {
     "vangja": "0.3.0",
     "pymc": "6.4.0",
@@ -68,22 +68,22 @@
   "files": [
     {
       "path": "fixed_case_studies/reaudit/CITATIONS.json",
-      "sha256": "4bc6ba01ea033def1085e2a753e2a4d43a3e90dadae13816073d65e7b3d929ad",
-      "bytes": 25748
+      "sha256": "b12e30022a66fd1a8e3700e19d4b1e350402a5c609a62d51301ee5966a7f1791",
+      "bytes": 25880
     },
     {
       "path": "fixed_case_studies/reaudit/FINDING_STATUS.json",
-      "sha256": "f62c06b8267a4b2c7c335d72f26e76914499e016cecc18690cbd78b69863e92a",
-      "bytes": 38373
+      "sha256": "8a1d70cf905dc29f7feeabaf97237e8a2800667f3838657aeb0cfce3051f2886",
+      "bytes": 38376
     },
     {
       "path": "fixed_case_studies/reaudit/FINDING_STATUS.md",
-      "sha256": "49756e562fe3ac3c35ea95a1a4a45626e932d411c1e5d3776c26ba3264678dd5",
-      "bytes": 21779
+      "sha256": "556ae101d25d100af47cc3cc5141124b679b1e248edc79186384286cb21326e1",
+      "bytes": 21782
     },
     {
       "path": "fixed_case_studies/reaudit/FIX_CLAIMS.json",
-      "sha256": "ddc2effa028686af0824de1fd8f4b41988d539e31c0366e7fd6d4b221a4e8b3b",
+      "sha256": "96e55009d69983468dd625a79fb7f95f6f52b51f37dd02c7ed92c6d490715471",
       "bytes": 8689
     },
     {
@@ -98,198 +98,198 @@
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-11.txt",
-      "sha256": "b7a11a105b2698e708dc86f3d232efbd70b38b75cdd0e51df646166df8adb778",
+      "sha256": "9a8dfe3464a9ec1bf228309e74003f075bf4a50da735069367a65e4e4b91e8c0",
       "bytes": 2921
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-4.txt",
-      "sha256": "3f6f4706e563d9be52f2235626a4288f8ca23f7ebd62ddcbab8fe6b5ca284435",
+      "sha256": "0fd559419c00de11e5b70ed2e5649013f066e0bad8e19f97efc04c5873ec2df4",
       "bytes": 1749
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-5.txt",
-      "sha256": "48f0ca7567fe531c9761ce68cae1f3b59d4ef593fb503101e2a245c0f58367e3",
+      "sha256": "4a8e238e1019f343d4fb1cb6044d69115575c6613cd018e88869590feabeeb8e",
       "bytes": 1926
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-6.txt",
-      "sha256": "a92e0a4c6e6e86581cbc1f0cb5dcc801ac76a2c3ada6c9072fb9367fc088166e",
+      "sha256": "09f1062ed5886408bd1e7bcf75b8f3ca8d80fa1b781017e7ac0a82271a35dd69",
       "bytes": 2072
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-7.txt",
-      "sha256": "d945323310f4c4be69205311d5bf6eab1261f019338be9bf3906e75aa94951a7",
+      "sha256": "bd27a601a4b156cac51e08ac972b34d31385e9f2b5351f18b10d550ade2ef0f9",
       "bytes": 3691
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__F-9.txt",
-      "sha256": "6c081b08d3678b86e2b0d4be954f523200a144992f8b39f9424ee21a844a10fd",
+      "sha256": "9f10051bed69cfe02225dce1812eb400cbc292680b66824b712d84dd3a50a5f7",
       "bytes": 1226
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__P0-10.txt",
-      "sha256": "76586f1ac79f63f37b2c17b9524621331e4ba2afeb421383454a11dc6a3bd2cd",
+      "sha256": "77621bfdee1306c0b5d81925afd0f86b4990651322182b2da009140e199473e2",
       "bytes": 1774
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__P0-13.txt",
-      "sha256": "73f315f33e4fa2c4bcf38d213073aa4b8bedb751156572978d80ed583a4260c1",
+      "sha256": "c66cdb5321bb6fdd85f79f652b6078e88038122147042abf5a8e9b67c68ff35f",
       "bytes": 1834
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/FIX_CLAIMS__P0-16.txt",
-      "sha256": "6b924800179c356f8b69117f799adb2049ca33a837af5eb69abad111d98e58d9",
+      "sha256": "df82f064ac2c20620d5d92266efbe6251dd90ac07ff91f3ceadcfd901e71ab67",
       "bytes": 1622
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/SHARED__code_diff_vs_base.txt",
-      "sha256": "dc356dec6ccbb95d4df438a4563e98aa3df205ac6a12e400c0f0427b323bb00e",
-      "bytes": 23335
+      "sha256": "6185f095447c69a093e534a2a71786c93a40308af541bec3f538842c10bd1743",
+      "bytes": 24212
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-D-001.txt",
-      "sha256": "79c76d8e02899d1d0012b756f0d54cf4a0a3b3c61ca9413fcdff63da95f1c278",
-      "bytes": 3810
+      "sha256": "8f2fdeb3203c0ea278f1830640f40eb77c62f750b29c94795916b14a91dd69ff",
+      "bytes": 3813
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-H-001.txt",
-      "sha256": "b42d2bd780c5a7bb98e8b3afac05485563f5ddb316ef26323d55a230cc84444a",
-      "bytes": 2164
+      "sha256": "c56916657108f0a1e83d65090205ffcfb7fe9881de147bd8453baa2834146ad2",
+      "bytes": 2167
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-I-002.txt",
-      "sha256": "c827126db845084a6ef37fa60379ed466dff4c484e1b3c7aafb91d3f6e3c4569",
-      "bytes": 3588
+      "sha256": "a353bca1089022558bb035210e2419b7dcd1fe8e79848bb17a799897583a1733",
+      "bytes": 3591
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-I-011.txt",
-      "sha256": "fc0cc9530a966b17232d59ed5a55b61d86f297906539ed74d27efe4fee1eee3f",
-      "bytes": 10422
+      "sha256": "78e30ca7160153642f977ffe46ef44566a047fea9dc7c2b56d32c4c23be1b3fa",
+      "bytes": 10425
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-M-001.txt",
-      "sha256": "06baf8e24d22483083f16f091468a89a8e024e00f65300537f3a67035a847b35",
-      "bytes": 3573
+      "sha256": "765ac1b68af9b0e802e50e0dcb1c176ea3b6dcce2136d2e62995fd63bf83461d",
+      "bytes": 3576
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-M-002.txt",
-      "sha256": "5f96d734c62b4a6d4b31e345a5d11f4c82e8f0dbf78ec8a113a251cd282098b9",
-      "bytes": 3229
+      "sha256": "1727b992c56984afa576afa995a800d8b010fd0c7e5f6c97d57d36119ece8a7f",
+      "bytes": 3232
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-M-003.txt",
-      "sha256": "6bc9d5ea9e71583eb31f7dd69df1047d89507343761b6d971ff6590ff84b0065",
-      "bytes": 3061
+      "sha256": "67a466e48022e07bcf40dfac343f4262aaa08901038660a835d0a9002fe8ab36",
+      "bytes": 3064
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-M-004.txt",
-      "sha256": "677e24bef834f058d4f1d8a76f05d32626fc0f5d6e6a622700536c40cbc03bf9",
-      "bytes": 2558
+      "sha256": "dd353744d6b9a48680fa395f6546e34d5d6b176030d06e0da59a6c145929859c",
+      "bytes": 2561
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-M-005.txt",
-      "sha256": "227963fdf6c3fe7e5bc79576702a574549127b126f3a19df217c0cf853163462",
-      "bytes": 2805
+      "sha256": "365e7988f468845002cefdd684d77bd7d2908d249e47780eaa0ca636cb940826",
+      "bytes": 2808
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-M-006.txt",
-      "sha256": "dad6dfe524ce564d899492a6bb8124cfd3b24ca0331e188928fd782703134876",
-      "bytes": 2721
+      "sha256": "df53d20fbae2f6728c8baa546189e635d4ebaac53c755b28051527d1ae78f1a3",
+      "bytes": 2724
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-M-007.txt",
-      "sha256": "de86222821eb30f86e740370b8e23e6b213b5c69301da7098bd77f29b9019fdb",
-      "bytes": 3537
+      "sha256": "4a5fd393f3c4f0100202ce07135bc59ba30d2d96bd2acd14c3f66d10565b3d2c",
+      "bytes": 3540
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-R-001.txt",
-      "sha256": "54b6127233e4195a4b8b3706d12abf00a856ea2f191e61b389b0ce80c52de9ea",
-      "bytes": 3827
+      "sha256": "3c4b9ebabd137406a22d2566bd27fb820e3da0a1f50dd594c7789ef34a514a28",
+      "bytes": 3830
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-R-003.txt",
-      "sha256": "d8ef4adc8b7a4ee464c25b5a787031d2a9fe1994e2fffc1c803dad48ce29f94f",
-      "bytes": 2413
+      "sha256": "06b115484aa881564a5e322b20128612b3a0b2abb83c174e676f71ae61b6a1e6",
+      "bytes": 2416
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-R-004.txt",
-      "sha256": "b76c21bbdcc5e0640c6f195574dc15e5c3f1512f2ef1e408fdeda7b6978c24d4",
-      "bytes": 4374
+      "sha256": "12211124e375bb745afd318785b23f75fe065d26e7c5aa348b20bc50389957ca",
+      "bytes": 4377
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-R-005.txt",
-      "sha256": "b56abb67ceb979e0bbc7609ffdc711270fbf619494bc3ca677d0b9ff79e48468",
-      "bytes": 3987
+      "sha256": "98af4d5e59484caf9a818f17deaedf0e9540dcc6bf42d88f99e463c644f9ee2f",
+      "bytes": 3990
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-R-009.txt",
-      "sha256": "61491ecc0374f3530ff5f3e82c41cf0196b07e9d7a56d0934332739c6167ef21",
-      "bytes": 1286
+      "sha256": "d3b90786189b60c4d946378f104761f9988fad656479066211168e23ce02f4bd",
+      "bytes": 1289
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-R-014.txt",
-      "sha256": "d5e4d85506a3b37ce5a176288791459231baee2affc1e8f6c8513691b6bc60e5",
-      "bytes": 1427
+      "sha256": "a3ad0ae85cbb48874322663b12413a009a4ea411d3df9b6e89602122c429099c",
+      "bytes": 1430
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-R-015.txt",
-      "sha256": "22129ed1930523bfc843c0e73d5886a99b2e0f7cfbc41cff114c3dce200e747c",
-      "bytes": 3577
+      "sha256": "67b6afaf80b612929c0c29515cc98a670f873d0f1f3a8b6bf94a0f6981a046f3",
+      "bytes": 3580
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-001.txt",
-      "sha256": "faed25ba7c8b8972ef9d77388c6b8a8585185dd09998127280a05355b45da92d",
-      "bytes": 4075
+      "sha256": "20ab5c33b27e6a6bdd046c7542cd1a95af5de2ee95c1251fe453aeedef2510ab",
+      "bytes": 4078
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-002.txt",
-      "sha256": "ea732f4032d668de1019284817e0cdcb732b2f097352e95fb4e0884cb3e69377",
-      "bytes": 3666
+      "sha256": "915b9bdbd1aeba496d3217055ba7157b934d82a8890839dd34d6672ebb062988",
+      "bytes": 3669
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-003.txt",
-      "sha256": "98d33dde24417ffb4411e668d7fb26e6fb44d18577a0a85485d58c3497118b4c",
-      "bytes": 4031
+      "sha256": "8039de4154f7e96a48cd2fb728f3cc7c1ee583702110588e014ba2c9a0439581",
+      "bytes": 4034
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-005.txt",
-      "sha256": "6639dfa2d735e27c4495e864ba0dc6d84e338e99e8e1ff25cc39209b103e8490",
-      "bytes": 4137
+      "sha256": "305e01e647f70ea91749f0a30b56e540eb763cfc21cdba97b9247b90ce096170",
+      "bytes": 4140
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-006.txt",
-      "sha256": "d50acca6a2a5770c1515fd6bfc63ae8eec152663d0bb315780f1141befda7223",
-      "bytes": 2837
+      "sha256": "c5acce9fb57e487fdaf482edb4202cce67f2f930977fec762b18fecefc3d9089",
+      "bytes": 2840
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-007.txt",
-      "sha256": "a8bbd5d00e4256b5fcbd5c158619752310b9589db8d8ae241182030df3adb20f",
-      "bytes": 3950
+      "sha256": "9151a74ca27f955670d7326c2cfc7d2a5cc6491e7931504b0bed202b9f021815",
+      "bytes": 3953
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-008.txt",
-      "sha256": "340e0c44d7783c67cd75c8fe2199bd4093cd8fb3cd2cb8d246eb074ab174861e",
-      "bytes": 2628
+      "sha256": "b34ed3b912c9f8cf849f28248e8c8b0fc5f7c245d5ca0ef4d8c907cd13005930",
+      "bytes": 2631
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-010.txt",
-      "sha256": "70dc57c82f4c978561fef1e5132a4d9449454ef3a6c7a3e62ad11ec9d356301e",
-      "bytes": 2073
+      "sha256": "bc127ce3dafb03120d455426a007018dff74da999464965b7d2a76dec8f43ed9",
+      "bytes": 2076
     },
     {
       "path": "fixed_case_studies/reaudit/evidence/WS-S-012.txt",
-      "sha256": "7b2c13704efacb38c660d884567a682708b4aeab874f3fc974cc6772ad8b6ec0",
-      "bytes": 4830
+      "sha256": "22d874fd0c2cb1fa16a773bc8855cd037f3d3599fdc65574ef85f494cd963d7f",
+      "bytes": 4833
     },
     {
       "path": "fixed_case_studies/reaudit/manifest.json",
-      "sha256": "37de1d8c60c54fb4b32ad6b47edc0507f06529245a5912cfbdc1b22b3f16cd81",
-      "bytes": 1549
+      "sha256": "bd4d9badb6562f1d1b12db826fd7cc7f54443a90a25b5fb14870dc4a090f7680",
+      "bytes": 1552
     },
     {
       "path": "fixed_case_studies/reaudit/run_audit.py",
-      "sha256": "660b4e0636b9bb951e0b336f55251cdfc80ce48d45bb9a137c213a0e78e51d71",
-      "bytes": 103603
+      "sha256": "3837a5a5a8efefaa3a604eb3fb6c33f3af8e7fbb8cad101cbeb47af51355a53a",
+      "bytes": 103975
     }
   ],
   "n_files": 45,
@@ -516,7 +516,7 @@
     }
   ],
   "n_logs": 44,
-  "bundle_sha256": "117fa10c5d02580668c30f2f7e832a36e4e1daae16c75af537d312f497a8c803",
+  "bundle_sha256": "4847a4a4331b46b0a4da567236d5e3b961493aa67ee6926d5262fa8730fe66d1",
   "notes": [
     "One directory is declared as the evidence artifact: fixed_case_studies/reaudit/.",
     "Raw long logs (pytest tails, mutation/revert transcripts) stay under .pi/artifacts/tasks/T-010/logs/ (gitignored) and are named in the PR body.",
@@ -524,6 +524,6 @@
     "head_sha is the code commit the commands ran at; the bundle is committed as its child. CITATIONS.json records the sha256 of every repository path each row and fix claim cites; tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation compares those digests with the current tree without running a command, and test_audited_code_is_unchanged_since_generation is the named F-013 pin retirement (per-row content, not a global file touch). run_audit.py --check re-runs every command at the PR head and compares it with the committed evidence after normalizing only the documented volatile tokens.",
     "Every cited path is pinned by content in CITATIONS.json (all 36 ids). Paths no row cites are deliberately not pinned; every row command is still replayed by run_audit.py --check, which compares the recorded output window (truncated commands pin their full search space). See ADR D-019/D-020/D-026.",
     "manifest.json (lowercase) is the provenance manifest the pre-merge gate reads (commit_sha + seeds); MANIFEST.json is this audit manifest.",
-    "Reseal provenance: `branch` and `generated_at` name the commit that resealed this manifest (work/T-030-p110-repeated-seeds), not the T-010 run. Reseals so far: T-026 added the two fixed_case_studies/paper_tables/*.py paths to CITATIONS.json and to WS-I-011's search-space tuple in run_audit.py; T-027 added fixed_case_studies/jss_paper/build.py to the same two places; T-028 added fixed_case_studies/historical_provenance/attempt_reproduction.py to the same two places; T-029 added fixed_case_studies/stocks/05_run_ablations.py to the WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated; T-030 added fixed_case_studies/stocks/09_repeated_seeds.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated; T-031 added fixed_case_studies/stocks/10_posterior_predictive.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated; a second T-031 reseal refreshed the pins after the methodologist-required reporting clarifications and a third after the critic-required schema-note/recomputability wording fixes (no design, status or rule change); T-032 added fixed_case_studies/stocks/11_negative_transfer.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated; a second T-032 reseal refreshed the pins after the truthful no-seed MANIFEST metadata and README citation update (no design, status or rule change); T-033 added fixed_case_studies/stocks/12_four_arm.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated (no design, status or rule change); T-034 added fixed_case_studies/stocks/13_covariance_comparison.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write (no design, status or rule change); T-035 added fixed_case_studies/stocks/14_seasonal_diagnostics.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write (attempt 1; README update and final reseal in a later attempt; no design, status or rule change). All were forced by tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space or the cited-path pin; no finding status or MANIFEST.logs count changed."
+    "Reseal provenance: `branch` and `generated_at` name the commit that resealed this manifest (work/T-030-p110-repeated-seeds), not the T-010 run. Reseals so far: T-026 added the two fixed_case_studies/paper_tables/*.py paths to CITATIONS.json and to WS-I-011's search-space tuple in run_audit.py; T-027 added fixed_case_studies/jss_paper/build.py to the same two places; T-028 added fixed_case_studies/historical_provenance/attempt_reproduction.py to the same two places; T-029 added fixed_case_studies/stocks/05_run_ablations.py to the WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated; T-030 added fixed_case_studies/stocks/09_repeated_seeds.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated; T-031 added fixed_case_studies/stocks/10_posterior_predictive.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated; a second T-031 reseal refreshed the pins after the methodologist-required reporting clarifications and a third after the critic-required schema-note/recomputability wording fixes (no design, status or rule change); T-032 added fixed_case_studies/stocks/11_negative_transfer.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated; a second T-032 reseal refreshed the pins after the truthful no-seed MANIFEST metadata and README citation update (no design, status or rule change); T-033 added fixed_case_studies/stocks/12_four_arm.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated (no design, status or rule change); T-034 added fixed_case_studies/stocks/13_covariance_comparison.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write (no design, status or rule change); T-035 added fixed_case_studies/stocks/14_seasonal_diagnostics.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write (attempt 1; README update and final reseal in a later attempt; no design, status or rule change); T-036 added fixed_case_studies/stocks/15_parametric_sensitivity.py to the same WS-I-011 citation set and refreshed this bundle with run_audit.py --write after the cited fixed_case_studies/README.md was updated (no design, status or rule change). All were forced by tests/test_reaudit_findings.py::test_i011_citations_cover_the_negative_search_space or the cited-path pin; no finding status or MANIFEST.logs count changed."
   ]
 }
