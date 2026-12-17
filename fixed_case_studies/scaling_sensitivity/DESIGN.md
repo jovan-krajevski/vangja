@@ -136,68 +136,80 @@ For every target series `i` present in `stocks_train` with training values
   test timestamp `t` (training `mu_i, sigma_i`, applied to test unchanged).
 - Flat-series fallback (matching the frozen transform's skip guard): if
   `sigma_i` is non-finite or `<= 0`, set `u_i(t) = y_i(t)` unchanged.
-Then compute the single per-origin positive scale
-`c = B_S / max_j max_{t in train_j} |u_j(t)|` (if the denominator is `<= 0`
-or non-finite, `c = 1.0`), and define the transformed values
-**`y'_i(t) = c * u_i(t)`** for both training and test.
+Define the single per-origin normalization constant
+`K = max_j max_{t in train_j} |u_j(t)|` (finite, `> 0`; there is no extra
+multiplier and no `c` factor), and define the transformed values
+**`y'_i(t) = u_i(t)`** for both training and test. The alternative transform
+is therefore the affine per-series moment map
+`y' = M_S + D_S * (y - mu_i) / sigma_i` (training statistics), with flat
+series left unchanged.
 
 Only training data of the origin (and the context training window) enter
-`M_S, D_S, B_S, mu_i, sigma_i, c`. No test value, future origin, alternative
+`M_S, D_S, B_S, mu_i, sigma_i, K`. No test value, future origin, alternative
 arm or prior result is used. The function is a pure function of
 `(smp_train, stocks_train, stocks_test)`.
 
 **Preflight degenerate-input gate.** `--preflight` and `--plan` load all 24
 planned origins through the frozen loader and check the transform on every
 origin before any fit: all target `sigma_i` must be finite and `> 0` (no flat
-series in the frozen panel), `D_S` and the denominator
-`max_j max_t |u_j(t)|` must be finite and `> 0`, the per-origin `c` must be
-finite and `> 0`, and the resulting training
-`max_{j,t in train_j} |y'_j(t)|` must equal `B_S` within relative tolerance
-`1e-9` (and every transformed value must be finite). If any origin fails,
-preflight/plan STOP BLOCKED naming the origin and series; the `c = 1.0`
-fallback above is never silently used on the frozen panel and would require
-a STOP and a new pre-registered design rather than proceeding.
+series in the frozen panel), `D_S`, `B_S` and the denominator
+`K = max_j max_t |u_j(t)|` must be finite and `> 0`, and every transformed
+value must be finite. Preflight/plan record the per-origin triple
+`(B_S, K, B_S/K)` and the per-series transform parameters in the plan and
+manifest. If any origin fails, preflight/plan STOP BLOCKED naming the origin
+and series; the flat-series fallback above is never silently used on the
+frozen panel and would require a STOP and a new pre-registered design rather
+than proceeding.
 
-**Why the mean/sd matching plus `c`.** Matching each target's training
-mean/std to the S&P training mean/std changes the between-series scale
-alignment from *range*-based (frozen min/max) to *location/spread*-based
-(moment-based), while `c` is required so the following complete-maxabs stage
-remains in the same units as the transferred source prior (next paragraph). It
-is not an extra free parameter: `c` is the deterministic per-origin factor that
-restores `max|y'| = B_S`.
-
-### 3.2 `y_scale_params` and why the transferred prior stays comparable
+### 3.2 `y_scale_params` and the transferred prior's scaled units
 
 The target fit is the frozen `runner.fit_target(cfg, stocks_train, source_model,
 smp_train, seed=seed, method="mapx")` call. It applies `scaler="maxabs",
-scale_mode="complete"` to the transformed target training frame. Under the
-preflight gate above (all target `sigma_i > 0`, finite positive denominator
-and `c`), `max_{j,t in train_j} |y'_j(t)| = B_S` within `1e-9` relative
-tolerance, so the target model's `y_scale_params` is
-`{"scaler": "maxabs", "y_min": 0, "y_max": B_S}` (within floating-point
-tolerance) — the **same** parameters as the source model (`B_S` on the same
-context window). Both source and target values are therefore scaled as
-`raw / B_S` (frozen source) and `y' / B_S = c * u / B_S` (alternative target),
-with the same `t_scale_params` from the frozen source. The transferred
-`prior_from_idata` draws (end-of-history slope and yearly Fourier coefficients,
-in source `y/B_S` per normalized-time units) therefore need no rescaling and
-are applied in the same scaled space; there is no expected prior-unit
-misalignment. Had `c` been omitted, `y_max = max|u|` would differ from `B_S`
-per origin and the transferred slope/level prior would be off by the factor
-`B_S / max|u|` (equivalently, the uncorrected prior would be interpreted in
-units of `u/max|u|` instead of `y/B_S`); `c` removes that confound so the
-sensitivity isolates the training-value alignment transform, not an accidental
-prior-scale mismatch.
+scale_mode="complete"` to the transformed target training frame. The complete
+maxabs rule (`src/vangja/time_series.py:502-522,581-589`) sets
+`y_scale_params = {"scaler": "maxabs", "y_min": 0, "y_max": max |y'|}`
+and stores the **normalized** training values `y'/max|y'|`. Under §3.1 this is
+`y_scale_params = {"scaler": "maxabs", "y_min": 0, "y_max": K}` and
+normalized target values `u_i(t) / K`; the source model (fit with the same
+maxabs complete rule on `S`) has `y_scale_params = {"scaler": "maxabs",
+"y_min": 0, "y_max": B_S}` and normalized source values `S / B_S`. Both
+models use the same frozen source `t_scale_params`.
 
-Because `y_scale_params` is fixed to `(0, B_S)` and `t_scale_params` is the
-same frozen source time map, the only difference from the frozen arm per cell
-is the affine per-series map applied to the target training/test values (with
-one common per-origin factor `c`). Per-unit Relative MAE is a ratio of MAEs
-computed by the unchanged `common.unit_metrics` formula, and is invariant to
-any positive affine transform applied consistently to `y`, predictions and
-persistence; paired differences therefore measure how the changed training
-values alter the fitted MAP target (initvals, regularisation distances, prior
-scores), not a change of metric units.
+**There is an expected per-origin prior-unit misalignment `B_S / K`.** The
+transferred `prior_from_idata` draws (end-of-history slope and yearly Fourier
+coefficients) are expressed in source normalized units `S / B_S` per
+normalized-time unit, while the alternative target model's normalized values
+are `u_i / K = (B_S / K) * (u_i / B_S)`. Whenever `K != B_S`, the transferred
+slope/coefficient prior is applied in a target normalized space whose scale
+differs from the source by the factor `B_S / K` (equivalently, the prior
+coefficients are off by `K / B_S` in target normalized units). There is no
+multiplicative `c` that removes this: `c` cancels in `maxabs` normalization
+(`c u / max|c u| = u / max|u| = u / K`), so any common rescaling of `y'`
+would only change `y_scale_params` and raw output presentation, never the
+normalized model or the prior alignment. We therefore omit such a factor and
+expose `B_S`, `K` and `B_S / K` per origin in the plan, manifests and README.
+
+**Why the sensitivity is still meaningful.** The pre-registered question is
+whether the frozen conclusions are an artifact of the incidental scaling chain,
+not whether the source prior is exactly scale-invariant. This arm is an
+alternative *pipeline*: it replaces the frozen range-alignment map with a
+training-moment alignment map and then runs the unchanged frozen model,
+priors, regularizers, initvals and metric. The resulting paired Relative-MAE
+contrast is a descriptive summary of the full alternative pipeline (moment
+alignment plus whatever prior-scale mismatch `B_S/K` it induces), with
+`B_S/K` recorded so the mismatch is visible and never claimed away. It cannot
+be interpreted as a pure "transform-only" effect isolated from prior units;
+if the paired differences are negligible the frozen descriptive conclusion is
+insensitive to this alternative scaling pipeline, and if they are not, the
+contrast quantifies how much this incident choice matters under the frozen
+model. Per-unit Relative MAE is a ratio of MAEs computed by the unchanged
+`common.unit_metrics` formula in each arm's fitted normalized space (the
+frozen arm's own `y_scale_params` is applied there); the metric is invariant
+to a common positive affine rescaling of `y`,
+prediction and persistence, so paired differences measure how the changed
+training values alter the fitted MAP target (initvals, regularisation
+distances, prior scores and the prior-scale mismatch above), not a change of
+metric units.
 
 ### 3.3 What is deliberately not changed
 
@@ -265,8 +277,11 @@ ranking, re-scoring or confirmation-stage option exists.
   alternative cell: `origin, config, seed, source_seed, transform, tag,
   n_units, n_excluded, n_failures, median_rel_mae, units_sha256,
   manifest_sha256, forecasts_sha256, comparator_units_sha256, fit_run_commit`),
-  `arm_summary.csv` (one row for the alternative arm and one for the frozen
-  comparator, across the paired/full unit sets as specified in §5),
+  `arm_summary.csv` (one row per arm x scope: `scope` in `{pooled}` plus the
+  four config names, `config` = `all` for `pooled` or the config name;
+  columns `arm, transform, scope, config, n_cells, n_units, n_excluded,
+  n_failures, median, mean, q1, q3, prop_below_1`, each on that arm's own
+  retained units; 10 rows total for the two arms),
   `paired_summary.csv` + `paired_summary.json`,
   `per_origin_summary.csv`, `scope_decisions.csv`, `accounting.csv`,
   `failures.csv` (header-only if zero), `MANIFEST.json` and `SHA256SUMS`.
@@ -287,9 +302,11 @@ repeated runs.
 - **Per-arm summaries:** `common.aggregate_rel_mae`
   (`common.py:546-569`) gives `n_units`, `n_excluded`, median, mean, Q1, Q3
   and `prop_below_1` for the frozen comparator and for `moment_maxabs_aligned`
-  on each arm's own retained units (overall across all 96 cells and per
-  config), in `arm_summary.csv`. Columns: `arm, transform, n_cells, n_units,
-  n_excluded, n_failures, median, mean, q1, q3, prop_below_1`.
+  on each arm's own retained units (overall `scope=pooled, config=all` across
+  all 96 cells and per config `scope=<config>, config=<config>`), in
+  `arm_summary.csv`. Columns: `arm, transform, scope, config, n_cells, n_units,
+  n_excluded, n_failures, median, mean, q1, q3, prop_below_1` (10 rows: 2 arms
+  x (pooled + 4 configs)).
 - **Paired difference:** `diff = rel_mae(alternative) - rel_mae(frozen)` on
   units that are present in both arms and have finite, non-excluded
   `rel_mae` in both. Positive means the alternative transform has higher
@@ -337,9 +354,11 @@ repeated runs.
 **Estimand clarification.** Per-unit Relative MAE is invariant to a common
 positive affine rescaling of `y`, prediction and persistence, but the two
 arms apply different per-series affine maps while the transferred priors,
-regularisation targets and MAP initvals stay fixed in scaled units. The
-estimand is therefore the scaling-map x fixed-prior/regulariser/initval
-interaction in the frozen model, not a prior-free "pure scaling" effect.
+regularisation targets and MAP initvals stay fixed in scaled units and the
+moment-aligned arm carries the per-origin prior-scale factor `B_S/K` (§3.2).
+The estimand is therefore the full alternative scaling pipeline (moment
+alignment x fixed-prior/regulariser/initval interaction and any `B_S/K`
+prior-scale mismatch), not a prior-free "pure scaling" effect.
 
 ## 6. Availability, exclusions, failures and accounting (no silent drops)
 
@@ -383,7 +402,8 @@ interaction in the frozen model, not a prior-free "pure scaling" effect.
   digests (stocks config, origins+sidecar, confirmation manifest/cells/
   SHA256SUMS, all sealed bundles, T-021 data tree digest and universe
   cross-check, T-021 source-cache digest/files and fit_info matches, frozen
-  comparator units verified, machine-local paths/recipe), payload digests
+  comparator units verified, `(B_S, K, B_S/K)` per origin, machine-local
+  paths/recipe), payload digests
   per cell (units/manifest/forecasts plus transform params digest), counts,
   transform declarations, scope decisions (`scope_decisions.csv` schema:
   `item, status, citations, reason, evidence`; one row each for
@@ -448,7 +468,9 @@ uncertainty"; `max_r_hat_range` up to `1.459462`, `min_ess_bulk_range` down to
 `4.354640`). They are reused **identically** in both arms, so the sensitivity
 contrast conditions on fixed under-mixed priors and makes no
 source-posterior, posterior-validity, transfer-strength or covariance claim.
-The stocks targets inherit S&P mechanical overlap (PROTOCOL §2.4) and
+The moment-aligned arm additionally carries the per-origin prior-scale factor
+`B_S/K` disclosed in §3.2; it is reported, not corrected. The stocks targets
+inherit S&P mechanical overlap (PROTOCOL §2.4) and
 survivorship/missing-data limitations; the frozen 37 missing tickers are
 recorded availability outcomes (22 absent at all 24 origins), and the B-07
 missing-ticker cause (provider-rate-limit vs delisting) is unresolved, not
