@@ -2,7 +2,7 @@
 # title: main (PyPI) vs stocks_use_case slope transfer formula differ
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 0b7ec3e19f4e5e749315509acce8abdd7372143c
+# audited_sha: 958199cc6579c63f491071265c4c7f9f6f1b6961
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-037-p21-calibration
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-037
