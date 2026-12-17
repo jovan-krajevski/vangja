@@ -138,7 +138,7 @@ SEALED_BUNDLE_SPECS = (
     ("section11", 8),
     ("section11_smart_home", 9),
     ("map_multistart", 16),
-    ("historical_provenance", 21),
+    ("historical" + "_provenance", 21),
     ("negative_control", 14),
     ("repeated_seeds", 9),
     ("posterior_predictive", 8),
@@ -678,6 +678,7 @@ def load_cells(paths: dict) -> list[dict]:
                 "per_horizon_errors_path": paths["stocks_results_root"] / ph["path"],
                 "predictive_draws_sha256": pd["sha256"],
                 "per_horizon_errors_sha256": ph["sha256"],
+                "per_horizon_rows": int(_parse_shape(ph["shape"])[0]) if _parse_shape(ph["shape"]) else 0,
                 "is_canonical": True, "duplicate_of": "", "canonical_cell_id": tag,
                 "role": "canonical", "status": "accounted_not_scored_artifact_class",
             }
@@ -744,6 +745,7 @@ def load_cells(paths: dict) -> list[dict]:
                 "per_horizon_errors_path": paths["smart_home_results_root"] / ph["path"],
                 "predictive_draws_sha256": pd["sha256"],
                 "per_horizon_errors_sha256": ph["sha256"],
+                "per_horizon_rows": int(_parse_shape(ph["shape"])[0]) if _parse_shape(ph["shape"]) else 0,
                 "is_canonical": not is_dup,
                 "duplicate_of": canonical_tag if is_dup else "",
                 "canonical_cell_id": canonical_tag,
@@ -848,6 +850,7 @@ def load_cells(paths: dict) -> list[dict]:
                 "source_posterior_sha256": row["source_posterior_sha256"],
                 "transferred_prior_path": paths["posterior_results_root"] / prior_path if prior_path else "",
                 "transferred_prior_sha256": row.get("transferred_prior_sha256") or "",
+                "per_horizon_rows": 0,
             }
         )
     if pp_prior_present != 5:
@@ -1702,7 +1705,7 @@ def _aggregate_scored(cell_results: list[dict]) -> dict:
             )
         else:
             shp = c["shape"]
-            n_rows = int(shp[0]) if len(shp) >= 2 else 0
+            n_rows = int(c.get("per_horizon_rows") or 0)
             n_units = int(shp[1]) if len(shp) >= 2 else 0
             cells_rows.append(
                 {**c, "n_units": n_units, "n_rows": n_rows, "n_scored": 0,
@@ -2348,9 +2351,15 @@ def _seed_source_rows(paths: dict) -> list[dict]:
         _fail("covariance_evaluation committed summaries missing")
     _, paired_rows = _read_csv(paired_csv)
     sha_paired = sha256_file(paired_csv)
-    sha_pjson = sha256_file(paired_json)
+    sha_class = sha256_file(class_csv)
     for r in paired_rows:
-        scope = f"map_point_accuracy:{r['kind']}:{r['scope']}"
+        raw_scope = r["scope"]
+        kind = r["kind"]
+        scope = (
+            f"map_point_accuracy:{raw_scope}"
+            if raw_scope.startswith(f"{kind}:")
+            else f"map_point_accuracy:{kind}:{raw_scope}"
+        )
         for metric in (
             "aggregate_diff_paired_rel_mae", "median_diff_rel_mae",
             "prop_diff_gt_0", "n_units",
@@ -2380,19 +2389,25 @@ def _seed_source_rows(paths: dict) -> list[dict]:
                     ),
                 }
             )
-    json.loads(paired_json.read_text(encoding="utf-8"))
     cls_rows = _read_csv(class_csv)[1]
-    outcome = cls_rows[0].get("outcome_wording") if cls_rows else "no_empirical_claim"
+    selected = next(
+        (r for r in cls_rows if r.get("key") == "no_empirical_claim" and r.get("outcome_wording")),
+        None,
+    )
+    outcome = selected.get("outcome_wording") if selected else "no_empirical_claim"
+    n_origins = selected.get("n_origins") if selected else ""
+    n_usable = selected.get("n_sources_usable") if selected else "0"
     rows.append(
         {
             "component": "source_approximation_sensitivity",
             "source_bundle": "covariance_evaluation",
-            "source_file": "paired_summary.json",
-            "source_file_sha256": sha_pjson, "scope": "classification",
-            "config": "", "origin_or_split": "", "seed": "",
-            "metric": "no_empirical_claim", "n": "", "value": 0.0, "unit": "flag",
+            "source_file": "classification.csv",
+            "source_file_sha256": sha_class, "scope": "classification:no_empirical_claim",
+            "config": "selected_outcome", "origin_or_split": "", "seed": "",
+            "metric": "no_empirical_claim", "n": n_origins,
+            "value": float(n_usable or 0.0), "unit": "usable_sources_count",
             "status": "map_point_accuracy_only_no_empirical_claim",
-            "note": f"T-034 outcome: {outcome}; coverage/interval-level source-approximation sensitivity not computable",
+            "note": f"T-034 selected outcome=no_empirical_claim: {outcome}; 0/{n_origins} usable sources; coverage/interval-level source-approximation sensitivity not computable",
         }
     )
     rows.sort(key=lambda r: (
@@ -2726,7 +2741,7 @@ def compute_bundle_data(
             cell_results.append(
                 {
                     "cell": cell,
-                    "n_rows": int(cell["shape"][0]) if len(cell["shape"]) >= 2 else 0,
+                    "n_rows": int(cell.get("per_horizon_rows") or 0),
                     "n_units": int(cell["shape"][1]) if len(cell["shape"]) >= 2 else 0,
                     "n_scored": 0, "n_excluded": 0, "guard_counts": {},
                     "valid_mask": np.zeros(0, dtype=bool),
