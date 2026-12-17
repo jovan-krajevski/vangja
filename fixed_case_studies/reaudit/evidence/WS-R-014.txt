@@ -2,7 +2,7 @@
 # title: Reproducibility claim not supported as stated
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: c4b4e2be681b41ab2a25a5ec580b0684b7fabb4a
+# audited_sha: 7644f177ec6ac14479b850fdfa05c3ec062b86dd
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-039-p24-scaling-sensitivity
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
