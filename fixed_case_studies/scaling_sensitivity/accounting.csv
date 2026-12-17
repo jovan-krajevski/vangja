@@ -1,0 +1,20 @@
+item,count,expected,status,detail
+planned_cells,96,96,ok,24 frozen origins x 4 frozen CONFIRMATION_CONFIGS
+observed_cells,96,96,ok,alternative cells with validated manifest+units+forecasts
+failed_cells,0,0,ok,failures.csv rows in results tree
+hidden_failures,0,0,ok,no observed cell is failed and omitted from the bundle
+frozen_units_verified,96,96,ok,sha256 verified against frozen confirmation/cells.csv
+alternative_total_units,45684,45684,ok,sum of per-cell unit rows
+frozen_total_units,45684,45684,ok,sum of per-cell frozen comparator unit rows
+paired_units,45684,45684,ok,"present in both arms, finite non-excluded rel_mae"
+excluded_units_frozen,0,0,ok,scaled persistence MAE < REL_MAE_EPSILON in frozen arm
+excluded_units_alternative,0,0,ok,scaled persistence MAE < REL_MAE_EPSILON in alternative arm
+unpaired_units_frozen,0,0,ok,frozen units not paired (excluded or absent in alternative)
+unpaired_units_alternative,0,0,ok,alternative units not paired (excluded or absent in frozen)
+only_frozen_units,0,0,ok,frozen units absent from alternative (must be 0)
+only_alternative_units,0,0,ok,alternative units absent from frozen (must be 0)
+unexplained_unpaired,0,0,ok,only-arm units not explained by exclusion/failure accounting
+source_cache_files,72,72,ok,72 cached ^GSPC NUTS triple files reused read-only
+source_cache_pre_post_match,1,1,ok,source_cache snapshot pre/post byte-identical; no new source file
+source_cache_fit_info_matches,24,24,ok,fit_info sha256 equals confirmation/MANIFEST source_fits 24/24
+availability_missing_tickers,37,37,ok,"frozen availability outcomes recorded, never dropped"

@@ -1273,6 +1273,97 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   guard-denied in WORK, so the PAPER session must still edit and build both
   manuscripts and merge `claims_draft_p2_3.json` into `paper/CLAIMS.json`.
 
+### 3.18 P2-4 scaling-transform sensitivity and scope decisions (T-039)
+
+- **What it is.** `fixed_case_studies/scaling_sensitivity/` is a post-hoc
+  descriptive sensitivity of the frozen stocks confirmation panel to one
+  pre-registered alternative scaling arm, `moment_maxabs_aligned` (transform
+  version 1), on the frozen 24 confirmation origins x 4 frozen
+  `CONFIRMATION_CONFIGS` = 96 MAP target cells. Pre-registered design
+  `fixed_case_studies/scaling_sensitivity/DESIGN.md` sha256
+  `1c491d513b635f52eaed8d00b915b834dcb1a37cfd098609a46e7c9a0fbc100a`
+  (`DESIGN.sha256`), committed before any fit and confirmed by the
+  methodologist with **no protocol amendment**; bundle `MANIFEST.json`
+  sha256
+  `e97cceb29991c1b8bdceaeaabd7360a91483b87cdb8bf39776c26eba94831512`,
+  fit-run commit `124ca993dc3292532794d26406e5183d5537c5a0`, base
+  `a50a358ff25a886e2e7d96f4ec90de1365b620df`. Stage
+  `fixed_case_studies/stocks/17_scaling_sensitivity.py`
+  (`--preflight|--plan|--run --resume|--collect|--check`; no selection,
+  ranking, re-scoring, confirmation stage or data fetch).
+- **What ran.** The 96 alternative cells reuse the frozen loader, configs,
+  origins, horizon 365, window 91, `min_train_obs` 50, target seeds
+  `seed_for(oi,ci)`, `scaler="maxabs"`, `scale_mode="complete"`, model
+  construction, metric/exclusions and the 24 cached `^GSPC` NUTS source
+  triples read-only (72 files byte-identical pre/post, fit_info matches
+  `confirmation/MANIFEST.json` 24/24, no source or confirmation-cell refit).
+  Only stage 1 of the scaling chain changes: training-only moment alignment
+  `u_i = M_S + D_S*(y_i - mu_i)/sigma_i` replaces the frozen
+  `runner.rescale_dataset` min/max range map. The target's complete-maxabs
+  normalization is `K = max|u|` (normalized target `u_i/K`) while the source
+  is normalized by `B_S = max|S|` (`S/B_S`); the expected per-origin
+  prior-scale factor `B_S/K` is 0.669047-0.908810 (recorded, not corrected).
+  The frozen comparator is the 96 frozen confirmation `units_*.csv` read-only
+  from the T-021 tree, cell-by-cell sha256 verified
+  against `confirmation/cells.csv` (96/96). Alternative artifacts live only
+  under the separate gitignored results tree
+  `fixed_case_studies/stocks/results/scaling_sensitivity/`.
+- **Observed descriptive results (no inferential claim; recomputable from the
+  committed tables at bundle MANIFEST sha256 `e97cceb2...`).** All 96/96
+  planned cells completed with 0 failures and 0 exclusions
+  (`accounting.csv`, header-only `failures.csv`), 45,684 paired units per arm
+  (every unit present in both arms; the frozen 37 missing tickers are
+  recorded availability outcomes, never dropped). Pooled paired Relative MAE
+  difference (alternative minus frozen; positive = alternative worse;
+  `paired_summary.csv` `scope=pooled`, `paired_summary.json`): median
+  +0.213378, mean +0.436939, Q1-Q3 -0.020675 to 0.721159, prop(diff<0)
+  0.270686, sign_agreement True; arm pooled medians frozen 1.860132 vs
+  alternative 2.231416 (`arm_summary.csv`). Per-config paired medians
+  (`paired_summary.csv`, secondary, no row selection): `seasonal_reg_on`
+  +0.183337, `no_transfer` +0.365500, `transfer_only` +0.000934 (sign
+  agreement False), `target_only` +0.414329. `cells.csv` has 96 rows,
+  `arm_summary.csv` 10 arm x scope rows, `per_origin_summary.csv` 24 rows
+  (secondary).
+- **P2-4 scope decisions (`scope_decisions.csv`, all three sub-items).**
+  `scaling_transform`: **run** - this alternative arm. `returns_based_subset`:
+  **deferred** - PLAN P2-4 (`Vangja-project/REVIEW/PLAN.md:350-355`) calls it
+  optional and PROTOCOL §2.3 (`Vangja-project/REVIEW/PROTOCOL.md:55-66`,
+  quote `:56-57`) says switching fully to returns is a different study and
+  not required; no returns cell was run. `leave_one_stock_out_indices`:
+  **infeasible** - PROTOCOL §2.4 (`Vangja-project/REVIEW/PROTOCOL.md:68-75`)
+  requires reliable historical weights/constituents; the repository has only
+  frozen membership/availability
+  (`fixed_case_studies/stocks/provenance/availability_48.csv`, per-origin
+  universe files) and the explicitly approximate, not-point-in-time 12-stock
+  `HIGH_WEIGHT_STOCKS` proxy (`fixed_case_studies/stocks/config.py:41-45`,
+  README §3.6), with no point-in-time weights dataset; no weights or indices
+  were fabricated. P2-4 closure is reported only as these pre-registered
+  scope decisions and is never overstated.
+- **Limits and non-claims.** Post-hoc descriptive only; the 96 cells / 45,684
+  units are dependent (repeated target series over 24 overlapping 365-day
+  origins and four configs sharing cached sources), so there is no
+  significance test, CI, bootstrap, multiplicity adjustment, standard error or
+  causal claim. No confirmation/new-confirmation, re-scoring, accuracy,
+  selection, ranking, calibration, coverage, CRPS, PIT, sharpness,
+  covariance/joint-transfer, seed-distribution/uncertainty, §11
+  posterior-predictive, seasonal-potential, negative-transfer,
+  negative-control, parametric-sensitivity, returns-subset,
+  leave-one-stock-out or `paper/**`/`CLAIMS.json` claim; frozen confirmation
+  numbers are unchanged. The cached `^GSPC` sources are under-mixed per the
+  sealed confirmation manifest (`source_fits`) and are reused identically in
+  both arms (no source-posterior, posterior-validity, transfer-strength or
+  covariance claim), and the alternative arm carries the disclosed `B_S/K`
+  prior-scale factor. P2-3/B-05/B-06 remain incomplete until PAPER. Thin
+  bundle only (no raw units, forecasts, manifests, source pickles or other
+  raw payloads committed); fixed point is `MANIFEST.json` + `SHA256SUMS`
+  (a coordinated rewrite of tables+MANIFEST+README+SHA256SUMS has the
+  disclosed fixed-point ceiling). `--check` is green at the committed head,
+  verifies DESIGN sha, input hashes, accounting/counts, deterministic
+  byte-identical table recomputation from the machine-local results tree when
+  present (a clean clone cannot re-hash gitignored payloads) and exits
+  non-zero naming the row/cell on tamper/mismatch; two `--collect` runs are
+  byte-identical; tests are `tests/test_scaling_sensitivity.py`.
+
 ---
 
 ## 4. Frozen configurations and why (the a priori choices)
@@ -1507,7 +1598,12 @@ sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) is do
 new §5.1 command. The P2-3 evidence refresh package
 `fixed_case_studies/p2_3_evidence/build.py` (T-038, MANIFEST sha256
 `d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`) is
-documented in §3.17 and is not a new §5.1 command either. The legacy placeholder names `07_calibration.py` and
+documented in §3.17 and is not a new §5.1 command either. The P2-4
+scaling-transform sensitivity stage
+`fixed_case_studies/stocks/17_scaling_sensitivity.py` (T-039, bundle MANIFEST
+sha256 `e97cceb29991c1b8bdceaeaabd7360a91483b87cdb8bf39776c26eba94831512`) is
+documented in §3.18 and the bundle README and is not a new §5.1 command
+either. The legacy placeholder names `07_calibration.py` and
 `06_covariance_transfer.py` were never created (their stage is now
 `16_calibration.py`; §3.9/§3.16); the tail of the old list named
 `06_run_ablations.py`, `07_covariance_transfer.py` and `08_calibration.py`.
@@ -1610,6 +1706,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | covariance evidence (F-8) | §3.9 + `covariance_evaluation/` (MANIFEST sha256 `3b3f2c03...`; T-034 fitted 48 marginal MAP target cells = 24 frozen confirmation origins × 2 twins, cached NUTS sources reused read-only, 0/24 usable -> pre-declared `no_empirical_claim`: `attempted; no source posterior meets the usability gate, so no covariance evidence exists`, all four PROTOCOL §8 rows reported with descriptive point-forecast contrast only; MAP-only targets so calibration/uncertainty save item unmet; no covariance-preservation/calibration/accuracy/significance/selection/§11/paper claim) + `stocks/13_covariance_comparison.py` + `tests/test_covariance_evaluation.py` |
 | seasonal-potential diagnostics (P1-8) | §3.14 + `seasonal_diagnostics/` (MANIFEST sha256 `14c54fd8...`; T-035 repair E-0022 fixed 10-cell mean-field ADVI panel mirroring T-031, cached `^GSPC` NUTS source + temperature traces read-only, D-051 sequential ADVI settling with unchanged `tail_window=200`/`tail_rel_tol=0.05`, 10/10 cells finite/settled at 4000-8000 iterations, max final `tail_rel_change` 0.036674, 690 deterministic `elbo_trace.csv` rows, 20 boundary rows with 1 cap-active stocks `seasonal_reg_on` `fs_0` frac_active 0.0 / frac_near_boundary 0.0 / margin_status ok, 4 MAP rows from sealed T-024 with cap-active `n_at_transform_boundary=0` / `n_nonfinite_jac_l2=0`, 34 sealed NUTS rows all cap-inactive with explicit no-cap-active-NUTS gap; pre-registered rule not triggered -> `smoothing_not_required`, no smoothing/model change applied, preserved v1 `failure_requires_amendment` evidence in `failure_evidence_v1/`; no calibration/covariance/accuracy/significance/selection/§11/new-confirmation/paper claim) + `stocks/14_seasonal_diagnostics.py` + `tests/test_seasonal_diagnostics.py` |
 | parametric-transfer sensitivity inspection (P1-11) | §3.15 + `parametric_sensitivity/` (MANIFEST sha256 `0c80ae8d...`; diagnostic-only retained source-draw inspection, no fit/sampler/alternative approximation: 26 distinct source draw sets = 24 stock origins x 4 config copies collapsed by recomputed `source_draws_sha256` + 2 smart-home temperature draw sets over 3 split labels, 332 declared scalar rows = 24x13 + 2x10, 0 drops; strict gate 0/24 stocks usable/under-mixed descriptive-only, 2/2 smart-home well mixed; pre-registered adjusted Fisher-Pearson `|g1|>=1.0` / Sarle BC `>=5/9` heuristic rule returns `sensitivity_not_required` with 0/20 eligible cells flagged, max `|g1|` 0.11867723101905048, max BC 0.3614820891903374; no covariance/calibration/accuracy/significance/selection/ranking/re-scoring/section-11/new-confirmation/paper claim) + `stocks/15_parametric_sensitivity.py` + `tests/test_parametric_sensitivity.py` |
+| scaling-transform sensitivity and P2-4 scope (P2-4) | §3.18 + `scaling_sensitivity/` (MANIFEST sha256 `e97cceb29991c1b8bdceaeaabd7360a91483b87cdb8bf39776c26eba94831512`; T-039 pre-registered post-hoc descriptive one-alternative-arm `moment_maxabs_aligned` sensitivity on the frozen 24-origin x 4-config confirmation panel = 96 MAP target cells, cached ^GSPC NUTS sources reused read-only, frozen comparator units hash-verified 96/96, 0 failures/exclusions, 45,684 paired units; pooled paired Relative MAE difference median +0.213378 / mean +0.436939 / Q1-Q3 -0.020675 to 0.721159 / prop(diff<0) 0.270686 / sign_agreement True, arm pooled medians frozen 1.860132 vs alternative 2.231416; scope: scaling transform run, returns-based subset deferred, leave-one-stock-out infeasible per `scope_decisions.csv`; descriptive only on dependent units, no significance/CI/multiplicity/calibration/coverage/CRPS/PIT/sharpness/covariance/accuracy/selection/ranking/re-scoring/new-confirmation/§11/paper claim; P2-3/B-05/B-06 remain incomplete until PAPER) + `stocks/17_scaling_sensitivity.py` + `tests/test_scaling_sensitivity.py` |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
 | dependence-aware inference (P0-18) | §3.8 + `common.two_way_block_bootstrap` |
 
