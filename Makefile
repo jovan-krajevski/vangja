@@ -8,7 +8,7 @@
 #   uv run python fixed_case_studies/paper_tables/build.py --check
 #   uv run python fixed_case_studies/p2_3_evidence/build.py --check
 #   uv run python fixed_case_studies/jss_paper/build.py --check
-#   uv run python fixed_case_studies/stocks/17_scaling_sensitivity.py --check
+#   uv run python fixed_case_studies/stocks/17_scaling_sensitivity.py --check   # clean clone or complete local data/results tree; a partial local data tree fails loudly naming the file count
 
 .PHONY: verify paper-tables check-claims
 
