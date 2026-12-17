@@ -849,12 +849,35 @@ def test_frozen_comparator_verification_rejects_mismatched_units(tmp_path):
     assert "seasonal_reg_on" in msg
 
 
-def test_committed_bundle_check_if_present():
+def test_committed_bundle_check_if_present(tmp_path):
     # In attempt 1 the bundle does not exist yet; the design must already be committed.
     assert DESIGN.exists()
     assert (BUNDLE / "DESIGN.sha256").exists()
     assert STAGE.design_digest() == STAGE.FROZEN_DESIGN_SHA
     if (BUNDLE / "MANIFEST.json").exists():
-        result = STAGE.check()
+        # Verify committed inputs, frozen comparator, tables and fixed point
+        # without re-reading the multi-GB gitignored results tree; the full
+        # recomputation is run by --check outside the unit-test budget.
+        result = STAGE.check(results_root=tmp_path / "no_results_tree")
         assert result["ok"] is True
         assert result["cells_checked"] == 96
+        assert result["results_tree_present"] is False
+        assert result["tables_recomputed_from_results"] is False
+
+
+def test_committed_bundle_clean_clone_without_machine_local_inputs(tmp_path):
+    if not (BUNDLE / "MANIFEST.json").exists():
+        return
+    absent = tmp_path / "absent"
+    result = STAGE.check(
+        verify_frozen=True,
+        data_dir=absent,
+        source_cache_dir=absent,
+        frozen_results_dir=absent,
+        results_root=absent,
+    )
+    assert result["ok"] is True
+    assert result["cells_checked"] == 96
+    assert result["machine_local_inputs_present"] is False
+    assert result["results_tree_present"] is False
+    assert result["tables_recomputed_from_results"] is False

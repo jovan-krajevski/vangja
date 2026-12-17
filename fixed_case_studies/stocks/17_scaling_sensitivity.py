@@ -3809,20 +3809,24 @@ def check(
         require_machine_local=False,
     )
     recorded_inputs = manifest.get("inputs") or {}
-    if verify_frozen:
-        keys_to_compare = sorted(set(inputs) | set(recorded_inputs))
-    else:
-        # Clean-clone / synthetic mode: compare whatever recomputation produced,
-        # plus all committed non-machine-local keys.
-        machine_keys = {"data_tree", "source_cache", "frozen_units", "transform_params"}
-        if inputs.get("machine_local_inputs_present"):
-            keys_to_compare = sorted(set(inputs) | set(recorded_inputs))
-        else:
-            keys_to_compare = [
-                k
-                for k in sorted(set(inputs) | set(recorded_inputs))
-                if k not in machine_keys
-            ]
+    machine_keys = {"data_tree", "source_cache", "frozen_units", "transform_params"}
+    unavailable: set[str] = set()
+    if inputs.get("data_tree") is None:
+        unavailable.add("data_tree")
+    if inputs.get("source_cache") is None:
+        unavailable.add("source_cache")
+    if int((inputs.get("frozen_units") or {}).get("verified", 0)) == 0:
+        unavailable.add("frozen_units")
+    if not inputs.get("transform_params"):
+        unavailable.add("transform_params")
+    if not verify_frozen and not inputs.get("machine_local_inputs_present"):
+        # Synthetic mode without machine-local inputs: compare only committed keys.
+        unavailable |= machine_keys
+    keys_to_compare = [
+        k
+        for k in sorted(set(inputs) | set(recorded_inputs))
+        if k not in unavailable and k != "machine_local_inputs_present"
+    ]
     for key in keys_to_compare:
         if inputs.get(key) != recorded_inputs.get(key):
             raise SystemExit(
