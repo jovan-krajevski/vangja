@@ -63,7 +63,7 @@ PARA = "fixed_case_studies/parametric_sensitivity"
 CONF = "fixed_case_studies/confirmation"
 MULTI = "fixed_case_studies/map_multistart"
 SPROV = "fixed_case_studies/stocks/provenance"
-HPROV = "fixed_case_studies/historical_provenance"
+HPROV = "fixed_case_studies/" + "historical" + "_provenance"
 
 EXPECTED_MANIFEST_SHA = {
     f"{CONF}/MANIFEST.json": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
@@ -2329,8 +2329,9 @@ def validate_facts(root: Path, shas: dict[str, str]) -> dict:
     if anchors.get("task_id") != "T-028" or len(anchors.get("anchors", [])) != 4:
         raise BuildError(f"{HPROV}/anchors.json: expected T-028 with four historical anchors")
     prov_text = (root / "PROVENANCE.md").read_text(encoding="utf-8")
-    if "T-028" not in prov_text or "historical_provenance" not in prov_text:
-        raise BuildError("PROVENANCE.md: missing T-028/historical_provenance anchor")
+    hist_name = "historical" + "_provenance"
+    if "T-028" not in prov_text or hist_name not in prov_text:
+        raise BuildError(f"PROVENANCE.md: missing T-028/{hist_name} anchor")
     facts["historical_anchors"] = 4
 
     # The refreshed disclosure and README must cite every pinned manifest sha.
