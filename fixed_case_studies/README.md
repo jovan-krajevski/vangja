@@ -900,8 +900,10 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   regime (P1-6), seasonal-potential validation/smoothing (§3.14;
   diagnostic-only record with the pre-registered repair rule not triggered on
   the fixed panel, no smoothing applied), negative-control
-  (P1-9) or parametric-sensitivity (P1-11) claim, and no paper/CLAIMS.json
-  entry. Raw
+  (P1-9) claim, and no parametric-sensitivity sensitivity run or
+  moment-matching validation claim (§3.15 diagnostic-only; pre-registered rule
+  `sensitivity_not_required` on the 2 usable smart-home draw sets; 24/24 stock
+  sources under-mixed and descriptive-only), and no paper/CLAIMS.json entry. Raw
   units/forecasts and both results trees are gitignored/machine-local; clone
   verification is limited to the committed tables, hashes, inputs and fixed
   point (disclosed fixed-point ceiling). MAP targets use the frozen optimizer
@@ -1006,6 +1008,99 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   to 29 block endpoints), which reduces but does not eliminate
   optional-stopping/selection bias; one fixed panel only; cells/draw x group
   pairs are dependent.
+
+### 3.15 Parametric-transfer sensitivity inspection (P1-11, T-036)
+
+- **What this is.** A pre-registered diagnostic-only stage
+  `fixed_case_studies/stocks/15_parametric_sensitivity.py` (tests
+  `tests/test_parametric_sensitivity.py`) that inspects the retained source
+  posterior draws for the frozen model-declared transferred variables and asks
+  PLAN P1-11: compare the posterior mean with alternative approximations only
+  if important transferred parameters show strong skewness or multimodality.
+  Design `parametric_sensitivity/DESIGN.md` sha256
+  `cb82813864ea77e95e03ee1aebdf89aa6f4aa170bde1142fd9cda77afbc62d99` (sidecar
+  `9751716d7ad66c0f99f7ac8b40613812abe5dfea2ccf1c84a6e062a6f281d32d`),
+  committed before any shape statistic and confirmed by the methodologist with
+  no protocol amendment. No new fit/refit, sampler (ADVI/MAP/NUTS), alternative
+  approximation, compared model, data fetch, network, GPU/HPC, results-tree
+  write, or model/src/config/frozen/protocol edit.
+- **Census and accounting.** Retained read-only draws from the T-021 stock
+  confirmation tree and T-022 smart-home main tree, cross-checked against the
+  sealed `section11/` and `section11_smart_home/` indices and diagnostics:
+  26 distinct source draw sets = 24 stocks origins (96 `source_posterior` rows
+  = 24 origins x 4 config copies collapsed by recomputed declared-variable
+  `source_draws_sha256`; 48 `transferred_prior` rows = 2 transfer configs per
+  origin with 24 distinct digests) + 2 smart-home temperature draw sets (18
+  `source_posterior` rows over 3 split labels x 3 target seeds x 2 finalist
+  configs collapsed to 2 distinct draw sets: `primary` and `origin_apr` share
+  one [12 source files, 6 transferred_prior rows], `origin_jul` distinct [6, 3];
+  9 transferred_prior rows with exactly 2 distinct digests). Declared
+  transferred variables only: stocks `lt_0 - slope` (size 1) + `fs_0 - beta`
+  (size 12) = 13 scalars x 24 origins = 312 scalar rows; smart home
+  `fs_0 - beta` (size 10) x 2 draw sets = 20 scalar rows; total 332 scalar rows,
+  0 dropped (`accounting.csv`; `parameter_shape_summary.csv`;
+  `source_inventory.csv`). No raw `.nc`/`.npz`/`.pkl`/draws, units or forecasts
+  are committed.
+- **Source usability gate** (reused strict thresholds from
+  `covariance_comparison/compare.py:52-60`: max R-hat < 1.01, min ESS-bulk/
+  ESS-tail > 400, min BFMI > 0.3, 0 divergences, 0 max-tree-depth hits):
+  **24/24 stocks sources are under-mixed / 0 usable**, so their shape
+  statistics are descriptive-only on retained draws, not posterior
+  skewness/multimodality evidence, and do not enter the mechanical trigger
+  (`stocks::...` rows in `parameter_shape_summary.csv`/`summary_by_source.csv`;
+  `protocol_gaps.csv` G-01: max `|g1|` 0.7753171139848603, max BC
+  0.4539101374166998, 0 flagged descriptive rows out of 312). **2/2 distinct
+  smart-home temperature sources are well mixed** on these thresholds
+  (`primary` = `origin_apr`, `origin_jul` distinct; diagnostics recomputed from
+  retained draws with `fit_info_sha256=null`; `protocol_gaps.csv` G-05) and are
+  the 2 evidence-eligible sources (20 scalar cells).
+- **Pre-registered statistics and rule.** Unitless adjusted Fisher-Pearson
+  skewness `g1 = sqrt(n(n-1))/(n-2) * m3 / m2^(3/2)` (strong skewness
+  `|g1| >= 1.0`), bias-corrected Fisher excess kurtosis
+  `g2 = ((n-1)/((n-2)(n-3))) * ((n+1)(m4/m2^2 - 3) + 6)`, and Sarle bimodality
+  coefficient `BC = (g1^2 + 1)/(g2 + 3)` (`BC >= 5/9`; a moment-based heuristic,
+  not a multimodality test and not calibrated for these posteriors). Guards:
+  n<3/n<4 -> `insufficient_n`, zero variance -> `zero_variance`, non-finite ->
+  `nonfinite`, `g2+3<=0` -> `nonpositive_denominator`. Every declared scalar
+  coordinate enters its per-source rule with no selection/re-weighting and no
+  cross-source pooling; `source_flagged` iff any declared scalar flagged.
+  Mechanical mapping: no eligible sources or any undefined eligible scalar ->
+  `inconclusive`; any eligible source flagged -> `sensitivity_required`;
+  otherwise `sensitivity_not_required`. Under-mixed stocks sources never enter
+  the trigger.
+- **Mechanical outcome.** `sensitivity_decision.json` returns
+  `decision="sensitivity_not_required"` (`no_fit=true`,
+  `no_alternative_approximation_run=true`, `model_change_applied=false`,
+  `protocol_amendment=false`, `smallest_decision=null`): 0/20 declared scalar
+  cells flagged in the 2 evidence-eligible smart-home sources (max `|g1|`
+  `0.11867723101905048`, max BC `0.3614820891903374`, 0 undefined; 0/24
+  descriptive-only stocks sources flagged). No alternative approximation or
+  compared model was run; moment matching is not validated and future
+  sensitivity need is not ruled out.
+- **Limits / exact residual.** The decision is scoped to the 2 usable
+  smart-home temperature draw sets (same temperature model, seed 42,
+  overlapping context windows; not independent studies or populations); 24/24
+  stocks sources are under-mixed, so stock shape statistics are
+  descriptive-only with no posterior-validity or absence-of-skewness claim;
+  inspection is marginal-only (joint dependence/joint multimodality/covariance
+  not tested); shape point estimates use autocorrelated MCMC draws with no
+  uncertainty intervals; Sarle BC is a heuristic; one frozen source panel
+  only; no cross-source pooling; no covariance/joint-vs-marginal
+  (T-034 `no_empirical_claim`), calibration/coverage/CRPS/PIT/sharpness/
+  interval-validity, seasonal-potential (§3.14), accuracy, significance,
+  causal, selection, ranking, re-scoring, seed-distribution, section-11,
+  new-confirmation or paper/CLAIMS.json claim (`protocol_gaps.csv`;
+  `sensitivity_decision.json` non_claims/residual_risk). Retained source draws
+  are machine-local/gitignored; clean-clone verification is limited to
+  committed index hashes, tables, frozen inputs and the fixed point, and a
+  coordinated rewrite of all tables + MANIFEST + README + SHA256SUMS has the
+  documented fixed-point ceiling. Bundle `parametric_sensitivity/` at
+  `MANIFEST.json` sha256
+  `0c80ae8d8b3bcdf5ac9ad498825ab355666ca8d3839eb2e866d105593cafe9cb`
+  (`source_inventory.csv` 26 rows, `parameter_shape_summary.csv` 332 rows,
+  `summary_by_source.csv` 26 rows, `accounting.csv` 4 rows, `failures.csv`
+  header-only, `SHA256SUMS` 13 entries; reproduce commands in the bundle
+  README).
 
 ---
 
@@ -1214,7 +1309,24 @@ pre-registered repair rule triggered nothing, so the stage records
 `model_change_applied=false`), preserving the superseded v1
 `failure_requires_amendment` bundle in `failure_evidence_v1/`; no
 smoothing/model change was applied and no selection, ranking or re-scoring was
-performed (§3.14).
+performed (§3.14). The parametric-transfer sensitivity inspection (T-036,
+  P1-11) is implemented by `fixed_case_studies/stocks/15_parametric_sensitivity.py`
+  (tests in `tests/test_parametric_sensitivity.py`; committed bundle
+  `fixed_case_studies/parametric_sensitivity/` at `MANIFEST.json` sha256
+  `0c80ae8d8b3bcdf5ac9ad498825ab355666ca8d3839eb2e866d105593cafe9cb`; the
+  bundle README carries the reproduce commands). It is a diagnostic-only
+  offline inspection of retained source posterior draws (no fit/sampler/
+  alternative approximation): 26 distinct source draw sets (24 stock origins x
+  4 config copies collapsed + 2 distinct smart-home temperature draw sets over
+  3 split labels), 332 declared scalar rows (24 x 13 + 2 x 10, 0 drops), strict
+  source usability gate (24/24 stocks under-mixed / 0 usable, their shape
+  statistics descriptive-only; 2/2 smart-home draw sets well mixed), and the
+  pre-registered skewness `|g1|>=1.0` / Sarle BC `>=5/9` mechanical rule
+  returns `sensitivity_not_required` (0/20 evidence-eligible scalar cells
+  flagged, max `|g1|` 0.11867723101905048, max BC 0.3614820891903374; no
+  alternative approximation/model change; no covariance/calibration/accuracy/
+  significance/selection/ranking/re-scoring/section-11/new-confirmation/paper
+  claim; §3.15).
 `07_calibration.py`
 remains unimplemented and the §5.1 code block above stays at the six pinned
 commands (G1). The
@@ -1320,6 +1432,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | four-arm attribution stage (P1-5) | §3.13 + `stocks/12_four_arm.py` + tests/test_four_arm.py |
 | covariance evidence (F-8) | §3.9 + `covariance_evaluation/` (MANIFEST sha256 `3b3f2c03...`; T-034 fitted 48 marginal MAP target cells = 24 frozen confirmation origins × 2 twins, cached NUTS sources reused read-only, 0/24 usable -> pre-declared `no_empirical_claim`: `attempted; no source posterior meets the usability gate, so no covariance evidence exists`, all four PROTOCOL §8 rows reported with descriptive point-forecast contrast only; MAP-only targets so calibration/uncertainty save item unmet; no covariance-preservation/calibration/accuracy/significance/selection/§11/paper claim) + `stocks/13_covariance_comparison.py` + `tests/test_covariance_evaluation.py` |
 | seasonal-potential diagnostics (P1-8) | §3.14 + `seasonal_diagnostics/` (MANIFEST sha256 `14c54fd8...`; T-035 repair E-0022 fixed 10-cell mean-field ADVI panel mirroring T-031, cached `^GSPC` NUTS source + temperature traces read-only, D-051 sequential ADVI settling with unchanged `tail_window=200`/`tail_rel_tol=0.05`, 10/10 cells finite/settled at 4000-8000 iterations, max final `tail_rel_change` 0.036674, 690 deterministic `elbo_trace.csv` rows, 20 boundary rows with 1 cap-active stocks `seasonal_reg_on` `fs_0` frac_active 0.0 / frac_near_boundary 0.0 / margin_status ok, 4 MAP rows from sealed T-024 with cap-active `n_at_transform_boundary=0` / `n_nonfinite_jac_l2=0`, 34 sealed NUTS rows all cap-inactive with explicit no-cap-active-NUTS gap; pre-registered rule not triggered -> `smoothing_not_required`, no smoothing/model change applied, preserved v1 `failure_requires_amendment` evidence in `failure_evidence_v1/`; no calibration/covariance/accuracy/significance/selection/§11/new-confirmation/paper claim) + `stocks/14_seasonal_diagnostics.py` + `tests/test_seasonal_diagnostics.py` |
+| parametric-transfer sensitivity inspection (P1-11) | §3.15 + `parametric_sensitivity/` (MANIFEST sha256 `0c80ae8d...`; diagnostic-only retained source-draw inspection, no fit/sampler/alternative approximation: 26 distinct source draw sets = 24 stock origins x 4 config copies collapsed by recomputed `source_draws_sha256` + 2 smart-home temperature draw sets over 3 split labels, 332 declared scalar rows = 24x13 + 2x10, 0 drops; strict gate 0/24 stocks usable/under-mixed descriptive-only, 2/2 smart-home well mixed; pre-registered adjusted Fisher-Pearson `|g1|>=1.0` / Sarle BC `>=5/9` heuristic rule returns `sensitivity_not_required` with 0/20 eligible cells flagged, max `|g1|` 0.11867723101905048, max BC 0.3614820891903374; no covariance/calibration/accuracy/significance/selection/ranking/re-scoring/section-11/new-confirmation/paper claim) + `stocks/15_parametric_sensitivity.py` + `tests/test_parametric_sensitivity.py` |
 | universe & survivorship provenance (P0-16) | §3.6 + `01_fetch_data.py` |
 | dependence-aware inference (P0-18) | §3.8 + `common.two_way_block_bootstrap` |
 
