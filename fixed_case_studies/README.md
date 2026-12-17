@@ -599,8 +599,16 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `days_ahead` and the error columns. `TimeSeriesModel.predict_uncertainty`'s
   own MCMC interval path still propagates the conditional mean without adding
   observation noise; that pre-existing behaviour is not changed here and §12
-  must not score those intervals as posterior predictive. Coverage, CRPS, PIT
-  and sharpness remain absent; they need the authorized run.
+  must not score those intervals as posterior predictive. Descriptive
+  coverage, sharpness, CRPS, log score and PIT are reported in §3.16
+  (`calibration/`, MANIFEST sha256
+  `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) for
+  the 10-cell mean-field ADVI `posterior_predictive` panel only; the 96+18
+  MAP `map_residual_heuristic` §11 payloads are verified and accounted but
+  not scored as probabilistic intervals. Delivered MAP-heuristic interval
+  calibration remains a protocol gap
+  (`calibration/protocol_gaps.csv`, `map_heuristic_interval_calibration`)
+  needing new posterior-predictive/NUTS target fits (no refit performed).
 - The paper must disclose that the MAP interval path is a residual
   heuristic unless the calibration results say otherwise.
 
