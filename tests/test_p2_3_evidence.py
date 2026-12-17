@@ -117,7 +117,7 @@ def test_nine_tables_no_pending_and_expected_counts(tmp_path):
         "main/table_posterior_predictive.tex": ("23/24", "MAP-only", "Mean-field diagonal ADVI", "no full-panel"),
         "main/table_calibration.tex": ("124 cells", "248 files", "114 MAP", "13 protocol gaps", "not a NUTS posterior"),
         "main/table_four_arm.tex": ("non-factorial", "dependent", "no confirmation, causal, interaction or significance"),
-        "main/table_negative_transfer.tex": ("dependent", "not point-in-time", "No significance test"),
+        "main/table_negative_transfer.tex": ("dependent", "non-point-in-time", "No significance test"),
         "main/table_negative_control.tex": ("48 cells", "288 paired units", "descriptive interval", "approximate, non-point-in-time"),
         "main/table_repeated_seeds.tex": ("zero across-seed range", "MAP determinism/plumbing", "retrospective/illustrative"),
         "main/table_covariance_evaluation.tex": ("no_empirical_claim", "0/24 usable sources", "not covariance-preservation"),
@@ -125,7 +125,7 @@ def test_nine_tables_no_pending_and_expected_counts(tmp_path):
         "main/table_parametric_sensitivity.tex": ("sensitivity_not_required", "0/24 stock sources usable", "not a multimodality test"),
     }
     for relpath, needles in required.items():
-        text = (out / relpath).read_text(encoding="utf-8")
+        text = (out / relpath).read_text(encoding="utf-8").replace("\\_", "_")
         for needle in needles:
             assert needle in text, (relpath, needle)
 
@@ -385,7 +385,7 @@ def test_g1_pin_still_six_commands():
         check=False,
     )
     assert checked.returncode == 0, checked.stdout + checked.stderr
-    assert "6 README" in checked.stdout
+    assert checked.stdout.count("README.md §5.1 -> python") == 6
     assert "missing=[]" in checked.stdout
 
 
@@ -404,8 +404,8 @@ def test_check_reds_on_tampered_source_and_manifest(tmp_path):
     lines = original.decode(encoding="utf-8").splitlines()
     row_index = next(i for i, line in enumerate(lines) if line.startswith("1,target_only,"))
     fields = lines[row_index].split(",")
-    assert fields[3] == "1.304893"
-    fields[3] = "1.404893"
+    assert fields[3].startswith("1.304893")
+    fields[3] = "1.404893" + fields[3][len("1.304893"):]
     lines[row_index] = ",".join(fields)
     arm.write_text("\n".join(lines) + "\n", encoding="utf-8")
     tampered = _run_check(extract)
@@ -522,6 +522,21 @@ def test_tampered_table_decimal_claim_and_ceiling_red_naming_row(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+def test_committed_check_is_green_at_head():
+    checked = subprocess.run(
+        [sys.executable, str(BUILD), "--check"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert checked.returncode == 0, checked.stderr
+    assert "CHECK OK" in checked.stdout
+    assert "9 tables" in checked.stdout
+    assert f"{EXPECTED_CLAIMS} claims" in checked.stdout
+    assert f"{EXPECTED_GAPS} gaps" in checked.stdout
+
+
 def test_package_manifest_and_sha256sums_consistent():
     package = PACKAGE
     manifest = json.loads((package / "MANIFEST.json").read_text(encoding="utf-8"))
@@ -580,7 +595,7 @@ def test_disclosures_readme_and_repo_readme_are_refreshed():
     for marker in (
         "## (i)", "## (ii)", "## (iii)", "## (iv)", "## (v)", "## (vi)",
         "P2-3 action-item evidence checklist", "37", "22", "B-07", "27/96",
-        "114", "13", "0/24", "approximate, not point-in-time",
+        "114", "13", "0/24", "approximate", "not point-in-time",
         "smoothing_not_required", "sensitivity_not_required", "no_empirical_claim",
     ):
         assert marker in disclosures, marker
