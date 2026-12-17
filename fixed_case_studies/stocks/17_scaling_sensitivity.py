@@ -2308,6 +2308,7 @@ def run(
         finally:
             common.release_fit_memory()
         new_cells += 1
+        common.progress_tick(tag)
         print(
             f"[scaling_sensitivity] {cell['config']} :: {cell['origin']} :: "
             f"seed {cell['seed']} :: {time.time() - started:.1f}s :: "
