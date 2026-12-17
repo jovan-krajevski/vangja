@@ -1925,6 +1925,16 @@ def _validate_cell(
             f"cell {cell['tag']} source_seed {extra.get('source_seed')!r} != "
             f"{cell['source_seed']}"
         )
+    for digest_key in (
+        "source_pkl_sha256",
+        "source_t_scale_sha256",
+        "source_fit_info_sha256",
+    ):
+        if digest_key in cell and extra.get(digest_key) != cell[digest_key]:
+            raise SystemExit(
+                f"cell {cell['tag']} {digest_key} mismatch: "
+                f"{extra.get(digest_key)!r} != {cell[digest_key]!r}"
+            )
     if extra.get("design_sha256") != (design_sha or design_digest()):
         raise SystemExit(f"cell {cell['tag']} design_sha256 mismatch")
     if extra.get("scale_params", {}).get("scaler") != "maxabs":
@@ -2166,6 +2176,16 @@ def run(
     _verify_sealed_bundles()
     _verify_data_tree(DATA_DIR, _frozen_origins_list(proto), confirmation_dir=conf)
     cells_all = _expected_cells(proto)
+    section11_manifest = common.load_json(SECTION11_DIR / "MANIFEST.json")
+    source_files = {
+        entry["stem"]: entry
+        for entry in section11_manifest["inputs"]["source_cache"]["files"]
+    }
+    for cell in cells_all:
+        entry = source_files[cell["source_stem"]]
+        cell["source_pkl_sha256"] = entry["pkl_sha256"]
+        cell["source_t_scale_sha256"] = entry["t_scale_sha256"]
+        cell["source_fit_info_sha256"] = entry["fit_info_sha256"]
     units_info = _verify_frozen_units(conf, frozen_results, cells=cells_all)
     _refuse_frozen_results_root(root)
     root.mkdir(parents=True, exist_ok=True)
