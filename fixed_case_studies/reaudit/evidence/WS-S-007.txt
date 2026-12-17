@@ -2,7 +2,7 @@
 # title: No MCMC diagnostics for case-study models; the only NUTS run failed its thresholds
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 7644f177ec6ac14479b850fdfa05c3ec062b86dd
+# audited_sha: 0d4ad5092d27d18d0e4afb1e9bce8d9c0b9ab5b7
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-039-p24-scaling-sensitivity
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
