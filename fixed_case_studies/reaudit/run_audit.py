@@ -1001,6 +1001,8 @@ CITATIONS: dict[str, tuple[str, ...]] = {
         "fixed_case_studies/mechanism/probe_timing.py",
         "fixed_case_studies/mechanism/report.py",
         "fixed_case_studies/mechanism/runner.py",
+        "fixed_case_studies/p2_3_evidence/__init__.py",
+        "fixed_case_studies/p2_3_evidence/build.py",
         "fixed_case_studies/paper_tables/__init__.py",
         "fixed_case_studies/paper_tables/build.py",
         "fixed_case_studies/prior_selection/__init__.py",
@@ -1984,6 +1986,11 @@ def _write_manifest(rows, head_override: str | None = None) -> None:
             "run_audit.py --write after the cited fixed_case_studies/README.md "
             "was updated (no design, status or rule change); T-037 added "
             "fixed_case_studies/stocks/16_calibration.py to the same WS-I-011 "
+            "citation set and refreshed this bundle with run_audit.py --write "
+            "after the cited fixed_case_studies/README.md was updated (no "
+            "design, status or rule change); T-038 added "
+            "fixed_case_studies/p2_3_evidence/__init__.py and "
+            "fixed_case_studies/p2_3_evidence/build.py to the same WS-I-011 "
             "citation set and refreshed this bundle with run_audit.py --write "
             "after the cited fixed_case_studies/README.md was updated (no "
             "design, status or rule change). All were "
