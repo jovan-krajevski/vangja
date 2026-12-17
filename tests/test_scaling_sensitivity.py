@@ -10,7 +10,6 @@ exists in the checkout.
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import importlib
 import json
@@ -509,7 +508,7 @@ def test_preflight_rejects_sealed_bundle_data_source_frozen_units_and_env(tmp_pa
     entries = {"x.pkl": "a" * 64, "x.json": "b" * 64}
     msg = _system_exit_message(lambda: STAGE._verify_source_cache_ready(cache, entries))
     assert "missing cached source triple" in msg
-    for name, digest in entries.items():
+    for name in entries:
         (cache / name).write_text("payload", encoding="utf-8")
     msg = _system_exit_message(lambda: STAGE._verify_source_cache_ready(cache, entries))
     assert "sha256" in msg

@@ -1,4 +1,4 @@
-# ruff: noqa: N999, ISC004
+# ruff: noqa: N999
 """Scaling-transform sensitivity stage (T-039 / PLAN P2-4).
 
     python fixed_case_studies/stocks/17_scaling_sensitivity.py --preflight
@@ -1778,7 +1778,7 @@ def _verify_source_cache_snapshots(
             raise SystemExit(
                 "collect/check failed: missing source_cache_snapshot_pre/post.json"
             )
-        return {"ok": False if require else True, "files": 0,
+        return {"ok": not require, "files": 0,
                 "detail": "snapshots absent (synthetic/clean-clone mode)"}
     pre = common.load_json(pre_path)
     post = common.load_json(post_path)
@@ -2426,8 +2426,8 @@ def _paired_row(
         suffixes=("_frozen", "_alt"),
         indicator=True,
     )
-    n_units_frozen = int(len(f))
-    n_units_alt = int(len(a))
+    n_units_frozen = len(f)
+    n_units_alt = len(a)
     n_excluded_frozen = int(f["excluded"].sum())
     n_excluded_alt = int(a["excluded"].sum())
     only_frozen = int((merged["_merge"] == "left_only").sum())
@@ -2442,7 +2442,7 @@ def _paired_row(
         & np.isfinite(both["rel_mae_alt"].to_numpy(dtype=float))
     )
     paired = both[both["paired"]].copy()
-    n_paired = int(len(paired))
+    n_paired = len(paired)
     if n_paired == 0:
         raise SystemExit(f"no paired units for scope {scope} config {config}")
     paired["diff"] = paired["rel_mae_alt"] - paired["rel_mae_frozen"]
@@ -2746,15 +2746,15 @@ def _build_bundle_tables(
         },
         {
             "item": "alternative_total_units",
-            "count": int(len(alt_all)),
-            "expected": int(len(frozen_all)),
+            "count": len(alt_all),
+            "expected": len(frozen_all),
             "status": "ok" if len(alt_all) == len(frozen_all) else "fail",
             "detail": "sum of per-cell unit rows",
         },
         {
             "item": "frozen_total_units",
-            "count": int(len(frozen_all)),
-            "expected": int(len(frozen_all)),
+            "count": len(frozen_all),
+            "expected": len(frozen_all),
             "status": "ok",
             "detail": "sum of per-cell frozen comparator unit rows",
         },
@@ -3100,7 +3100,7 @@ def _readme_text(manifest: dict, tables: dict, manifest_sha: str) -> str:
         f"- **Fit-run commit:** `{manifest['fit_run_commit']}` (bundle collect-time code head `{manifest['code_head_sha']}`).",
         f"- **Design:** `fixed_case_studies/scaling_sensitivity/DESIGN.md` sha256 `{manifest['design_sha256']}` (sidecar `DESIGN.sha256`).",
         f"- **Transform:** one pre-registered alternative arm `{TRANSFORM_NAME}` (version {TRANSFORM_VERSION}) on the frozen 24-origin x 4-config confirmation panel (96 MAP target cells); frozen loader/configs/seeds/origins/horizon/window/min-obs/metric/exclusions and cached ^GSPC NUTS sources reused read-only; no source or confirmation-cell refit.",
-        f"- **Comparator:** the 96 frozen confirmation `units_*.csv` read-only from the T-021 tree, cell-by-cell sha256 verified against `confirmation/cells.csv` (96/96).",
+        "- **Comparator:** the 96 frozen confirmation `units_*.csv` read-only from the T-021 tree, cell-by-cell sha256 verified against `confirmation/cells.csv` (96/96).",
         f"- **Transform normalization:** training-only `u_i = M_S + D_S*(y_i - mu_i)/sigma_i`; `scaler=maxabs, scale_mode=complete`; target normalized `u_i/K` vs source `S/B_S`; per-origin prior-scale factor `B_S/K` {ratio_text} (recorded, not corrected).",
         "",
         "## Descriptive results (no inferential claim)",
@@ -3753,7 +3753,6 @@ def check(
     tables["paired_summary.json"] = common.load_json(bundle / "paired_summary.json")
     cells_plan = _expected_cells(proto)
     # Forbidden flags / labels in manifest commands/flags.
-    manifest_blob = json.dumps(manifest, sort_keys=True, default=str)
     flag = _text_has_forbidden_flag(
         str((manifest.get("commands") or {}).get("run_argv"))
         + " "
