@@ -1099,7 +1099,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `0c80ae8d8b3bcdf5ac9ad498825ab355666ca8d3839eb2e866d105593cafe9cb`
   (`source_inventory.csv` 26 rows, `parameter_shape_summary.csv` 332 rows,
   `summary_by_source.csv` 26 rows, `accounting.csv` 4 rows, `failures.csv`
-  header-only, `SHA256SUMS` 13 entries; reproduce commands in the bundle
+  header-only, `SHA256SUMS` 11 entries; reproduce commands in the bundle
   README).
 
 ---

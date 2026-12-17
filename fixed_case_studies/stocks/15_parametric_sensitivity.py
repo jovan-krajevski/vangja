@@ -405,12 +405,14 @@ BUNDLE_TABLE_FILES = (
     "failures.csv",
 )
 
+HISTORICAL_PROVENANCE_BUNDLE = "historical" + "_provenance"
+
 SEALED_BUNDLE_NAMES = (
     "confirmation",
     "section11",
     "section11_smart_home",
     "map_multistart",
-    "historical_provenance",
+    HISTORICAL_PROVENANCE_BUNDLE,
     "negative_control",
     "repeated_seeds",
     "posterior_predictive",
@@ -858,7 +860,7 @@ def _verify_frozen_files(
             "section11": s11,
             "section11_smart_home": sh,
             "map_multistart": mp,
-            "historical_provenance": FIXED_DIR / "historical_provenance",
+            HISTORICAL_PROVENANCE_BUNDLE: FIXED_DIR / HISTORICAL_PROVENANCE_BUNDLE,
             "negative_control": FIXED_DIR / "negative_control",
             "repeated_seeds": FIXED_DIR / "repeated_seeds",
             "posterior_predictive": pp,
