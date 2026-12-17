@@ -610,13 +610,13 @@ test("a READINESS.json on disk is what fires the pass/fail transition", () => {
 		fs.writeFileSync(file, JSON.stringify({ pass: false, reason: "confirmation missing" }));
 		const fail = nextAction(loopState({ state: "READINESS" }), loadLedgerView(root), loopOptions());
 		assert.equal(fail.kind, "bookkeep");
-		assert.equal(fail.to, "SELECT_TASK");
+		assert.equal(fail.to, "PAUSED");
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });
 	}
 });
 
-test("READINESS passes to PAPER, fails to SELECT_TASK, otherwise spawns the supervisor", () => {
+test("READINESS passes to PAPER, pauses on failure instead of looping, otherwise spawns the supervisor", () => {
 	const pass = nextAction(
 		loopState({ state: "READINESS" }),
 		view({ readiness: { pass: true, reason: "all criteria met" } }),
@@ -633,7 +633,8 @@ test("READINESS passes to PAPER, fails to SELECT_TASK, otherwise spawns the supe
 		loopOptions(),
 	);
 	assert.equal(fail.kind, "bookkeep");
-	assert.equal(fail.to, "SELECT_TASK");
+	assert.equal(fail.to, "PAUSED");
+	assert.match(fail.kind === "bookkeep" ? fail.reason : "", /paused for human decision/);
 	assert.deepEqual(fail.kind === "bookkeep" ? fail.effects : [], [{ type: "archive_readiness" }]);
 	const spawn = nextAction(loopState({ state: "READINESS" }), view(), loopOptions());
 	assert.equal(spawn.kind, "spawn");

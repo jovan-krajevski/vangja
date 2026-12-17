@@ -173,7 +173,7 @@ test("an auto leaf may not be scored manually", () => {
 });
 
 test("an unresolved leaf makes the total null, never a silent zero", () => {
-	const tree = loadRubric(REPO_ROOT, "readiness") as RubricTree;
+	const tree = loadRubric(REPO_ROOT, "pr_review") as RubricTree;
 	const filled = autofillRubric(tree, { gates: null });
 	const scores = fullScores(filled.tree);
 	const result = scoreRubric(filled.tree, scores);

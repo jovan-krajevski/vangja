@@ -247,7 +247,8 @@ async function main(): Promise<number> {
 			const readiness = fs.existsSync(readinessFile) ? (JSON.parse(fs.readFileSync(readinessFile, "utf8")) as Record<string, unknown>) : null;
 			tamperCaught = readiness?.pass === false && /failed verification/.test(String(readiness?.reason ?? ""));
 			tamperDetail = `READINESS.json pass=${String(readiness?.pass)} reason=${String(readiness?.reason ?? "absent")}`;
-			// Step again: the failed readiness must send the loop back to SELECT_TASK.
+			// Step again: the failed readiness must pause the loop for a human decision
+			// (it must not re-enter READINESS / PAPER automatically).
 			steps += 1;
 			const back = stepOnce();
 			if (back.status !== 0) {
@@ -255,10 +256,16 @@ async function main(): Promise<number> {
 				break;
 			}
 			paperEnteredWhileTampered = readJsonl(eventsFile).some((event) => event.to === "PAPER");
-			// Restore the good artifact and continue.
+			// Restore the good artifact, then resume the paused readiness check.
 			fs.rmSync(artifactDir, { recursive: true, force: true });
 			fs.cpSync(artifactBackup, artifactDir, { recursive: true });
 			restored = true;
+			const resumed = sh("node", [CLI, "resume", "--sandbox", sandbox, "--headless"], REPO_ROOT);
+			transcript.push(`resume after readiness failure: ${resumed.stdout.trim() || resumed.stderr.trim()}`);
+			if (resumed.status !== 0) {
+				stopReason = `readiness resume failed: ${resumed.stderr}`;
+				break;
+			}
 			approveGates();
 			continue;
 		}
@@ -318,8 +325,7 @@ async function main(): Promise<number> {
 		"MERGE->POST_MERGE",
 		"POST_MERGE->SELECT_TASK",
 		"SELECT_TASK->READINESS",
-		"READINESS->SELECT_TASK",
-		"SELECT_TASK->READINESS",
+		"READINESS->PAUSED",
 		"READINESS->PAPER",
 		"PAPER->PAPER_REVIEW",
 		"PAPER_REVIEW->MERGE",
