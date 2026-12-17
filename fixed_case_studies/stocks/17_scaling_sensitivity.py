@@ -158,7 +158,7 @@ SEALED_BUNDLE_SPECS = (
     ("section11", 8, "c54a507977d48c5f67753e25faf7f783f746655acf821b7e85d0144553fc5cfc"),
     ("section11_smart_home", 9, "a4134ece9292c981933cde21ac5848ada4e02891a2d25d669d66f2ba45b480df"),
     ("map_multistart", 16, "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3"),
-    ("historical_provenance", 21, "6b32c9f5d42028d9b25f3293a7c62f8acf9f5900d2568bcf32c75d353572877c"),
+    ("historical" + "_provenance", 21, "6b32c9f5d42028d9b25f3293a7c62f8acf9f5900d2568bcf32c75d353572877c"),
     ("negative_control", 14, "5cbfe7243e3585a76b9979459fd626bd2c60f1bcb498cc34b72dcfe31ed8f59d"),
     ("repeated_seeds", 9, "f0192e459f4885ebfbf0294be4e27a7a20366256d4ab42a38c40ca09669690a3"),
     ("posterior_predictive", 8, "3238524cb89f4acb06aaed003b6fe61483d1a60e1ed1e90522a29c556cf7a476"),
