@@ -192,7 +192,17 @@ def normalise_claim(claim: dict, head: str) -> dict:
         "seed": claim.get("seed"),
     }
     if special_prior:
-        out["source_file_sha256"] = sha256_file(ROOT / original)
+        source_sha = sha256_file(ROOT / original)
+        paper_tables_manifest = json.loads(
+            (ROOT / "fixed_case_studies/paper_tables/MANIFEST.json").read_text(encoding="utf-8")
+        )
+        recorded = (paper_tables_manifest.get("inputs", {}).get(original) or {}).get("sha256")
+        if recorded != source_sha:
+            raise SystemExit(
+                f"paper_build: {original} sha {source_sha} does not match the "
+                f"paper_tables/MANIFEST.json input pin {recorded}"
+            )
+        out["source_file_sha256"] = source_sha
         out["source_bundle_manifest_sha"] = str(expected)
     # Many generated tables render negative tokens as "$-$1.196"; the generic
     # traceability regex sees the positive magnitude, while paper/claims_check
