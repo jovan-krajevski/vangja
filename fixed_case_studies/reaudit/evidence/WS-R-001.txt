@@ -2,7 +2,7 @@
 # title: PyMC not a declared dependency; the sampler stack floats on every install
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 97ebcddea49752f9d26ca14f130dcaf59d3d88e0
+# audited_sha: dda611d80161e77a923a33709dd82234677fd6de
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: work/T-037-p21-calibration
 # cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-037

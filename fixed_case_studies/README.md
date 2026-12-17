@@ -485,7 +485,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   retrospective panels; no selection, ranking or re-scoring, no new
   confirmation claim; calibration/coverage/CRPS/PIT/sharpness are reported
   descriptively for the 10-cell mean-field ADVI panel in §3.16
-  (`calibration/`, MANIFEST sha256 `6161654b3f264624ad8b4c717cf2c05e21873f3d463f871dcd00d90b49e9bd39`), with no full-panel,
+  (`calibration/`, MANIFEST sha256 `e0833bc4fe11add5d965ca765814fff05608ff297c31a28f34ffaa198d7b4e0a`), with no full-panel,
   calibrated-interval validity, covariance, seed-distribution or
   uncertainty-validity claim; smart home is retrospective/illustrative.
 - **Repeated-seed robustness (P1-10, T-030).** The thin bundle
@@ -575,7 +575,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `distinct_solutions.csv`, `forecast_variability.csv`,
   `representative_failures.csv`, `reproduction_check.csv`.
 - The P2-1 calibration/UQ analysis is now implemented in §3.16
-  (`stocks/16_calibration.py` + `calibration/`, MANIFEST sha256 `6161654b3f264624ad8b4c717cf2c05e21873f3d463f871dcd00d90b49e9bd39`).
+  (`stocks/16_calibration.py` + `calibration/`, MANIFEST sha256 `e0833bc4fe11add5d965ca765814fff05608ff297c31a28f34ffaa198d7b4e0a`).
   It scores **only** the pre-registered 10-cell mean-field ADVI panel
   (`posterior_predictive/`, MANIFEST sha256 `3238524c...`; 4/96 stocks
   finalist cells at origin 2023-01-01 and 6/18 smart-home finalist cells at
@@ -736,7 +736,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   category-6 covariance evidence beyond the attempted T-034 comparison, and
   full-panel MAP-heuristic interval calibration. The P2-1 stored-artifact
   calibration analysis is reported in `calibration/` (§3.16, MANIFEST sha256
-  `6161654b3f264624ad8b4c717cf2c05e21873f3d463f871dcd00d90b49e9bd39`) for the 10-cell ADVI panel only, with the 114 MAP-heuristic §11
+  `e0833bc4fe11add5d965ca765814fff05608ff297c31a28f34ffaa198d7b4e0a`) for the 10-cell ADVI panel only, with the 114 MAP-heuristic §11
   payloads accounted but not scored. The repeated-seed stocks
   finalists (P1-10) are present as the descriptive `repeated_seeds/` bundle
   (§3.10); B-15c (the smart-home §11 set) is present; the stocks bundle
@@ -1118,7 +1118,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `tests/test_calibration.py`, stage label `calibration`, analysis id
   `calibration_analysis`). Committed thin bundle:
   `fixed_case_studies/calibration/`, **MANIFEST.json sha256
-  `6161654b3f264624ad8b4c717cf2c05e21873f3d463f871dcd00d90b49e9bd39`** (`SHA256SUMS` 19 entries). No new fit/sampler/refit, no
+  `e0833bc4fe11add5d965ca765814fff05608ff297c31a28f34ffaa198d7b4e0a`** (`SHA256SUMS` 19 entries). No new fit/sampler/refit, no
   alternative approximation, no data fetch/network/GPU/HPC, no results-tree
   write, no model/src/config/frozen/protocol/paper edit.
 - **Census and accounting.** 124 predictive payload cells / 248
@@ -1444,7 +1444,7 @@ performed (§3.14). The parametric-transfer sensitivity inspection (T-036,
 The §5.1 code block above stays at the **six pinned commands (G1)**; the
 P2-1 calibration/UQ stage `fixed_case_studies/stocks/16_calibration.py`
 (`--preflight|--plan|--build|--check`, bundle `calibration/` at MANIFEST
-sha256 `6161654b3f264624ad8b4c717cf2c05e21873f3d463f871dcd00d90b49e9bd39`) is documented in §3.16 and the bundle README and is not a
+sha256 `e0833bc4fe11add5d965ca765814fff05608ff297c31a28f34ffaa198d7b4e0a`) is documented in §3.16 and the bundle README and is not a
 new §5.1 command. The legacy placeholder names `07_calibration.py` and
 `06_covariance_transfer.py` were never created (their stage is now
 `16_calibration.py`; §3.9/§3.16); the tail of the old list named
@@ -1540,7 +1540,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 | seeds/target_accept/NUTS dispatch (F-11) | §3.11 + `fit()` fix + tests |
 | Relative MAE primary metric (F-13) | §3.2 + `utils.relative_mae` + tests |
 | honest baselines (F-14) | §3.4, §3.5 — relabelled arms; no Prophet claim |
-| calibrated uncertainty (F-15) | §3.10 + §3.16 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`) + `calibration/` (MANIFEST sha256 `6161654b3f264624ad8b4c717cf2c05e21873f3d463f871dcd00d90b49e9bd39`; T-037 P2-1 stored-artifact analysis: 124 cells / 248 files accounted, 10 ADVI cells / 8 canonical sets scored descriptively for coverage/sharpness/CRPS/log score/PIT/horizon/target/transfer/overconfidence/negative-transfer/seed/source-gap, 114 MAP-heuristic cells accounted but not scored, 13 protocol gaps, 0 silent drops; descriptive only, no full-panel/NUTS/calibrated-interval validity/covariance claim; stage `stocks/16_calibration.py` + `tests/test_calibration.py`; legacy `07_calibration.py` placeholder replaced) |
+| calibrated uncertainty (F-15) | §3.10 + §3.16 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`) + `calibration/` (MANIFEST sha256 `e0833bc4fe11add5d965ca765814fff05608ff297c31a28f34ffaa198d7b4e0a`; T-037 P2-1 stored-artifact analysis: 124 cells / 248 files accounted, 10 ADVI cells / 8 canonical sets scored descriptively for coverage/sharpness/CRPS/log score/PIT/horizon/target/transfer/overconfidence/negative-transfer/seed/source-gap, 114 MAP-heuristic cells accounted but not scored, 13 protocol gaps, 0 silent drops; descriptive only, no full-panel/NUTS/calibrated-interval validity/covariance claim; stage `stocks/16_calibration.py` + `tests/test_calibration.py`; legacy `07_calibration.py` placeholder replaced) |
 | posterior-predictive finalists (P1-4) | §3.10 + `posterior_predictive/` (MANIFEST sha256 `3238524c...`; 10/10 grid cells = 4 stocks at `2023-01-01` + 6 smart-home seed 42, the latter four distinct data/config prediction sets; categories 1/2/4/5 partial, 3/6 absent; mean-field ADVI, no convergence/covariance claim) + §3.16 calibration analysis of this partial panel (no full-panel or calibrated-interval validity claim) |
 | negative-transfer regimes (P1-6) | §3.12 + `negative_transfer/` (MANIFEST sha256 `0b24a4cc...`; post-hoc descriptive analysis of the two frozen finalist pairs from committed paired CSVs, 11,421 units/pair, 0 exclusions/drops, rates 0.089572 / 0.793976, three pre-declared outcome-blind regime dimensions; no significance/CI/heterogeneity/calibration/covariance/seed/§11/new confirmation claim; dependence-aware inference remains P1-7) |
 | transfer vs hierarchy attribution (F-16) | §3.4 + §3.13 + `four_arm/` (MANIFEST sha256 `a08e3946...`; post-hoc descriptive four-arm ablation on 24 retrospective development origins: 24 new `combined` MAP cells + 72 frozen arms 1-3 reused read-only, 8,925 units/arm, 0 exclusions/failures, medians target_only 1.304893 / transfer_only 1.225978 / context_group 4.424018 / combined 1.251452; non-factorial frozen config disclosed, descriptive contrasts only, no significance/CI/causal/confirmation/selection/ranking/re-scoring/seed/§11/paper claim) |
