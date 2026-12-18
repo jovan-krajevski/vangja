@@ -166,8 +166,19 @@ def manifest_for_artifact(relpath: str) -> str:
     raise SystemExit(f"paper_build: no manifest bundle contains artifact {relpath}")
 
 
+NUMERIC_LITERAL_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
+
+
 def numeric(value: object) -> float:
     raw = str(value).replace(TEX_NEGATIVE, "-").replace("%", "").replace(",", "").strip()
+    return float(raw)
+
+
+def parse_numeric_literal(value: object) -> float | None:
+    """Return a float for numeric claim strings, or None for non-numeric text."""
+    raw = str(value).replace(TEX_NEGATIVE, "-").replace("%", "").replace(",", "").strip()
+    if not NUMERIC_LITERAL_RE.match(raw):
+        return None
     return float(raw)
 
 
@@ -708,11 +719,10 @@ def token_coverage_errors(claims: list[dict]) -> list[str]:
             claims_check_values.add(round(float(raw), 10))
             traceability_values.add(round(float(raw), 10))
         elif isinstance(raw, str):
-            try:
-                claims_check_values.add(round(numeric(raw), 10))
-                traceability_values.add(round(numeric(raw), 10))
-            except ValueError:
-                pass
+            parsed = parse_numeric_literal(raw)
+            if parsed is not None:
+                claims_check_values.add(round(parsed, 10))
+                traceability_values.add(round(parsed, 10))
         for value in claim_numbers(claim):
             traceability_values.add(round(value, 10))
         paper = claim.get("paper")
@@ -761,10 +771,9 @@ def claim_numbers(claim: dict) -> list[float]:
         if isinstance(raw, (int, float)):
             values.append(float(raw))
         elif isinstance(raw, str):
-            try:
-                values.append(numeric(raw))
-            except ValueError:
-                pass
+            parsed = parse_numeric_literal(raw)
+            if parsed is not None:
+                values.append(parsed)
     for entry in claim.get("numbers") or []:
         if isinstance(entry, (int, float)):
             values.append(float(entry))
