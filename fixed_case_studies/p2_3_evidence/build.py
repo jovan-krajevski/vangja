@@ -82,7 +82,7 @@ EXPECTED_MANIFEST_SHA = {
 }
 
 EXPLICIT_FILE_PIN = {
-    "PROVENANCE.md": "2b3e01318514d456ebdffa382dfa7a532dcd091159ca052b84bc0c4a6e797bf6",
+    "PROVENANCE.md": "f363c032370e0dea57b1e0b858aea2502f72c07c0187b00d792516b2bf8d46cc",
     "fixed_case_studies/stocks/config.py": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
 }
 
