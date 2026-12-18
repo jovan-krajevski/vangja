@@ -674,6 +674,29 @@ test("PAPER spawns the writer, then supervises its PR, then merges and audits", 
 	assert.equal(spawn.agent, "supervisor");
 });
 
+test("PAPER_REVIEW changes_requested returns to PAPER and revision spawns instead of looping", () => {
+	const paperPr = pr({ kind: "paper", task_id: "PAPER" });
+	const pendingRevision = nextAction(
+		loopState({ state: "PAPER", attempt: 11 }),
+		view({ prs: [paperPr], reviews: [review({ decision: "changes_requested" })] }),
+		loopOptions(),
+	);
+	assert.equal(pendingRevision.kind, "spawn");
+	assert.equal(pendingRevision.agent, "phd_candidate");
+	assert.equal(pendingRevision.key, "paper:12");
+	const revisionDone = nextAction(
+		loopState({ state: "PAPER", attempt: 12 }),
+		view({
+			prs: [paperPr],
+			reviews: [review({ decision: "changes_requested" })],
+			events: [event({ action_key: "paper:12", action_phase: "complete", exit_state: "ok" })],
+		}),
+		loopOptions(),
+	);
+	assert.equal(revisionDone.kind, "bookkeep");
+	assert.equal(revisionDone.to, "PAPER_REVIEW");
+});
+
 test("AUDIT stops at the cycle cap and spawns the agent that owns the current phase", () => {
 	// The first AUDIT step (no AUDIT.json yet) is the deterministic gate phase —
 	// plan/07_AUDIT_HARNESS.md §8 requires gates before any finder.
