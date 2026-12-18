@@ -15,6 +15,8 @@ write a results tree or touch a frozen bundle.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import ClassVar
@@ -107,6 +109,29 @@ def test_s002_individual_prior_from_idata_uses_marginal_mean_and_sd():
         assert mu == pytest.approx(float(source.mean()))
         assert sd == pytest.approx(float(source.std()))
         assert mu != pytest.approx(999.0)
+
+
+def test_jss_local_manuscript_hash_mismatch_is_rejected(tmp_path, monkeypatch):
+    from fixed_case_studies.jss_paper import build as jss
+
+    blocks = tmp_path / "examples" / "jss" / "BLOCKS.json"
+    blocks.parent.mkdir(parents=True)
+    paper = tmp_path / "paper" / "jss" / "paper.tex"
+    paper.parent.mkdir(parents=True)
+    paper.write_text("local manuscript\n", encoding="utf-8")
+    blocks.write_text(json.dumps({"paper_sha256": "0" * 64}), encoding="utf-8")
+    monkeypatch.setattr(jss, "ROOT", tmp_path)
+    monkeypatch.setattr(jss, "BLOCKS_PATH", blocks)
+    with pytest.raises(jss.BuildError, match="paper/jss/paper.tex sha256"):
+        jss._paper_sha256()
+    # A clean clone without the local manuscript trusts the committed registry.
+    paper.unlink()
+    assert jss._paper_sha256() == "0" * 64
+    # A matching local manuscript is accepted.
+    paper.write_text("local manuscript\n", encoding="utf-8")
+    matching = hashlib.sha256(paper.read_bytes()).hexdigest()
+    blocks.write_text(json.dumps({"paper_sha256": matching}), encoding="utf-8")
+    assert jss._paper_sha256() == matching
 
 
 def test_s002_fourier_individual_prior_from_idata_matches_source_moments():

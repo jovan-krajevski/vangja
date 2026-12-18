@@ -26,8 +26,6 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -264,27 +262,6 @@ def test_check_is_green_and_counts_match():
     assert summary["table_decimals"] == 50
     assert summary["gaps"] == 1
     assert summary["paper_sha256"] == _load(BLOCKS)["paper_sha256"]
-
-
-def test_local_manuscript_hash_mismatch_is_rejected(tmp_path, monkeypatch):
-    blocks = tmp_path / "examples" / "jss" / "BLOCKS.json"
-    blocks.parent.mkdir(parents=True)
-    paper = tmp_path / "paper" / "jss" / "paper.tex"
-    paper.parent.mkdir(parents=True)
-    paper.write_text("local manuscript\n", encoding="utf-8")
-    blocks.write_text(json.dumps({"paper_sha256": "0" * 64}), encoding="utf-8")
-    monkeypatch.setattr(jss, "ROOT", tmp_path)
-    monkeypatch.setattr(jss, "BLOCKS_PATH", blocks)
-    with pytest.raises(jss.BuildError, match="paper/jss/paper.tex sha256"):
-        jss._paper_sha256()
-    # A clean clone without the local manuscript trusts the committed registry.
-    paper.unlink()
-    assert jss._paper_sha256() == "0" * 64
-    # A matching local manuscript is accepted.
-    paper.write_text("local manuscript\n", encoding="utf-8")
-    matching = hashlib.sha256(paper.read_bytes()).hexdigest()
-    blocks.write_text(json.dumps({"paper_sha256": matching}), encoding="utf-8")
-    assert jss._paper_sha256() == matching
 
 
 def test_environment_snapshot_matches_the_frozen_install():
