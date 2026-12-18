@@ -34,10 +34,10 @@
     }
   ],
   "base_ref": "vangja_loop_20261018",
-  "base_sha": "846997b5c6ba4c9d37f4347a89b2f5a71c9e3a1d",
-  "code_head": "dd7f1e5d738cbb957dd186ed81b553f449d8fa73",
+  "base_sha": "0c79e181088c1ce4f1ece450f4f7edbef8140b7d",
+  "code_head": "56be94ffdedcaaac02f23640cfec1efc7c55cbb4",
   "code_head_semantics": "the commit whose tree contains attempt_reproduction.py, README.md, anchors.json, comparison.csv, discrepancies.csv and attempt/; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no other bundle byte",
-  "code_head_sha": "dd7f1e5d738cbb957dd186ed81b553f449d8fa73",
+  "code_head_sha": "56be94ffdedcaaac02f23640cfec1efc7c55cbb4",
   "commands": {
     "attempt": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --out <TMPDIR>",
     "check": "uv run python fixed_case_studies/historical_provenance/attempt_reproduction.py --check",
@@ -70,9 +70,9 @@
   "current_artifacts": {
     "confirmation_bundle": "8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5",
     "current_metric_code": "716c10b092162faff8c67afb096493c05ab0f840da369dd2ebcf670dfbc3948e",
-    "current_metric_epsilon": "282379cce2ec6e5fa0285ee8af08675c869acb0f369935d41a8243ade3d8c72f",
-    "current_smart_home_config": "6a51e7b1740bd760dc8102809ff7b73c66adee236376770828d8412b2f26f11e",
-    "current_smart_home_runner": "2b69fcef777413480ad48173d64002d116fcf373be594cdb1a12e32006bbb1ad",
+    "current_metric_epsilon": "2964dea694a10fe00acdf75ef965cc5d28e0961c3fda70d77ea47465c9384f2f",
+    "current_smart_home_config": "bc87fe76863e7cf4daacf0f6872c78d68cb7078b13edd1bac0010c1291201cdd",
+    "current_smart_home_runner": "b88a63b0d5745270a088c9b23e71479d90b172aaf1b2c85dc3bfe9bf18288070",
     "frozen_environment": "e89da1f05c30025258f334d0e11fe4897ca57779ce9496c3a200a8b702d92df8",
     "map_multistart_bundle": "64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3",
     "prior_selection_bundle": "45c5beea494bd42f7454b9404997c1062fdfa7c6a3be8d0213bfdabe8c9d4a58",
@@ -108,7 +108,7 @@
     },
     "anchors.json": {
       "bytes": 22335,
-      "sha256": "40eddb63bf84c14c92a8bb5e72224e6ed414f9b36ab35167d02704f9456916be"
+      "sha256": "6e38c793c91200c94d31fbf35aabe866dfe45e5beab6cb6c98ae4d765d10939a"
     },
     "attempt_reproduction.py": {
       "bytes": 91739,
@@ -116,11 +116,11 @@
     },
     "comparison.csv": {
       "bytes": 15505,
-      "sha256": "3fb4d406708a07eb92b00433276235caf1ae9ed8a943f30ac3c8b8d45a43b352"
+      "sha256": "9698fc6937d0985d97f8a0bb98a4690be570cd7e39a8ac357f1fb29b2c632e47"
     },
     "discrepancies.csv": {
       "bytes": 6737,
-      "sha256": "215af3ba92c64d15d26e464f7b21827ac4f68fb1897904d52371929afa1f8f8d"
+      "sha256": "13c980fb2f202cedcec0df82d8dc464a252ce9548f004c52b47200dfe9a242c6"
     }
   },
   "fixed_point": "MANIFEST.json + SHA256SUMS. MANIFEST.json cannot contain its own hash; SHA256SUMS covers every bundle file including MANIFEST.json and excluding SHA256SUMS itself (the sibling bundles differ in whether their SHA256SUMS covers their MANIFEST.json; this one does)",
