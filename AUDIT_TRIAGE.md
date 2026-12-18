@@ -101,7 +101,7 @@ accounted for in their source bundles and the `AUDIT_TRIAGE.md` disclosures.
   `test_parametric_sensitivity`, `test_paper_build`) 171 passed; prior targeted
   suites (`test_components`, `test_regularization`, `test_transfer_learning`,
   `test_hyperparams`, `test_time_series`) 184 passed. Full suite at head:
-  **4 failed, 1115 passed, 18 warnings in 712.76 s**
+  **4 failed, 1115 passed, 18 warnings**
   (`.pi/artifacts/tasks/T-039/audit_repair/pytest_full_head_rv074.log`); the four
   failures are exactly the pre-existing main-checkout partial-data bundle
   checks (`test_covariance_evaluation::test_committed_bundle_check_when_present`,
@@ -290,8 +290,8 @@ revision addresses every required change:
   (`.pi/tests/audit/test_verify.test.ts` 15 passed); Fourier and individual
   delta S-002 moment assertions added (`test_audit_triage.py` 20 passed); the
   stale `paper/main/paper.tex` hash in section 3 corrected to `58d10fbf...`;
-  full suite at the new head is 4 failed / 1115 passed / 18 warnings in
-  712.76 s (the prior run at 130b74a emitted 17 warnings; the count varies with
+  full suite at the new head is 4 failed / 1115 passed / 18 warnings (the
+  prior run emitted 17 warnings and the duration varies across runs due to
   random LOO warnings). The re-audit bundle was resealed after the test edit
   (`MANIFEST.json` sha256 `6d0da735...`, audited `6de6b2e`, committed
   `e1f4f93`).
