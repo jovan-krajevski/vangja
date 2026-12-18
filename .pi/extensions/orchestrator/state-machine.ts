@@ -1005,6 +1005,8 @@ export function paperBrief(state: LoopState, pr: PrView | null): string {
 		pr
 			? `Objective: revise paper/** for the accepted review work and open a paper PR (currently ${pr.id} at ${pr.head_sha}).`
 			: "Objective: revise paper/** from the artifacts and open a paper PR.",
+		"If `.pi/artifacts/tasks/T-039/AUDIT_TRIAGE_BRIEF.md` exists, read it and follow it; it is a human-ordered",
+		"scope override for the aborted-audit triage/fix pass and supersedes the default paper-only scope for this attempt.",
 		"Every number must come from `paper/generated/**` through `paper_build`; update paper/CLAIMS.json;",
 		"keep the limitations, AI-use and reproducibility statements current.",
 		`Attempt: ${state.attempt + 1}.`,
