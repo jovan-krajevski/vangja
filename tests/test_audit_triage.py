@@ -215,6 +215,39 @@ def test_s002_other_components_individual_prior_from_idata_use_marginal_moments(
 # ---------------------------------------------------------------------------
 
 
+def test_individual_prior_from_idata_section11_writer_fails_closed(tmp_path):
+    from fixed_case_studies import common
+
+    model = FlatTrend(tune_method="prior_from_idata", pool_type="individual")
+    idxs: dict[str, int] = {}
+    model._assign_model_idx(idxs)
+    model.transfer_prior_info = {
+        "mapping": {"ft_0 - intercept": "prior_ft_0 - intercept"}
+    }
+    model.transfer_marginal_info = None
+    model.random_seed = 42
+    model.method = "map"
+    model.trace = None
+    out = tmp_path / "individual"
+    with pytest.raises(
+        common.UncertaintyArtifactError,
+        match="individual-pooling prior_from_idata",
+    ):
+        common.save_uncertainty_artifacts(
+            out,
+            study="test",
+            stage="test",
+            origin="2020-01-01",
+            config="transfer_only",
+            model=model,
+            future_df=pd.DataFrame(),
+            horizon=5,
+            source_idata=SimpleNamespace(),
+            seed=42,
+        )
+    assert not out.exists() or not any(out.iterdir())
+
+
 def test_s003_left_side_potential_zero_at_matching_end_of_history_slope():
     data = _frame()
     slope_samples = np.linspace(0.4, 0.6, 10)[None, :]

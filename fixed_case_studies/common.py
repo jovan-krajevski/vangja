@@ -1306,7 +1306,10 @@ def save_uncertainty_artifacts(
     Every file is recorded in the returned ``uncertainty`` block with path,
     sha256, byte size, shape, draw count and label.  Missing components (e.g.
     a target with no transfer) are listed under ``gaps`` rather than omitted
-    silently.  This function performs no fit.
+    silently.  Individual-pooling ``prior_from_idata`` cells (which use
+    independent marginal priors, not the joint MVN; audit S-002) fail closed
+    with :class:`UncertaintyArtifactError` before any §11 file is written.
+    This function performs no fit.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     tag = uncertainty_tag(
@@ -1372,6 +1375,19 @@ def save_uncertainty_artifacts(
             f"{sorted(recorded_marginal_vars)} and a joint prior_from_idata "
             f"MVN for {sorted(recorded_joint_mapping)}; refusing to write one "
             "artifact that would label either claim for the whole cell"
+        )
+    individual_joint_vars = []
+    if callable(getattr(model, "individual_prior_from_idata_vars", None)):
+        individual_joint_vars = model.individual_prior_from_idata_vars()
+    if individual_joint_vars:
+        # S-002: individual pooling ignores the joint MVN and draws independent
+        # marginal priors.  Writing the joint covariance as the prior used
+        # would misdescribe the fit; fail closed instead.
+        raise UncertaintyArtifactError(
+            "individual-pooling prior_from_idata uses independent marginal "
+            f"priors for {sorted(individual_joint_vars)}, not the joint MVN; "
+            "refusing to write a prior_from_idata_mvn artifact that would "
+            "misdescribe the prior the fit used"
         )
 
     # Re-derive and validate the marginal transfer *before* writing the source

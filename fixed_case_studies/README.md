@@ -362,11 +362,16 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   cached source posterior + `sample_stats` as a self-describing DataTree
   NetCDF file) and `transferred_prior_<tag>.json` (the source-var → prior-name
   mapping plus per-variable and joint mean, sd, covariance and correlation
-  matrices). The moments are derived through the same
-  `TimeSeriesModel.transfer_prior()` path the fit uses, and the writer
-  records a sha256 digest of the flattened source draws that `fit()` recorded
-  and refuses a source whose digest differs, so the saved prior cannot
-  diverge from the fitted one. The prior file also records the source
+  matrices) for joint (complete/partial-pooling) transfer cells. The moments
+  are derived through the same `TimeSeriesModel.transfer_prior()` path the fit
+  uses, and the writer records a sha256 digest of the flattened source draws
+  that `fit()` recorded and refuses a source whose digest differs, so the
+  saved prior cannot diverge from the fitted one. An individual-pooling
+  `prior_from_idata` cell (which under the audit S-002 fix uses independent
+  marginal priors, not the joint MVN) fails closed with
+  `UncertaintyArtifactError` before any §11 file is written, rather than
+  recording the joint covariance as the prior the fit used; a mixed
+  joint/marginal fit likewise raises. The prior file also records the source
   inference class and whether the source is covariance-capable (MCMC) or
   mean-field (ADVI), so a later joint-vs-marginal comparison cannot silently
   treat a diagonal variational covariance as evidence.
@@ -1413,7 +1418,15 @@ originally produced and are qualified in the paper and here:
   (I-003/E-003); the stocks forecast grid covers the full split window for
   non-trading-day origins and `unit_metrics` rejects missing test dates
   (D-001/M-003); the smart-home split honors `train_start` and selection is
-  restricted to pre-test windows (M-001/M-002/D-002/E-001/E-002).
+  restricted to pre-test windows (M-001/M-002/D-002/E-001/E-002). The
+  PROTOCOL §11 transferred-prior writer fails closed for individual-pooling
+  `prior_from_idata` cells instead of labelling the joint covariance as the
+  prior used. **Residual:** the left-side (`delta_side="left"`) parametric and
+  individual-marginal transfer branches still centre the base slope prior on
+  end-of-history moments while also using the raw delta prior mean
+  (double-counting `sum(delta)`); frozen/study models all use
+  `delta_side="right"` and are unaffected, and only the left-side
+  regularisation potential is claimed as corrected.
 - **Frozen-result residuals:** the frozen `no_transfer` and `transfer_only`
   confirmation arms (and contrasts involving them, plus the four-arm
   context-group cell) were produced by the pre-fix S-001/S-002 code and were
