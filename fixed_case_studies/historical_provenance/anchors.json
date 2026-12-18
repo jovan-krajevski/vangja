@@ -324,9 +324,9 @@
       "sha256": "716c10b092162faff8c67afb096493c05ab0f840da369dd2ebcf670dfbc3948e"
     },
     "current_metric_epsilon": {
-      "bytes": 74158,
+      "bytes": 75125,
       "path": "fixed_case_studies/common.py",
-      "sha256": "2964dea694a10fe00acdf75ef965cc5d28e0961c3fda70d77ea47465c9384f2f"
+      "sha256": "c8561d5d9c90eb769203377acd90628628e04755647c72a23487caa0fc11bcdd"
     },
     "current_smart_home_config": {
       "bytes": 8213,
