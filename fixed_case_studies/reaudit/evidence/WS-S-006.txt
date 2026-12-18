@@ -2,7 +2,7 @@
 # title: Headline numbers are MAP point estimates, not Bayesian posteriors
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: e095bbd415568c5a47682b1c0c6bc841beba3d40
+# audited_sha: 2933475e63389c39fce9ff52007cf6d870530cda
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: paper/T-039-audit-repair
 # cwd: /home/jovan/repos/vangja
@@ -29,17 +29,17 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 8.61s ===============================
+============================== 1 passed in 8.53s ===============================
 ---
-551:- MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
+556:- MAP is a point estimate. Multi-start optimizer diagnostics now exist for the
 278:    method: str = "mapx",
 1282:    source_fit_info: dict | None = None,
-1335:        # fit_info does not carry the VI loss/convergence trace; say so next
-1341:                    "the target is a variational fit; fit_info has no "
-1410:                "source_fit_info_json": json.dumps(source_fit_info or {}, default=str),
-1763:        "source_fit_info": source_fit_info or {},
-1764:        "target_fit_info_location": "manifest.fit_info",
-1842:        "fit_info": getattr(model, "fit_info", {}),
+1338:        # fit_info does not carry the VI loss/convergence trace; say so next
+1344:                    "the target is a variational fit; fit_info has no "
+1426:                "source_fit_info_json": json.dumps(source_fit_info or {}, default=str),
+1779:        "source_fit_info": source_fit_info or {},
+1780:        "target_fit_info_location": "manifest.fit_info",
+1858:        "fit_info": getattr(model, "fit_info", {}),
 --- pre-fix historical snapshot ---
 383:            method="mapx",
 

@@ -2,7 +2,7 @@
 # title: Paper case-study code only on un-named stocks_use_case; main/src differ
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: e095bbd415568c5a47682b1c0c6bc841beba3d40
+# audited_sha: 2933475e63389c39fce9ff52007cf6d870530cda
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: paper/T-039-audit-repair
 # cwd: /home/jovan/repos/vangja
@@ -12,7 +12,7 @@
 # --- output ---
 ---
 100644 blob b58cd9f2468753fa556cf39253e77622d8c80774	fixed_case_studies/run_pipeline.py
-100644 blob efaecbfb7ce8836d47fec081fcdc4b483ceec7b0	src/vangja/time_series.py
+100644 blob 2dcb4ab3de1cc3c5de74620ec9583ac66c60a3bf	src/vangja/time_series.py
 ---
 ---
   main

@@ -60,7 +60,7 @@ fixed_case_studies/smart_home/config.py
 # --- output ---
  fixed_case_studies/HYPERPARAMETER_SELECTION.md     |    10 +
  fixed_case_studies/READINESS_AUDIT.md              |   254 +
- fixed_case_studies/README.md                       |  1522 +-
+ fixed_case_studies/README.md                       |  1535 +-
  fixed_case_studies/baselines.py                    |   140 +-
  fixed_case_studies/calibration/DESIGN.md           |   550 +
  fixed_case_studies/calibration/DESIGN.sha256       |     1 +
@@ -81,7 +81,7 @@ fixed_case_studies/smart_home/config.py
  .../calibration/sharpness_summary.csv              |   153 +
  .../calibration/target_calibration.csv             |  1905 ++
  .../calibration/transfer_contrast.csv              |    17 +
- fixed_case_studies/common.py                       |  1117 +-
+ fixed_case_studies/common.py                       |  1133 +-
  fixed_case_studies/confirmation/MANIFEST.json      |   957 +
  fixed_case_studies/confirmation/README.md          |   189 +
  fixed_case_studies/confirmation/RESULTS.md         |   198 +
@@ -421,8 +421,8 @@ fixed_case_studies/smart_home/config.py
  src/vangja/components/linear_trend.py              |   165 +-
  src/vangja/components/normal_constant.py           |     3 +-
  src/vangja/components/uniform_constant.py          |     3 +-
- src/vangja/time_series.py                          |   839 +-
- tests/test_audit_triage.py                         |   610 +
+ src/vangja/time_series.py                          |   874 +-
+ tests/test_audit_triage.py                         |   643 +
  tests/test_calibration.py                          |   719 +
  tests/test_confirmation_readiness.py               |  1321 ++
  tests/test_confirmation_run.py                     |   948 +
@@ -454,8 +454,8 @@ fixed_case_studies/smart_home/config.py
  tests/test_section11.py                            |   917 +
  tests/test_section11_smart_home.py                 |   979 +
  tests/test_time_series.py                          |   179 +
- tests/test_uncertainty_artifacts.py                |  1294 ++
- 397 files changed, 196409 insertions(+), 287 deletions(-)
+ tests/test_uncertainty_artifacts.py                |  1300 ++
+ 397 files changed, 196512 insertions(+), 287 deletions(-)
 
 ## historical snapshots are local git objects
 # command: cd $(git rev-parse --show-toplevel) && git cat-file -e 8028c51^{commit} && echo 8028c51 present; git cat-file -e 74962f7^{commit} && echo 74962f7 present
@@ -468,6 +468,6 @@ fixed_case_studies/smart_home/config.py
 # command: cd $(git rev-parse --show-toplevel) && git rev-parse HEAD; git rev-parse --abbrev-ref HEAD
 # exit_code: 0
 # --- output ---
-e095bbd415568c5a47682b1c0c6bc841beba3d40
+2933475e63389c39fce9ff52007cf6d870530cda
 paper/T-039-audit-repair
 

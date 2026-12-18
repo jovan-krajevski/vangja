@@ -2,7 +2,7 @@
 # title: 'Parametric' transfer uses the posterior MEAN, not the MAP/mode the paper argues for
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: e095bbd415568c5a47682b1c0c6bc841beba3d40
+# audited_sha: 2933475e63389c39fce9ff52007cf6d870530cda
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: paper/T-039-audit-repair
 # cwd: /home/jovan/repos/vangja
@@ -24,8 +24,8 @@ fixed_case_studies/README.md:214:  confirmation origins, 365-day horizon, both a
 fixed_case_studies/README.md:325:  marginal MAP target cells = 24 frozen confirmation origins × 2 marginal
 fixed_case_studies/README.md:343:  frozen 24-origin denominator). Because every target is MAP and the
 fixed_case_studies/README.md:346:  unmet because targets are MAP (`protocol_gaps.csv`). The 48 fits buy only the
-fixed_case_studies/README.md:412:  MAP, so the moments document the prior each target fit was given;
-fixed_case_studies/README.md:468:  42; 23/24 origins and 2/3 smart-home seeds remain MAP-only), categories 4
+fixed_case_studies/README.md:417:  MAP, so the moments document the prior each target fit was given;
+fixed_case_studies/README.md:473:  42; 23/24 origins and 2/3 smart-home seeds remain MAP-only), categories 4
 
 # --- discrimination transcript ---
 # WS-S-001 paper-vs-code comparison (no src fix; paper is B-05)
