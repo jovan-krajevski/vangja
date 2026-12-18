@@ -510,6 +510,31 @@ def _display_path(path: Path) -> str:
         return str(path)
 
 
+def _normalise_retained_roots(record: dict | None) -> dict | None:
+    """Canonicalise host-absolute retained-source roots to repo-relative ones.
+
+    The frozen T-036 manifest recorded two roots as absolute paths because
+    they lived outside that task worktree.  A checkout at any other path must
+    still verify the same bundle (audit R-006); normalize the recorded strings
+    for comparison without editing the sealed manifest.
+    """
+    if not isinstance(record, dict):
+        return record
+    out = dict(record)
+    for key in ("stocks_results_root", "smart_home_results_root"):
+        value = out.get(key)
+        if not isinstance(value, str) or not Path(value).is_absolute():
+            continue
+        candidate = Path(value)
+        try:
+            out[key] = candidate.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+        except ValueError:
+            marker = "/.pi/"
+            if marker in value:
+                out[key] = ".pi/" + value.split(marker, 1)[1]
+    return out
+
+
 def _commit_sha_or_unknown() -> str:
     proc = subprocess.run(
         ["git", "rev-parse", "HEAD"],
@@ -3571,8 +3596,10 @@ def check(
         actual_snapshot = _snapshot_roots(stocks_root, smart_root)
         rec = _retained_inputs_record(panel, actual_snapshot, actual_snapshot)
         diff = _first_difference(
-            manifest.get("inputs", {}).get("retained_sources"),
-            rec,
+            _normalise_retained_roots(
+                manifest.get("inputs", {}).get("retained_sources")
+            ),
+            _normalise_retained_roots(rec),
             prefix="inputs.retained_sources",
         )
         if diff:

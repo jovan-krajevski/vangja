@@ -451,7 +451,14 @@ def test_temperature_frames_come_from_frozen_csvs_not_kaggle(monkeypatch, tmp_pa
     for cutoff, frame in frames:
         assert frame["ds"].max() < pd.Timestamp(cutoff)
         assert meta[0]["source"].endswith("boston_temp_until_20160401.csv")
-    assert {row["cutoff"] for row in meta} == set(grids.SMART_HOME_CUTOFFS)
+    # Selection may only read cutoffs strictly before the primary test start;
+    # the study's 2016-07-01 rolling-origin cutoff overlaps the 260-day test
+    # horizon and is deliberately excluded from selection (audit M-002/E-001).
+    assert {row["cutoff"] for row in meta} == set(grids.SMART_HOME_SELECTION_CUTOFFS)
+    assert all(
+        pd.Timestamp(row["cutoff"]) <= pd.Timestamp(PRIMARY_TRAIN_CUTOFF)
+        for row in meta
+    )
     assert {r["bound"] for r in meta} == {"cutoff"}
 
 

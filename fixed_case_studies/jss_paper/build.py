@@ -445,6 +445,18 @@ def _paper_sha256() -> str:
     sha = registry.get("paper_sha256")
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
         raise BuildError("examples/jss/BLOCKS.json: paper_sha256 is not a 64-hex sha256")
+    # When the local, gitignored manuscript is present, verify it against the
+    # registry instead of trusting BLOCKS.json alone (audit R-002). A clean
+    # clone has no paper/ and can only verify the committed registry.
+    local_paper = ROOT / "paper" / "jss" / "paper.tex"
+    if local_paper.is_file():
+        actual = sha256_file(local_paper)
+        if actual != sha:
+            raise BuildError(
+                "paper/jss/paper.tex sha256 "
+                f"{actual} != registered {sha}; re-derive examples/jss/BLOCKS.json "
+                "with examples/jss/verify_examples.py --paper paper/jss/paper.tex --write-registry"
+            )
     return sha
 
 

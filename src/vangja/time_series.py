@@ -1164,9 +1164,10 @@ class TimeSeriesModel:
         """Predict with uncertainty intervals.
 
         For MCMC/VI methods, uncertainty is derived from posterior samples.
-        Each posterior draw is propagated through the model to produce a
-        family of prediction trajectories, from which percentile-based
-        credible intervals are computed.
+        Each posterior draw is propagated through the model and augmented
+        with its own observation noise ``sigma`` to produce a family of
+        predictive trajectories, from which percentile-based credible
+        intervals are computed.
 
         For MAP methods, uncertainty is estimated using a hybrid approach:
 
@@ -1235,6 +1236,15 @@ class TimeSeriesModel:
             # all_predictions: list of (n_groups, n_timepoints) arrays
             stacked = np.stack(all_predictions, axis=0)  # (n_samples, n_groups, T)
 
+            # Observation noise: a prediction interval is for a new
+            # observation, not only for its conditional mean.  Each posterior
+            # draw carries its own sigma (scalar or per-group, in the model's
+            # scaled space), so draw y_new = mu_draw + sigma_draw * eps.
+            sigma_values = (
+                posterior["sigma"].values if "sigma" in posterior.data_vars else None
+            )
+            noise_rng = np.random.default_rng(43)
+
             # Point forecast from mean
             forecasts = self._predict(future, self.method, self.map_approx, self.trace)
 
@@ -1247,7 +1257,20 @@ class TimeSeriesModel:
 
                 new_cols[f"yhat_{group_code}"] = forecasts[group_code] * scale + y_min
 
-                group_samples = stacked[:, group_code, :]  # (n_samples, T)
+                group_samples = stacked[:, group_code, :].copy()  # (n_samples, T)
+                if sigma_values is not None:
+                    eps = noise_rng.standard_normal(group_samples.shape)
+                    for s in range(n_samples):
+                        ci, di = int(chain_indices[s]), int(draw_indices[s])
+                        sigma_draw = np.atleast_1d(
+                            np.asarray(sigma_values[ci, di], dtype=float)
+                        )
+                        sigma_g = float(
+                            sigma_draw[group_code]
+                            if sigma_draw.size > 1
+                            else sigma_draw[0]
+                        )
+                        group_samples[s, :] += sigma_g * eps[s, :]
                 new_cols[f"yhat_lower_{group_code}"] = (
                     np.quantile(group_samples, lower_q, axis=0) * scale + y_min
                 )
@@ -1878,15 +1901,21 @@ class TimeSeriesModel:
     ) -> tuple[dict | None, dict]:
         """Derive the transferred prior and its moment summary.
 
-        This is the **single** derivation of the ``prior_from_idata`` prior:
-        :meth:`fit` calls it to build the priors the model actually uses, and
-        the ``fixed_case_studies`` §11 artifact writer calls the same method
-        on the fitted model, so the saved prior cannot diverge from the one
-        the fit used.  The moment summary is computed from exactly the
-        flattened ``chain x draw`` matrix that ``prior_from_idata`` builds its
-        multivariate-normal approximation from (variables concatenated in the
-        mapping's insertion order, ``np.cov`` with the default N-1
-        normalisation).
+        This is the **single** derivation of the joint ``prior_from_idata``
+        prior: :meth:`fit` calls it to build the joint MVN priors used by
+        complete and partial pooling, and the ``fixed_case_studies`` §11
+        artifact writer calls the same method on the fitted model, so the
+        saved prior cannot diverge from the one the fit used.  The moment
+        summary is computed from exactly the flattened ``chain x draw`` matrix
+        that ``prior_from_idata`` builds its multivariate-normal approximation
+        from (variables concatenated in the mapping's insertion order,
+        ``np.cov`` with the default N-1 normalisation).
+
+        Individual-pooling ``prior_from_idata`` components do not consume this
+        joint MVN after the audit S-002 fix; they draw independent marginal
+        priors at the source moments.  A §11 writer must therefore fail closed
+        for such a model (see :meth:`individual_prior_from_idata_vars`) rather
+        than label the joint covariance as the prior the fit used.
 
         Parameters
         ----------
@@ -1998,6 +2027,35 @@ class TimeSeriesModel:
         a different formula.
         """
         return {}
+
+    def individual_prior_from_idata_vars(self) -> list[str]:
+        """Names of ``prior_from_idata`` variables using individual pooling.
+
+        Individual-pooling components build independent marginal priors from
+        the source posterior moments (audit S-002) and ignore the joint MVN
+        ``priors`` dict.  The PROTOCOL §11 writer calls this so it can fail
+        closed rather than labelling an unused joint covariance as the prior
+        the fit actually used.
+        """
+        names: list[str] = []
+        for leaf in self._get_leaf_components():
+            if getattr(leaf, "pool_type", None) != "individual":
+                continue
+            uses_individual_prior = (
+                getattr(leaf, "tune_method", None) == "prior_from_idata"
+                or getattr(leaf, "delta_tune_method", None) == "prior_from_idata"
+            )
+            if not uses_individual_prior:
+                continue
+            leaf_names = leaf._get_prior_var_names()
+            if leaf_names:
+                names.extend(leaf_names)
+            else:
+                names.append(
+                    f"{type(leaf).__name__}(pool_type=individual, "
+                    "tune_method=prior_from_idata)"
+                )
+        return names
 
     def marginal_transfer_prior(self, idata) -> dict:
         """Summarise the marginal (mean/sd) transfer prior actually used.

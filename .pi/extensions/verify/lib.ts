@@ -178,11 +178,40 @@ export function manifestDigest(manifest: ArtifactManifestView): string {
  * Verify that every declared file exists and matches its hash; that declared
  * missing outputs are absent; and that the manifest's own digest matches.
  */
+function declaredFiles(manifest: ArtifactManifestView): ArtifactFile[] {
+	const raw = manifest.files as unknown;
+	if (Array.isArray(raw)) return raw as ArtifactFile[];
+	if (raw && typeof raw === "object") {
+		// Some legacy manifests declare files as { "name": { "sha256": ... } } or
+		// { "name": "<hex>" }. Normalize both without crashing the gate.
+		return Object.entries(raw as Record<string, unknown>).map(([name, value]) => {
+			if (typeof value === "string") return { path: name, sha256: value };
+			if (value && typeof value === "object") {
+				const rec = value as Record<string, unknown>;
+				return {
+					path: typeof rec.path === "string" ? rec.path : name,
+					sha256: String(rec.sha256 ?? ""),
+					size: typeof rec.bytes === "number" ? rec.bytes : typeof rec.size === "number" ? rec.size : undefined,
+				};
+			}
+			return { path: name, sha256: "" };
+		});
+	}
+	return [];
+}
+
+function declaredMissing(manifest: ArtifactManifestView): string[] {
+	const raw = manifest.missing as unknown;
+	if (Array.isArray(raw)) return raw.map(String);
+	if (raw && typeof raw === "object") return Object.keys(raw as Record<string, unknown>);
+	return [];
+}
+
 export function verifyArtifact(root: string, target: string): ArtifactVerification {
 	const { manifest, file, dir } = loadManifest(target);
 	const schemaOk =
 		typeof manifest.schema === "string" && /^(pi-artifact\/1|vangja-artifact\/1)$/.test(manifest.schema);
-	const files = Array.isArray(manifest.files) ? manifest.files : [];
+	const files = declaredFiles(manifest);
 	const missingFiles: string[] = [];
 	const mismatched: ArtifactVerification["mismatched"] = [];
 	for (const entry of files) {
@@ -195,7 +224,7 @@ export function verifyArtifact(root: string, target: string): ArtifactVerificati
 		const actual = sha256File(full);
 		if (actual !== entry.sha256) mismatched.push({ path: entry.path, expected: entry.sha256, actual });
 	}
-	const declaredMissing = Array.isArray(manifest.missing) ? manifest.missing.map(String) : [];
+	const declaredMissingList = declaredMissing(manifest);
 	const manifestShaOk =
 		typeof manifest.manifest_sha256 === "string" ? manifestDigest(manifest) === manifest.manifest_sha256 : null;
 	const hashOk = schemaOk && files.length > 0 && missingFiles.length === 0 && mismatched.length === 0 && manifestShaOk !== false;
@@ -208,20 +237,20 @@ export function verifyArtifact(root: string, target: string): ArtifactVerificati
 					.join("; ")}`
 			: null,
 		manifestShaOk === false ? "manifest_sha256 does not match its body" : null,
-		declaredMissing.length > 0 ? `declared missing outputs: ${declaredMissing.join(", ")}` : null,
+		declaredMissingList.length > 0 ? `declared missing outputs: ${declaredMissingList.join(", ")}` : null,
 		!schemaOk ? `schema is ${String(manifest.schema) || "absent"}` : null,
 	]
 		.filter(Boolean)
 		.join("; ");
 	return {
-		ok: hashOk && declaredMissing.length === 0,
+		ok: hashOk && declaredMissingList.length === 0,
 		hash_ok: hashOk,
 		manifest_path: file,
 		schema_ok: schemaOk,
 		manifest_sha256_ok: manifestShaOk,
 		files: files.length,
 		missing_files: missingFiles,
-		declared_missing: declaredMissing,
+		declared_missing: declaredMissingList,
 		mismatched,
 		detail: detail || `${path.relative(root, file)} verifies`,
 	};

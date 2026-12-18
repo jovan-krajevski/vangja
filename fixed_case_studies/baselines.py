@@ -26,6 +26,7 @@ Requires ``statsmodels`` (``uv sync --extra reproducibility``).
 
 from __future__ import annotations
 
+import contextvars
 import time
 import warnings
 from datetime import datetime
@@ -49,6 +50,20 @@ except ImportError:  # pragma: no cover - clear message instead of a raw ImportE
             "statsmodels is required for the classical baselines. "
             "Install it with:  uv sync --extra reproducibility"
         )
+
+
+# Per-(baseline, series) fallback collector; set by evaluate_baselines so the
+# ARIMA/Holt-Winters helpers can report an internal persistence fallback
+# without changing their public return type (audit I-003/E-003).
+_FALLBACK_COLLECTOR: contextvars.ContextVar[list[str] | None] = (
+    contextvars.ContextVar("vangja_baseline_fallback_collector", default=None)
+)
+
+
+def _note_fallback(reason: str) -> None:
+    collector = _FALLBACK_COLLECTOR.get()
+    if collector is not None:
+        collector.append(reason)
 
 
 # ---------------------------------------------------------------------------
@@ -150,7 +165,8 @@ def fit_arima(
             )
             result = model.fit(method_kwargs={"maxiter": 300})
             forecast = np.asarray(result.forecast(steps=horizon), dtype=float)
-    except Exception:
+    except Exception as exc:
+        _note_fallback(f"arima_fit_error: {type(exc).__name__}: {exc}")
         return persistence(train_y, horizon)
     return forecast
 
@@ -168,7 +184,7 @@ def fit_arima_best(
     if ARIMA is None:  # pragma: no cover
         _raise_missing()
     best_aic = np.inf
-    best_forecast = persistence(train_y, horizon)
+    best_forecast = None
     candidates = [(o, (0, 0, 0, 0)) for o in _ARIMA_NONSEASONAL]
     candidates += [
         (tuple(t[:3]), tuple(t[3:]) + (seasonal_period,))
@@ -188,12 +204,15 @@ def fit_arima_best(
                 result = model.fit(method_kwargs={"maxiter": 300})
                 if result.aic < best_aic:
                     best_aic = float(result.aic)
-                    best_forecast = np.asarray(
+                    candidate = np.asarray(
                         result.forecast(steps=horizon), dtype=float
                     )
+                    if np.all(np.isfinite(candidate)):
+                        best_forecast = candidate
             except Exception:
                 continue
-    if not np.all(np.isfinite(best_forecast)):
+    if best_forecast is None or not np.all(np.isfinite(best_forecast)):
+        _note_fallback("arima_best_no_finite_candidate")
         return persistence(train_y, horizon)
     return best_forecast
 
@@ -227,7 +246,7 @@ def fit_holt_winters(
             )
             result = model.fit(optimized=True)
             forecast = np.asarray(result.forecast(steps=horizon), dtype=float)
-    except Exception:
+    except Exception as exc:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -237,6 +256,9 @@ def fit_holt_winters(
                 result = model.fit(optimized=True)
                 forecast = np.asarray(result.forecast(steps=horizon), dtype=float)
         except Exception:
+            _note_fallback(
+                f"holt_winters_fit_error: {type(exc).__name__}: {exc}"
+            )
             return persistence(train_y, horizon)
     return forecast
 
@@ -292,6 +314,7 @@ def evaluate_baselines(
     *,
     seed: int = common.BASE_SEED,
     exclude_series: set[str] | None = None,
+    fallback_log: list[dict] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, float]]:
     """Run every baseline in ``specs`` on one origin.
 
@@ -324,6 +347,7 @@ def evaluate_baselines(
     for code, _name, func in specs:
         t0 = time.perf_counter()
         fh_parts: list[pd.DataFrame] = []
+        fallback_by_series: dict[str, str] = {}
         for sname in series_names:
             tr = train_df[train_df["series"] == sname].sort_values("ds")
             te = test_df[test_df["series"] == sname].sort_values("ds")
@@ -331,37 +355,82 @@ def evaluate_baselines(
                 continue
             train_y = tr["y"].values
             horizon = int(len(te))
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
-                try:
-                    yhat = np.asarray(func(train_y, horizon), dtype=float)
-                except Exception:
+            collected: list[str] = []
+            token = _FALLBACK_COLLECTOR.set(collected)
+            fallback_reason = ""
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    try:
+                        yhat = np.asarray(func(train_y, horizon), dtype=float)
+                    except Exception as exc:
+                        fallback_reason = f"exception: {type(exc).__name__}: {exc}"
+                        yhat = persistence(train_y, horizon)
+                if yhat.shape != (horizon,) or not np.all(np.isfinite(yhat)):
+                    fallback_reason = (
+                        fallback_reason
+                        or f"invalid_forecast: shape={yhat.shape}, finite={bool(np.all(np.isfinite(yhat)))}"
+                    )
                     yhat = persistence(train_y, horizon)
-            if yhat.shape != (horizon,) or not np.all(np.isfinite(yhat)):
-                yhat = persistence(train_y, horizon)
+                if collected and not fallback_reason:
+                    fallback_reason = "; ".join(collected)
+                elif collected:
+                    fallback_reason = fallback_reason + "; " + "; ".join(collected)
+            finally:
+                _FALLBACK_COLLECTOR.reset(token)
+            if fallback_reason:
+                fallback_by_series[sname] = fallback_reason
             fh_parts.append(
-                pd.DataFrame({"ds": te["ds"].values, "series": sname, "yhat": yhat})
+                pd.DataFrame(
+                    {
+                        "ds": te["ds"].values,
+                        "series": sname,
+                        "yhat": yhat,
+                        "fallback": bool(fallback_reason),
+                        "fallback_reason": fallback_reason,
+                    }
+                )
             )
         elapsed[code] = time.perf_counter() - t0
         forecasts = (
             pd.concat(fh_parts, ignore_index=True)
             if fh_parts
-            else pd.DataFrame(columns=["ds", "series", "yhat"])
-        )
-        forecast_frames.append(forecasts.assign(baseline=code))
-        unit_frames.append(
-            common.baseline_unit_metrics(
-                train_df,
-                test_df,
-                forecasts,
-                origin=origin,
-                baseline=code,
-                stage=stage,
-                scale_mode=scale_mode,
-                seed=seed,
-                exclude_series=exclude_series,
+            else pd.DataFrame(
+                columns=["ds", "series", "yhat", "fallback", "fallback_reason"]
             )
         )
+        forecast_frames.append(forecasts.assign(baseline=code))
+        unit = common.baseline_unit_metrics(
+            train_df,
+            test_df,
+            forecasts,
+            origin=origin,
+            baseline=code,
+            stage=stage,
+            scale_mode=scale_mode,
+            seed=seed,
+            exclude_series=exclude_series,
+        )
+        if len(unit):
+            unit["fallback"] = unit["series"].map(
+                lambda name: name in fallback_by_series
+            )
+            unit["fallback_reason"] = unit["series"].map(
+                lambda name: fallback_by_series.get(name, "")
+            )
+        unit_frames.append(unit)
+        if fallback_log is not None:
+            fallback_log.append(
+                {
+                    "baseline": code,
+                    "n_series": int(len(series_names)),
+                    "n_fallbacks": int(len(fallback_by_series)),
+                    "fallbacks": [
+                        {"series": series, "reason": reason}
+                        for series, reason in sorted(fallback_by_series.items())
+                    ],
+                }
+            )
 
     unit_df = (
         pd.concat(unit_frames, ignore_index=True) if unit_frames else pd.DataFrame()
@@ -402,6 +471,7 @@ def run_baselines_origin(
         common.progress_tick(tag, cached=True)
         return pd.read_csv(units_path)
 
+    fallback_log: list[dict] = []
     unit_df, forecasts_df, elapsed = evaluate_baselines(
         train_df,
         test_df,
@@ -411,7 +481,9 @@ def run_baselines_origin(
         scale_mode=scale_mode,
         seed=seed,
         exclude_series=exclude_series,
+        fallback_log=fallback_log,
     )
+    fallback_by_code = {entry["baseline"]: entry for entry in fallback_log}
     forecasts_df.to_csv(out_dir / f"forecasts_{tag}.csv", index=False)
     unit_df.to_csv(units_path, index=False)
     common.save_json(
@@ -427,9 +499,23 @@ def run_baselines_origin(
             "created_at": datetime.now().isoformat(),
             "environment": common.environment_info(),
             "baselines": {
-                code: {"name": name, "elapsed_s": round(elapsed.get(code, 0.0), 3)}
+                code: {
+                    "name": name,
+                    "elapsed_s": round(elapsed.get(code, 0.0), 3),
+                    "n_fallbacks": int(
+                        fallback_by_code.get(code, {}).get("n_fallbacks", 0)
+                    ),
+                }
                 for code, name, _ in specs
             },
+            "baseline_fallbacks": {
+                code: fallback_by_code[code]
+                for code in sorted(fallback_by_code)
+                if fallback_by_code[code]["n_fallbacks"] > 0
+            },
+            "baseline_fallbacks_total": int(sum(
+                entry["n_fallbacks"] for entry in fallback_log
+            )),
             "n_units": int(len(unit_df)),
             "files": {
                 "forecasts": f"forecasts_{tag}.csv",

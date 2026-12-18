@@ -200,15 +200,29 @@ FINALIST_PAIRS = [("main", "no_transfer")]
 # ---------------------------------------------------------------------------
 
 
-def train_test_for_split(train_end: str, include_temp: bool = False):
+def train_test_for_split(
+    train_end: str,
+    include_temp: bool = False,
+    train_start: str | None = None,
+):
     """Load smart-home (and optionally temperature) data cut at ``train_end``.
 
-    The temperature context always ends at ``train_end`` (no future leak).
+    When ``train_start`` is supplied the training frame is bounded by both
+    declared split endpoints (``train_start <= ds < train_end``); without it
+    the historical ``ds < train_end`` slice is kept for callers that only
+    pass a cutoff.  The frozen rolling-origin split ``origin_jul`` declares
+    ``train_start=2016-04-01`` and ``train_end=2016-07-01`` (91 days); the
+    previous train_end-only slice silently trained it on 182 days
+    (audit M-001/D-002/E-002).  The temperature context always ends at
+    ``train_end`` (no future leak).
     """
     from vangja.datasets import load_kaggle_temperature, load_smart_home_readings
 
     sh_df = load_smart_home_readings(column=SMART_HOME_COLUMNS, freq="D")
-    train = sh_df[sh_df["ds"] < train_end].copy()
+    train = sh_df[sh_df["ds"] < train_end]
+    if train_start is not None:
+        train = train[train["ds"] >= pd.Timestamp(train_start)]
+    train = train.copy()
     test = sh_df[(sh_df["ds"] >= train_end) & (sh_df["ds"] <= DATA_END)].copy()
 
     temp_train = load_kaggle_temperature(

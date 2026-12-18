@@ -39,11 +39,14 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 PERIOD = 7
 
 
-def load_frozen_split(train_end: str):
-    """Frozen data cut at ``train_end`` (identical to the study splits)."""
+def load_frozen_split(train_end: str, train_start: str | None = None):
+    """Frozen data cut at the declared split endpoints (identical to the study splits)."""
     sh = pd.read_csv(DATA_DIR / "smart_home_daily.csv", parse_dates=["ds"])
     cutoff = pd.Timestamp(train_end)
-    train = sh[sh["ds"] < cutoff].copy()
+    train = sh[sh["ds"] < cutoff]
+    if train_start is not None:
+        train = train[train["ds"] >= pd.Timestamp(train_start)]
+    train = train.copy()
     test = sh[(sh["ds"] >= cutoff) & (sh["ds"] <= pd.Timestamp(cfg.DATA_END))].copy()
     return train, test
 
@@ -140,7 +143,7 @@ def main() -> None:
             f"horizon={split['horizon']})",
             flush=True,
         )
-        train, test = load_frozen_split(split["train_end"])
+        train, test = load_frozen_split(split["train_end"], split.get("train_start"))
         unit_df = baselines.run_baselines_origin(
             train,
             test,

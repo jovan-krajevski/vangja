@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
@@ -219,4 +220,128 @@ test("a skipped gate reports why instead of passing silently", () => {
 	const tests = gates.gates.find((gate) => gate.id === "tests");
 	assert.equal(tests?.status, "skip");
 	assert.match(tests?.detail ?? "", /skipped/);
+});
+
+test("artifacts-complete accepts object-shaped files and bare-digest sidecars without crashing", () => {
+	const root = scratchFixture();
+	// Object-shaped file map (legacy vangja-evidence style) must not crash
+	// artifacts-complete and must still validate file hashes.
+	const dir = path.join(root, "artifacts", "E-OBJ");
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(path.join(dir, "numbers.json"), "{\"x\": 1}\n");
+	const digest = crypto
+		.createHash("sha256")
+		.update(fs.readFileSync(path.join(dir, "numbers.json")))
+		.digest("hex");
+	fs.writeFileSync(
+		path.join(dir, "manifest.json"),
+		`${JSON.stringify(
+			{
+				schema: "vangja-artifact/1",
+				files: { "numbers.json": { sha256: digest, bytes: 9 } },
+				missing: [],
+			},
+			null,
+			2,
+		)}\n`,
+	);
+	// A bare-digest sidecar named CONFIRMATION_ORIGINS.sha256 must resolve to
+	// the sibling CSV (the frozen sidecar is a bare hash).
+	const csv = path.join(root, "data", "CONFIRMATION_ORIGINS.csv");
+	const csvDigest = crypto
+		.createHash("sha256")
+		.update(fs.readFileSync(csv))
+		.digest("hex");
+	fs.writeFileSync(path.join(root, "data", "CONFIRMATION_ORIGINS.sha256"), `${csvDigest}\n`);
+	const gates = runGates(root, { cycle: 5, snapshot: "fixture@sha" });
+	const artifacts = gates.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(artifacts?.status, "pass", artifacts?.detail);
+	const protocol = gates.gates.find((gate) => gate.id === "protocol-hashes");
+	assert.equal(protocol?.status, "pass", protocol?.detail);
+});
+
+test("artifacts-complete resolves repo-root-relative SHA256SUMS for a cited bundle", () => {
+	const root = scratchFixture();
+	const claimsPath = path.join(root, "paper", "CLAIMS.json");
+	const claims = JSON.parse(fs.readFileSync(claimsPath, "utf8"));
+	claims.claims.push({
+		id: "C-BUNDLE",
+		statement: "cited bundle claim",
+		value: 1,
+		artifact: "fixed_case_studies/mechanism/summary/MANIFEST.json",
+		sha: "fixture",
+	});
+	fs.writeFileSync(claimsPath, `${JSON.stringify(claims, null, 2)}\n`);
+	const dir = path.join(root, "fixed_case_studies", "mechanism", "summary");
+	fs.mkdirSync(dir, { recursive: true });
+	const failures = path.join(dir, "failures.csv");
+	fs.writeFileSync(failures, "series,reason\n");
+	const digest = crypto.createHash("sha256").update(fs.readFileSync(failures)).digest("hex");
+	fs.writeFileSync(
+		path.join(dir, "MANIFEST.json"),
+		`${JSON.stringify({ schema: "vangja-bundle/1", files: [{ path: "failures.csv", sha256: digest }] }, null, 2)}\n`,
+	);
+	// Real mechanism/summary/SHA256SUMS records paths relative to the repo root.
+	fs.writeFileSync(
+		path.join(dir, "SHA256SUMS"),
+		`${digest}  fixed_case_studies/mechanism/summary/failures.csv\n`,
+	);
+	const gates = runGates(root, { cycle: 6, snapshot: "fixture@sha" });
+	const artifacts = gates.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(artifacts?.status, "pass", artifacts?.detail);
+	// A tampered target must still fail closed when neither candidate matches.
+	fs.writeFileSync(failures, "series,reason\nA,fallback\n");
+	const tampered = runGates(root, { cycle: 7, snapshot: "fixture@sha" });
+	const failed = tampered.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(failed?.status, "fail");
+	assert.equal(failed?.hash_ok, false);
+});
+
+test("artifacts-complete validates cited bundles without any lowercase artifact manifest", () => {
+	const root = scratchFixture();
+	const cfgPath = path.join(root, ".pi", "config", "audit.json");
+	const config = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+	config.requiredArtifacts = [];
+	fs.writeFileSync(cfgPath, `${JSON.stringify(config, null, 2)}\n`);
+	fs.rmSync(path.join(root, "artifacts"), { recursive: true, force: true });
+	const claimsPath = path.join(root, "paper", "CLAIMS.json");
+	const claims = JSON.parse(fs.readFileSync(claimsPath, "utf8"));
+	claims.claims.push({
+		id: "C-BUNDLE-ONLY",
+		statement: "cited bundle without lowercase manifests",
+		value: 1,
+		artifact: "fixed_case_studies/mechanism/summary/MANIFEST.json",
+		sha: "fixture",
+	});
+	fs.writeFileSync(claimsPath, `${JSON.stringify(claims, null, 2)}\n`);
+	const dir = path.join(root, "fixed_case_studies", "mechanism", "summary");
+	fs.mkdirSync(dir, { recursive: true });
+	const failures = path.join(dir, "failures.csv");
+	fs.writeFileSync(failures, "series,reason\n");
+	const digest = crypto.createHash("sha256").update(fs.readFileSync(failures)).digest("hex");
+	fs.writeFileSync(
+		path.join(dir, "MANIFEST.json"),
+		`${JSON.stringify({ schema: "vangja-bundle/1", files: [{ path: "failures.csv", sha256: digest }] }, null, 2)}\n`,
+	);
+	const sumsPath = path.join(dir, "SHA256SUMS");
+	fs.writeFileSync(
+		sumsPath,
+		`${digest}  fixed_case_studies/mechanism/summary/failures.csv\n`,
+	);
+	const gates = runGates(root, { cycle: 8, snapshot: "fixture@sha" });
+	const artifacts = gates.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(artifacts?.status, "pass", artifacts?.detail);
+	// The cited bundle must still be checked when no lowercase manifest exists.
+	fs.writeFileSync(sumsPath, "not-a-sha  fixed_case_studies/mechanism/summary/failures.csv\n");
+	const malformed = runGates(root, { cycle: 9, snapshot: "fixture@sha" });
+	const failed = malformed.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(failed?.status, "fail");
+	assert.ok(
+		failed?.checks?.some(
+			(check) =>
+				check.id.startsWith("bundle:") &&
+				!check.ok &&
+				/malformed SHA256SUMS/.test(check.detail),
+		),
+	);
 });

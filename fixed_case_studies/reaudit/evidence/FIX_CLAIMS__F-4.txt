@@ -1,41 +1,42 @@
 # fix_claim: F-4
 # claim: negative quadratic -phi*(w-w_transferred)^2 in all three pooling modes
 # verdict: supported
-# audited_sha: 0d4ad5092d27d18d0e4afb1e9bce8d9c0b9ab5b7
+# audited_sha: 6de6b2e9f211d77156f25c76a8c77f2b07882c99
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestTrendRegularization -q
 # exit_code: 0
 # --- output ---
-488:                    f"{slope_key} - loss",
-489-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
-490-                )
-491-
-492-            return trend
+497:                    f"{slope_key} - loss",
+498-                    -self.loss_factor_for_tune
+499-                    * pm.math.sqr(end_of_history_slope - slope_mean),
+500-                )
+501-
 --
-663:                    f"{slope_key} - loss",
-664-                    -self.loss_factor_for_tune
-665-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
-666-                )
-667-
+689:                    f"{slope_key} - loss",
+690-                    -self.loss_factor_for_tune
+691-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+692-                )
+693-
 --
-748:                    f"{slope_key} - loss",
-749-                    -self.loss_factor_for_tune
-750-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
-751-                )
-752-
+820:                    f"{slope_key} - loss",
+821-                    -self.loss_factor_for_tune
+822-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+823-                )
+824-
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+rootdir: /home/jovan/repos/vangja
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.23s ==============================
+============================== 10 passed in 2.27s ==============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py
 # fix_commit: 6c8a5a7
+6dd79d0 T-039: triage and fix confirmed S0/S1 audit findings with regression tests
 6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

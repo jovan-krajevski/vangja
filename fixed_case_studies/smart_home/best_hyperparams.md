@@ -6,6 +6,16 @@ All evidence was computed on **training windows only** (the 91-day training
 blocks of the `2016-04-01` and `2016-07-01` origins); the 260-day test
 horizon was **never** used at any step (audit F-1).
 
+> **Audit disclosure (T-039):** the frozen selection actually used the
+> `2016-07-01` cutoff whose declared training block lies inside the primary
+> 260-day test horizon (the old split code also ignored `train_start`), and
+> every leave-future-out CRPS number below was produced by the pre-fix
+> `ts_cv` implementation (scaled draws compared with raw truth, misaligned
+> multi-series rows, no observation noise). The code now restricts selection
+> cutoffs to pre-test windows and fixes CRPS; the frozen selected values and
+> recorded CRPS numbers were not recomputed. The CRPS cross-check is
+> withdrawn as evidence and the selection rests on PSIS-LOO/NUTS only.
+
 Provenance of the evidence: `results_hyperparams/*_selection.md`,
 `*_ts_cv.csv`, `*_averaging.md`, `*_robustness.md`,
 `full_bayes_Fridge_[kW].md`, `smart_home_recommendations.json`

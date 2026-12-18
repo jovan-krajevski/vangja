@@ -6,6 +6,16 @@
 > below. The result is a *recommendation*; freezing it into `config.py` is a
 > deliberate, documented act (see "Freezing" at the end).
 >
+> **Audit disclosure (T-039):** the frozen smart-home selection predates two
+> fixes: it used the `2016-07-01` cutoff, whose training block overlaps the
+> primary 260-day test horizon, and the historical leave-future-out CRPS
+> cross-check (`ts_cv.py`) compared scaled predictive draws with raw
+> observations and misaligned multi-series rows. The code now restricts
+> selection cutoffs to windows ending before `2016-04-01` and fixes the CRPS
+> units/alignment/noise; the frozen selected values and recorded CRPS
+> cross-checks were not recomputed and the CRPS cross-check is withdrawn as
+> selection evidence (PSIS-LOO/NUTS remains the primary evidence).
+>
 > This file is the written defence of *how* the Prophet-inherited
 > hyperparameters are set.
 >(a) a **small, pre-registered candidate set**

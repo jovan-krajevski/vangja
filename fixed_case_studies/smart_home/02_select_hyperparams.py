@@ -60,10 +60,13 @@ DATA_END = "2016-12-16"
 # ---------------------------------------------------------------------------
 
 
-def load_frozen_splits(train_end: str):
-    """Read the frozen local CSVs and cut at ``train_end`` (no future leak)."""
+def load_frozen_splits(train_end: str, train_start: str | None = None):
+    """Read the frozen local CSVs and cut at the declared split endpoints (no future leak)."""
     sh = pd.read_csv(DATA_DIR / "smart_home_daily.csv", parse_dates=["ds"])
-    train = sh[sh["ds"] < pd.Timestamp(train_end)].copy()
+    train = sh[sh["ds"] < pd.Timestamp(train_end)]
+    if train_start is not None:
+        train = train[train["ds"] >= pd.Timestamp(train_start)]
+    train = train.copy()
     tag = train_end.replace("-", "")
     temp = pd.read_csv(DATA_DIR / f"boston_temp_until_{tag}.csv", parse_dates=["ds"])
     return train, temp
@@ -185,7 +188,16 @@ def load_or_fit_temp_advi(temp_train: pd.DataFrame, split_label: str, seed: int)
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--origins", nargs="+", default=["2016-04-01", "2016-07-01"])
+    ap.add_argument(
+        "--origins",
+        nargs="+",
+        default=["2016-04-01"],
+        help=(
+            "training-window cutoffs; every cutoff must end at or before the "
+            "primary test start 2016-04-01 so selection never reads the "
+            "primary test horizon"
+        ),
+    )
     ap.add_argument("--screen-method", default="advi", choices=["advi", "nuts"])
     ap.add_argument(
         "--no-verify", action="store_true", help="skip the small-NUTS verification"
@@ -205,10 +217,31 @@ def main() -> None:
     out_dir = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    splits = {label: (load_frozen_splits(label)[0]) for label in args.origins}
+    primary_test_start = pd.Timestamp("2016-04-01")
+    for origin in args.origins:
+        if pd.Timestamp(origin) > primary_test_start:
+            raise SystemExit(
+                f"refusing selection origin {origin}: it ends after the primary "
+                f"test start {primary_test_start.date()} and would consume "
+                "primary-test-horizon observations"
+            )
+    train_start_by_cutoff = {
+        "2016-04-01": "2016-01-01",
+        "2016-07-01": "2016-04-01",
+    }
+    splits = {
+        label: (
+            load_frozen_splits(
+                label, train_start=train_start_by_cutoff.get(label)
+            )[0]
+        )
+        for label in args.origins
+    }
     temp_models = {}
     for label in args.origins:
-        _, temp_train = load_frozen_splits(label)
+        _, temp_train = load_frozen_splits(
+            label, train_start=train_start_by_cutoff.get(label)
+        )
         temp_models[label] = load_or_fit_temp_advi(temp_train, label, args.seed)
 
     frames = [(label, train) for label, train in splits.items()]

@@ -15,8 +15,8 @@ case_studies/
 │   ├── run_vangja.py               # Full hyperparameter sweep (~hours)
 │   ├── run_baselines.py            # Classical baselines (~minutes)
 |   ├── run_bayesian_workflow.py    # Bayesian workflow (~minutes)
-|   ├── run_prophet.py              # Prophet baseline (~minutes)
-|   ├── run_timeseers.py            # TimeSeers baseline (~minutes)
+|   ├── run_prophet.py              # Prophet-like Vangja baseline (~minutes; not the official Prophet package)
+|   ├── run_timeseers.py            # TimeSeers-like Vangja baseline (~minutes; not the official TimeSeers package)
 │   └── results/                    # Output directory for results and plots
 └── <other_case_studies>/           # Additional case studies follow the same layout
 ```
@@ -119,7 +119,7 @@ git ls-remote git@github.com:jovan-krajevski/vangja.git
 
 ### 4. Run Ablation Studies
 
-You can run the ablation studies by submitting SLURM jobs using the provided `submit_ablation.slurm` script. This script is designed to run any of the case studies. You need to specify the case study name (e.g., `smart_home`) and the pipeline type (`vangja`, for running the Vangja ablation pipeline, `baselines`, for running the classical baselines, `workflow` for running the Bayesian workflow, or `prophet` for running the Prophet baseline).
+You can run the ablation studies by submitting SLURM jobs using the provided `submit_ablation.slurm` script. This script is designed to run any of the case studies. You need to specify the case study name (e.g., `smart_home`) and the pipeline type (`vangja`, for running the Vangja ablation pipeline, `baselines`, for running the classical baselines, `workflow` for running the Bayesian workflow, `prophet` for the historical Prophet-like Vangja configuration, or `timeseers` for the historical TimeSeers-like Vangja configuration). These three historical scripts fit Vangja components only; they do **not** import or run the official Prophet or TimeSeers packages.
 
 ```bash
 cd <work_dir>/vangja
@@ -191,12 +191,12 @@ case_studies/<case_study_1>/results/
 ├── workflow/                       # Bayesian workflow results
     ├── <artifact>                  # Artifacts from the Bayesian workflow
     └── ...                         # Other workflow-specific outputs for analysis
-└── prophet/                        # Prophet baseline results
-    ├── metrics_<start_date>.csv    # Metrics for the Prophet baseline on a given start date in the dataset
-    └── ...                         # Other Prophet-specific outputs for analysis
-└── timeseers/                      # TimeSeers baseline results
-    ├── metrics_<start_date>.csv    # Metrics for the TimeSeers baseline on a given start date in the dataset
-    └── ...                         # Other TimeSeers-specific outputs for analysis
+└── prophet/                        # historical Prophet-like Vangja baseline results (legacy label; not the official Prophet package)
+    ├── metrics_<start_date>.csv    # Metrics for the Prophet-like Vangja configuration on a given start date
+    └── ...                         # Other baseline-specific outputs for analysis
+└── timeseers/                      # historical TimeSeers-like Vangja baseline results (legacy label; not the official TimeSeers package)
+    ├── metrics_<start_date>.csv    # Metrics for the TimeSeers-like Vangja configuration on a given start date
+    └── ...                         # Other baseline-specific outputs for analysis
 ```
 
 ## Adding New Case Studies

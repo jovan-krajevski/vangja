@@ -67,3 +67,8 @@ GRIDS: dict[str, dict[str, list[float]]] = {
 # per-cutoff CSVs written by ``smart_home/01_fetch_data.py``; no loader is
 # allowed to reach the network at selection time.
 SMART_HOME_CUTOFFS: list[str] = ["2016-04-01", "2016-07-01"]
+# Selection only reads windows that end strictly before the primary smart-home
+# test horizon (which starts 2016-04-01): the 2016-07-01 cutoff is a study
+# rolling-origin sensitivity whose training block lies inside the primary
+# test horizon (audit M-002/E-001).
+SMART_HOME_SELECTION_CUTOFFS: list[str] = ["2016-04-01"]

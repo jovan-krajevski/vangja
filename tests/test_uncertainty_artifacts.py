@@ -95,15 +95,21 @@ def _toy_frames(series=("s1", "s2"), n_train: int = 60, horizon: int = 14):
 
 
 def _transfer_target():
+    """Two-group target whose prior_from_idata path uses the joint MVN.
+
+    After the audit S-002 fix, individual pooling uses independent marginal
+    priors instead of the joint MVN; partial pooling keeps the two-group
+    geometry while exercising the joint MVN path these tests cover.
+    """
     from vangja import FlatTrend, FourierSeasonality
 
     return FlatTrend(
-        tune_method="prior_from_idata", pool_type="individual"
+        tune_method="prior_from_idata", pool_type="partial"
     ) + FourierSeasonality(
         period=7,
         series_order=2,
         tune_method="prior_from_idata",
-        pool_type="individual",
+        pool_type="partial",
     )
 
 

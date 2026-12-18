@@ -324,19 +324,19 @@
       "sha256": "716c10b092162faff8c67afb096493c05ab0f840da369dd2ebcf670dfbc3948e"
     },
     "current_metric_epsilon": {
-      "bytes": 72983,
+      "bytes": 75125,
       "path": "fixed_case_studies/common.py",
-      "sha256": "282379cce2ec6e5fa0285ee8af08675c869acb0f369935d41a8243ade3d8c72f"
+      "sha256": "c8561d5d9c90eb769203377acd90628628e04755647c72a23487caa0fc11bcdd"
     },
     "current_smart_home_config": {
-      "bytes": 7577,
+      "bytes": 8213,
       "path": "fixed_case_studies/smart_home/config.py",
-      "sha256": "6a51e7b1740bd760dc8102809ff7b73c66adee236376770828d8412b2f26f11e"
+      "sha256": "bc87fe76863e7cf4daacf0f6872c78d68cb7078b13edd1bac0010c1291201cdd"
     },
     "current_smart_home_runner": {
-      "bytes": 10608,
+      "bytes": 10798,
       "path": "fixed_case_studies/smart_home/runner.py",
-      "sha256": "2b69fcef777413480ad48173d64002d116fcf373be594cdb1a12e32006bbb1ad"
+      "sha256": "b88a63b0d5745270a088c9b23e71479d90b172aaf1b2c85dc3bfe9bf18288070"
     },
     "frozen_environment": {
       "blackjax": {

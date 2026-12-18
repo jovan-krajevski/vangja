@@ -102,7 +102,7 @@ per-file shas are checked whenever the pinning manifest records one.
 
 | input path | pinning bundle `MANIFEST.json` sha256 |
 |---|---|
-| `PROVENANCE.md` | `2b3e01318514d456ebdffa382dfa7a532dcd091159ca052b84bc0c4a6e797bf6` (`PROVENANCE.md`) |
+| `PROVENANCE.md` | `3129e3b248436970270abcfb5894942346935fa7b59329d79eb84299d8b5e06b` (`PROVENANCE.md`) |
 | `fixed_case_studies/calibration/MANIFEST.json` | `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e` (`fixed_case_studies/calibration/MANIFEST.json`) |
 | `fixed_case_studies/calibration/accounting.csv` | `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e` (`fixed_case_studies/calibration/MANIFEST.json`) |
 | `fixed_case_studies/calibration/cells.csv` | `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e` (`fixed_case_studies/calibration/MANIFEST.json`) |
@@ -125,8 +125,8 @@ per-file shas are checked whenever the pinning manifest records one.
 | `fixed_case_studies/four_arm/arm_summary.csv` | `a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1` (`fixed_case_studies/four_arm/MANIFEST.json`) |
 | `fixed_case_studies/four_arm/contrast_summary.csv` | `a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1` (`fixed_case_studies/four_arm/MANIFEST.json`) |
 | `fixed_case_studies/four_arm/failures.csv` | `a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1` (`fixed_case_studies/four_arm/MANIFEST.json`) |
-| `fixed_case_studies/historical_provenance/MANIFEST.json` | `6b32c9f5d42028d9b25f3293a7c62f8acf9f5900d2568bcf32c75d353572877c` (`fixed_case_studies/historical_provenance/MANIFEST.json`) |
-| `fixed_case_studies/historical_provenance/anchors.json` | `6b32c9f5d42028d9b25f3293a7c62f8acf9f5900d2568bcf32c75d353572877c` (`fixed_case_studies/historical_provenance/MANIFEST.json`) |
+| `fixed_case_studies/historical_provenance/MANIFEST.json` | `98e072ad937f306cb604a0ca2d1755ed91ffb54349408b139d06a5ca1454b796` (`fixed_case_studies/historical_provenance/MANIFEST.json`) |
+| `fixed_case_studies/historical_provenance/anchors.json` | `98e072ad937f306cb604a0ca2d1755ed91ffb54349408b139d06a5ca1454b796` (`fixed_case_studies/historical_provenance/MANIFEST.json`) |
 | `fixed_case_studies/map_multistart/MANIFEST.json` | `64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3` (`fixed_case_studies/map_multistart/MANIFEST.json`) |
 | `fixed_case_studies/map_multistart/start_diagnostics.csv` | `64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3` (`fixed_case_studies/map_multistart/MANIFEST.json`) |
 | `fixed_case_studies/negative_control/MANIFEST.json` | `5cbfe7243e3585a76b9979459fd626bd2c60f1bcb498cc34b72dcfe31ed8f59d` (`fixed_case_studies/negative_control/MANIFEST.json`) |
@@ -173,7 +173,7 @@ Pinned bundle manifests (recomputed):
 | `fixed_case_studies/confirmation/MANIFEST.json` | `8489441181244751b8f96f6745f82f96446fb77cb0e171292ba494bc1fa46ed5` |
 | `fixed_case_studies/covariance_evaluation/MANIFEST.json` | `3b3f2c03218ee7966abf74dce2f054d2ec958a754a31c4b036d7d844fec8941f` |
 | `fixed_case_studies/four_arm/MANIFEST.json` | `a08e39461aed812b176965a7b23bef169881feaee50d4ba2cbb81c17c35fe5c1` |
-| `fixed_case_studies/historical_provenance/MANIFEST.json` | `6b32c9f5d42028d9b25f3293a7c62f8acf9f5900d2568bcf32c75d353572877c` |
+| `fixed_case_studies/historical_provenance/MANIFEST.json` | `98e072ad937f306cb604a0ca2d1755ed91ffb54349408b139d06a5ca1454b796` |
 | `fixed_case_studies/map_multistart/MANIFEST.json` | `64b4f23fea112dc4df549dff00f9d4aa55afa165281ed0600b67bd5769508ef3` |
 | `fixed_case_studies/negative_control/MANIFEST.json` | `5cbfe7243e3585a76b9979459fd626bd2c60f1bcb498cc34b72dcfe31ed8f59d` |
 | `fixed_case_studies/negative_transfer/MANIFEST.json` | `0b24a4cc15afbdff15548e8f20f42dd8fda6ffeb035678c8020b3df4fc870fc3` |
@@ -184,7 +184,7 @@ Pinned bundle manifests (recomputed):
 | `fixed_case_studies/stocks/provenance/MANIFEST.json` | `1ad01963a0d0dd5bb13f98b1d186c034924766437091bda8b422baec5c2d5dd3` |
 
 Explicit root-file pins: `PROVENANCE.md` sha256
-`2b3e01318514d456ebdffa382dfa7a532dcd091159ca052b84bc0c4a6e797bf6`;
+`3129e3b248436970270abcfb5894942346935fa7b59329d79eb84299d8b5e06b`;
 `fixed_case_studies/stocks/config.py` sha256
 `c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52`.
 

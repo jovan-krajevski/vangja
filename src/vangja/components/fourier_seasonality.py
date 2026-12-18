@@ -477,10 +477,13 @@ class FourierSeasonality(TimeSeriesModel):
                     shape=(self.n_groups, 2 * self.series_order),
                 )
             elif priors is not None and self.tune_method == "prior_from_idata":
+                # Independent marginal Gaussian per group/coefficient with the
+                # source posterior scale (audit S-002: the shared MVN draw plus
+                # an extra Normal(sigma=beta_sd) would double the variance).
                 beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
                 beta = pm.Normal(
                     beta_key,
-                    mu=priors[f"prior_{beta_key}"],
+                    mu=beta_mean,
                     sigma=beta_sd,
                     shape=(self.n_groups, 2 * self.series_order),
                 )

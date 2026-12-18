@@ -182,6 +182,11 @@ re-scoring, and never a confirmation arm), and
   regressions of the legacy scripts are dropped: their test-period features
   would require context values beyond the training cutoff, i.e. the future
   leak the protocol forbids.
+- Baseline failures fall back to persistence; the helper now records every
+  fallback reason/count per (baseline, series) in the unit/forecast rows and
+  manifest (audit I-003/E-003). The frozen baseline manifests predate this
+  accounting, so their fallback counts are unknown and the frozen
+  best-baseline comparison is qualified.
 - The former "Prophet" and "TimeSeers" arms are **relabelled** as
   Prophet-like / TimeSeers-like *Vangja configurations* (F-14). The official
   Prophet package is **not** claimed as beaten; if such a claim is ever
@@ -249,8 +254,15 @@ re-scoring, and never a confirmation arm), and
 
 - Primary split: train = 2016-01-01 … 2016-03-31 (91 days), horizon =
   2016-04-01 … 2016-12-16 (260 days). Two extra rolling origins
-  (2016-04-01 and 2016-07-01, 91-day windows, shorter horizons) as
-  sensitivities.
+  (2016-04-01 and 2016-07-01, declared 91-day windows, shorter horizons) as
+  sensitivities. The frozen `origin_jul` artifacts predate the split fix:
+  `train_test_for_split` ignored `train_start` and trained on 2016-01-01 …
+  2016-06-30 (182 days) instead of 2016-04-01 … 2016-06-30; the code now
+  honors both endpoints, but frozen results were not refitted. Frozen
+  hyperparameter/context-prior selection also used the 2016-07-01 cutoff,
+  whose training block overlaps the primary test horizon; selection now
+  restricts cutoffs to windows ending before 2016-04-01 and the frozen
+  selected values were not re-selected (audit M-001/M-002/D-002/E-001/E-002).
 - **Context cutoff correction:** the original runner loaded Boston
   temperature through the *end of the test period* (a future leak into the
   transferred seasonality). Here the temperature context always ends at the
@@ -269,7 +281,11 @@ overlapping horizons grouped), recomputing the median paired difference each
 iteration; percentile CIs and the negative-transfer rate are reported. If
 too few independent blocks exist, the output is descriptive only — no
 formal significance claim. The smart-home comparison is purely descriptive
-(4 series).
+(4 series). The frozen confirmation paired intervals were produced before
+the audit fix to `two_way_block_bootstrap`: the old `isin` subset collapsed
+duplicate resample multiplicities and understated spread. The helper now
+weights duplicate draws with multiplicity; the frozen intervals/bundles were
+not recomputed and remain descriptive only (audit I-001).
 
 ### 3.9 Covariance transfer (F-8, P0-17, P1-3)
 
@@ -346,11 +362,16 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   cached source posterior + `sample_stats` as a self-describing DataTree
   NetCDF file) and `transferred_prior_<tag>.json` (the source-var → prior-name
   mapping plus per-variable and joint mean, sd, covariance and correlation
-  matrices). The moments are derived through the same
-  `TimeSeriesModel.transfer_prior()` path the fit uses, and the writer
-  records a sha256 digest of the flattened source draws that `fit()` recorded
-  and refuses a source whose digest differs, so the saved prior cannot
-  diverge from the fitted one. The prior file also records the source
+  matrices) for joint (complete/partial-pooling) transfer cells. The moments
+  are derived through the same `TimeSeriesModel.transfer_prior()` path the fit
+  uses, and the writer records a sha256 digest of the flattened source draws
+  that `fit()` recorded and refuses a source whose digest differs, so the
+  saved prior cannot diverge from the fitted one. An individual-pooling
+  `prior_from_idata` cell (which under the audit S-002 fix uses independent
+  marginal priors, not the joint MVN) fails closed with
+  `UncertaintyArtifactError` before any §11 file is written, rather than
+  recording the joint covariance as the prior the fit used; a mixed
+  joint/marginal fit likewise raises. The prior file also records the source
   inference class and whether the source is covariance-capable (MCMC) or
   mean-field (ADVI), so a later joint-vs-marginal comparison cannot silently
   treat a diagonal variational covariance as evidence.
@@ -597,9 +618,10 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `mcmc`) so ADVI and NUTS can never be pooled anonymously. The per-horizon
   file carries aligned test rows, `h`/`draw_index` on the daily draw axis,
   `days_ahead` and the error columns. `TimeSeriesModel.predict_uncertainty`'s
-  own MCMC interval path still propagates the conditional mean without adding
-  observation noise; that pre-existing behaviour is not changed here and §12
-  must not score those intervals as posterior predictive. Descriptive
+  own MCMC/VI path now adds per-draw observation noise `sigma * eps` before
+  taking quantiles (audit P-002), so its documented prediction intervals
+  include observation noise; the frozen MAP-heuristic draws are unchanged and
+  remain non-posterior-predictive. Descriptive
   coverage, sharpness, CRPS, log score and PIT are reported in §3.16
   (`calibration/`, MANIFEST sha256
   `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) for
@@ -1153,6 +1175,13 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   posterior-predictive/NUTS target fits is recorded in
   `calibration/protocol_gaps.csv` (`map_heuristic_non_scoring_resolution`,
   `map_heuristic_interval_calibration`).
+- **Convergence caveat (audit P-001).** The 10 Class A cells are a
+  fixed-budget 2000-iteration mean-field ADVI approximation whose convergence
+  is not established (the ELBO has not settled and the posterior-mean
+  Relative MAE is far above the MAP medians). Their near-one coverage is an
+  artifact of extremely wide pre-convergence intervals, so the calibration
+  summary is a descriptive stored-artifact diagnostic, not model-calibration
+  evidence; no calibrated-interval validity claim is made.
 - **Pre-registered results (descriptive, dependent points, no pass/fail
   trigger).** All 10 Class A cells computed (477,512 evaluation rows; 0
   excluded; 0 CRPS undefined; 0 log-score undefined). Coverage at nominal
@@ -1234,7 +1263,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `historical_provenance` and the T-028 anchors. It is pure offline,
   deterministic and fit-free (zero fits/experiments, no results-tree read or
   write, no `paper/**` write). Package `MANIFEST.json` sha256
-  `d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`
+  `1d26df3e4443002e1ce3997523dce99c374fb8da16b2f866e695f031615aad33`
   (`fixed_case_studies/p2_3_evidence/MANIFEST.json`); `SHA256SUMS` records
   repo-root-relative paths and covers every package file except itself
   (`sha256sum -c fixed_case_studies/p2_3_evidence/SHA256SUMS`).
@@ -1366,6 +1395,82 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 ---
 
+
+### 3.19 Audit triage: post-freeze code fixes and residual limits (T-039)
+
+The human-ordered audit triage (D-065) triaged all 33 S0/S1 finder records in
+`AUDIT_TRIAGE.md` at the repository root and fixed the confirmed code/docs
+issues with regression tests. The committed frozen result payloads were not
+refitted; only the hash/pin refreshes disclosed under **Disclosed bundle
+refreshes** below were re-sealed, so the following frozen numbers remain as
+originally produced and are qualified in the paper and here:
+
+- **Package fixes:** partial pooling without transfer now samples a free
+  shared slope and changepoint location (S-001); individual pooling with
+  `prior_from_idata` now uses independent marginal priors with the source
+  posterior scale instead of adding extra noise to the shared MVN draw (S-002);
+  the left-side trend-transfer potential now uses the end-of-history slope
+  including changepoint deltas (S-003); `predict_uncertainty` adds observation
+  noise to MCMC/VI intervals (P-002); `ts_cv` posterior-predictive CRPS now
+  aligns series/truth in the same scaled units and adds observation noise
+  (P-004); the two-way block bootstrap preserves resample multiplicities
+  (I-001); baseline failures/fallbacks are recorded per series and counted
+  (I-003/E-003); the stocks forecast grid covers the full split window for
+  non-trading-day origins and `unit_metrics` rejects missing test dates
+  (D-001/M-003); the smart-home split honors `train_start` and selection is
+  restricted to pre-test windows (M-001/M-002/D-002/E-001/E-002). The
+  PROTOCOL §11 transferred-prior writer fails closed for individual-pooling
+  `prior_from_idata` cells instead of labelling the joint covariance as the
+  prior used. **Residual:** the left-side (`delta_side="left"`) parametric and
+  individual-marginal transfer branches still centre the base slope prior on
+  end-of-history moments while also using the raw delta prior mean
+  (double-counting `sum(delta)`); frozen/study models all use
+  `delta_side="right"` and are unaffected, and only the left-side
+  regularisation potential is claimed as corrected.
+- **Frozen-result residuals:** the frozen `no_transfer` and `transfer_only`
+  confirmation arms (and contrasts involving them, plus the four-arm
+  context-group cell) were produced by the pre-fix S-001/S-002 code and were
+  not refitted; the frozen smart-home `origin_jul` split used 182 days and the
+  frozen smart-home selection read test-horizon observations; the frozen
+  stocks forecast grid dropped trailing days at a few origins; the frozen
+  paired intervals used the collapsing bootstrap; the frozen baseline rows
+  have no fallback counts; and the 10-cell mean-field ADVI calibration panel
+  is unconverged and descriptive only.
+- **Docs/literature fixes:** the JSS example registry and stale manifest hashes
+  were refreshed; the Bayesian-workflow notebook checklist now reports the
+  stored convergence failures honestly; the smart-home notebook and historical
+  scripts/README relabel Vangja configurations as Prophet-like / TimeSeers-like
+  (not the official packages); literature and TimeSeers-pooling statements in
+  both manuscripts were corrected; the Fourier partial-pooling scale prior is
+  documented as HalfNormal in code/manuscripts rather than HalfCauchy; the
+  `artifacts-complete` harness gate resolves cited-bundle `SHA256SUMS` targets
+  repo-root-first then bundle-dir (fail closed) with a node regression test,
+  and regression tests cover all five S-002 components plus the JSS
+  local-manuscript hash guard.
+- **Disclosed bundle refreshes:** `historical_provenance` stable outputs and
+  manifest were re-derived after the `common.py`/smart-home code fixes
+  (discrepancy category counts and comparison verdicts unchanged), the
+  root `PROVENANCE.md` hashes were refreshed, and `p2_3_evidence` was
+  re-pinned/re-frozen to track those input hashes (its generated tables and
+  claims are unchanged). `examples/jss/**` and
+  `fixed_case_studies/jss_paper/{MANIFEST.json,SHA256SUMS}` were re-frozen for
+  the refreshed example-registry/manuscript hash pins (generated tables and
+  50 JSS claims unchanged), and the sealed-bundle pins in
+  `fixed_case_studies/stocks/17_scaling_sensitivity.py` were updated for the
+  refreshed `historical_provenance`/`p2_3_evidence` manifests (the scaling
+  bundle itself is unchanged). The re-audit bundle was resealed at the code
+  commit because `fixed_case_studies/README.md` is in its citation set; status
+  counts and dispositions are unchanged.
+- **Environment/guard residuals:** the main checkout's gitignored stocks data
+  tree is partial (388 files) versus the frozen 614-file tree and the
+  388-vs-614 data-dependent bundle tests fail in this checkout only; the
+  frozen protocol sidecar `CONFIRMATION_ORIGINS.sha256` is a bare digest (the
+  gate resolves it to the CSV, standard `sha256sum -c` does not); the
+  parametric-sensitivity manifest retains host-absolute roots (its check now
+  normalizes them); and the sealed confirmation manifest has no
+  `repro_command`/numeric block, so the reproduce-headline audit gate cannot
+  re-execute headline claims from the bundle alone.
+
 ## 4. Frozen configurations and why (the a priori choices)
 
 ### 4.1 Stocks (`stocks/config.py`)
@@ -1396,9 +1501,9 @@ temperature context from 2013-01-01 up to each origin's training end.
 
 | Parameter | Value | Why |
 |---|---|---|
-| trend | `FlatTrend(0.5, 0.1)` individual | energy use hovers around a stable mean; the level is well identified from 91 days, and the Bayesian selection chose the smallest grid value 0.1 (PSIS-LOO on ADVI + NUTS verification and leave-future-out CRPS all agree; see `smart_home/best_hyperparams.md` §3) |
+| trend | `FlatTrend(0.5, 0.1)` individual | energy use hovers around a stable mean; the level is well identified from 91 days, and the Bayesian selection chose the smallest grid value 0.1 (PSIS-LOO on ADVI + NUTS verification; the historical leave-future-out CRPS cross-check used a pre-fix units/alignment/noise implementation and is not relied on — audit P-004; see `smart_home/best_hyperparams.md` §3) |
 | yearly | FS(365.25, 5), `beta_sd=0.25`, partial, shrinkage 1 | order 5 is **required by the transfer design** (the temperature context model's order; the `prior_from_idata` dimension is tied to the source order) and the NUTS verification shows no cost vs order 3; `beta_sd=0.25` is the PSIS-LOO winner (>1 dse) with the PPC caveat disclosed (§4.1) |
-| weekly | FS(7, 2), partial, shrinkage 1 | household-specific and **not transferred**, so a free choice: NUTS verification and leave-future-out CRPS prefer 2 over the frozen 3, and it is the parsimonious option (§4.2) |
+| weekly | FS(7, 2), partial, shrinkage 1 | household-specific and **not transferred**, so a free choice: NUTS verification prefers 2 over the frozen 3 and it is the parsimonious option; the historical leave-future-out CRPS cross-check used a pre-fix implementation and is not relied on (audit P-004) (§4.2) |
 | uniform constant | on, `[-1,1]`, shrinkage 1 | sign-flipping seasonal factor (heating vs cooling appliances); its effect is probed by the `uniform_constant_off` ablation |
 | transfer | `prior_from_idata` on the yearly seasonality only | temperature informs the yearly shape; weekly patterns are household-specific |
 | `loss_factor` | 0 | the amplitude cap is probed in the `regularised` ablation |
@@ -1597,7 +1702,7 @@ P2-1 calibration/UQ stage `fixed_case_studies/stocks/16_calibration.py`
 sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) is documented in §3.16 and the bundle README and is not a
 new §5.1 command. The P2-3 evidence refresh package
 `fixed_case_studies/p2_3_evidence/build.py` (T-038, MANIFEST sha256
-`d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`) is
+`1d26df3e4443002e1ce3997523dce99c374fb8da16b2f866e695f031615aad33`) is
 documented in §3.17 and is not a new §5.1 command either. The P2-4
 scaling-transform sensitivity stage
 `fixed_case_studies/stocks/17_scaling_sensitivity.py` (T-039, bundle MANIFEST
@@ -1717,7 +1822,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 `../paper/main/paper.tex` and `../paper/jss/paper.tex` must be revised against these runs (PLAN P2-3); nothing in
 the paper should be written until the confirmation results are in. The WORK
 half of P2-3 is now `fixed_case_studies/p2_3_evidence/` (§3.17, MANIFEST
-sha256 `d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`),
+sha256 `1d26df3e4443002e1ce3997523dce99c374fb8da16b2f866e695f031615aad33`),
 which supplies nine committed tables, the `claims_draft_p2_3.json` merge
 source and refreshed `DISCLOSURES.md`; the manuscript edits and build below
 remain PAPER-only, so P2-3/B-05/B-06 are NOT complete.

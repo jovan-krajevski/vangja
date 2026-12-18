@@ -276,10 +276,11 @@ class UniformConstant(TimeSeriesModel):
                     shape=self.n_groups,
                 )
             elif priors is not None and self.tune_method == "prior_from_idata":
+                # Independent marginal Gaussian per group (audit S-002).
                 mu, sd = self._get_params_from_idata(idata)
                 c = pm.TruncatedNormal(
                     c_key,
-                    mu=priors[f"prior_{c_key}"],
+                    mu=mu,
                     sigma=sd,
                     lower=self.lower,
                     upper=self.upper,

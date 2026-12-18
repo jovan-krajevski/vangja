@@ -374,7 +374,8 @@ def run_cell(
             cfg, stocks_train, source_model, smp_train, seed=seed,
             progressbar=progressbar,
         )
-        yhat = model.predict(horizon=horizon)
+        pred_horizon = forecast_horizon(origin, horizon, model)
+        yhat = model.predict(horizon=pred_horizon)
         unit_df = common.unit_metrics(
             model, stocks_test, yhat, origin=origin, config=cfg.name, stage=stage
         )
@@ -391,7 +392,7 @@ def run_cell(
                     model=model,
                     future_df=yhat,
                     test_df=stocks_test,
-                    horizon=horizon,
+                    horizon=pred_horizon,
                     source_idata=source_model.trace,
                     source_fit_info=getattr(source_model, "fit_info", {}),
                     source_method=source_method,
@@ -451,6 +452,25 @@ def run_cell(
         # stage would otherwise accumulate them and be OOM-killed on the
         # memory-limited local host (see common.release_fit_memory).
         common.release_fit_memory()
+
+
+def forecast_horizon(origin: str, horizon: int, model) -> int:
+    """Calendar days needed for ``predict`` to cover ``(origin, origin+horizon]``.
+
+    ``TimeSeriesModel.predict(horizon=H)`` forecasts H days after the last
+    *training* observation (``ds_max``).  When the split date is a weekend or
+    holiday, ``ds_max`` is earlier than ``origin`` and forecasting only H days
+    stops 1-2 trading days before the frozen test window ends (audit D-001 /
+    M-003).  Add the gap between ``origin`` and ``ds_max`` so the forecast grid
+    covers the same frozen window the baselines are scored on.
+    """
+    t_scale_params = getattr(model, "t_scale_params", None)
+    if not isinstance(t_scale_params, dict) or "ds_max" not in t_scale_params:
+        return int(horizon)
+    ds_max = pd.Timestamp(t_scale_params["ds_max"])
+    split = pd.Timestamp(origin)
+    gap = max(0, int((split - ds_max).days))
+    return int(horizon + gap)
 
 
 def get_universe_for_origin(origin: str, require_frozen: bool = False) -> list[str]:

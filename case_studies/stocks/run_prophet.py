@@ -32,7 +32,7 @@ def rescale_dataset(
 
 CT_PATH = Path(__file__).parent / "data/sp500_constituents"
 TICKERS_PATH = Path(__file__).parent / "data/tickers"
-RESULTS_FOLDER = Path(__file__).parent / "results" / "prophet"
+RESULTS_FOLDER = Path(__file__).parent / "results" / "prophet"  # legacy label: Prophet-like Vangja config, not official Prophet
 
 RESULTS_FOLDER.mkdir(parents=True, exist_ok=True)
 
@@ -50,7 +50,7 @@ def run_prophet():
     )
 
     for start_date in start_dates:
-        print(f"\n=== Running Prophet baseline for {start_date} ===")
+        print(f"\n=== Running Prophet-like Vangja baseline for {start_date} ===")
 
         results_file = RESULTS_FOLDER / f"results_{start_date}.csv"
         if results_file.exists():

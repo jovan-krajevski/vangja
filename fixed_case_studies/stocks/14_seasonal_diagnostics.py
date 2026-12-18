@@ -2783,7 +2783,10 @@ def _load_smart_home_split(split: dict, t022_data_dir: Path | None = None) -> tu
     sh = sh[sh["series"].isin(SMART_HOME_SERIES)].copy()
     train_end = pd.Timestamp(split["train_end"])
     data_end = pd.Timestamp(smart_config.DATA_END)
-    train = sh[sh["ds"] < train_end].copy()
+    train = sh[sh["ds"] < train_end]
+    if split.get("train_start") is not None:
+        train = train[train["ds"] >= pd.Timestamp(split["train_start"])]
+    train = train.copy()
     test = sh[(sh["ds"] >= train_end) & (sh["ds"] <= data_end)].copy()
     tag = split["train_end"].replace("-", "")
     temp_path = data_dir / f"boston_temp_until_{tag}.csv"
