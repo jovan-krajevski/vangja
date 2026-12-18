@@ -1817,7 +1817,8 @@ def _fit_stocks_cell(cell: dict, root: Path, design_sha: str) -> dict:
         kwargs["source_data"] = smp_train
     model.fit(stocks_train, **kwargs)
     horizon = int(stock_config.HORIZON_DAYS)
-    yhat = model.predict(horizon=horizon)
+    pred_horizon = runner.forecast_horizon(origin, horizon, model)
+    yhat = model.predict(horizon=pred_horizon)
     unit_df = common.unit_metrics(
         model,
         stocks_test,
@@ -1836,7 +1837,7 @@ def _fit_stocks_cell(cell: dict, root: Path, design_sha: str) -> dict:
         model=model,
         future_df=yhat,
         test_df=stocks_test,
-        horizon=horizon,
+        horizon=pred_horizon,
         source_idata=source_model.trace,
         source_fit_info=getattr(source_model, "fit_info", {}),
         source_method="nuts",
@@ -1884,7 +1885,10 @@ def _load_smart_home_split(split: dict) -> tuple[pd.DataFrame, pd.DataFrame, pd.
     sh = sh[sh["series"].isin(SMART_HOME_SERIES)].copy()
     train_end = pd.Timestamp(split["train_end"])
     data_end = pd.Timestamp(smart_config.DATA_END)
-    train = sh[sh["ds"] < train_end].copy()
+    train = sh[sh["ds"] < train_end]
+    if split.get("train_start") is not None:
+        train = train[train["ds"] >= pd.Timestamp(split["train_start"])]
+    train = train.copy()
     test = sh[(sh["ds"] >= train_end) & (sh["ds"] <= data_end)].copy()
     tag = split["train_end"].replace("-", "")
     temp_path = data_dir / f"boston_temp_until_{tag}.csv"

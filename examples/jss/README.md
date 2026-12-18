@@ -11,7 +11,7 @@ printed blocks, a verifier that re-extracts them from the local scaffold, an
 API fact sheet, and the manifest that ties all of it to one manuscript sha256.
 
 Recorded scaffold: `paper/jss/paper.tex`, sha256
-`4a9c67536f15e126e4ba444dd54b0b266240f49266dadc84710b5f15c6b125eb`
+`59a6e7219639b0304693fc63700a8aa0618ba7315ea7c3fbcdb094121a5384ff`
 (`BLOCKS.json:paper_sha256`, `MANIFEST.json:paper_sha256`). If the manuscript
 changes, `verify_examples.py --paper ...` fails until the registry is re-derived
 with `--write-registry`; the recorded statuses are facts about this sha.
@@ -50,12 +50,12 @@ entry per block; ranges are derived from the manuscript, not typed here.
 
 | ordinal | section | lines | as printed | corrected script |
 |---:|---|---|---|---|
-| 1 | API overview (`sec:api`) | 185–204 | runs | `01_canonical_session.py` |
-| 2 | Pooling strategies | 332–341 | fragment (undefined series variable) | — (`03_multi_store.py` is the runnable fixture) |
-| 3 | Transfer learning workflow (`sec:transfer`) | 361–380 | fails (multiprocessing guard) | `04_transfer_bike_sales.py` |
-| 4 | Example 1 (`sec:example1`) | 444–455 | runs, wrong Fourier period | `02_air_passengers.py` |
-| 5 | Example 2 (`sec:example2`) | 470–484 | fails (loader returns a tuple) | `03_multi_store.py` |
-| 6 | Example 3 (`sec:example3`) | 494–514 | fails (multiprocessing guard) | `04_transfer_bike_sales.py` |
+| 1 | API overview (`sec:api`) | 177–191 | runs | `01_canonical_session.py` |
+| 2 | Pooling strategies | 334–349 | fragment (undefined series variable) | — (`03_multi_store.py` is the runnable fixture) |
+| 3 | Transfer learning workflow (`sec:transfer`) | 374–401 | fails (multiprocessing guard) | `04_transfer_bike_sales.py` |
+| 4 | Example 1 (`sec:example1`) | 464–479 | runs, wrong Fourier period | `02_air_passengers.py` |
+| 5 | Example 2 (`sec:example2`) | 490–505 | fails (loader returns a tuple) | `03_multi_store.py` |
+| 6 | Example 3 (`sec:example3`) | 518–545 | fails (multiprocessing guard) | `04_transfer_bike_sales.py` |
 
 `as_printed_status` is observed, not assumed: `--exec` runs blocks 1, 3, 4, 5
 and 6 in a fresh subprocess and matches the recorded error signature. Block 2

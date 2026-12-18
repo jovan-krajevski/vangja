@@ -6,12 +6,13 @@ from vangja import FlatTrend, FourierSeasonality
 from vangja.datasets import load_smart_home_readings
 from vangja.utils import metrics
 
-RESULTS_FOLDER = Path(__file__).parent / "results" / "prophet"
+RESULTS_FOLDER = Path(__file__).parent / "results" / "prophet"  # legacy label: Prophet-like Vangja config, not official Prophet
 RESULTS_FOLDER.mkdir(parents=True, exist_ok=True)
 RESULTS_FILE = RESULTS_FOLDER / "metrics.csv"
 
 
 def run_prophet():
+    """Historical Prophet-like Vangja configuration (does not import Prophet)."""
     smart_home_df = load_smart_home_readings(
         column=["Furnace 1 [kW]", "Furnace 2 [kW]", "Fridge [kW]", "Wine cellar [kW]"],
         freq="D",
@@ -23,7 +24,7 @@ def run_prophet():
     result_rows = []
 
     for model_type in ["prophet_no_yearly", "prophet_yearly"]:
-        print(f"Training {model_type}...")
+        print(f"Training Prophet-like Vangja {model_type}...")
         trend = FlatTrend(intercept_mean=0.5, intercept_sd=0.1, pool_type="individual")
         weekly = FourierSeasonality(
             period=7, series_order=3, beta_sd=1.5, pool_type="individual"

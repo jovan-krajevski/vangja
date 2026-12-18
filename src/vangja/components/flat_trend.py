@@ -282,10 +282,11 @@ class FlatTrend(TimeSeriesModel):
                 mu, sd = self._get_params_from_idata(idata)
                 intercept = pm.Normal(key, mu=mu, sigma=sd, shape=self.n_groups)
             elif priors is not None and self.tune_method == "prior_from_idata":
+                # Independent marginal Gaussian per group (audit S-002).
                 mu, sd = self._get_params_from_idata(idata)
                 intercept = pm.Normal(
                     key,
-                    mu=priors[f"prior_{key}"],
+                    mu=mu,
                     sigma=sd,
                     shape=self.n_groups,
                 )

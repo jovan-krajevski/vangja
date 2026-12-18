@@ -28,7 +28,11 @@ Given `N` posterior draws (across chains and draws):
    - Call `self._predict(future_copy, "mapx", θ_s, None)` — this reuses the existing `_predict_map` code path, treating each posterior draw as if it were a MAP point estimate.
    - Collect the resulting prediction array of shape `(n_groups, T)`.
 3. **Stack** all `S` prediction arrays into shape `(S, n_groups, T)`.
-4. For each group, compute pointwise quantiles:
+   Add observation noise to each draw in the model's scaled space,
+   `y_new = mu_draw + sigma_draw * eps` with `eps ~ N(0, 1)`, using the
+   draw's own `sigma` (scalar or per-group). An interval for a new
+   observation must include `sigma`, not only the conditional mean.
+4. For each group, compute pointwise quantiles of the noise-augmented draws:
    - `yhat_lower = quantile(α/2)`
    - `yhat_upper = quantile(1 − α/2)`
    where `α = 1 − interval_width`.

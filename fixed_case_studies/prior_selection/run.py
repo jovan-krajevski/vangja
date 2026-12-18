@@ -238,7 +238,7 @@ def temperature_frames() -> tuple[list[tuple[str, pd.DataFrame]], list[dict]]:
     """Frozen per-cutoff temperature CSVs; no Kaggle download at selection."""
     frames: list[tuple[str, pd.DataFrame]] = []
     meta: list[dict] = []
-    for cutoff in grid_registry.SMART_HOME_CUTOFFS:
+    for cutoff in grid_registry.SMART_HOME_SELECTION_CUTOFFS:
         path = SMART_HOME_DATA / f"boston_temp_until_{cutoff.replace('-', '')}.csv"
         if not path.exists():
             raise RuntimeError(

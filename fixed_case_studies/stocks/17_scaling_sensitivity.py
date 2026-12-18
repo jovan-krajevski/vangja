@@ -2082,7 +2082,11 @@ def _run_one_cell(
         method="mapx",
         progressbar=progressbar,
     )
-    yhat = model.predict(horizon=stock_config.HORIZON_DAYS)
+    yhat = model.predict(
+        horizon=runner.forecast_horizon(
+            cell["origin"], stock_config.HORIZON_DAYS, model
+        )
+    )
     unit_df = common.unit_metrics(
         model,
         stocks_test,

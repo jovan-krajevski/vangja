@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import * as path from "node:path";
@@ -219,4 +220,42 @@ test("a skipped gate reports why instead of passing silently", () => {
 	const tests = gates.gates.find((gate) => gate.id === "tests");
 	assert.equal(tests?.status, "skip");
 	assert.match(tests?.detail ?? "", /skipped/);
+});
+
+test("artifacts-complete accepts object-shaped files and bare-digest sidecars without crashing", () => {
+	const root = scratchFixture();
+	// Object-shaped file map (legacy vangja-evidence style) must not crash
+	// artifacts-complete and must still validate file hashes.
+	const dir = path.join(root, "artifacts", "E-OBJ");
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(path.join(dir, "numbers.json"), "{\"x\": 1}\n");
+	const digest = crypto
+		.createHash("sha256")
+		.update(fs.readFileSync(path.join(dir, "numbers.json")))
+		.digest("hex");
+	fs.writeFileSync(
+		path.join(dir, "manifest.json"),
+		`${JSON.stringify(
+			{
+				schema: "vangja-artifact/1",
+				files: { "numbers.json": { sha256: digest, bytes: 9 } },
+				missing: [],
+			},
+			null,
+			2,
+		)}\n`,
+	);
+	// A bare-digest sidecar named CONFIRMATION_ORIGINS.sha256 must resolve to
+	// the sibling CSV (the frozen sidecar is a bare hash).
+	const csv = path.join(root, "data", "CONFIRMATION_ORIGINS.csv");
+	const csvDigest = crypto
+		.createHash("sha256")
+		.update(fs.readFileSync(csv))
+		.digest("hex");
+	fs.writeFileSync(path.join(root, "data", "CONFIRMATION_ORIGINS.sha256"), `${csvDigest}\n`);
+	const gates = runGates(root, { cycle: 5, snapshot: "fixture@sha" });
+	const artifacts = gates.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(artifacts?.status, "pass", artifacts?.detail);
+	const protocol = gates.gates.find((gate) => gate.id === "protocol-hashes");
+	assert.equal(protocol?.status, "pass", protocol?.detail);
 });

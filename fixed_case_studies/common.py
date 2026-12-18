@@ -410,8 +410,20 @@ def unit_metrics(
     for code, name in model.groups_.items():
         if name in exclude or name not in last_scaled.index:
             continue
+        test_series = test_df[test_df["series"] == name]
+        if not test_series.empty:
+            expected_dates = set(pd.to_datetime(test_series["ds"]))
+            available_dates = set(pd.to_datetime(future_df["ds"]))
+            missing_dates = sorted(expected_dates - available_dates)
+            if missing_dates:
+                preview = ", ".join(str(d.date()) for d in missing_dates[:5])
+                raise ValueError(
+                    f"unit_metrics: forecast grid is missing {len(missing_dates)} "
+                    f"test date(s) for series {name!r} (origin={origin}, "
+                    f"config={config}): {preview}"
+                )
         merged = (
-            test_df[test_df["series"] == name][["ds", "y"]]
+            test_series[["ds", "y"]]
             .merge(future_df[["ds", f"yhat_{code}"]], on="ds", how="inner")
             .dropna()
         )
@@ -616,7 +628,16 @@ def two_way_block_bootstrap(
     for _ in range(n_iter):
         s = rng.choice(series_choices, size=len(series_choices), replace=True)
         b = rng.choice(block_choices, size=len(block_choices), replace=True)
-        sub = paired[paired[series_col].isin(s) & paired[block_col].isin(b)]
+        # Keep duplicates from the resampling draws: a series or block drawn
+        # twice must appear with multiplicity two.  The previous isin mask
+        # collapsed repeats to a single copy and understated bootstrap spread.
+        series_counts = pd.Series(s).value_counts()
+        block_counts = pd.Series(b).value_counts()
+        multiplicity = (
+            paired[series_col].map(series_counts).fillna(0).astype(int).to_numpy()
+            * paired[block_col].map(block_counts).fillna(0).astype(int).to_numpy()
+        )
+        sub = paired.loc[np.repeat(paired.index.to_numpy(), multiplicity)]
         if sub.empty:
             continue
         medians.append(float(sub[diff_col].median()))

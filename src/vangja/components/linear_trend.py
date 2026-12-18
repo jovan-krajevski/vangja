@@ -478,15 +478,25 @@ class LinearTrend(TimeSeriesModel):
                 trend = (slope + pm.math.sum(A * delta, axis=1)) * t + (
                     intercept + pm.math.sum(A * gamma, axis=1)
                 )
+                # The transferred quantity is the end-of-history slope.  With
+                # delta_side="left" the base slope is the initial slope, so the
+                # end-of-history slope is slope + sum(delta); under "right" the
+                # slope parameter already is the end-of-history slope.
+                if self.delta_side == "left":
+                    end_of_history_slope = slope + pm.math.sum(delta)
+                else:
+                    end_of_history_slope = slope
             else:
                 trend = slope * t + intercept
+                end_of_history_slope = slope
 
             if idata is not None and self.tune_method is not None:
-                # Negative quadratic regularization toward the transferred slope
-                # (manuscript: -phi * (w - w_MAP)^2).
+                # Negative quadratic regularization toward the transferred
+                # end-of-history slope (manuscript: -phi * (w - w_transfer)^2).
                 pm.Potential(
                     f"{slope_key} - loss",
-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
+                    -self.loss_factor_for_tune
+                    * pm.math.sqr(end_of_history_slope - slope_mean),
                 )
 
             return trend
@@ -557,6 +567,11 @@ class LinearTrend(TimeSeriesModel):
                     beta=slope_sd / self.shrinkage_strength,
                 )
             else:
+                slope_shared = pm.Normal(
+                    f"lt_{self.model_idx} - slope_shared",
+                    self.slope_mean,
+                    self.slope_sd,
+                )
                 slope_sigma = pm.HalfCauchy(
                     f"lt_{self.model_idx} - slope_sigma",
                     beta=self.slope_sd / self.shrinkage_strength,
@@ -601,6 +616,12 @@ class LinearTrend(TimeSeriesModel):
                         beta=delta_scale / self.shrinkage_strength,
                     )
                 else:
+                    delta_shared = pm.Laplace(
+                        f"lt_{self.model_idx} - delta_shared",
+                        self.delta_mean,
+                        delta_sd,
+                        shape=self.n_changepoints,
+                    )
                     delta_sigma = pm.HalfCauchy(
                         f"lt_{self.model_idx} - delta_sigma", beta=delta_sd
                     )
@@ -658,11 +679,16 @@ class LinearTrend(TimeSeriesModel):
                 shape=self.n_groups,
             )
 
+            if self.n_changepoints > 0 and self.delta_side == "left":
+                end_of_history_slope = slope + pm.math.sum(delta, axis=-1)
+            else:
+                end_of_history_slope = slope
+
             if idata is not None and self.tune_method is not None:
                 pm.Potential(
                     f"{slope_key} - loss",
                     -self.loss_factor_for_tune
-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
+                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
                 )
 
             if self.delta_pool_type in ["partial", "individual"]:
@@ -722,10 +748,15 @@ class LinearTrend(TimeSeriesModel):
                 slope_mu, slope_sd = self._get_slope_params_from_idata(idata)
                 slope = pm.Normal(slope_key, slope_mu, slope_sd, shape=self.n_groups)
             elif priors is not None and self.tune_method == "prior_from_idata":
+                # Individual pooling gives each group an independent draw from
+                # the source marginal prior N(mu, sd).  Using the shared MVN
+                # deterministic draw as a location and adding a Normal(sigma=sd)
+                # offset would double the prior variance, couple the groups and
+                # attenuate the source covariance (audit S-002).
                 slope_mu, slope_sd = self._get_slope_params_from_idata(idata)
                 slope = pm.Normal(
                     slope_key,
-                    mu=priors[f"prior_{slope_key}"],
+                    mu=slope_mu,
                     sigma=slope_sd,
                     shape=self.n_groups,
                 )
@@ -741,15 +772,6 @@ class LinearTrend(TimeSeriesModel):
                 shape=self.n_groups,
             )
 
-            if idata is not None and self.tune_method is not None:
-                # Negative quadratic regularization toward the transferred slope
-                # (manuscript: -phi * (w - w_MAP)^2).
-                pm.Potential(
-                    f"{slope_key} - loss",
-                    -self.loss_factor_for_tune
-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
-                )
-
             if self.n_changepoints:
                 delta_key = f"lt_{self.model_idx} - delta"
                 if idata is not None and self.delta_tune_method == "parametric":
@@ -763,11 +785,14 @@ class LinearTrend(TimeSeriesModel):
                 elif (
                     priors is not None and self.delta_tune_method == "prior_from_idata"
                 ):
+                    # Same S-002 fix as the slope: independent marginal Laplace
+                    # per group with the source posterior scale, not a shared
+                    # MVN draw plus extra independent noise.
                     delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                     delta = pm.Laplace(
                         delta_key,
-                        mu=priors[f"prior_{delta_key}"],
-                        b=delta_scale,
+                        delta_loc,
+                        delta_scale,
                         shape=(self.n_groups, self.n_changepoints),
                     )
                 else:
@@ -781,7 +806,23 @@ class LinearTrend(TimeSeriesModel):
                         delta_sd,
                         shape=(self.n_groups, self.n_changepoints),
                     )
+                if self.delta_side == "left":
+                    end_of_history_slope = slope + pm.math.sum(delta, axis=-1)
+                else:
+                    end_of_history_slope = slope
+            else:
+                end_of_history_slope = slope
 
+            if idata is not None and self.tune_method is not None:
+                # Negative quadratic regularization toward the transferred
+                # end-of-history slope (manuscript: -phi * (w - w_transfer)^2).
+                pm.Potential(
+                    f"{slope_key} - loss",
+                    -self.loss_factor_for_tune
+                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+                )
+
+            if self.n_changepoints:
                 gamma = -self.s * delta[self.group]
 
                 return (

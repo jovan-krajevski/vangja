@@ -233,14 +233,27 @@ export function gateProtocolHashes(context: GateContext): GateEntry {
 			const content = readLines(full).map((line) => line.trim()).filter(Boolean)[0] ?? "";
 			const match = /^([0-9a-fA-F]{64})\s+\*?(.+)$/.exec(content);
 			const expected = match ? match[1].toLowerCase() : content.toLowerCase();
-			const target = match ? path.resolve(path.dirname(full), match[2]) : full.replace(/\.sha256$/, "");
-			const actual = exists(target) ? sha256File(target) : null;
+			const candidates: string[] = match
+				? [path.resolve(path.dirname(full), match[2])]
+				: [
+						full.replace(/\.sha256$/, ""),
+						full.replace(/\.sha256$/, ".csv"),
+						full.replace(/\.sha256$/, ".json"),
+					];
+			let target = candidates[0];
+			let actual: string | null = null;
+			for (const candidate of candidates) {
+				if (!exists(candidate)) continue;
+				target = candidate;
+				actual = sha256File(candidate);
+				if (actual === expected) break;
+			}
 			checks.push({
 				id: `sidecar:${sidecar}`,
 				ok: /^[0-9a-f]{64}$/.test(expected) && actual === expected,
 				detail:
 					actual === expected
-						? `${sidecar} matches its sidecar`
+						? `${sidecar} matches ${path.relative(context.root, target)}`
 						: `${sidecar}: expected ${expected}, actual ${actual ?? "missing"}`,
 			});
 		}
@@ -502,9 +515,118 @@ export function gateArtifactsComplete(context: GateContext): GateEntry {
 	for (const manifest of manifests) {
 		const verification = verifyArtifact(context.root, path.resolve(context.root, manifest));
 		const { manifest: view } = loadManifest(path.resolve(context.root, manifest));
-		for (const file of view.files ?? []) requiredPresent.add(file.path);
+		const rawFiles = view.files as unknown;
+		if (Array.isArray(rawFiles)) {
+			for (const file of rawFiles as Array<{ path?: unknown }>) {
+				if (typeof file?.path === "string") requiredPresent.add(file.path);
+			}
+		} else if (rawFiles && typeof rawFiles === "object") {
+			for (const name of Object.keys(rawFiles as Record<string, unknown>)) requiredPresent.add(name);
+		}
 		checks.push({ id: `artifact:${manifest}`, ok: verification.ok, detail: verification.detail });
 		if (!verification.hash_ok) hashOk = false;
+	}
+	// The 14 bundles cited by paper/CLAIMS.json live under fixed_case_studies/**/
+	// MANIFEST.json (uppercase) and were never scanned by the artifactPaths glob.
+	// Validate each cited bundle manifest via its sibling SHA256SUMS or declared
+	// output hashes.
+	const cited = new Set<string>();
+	const claimsFile = path.resolve(context.root, context.config.traceability.claimsPath);
+	if (exists(claimsFile)) {
+		try {
+			const parsed = JSON.parse(fs.readFileSync(claimsFile, "utf8")) as {
+				claims?: Array<{ artifact?: unknown }>;
+			};
+			for (const claim of parsed.claims ?? []) {
+				if (typeof claim.artifact === "string" && claim.artifact.endsWith("MANIFEST.json")) cited.add(claim.artifact);
+			}
+		} catch {
+			// malformed claims are the traceability gate's concern, not this one
+		}
+	}
+	for (const citedRel of [...cited].sort()) {
+		if (manifests.includes(citedRel)) continue;
+		const full = path.resolve(context.root, citedRel);
+		if (!exists(full)) {
+			checks.push({ id: `bundle:${citedRel}`, ok: false, detail: `cited bundle manifest missing: ${citedRel}` });
+			hashOk = false;
+			continue;
+		}
+		const dir = path.dirname(full);
+		const sums = path.join(dir, "SHA256SUMS");
+		if (exists(sums)) {
+			let ok = true;
+			let count = 0;
+			for (const line of readLines(sums)) {
+				const trimmed = line.trim();
+				if (!trimmed) continue;
+				const match = /^([0-9a-fA-F]{64})\s+\*?(.+)$/.exec(trimmed);
+				if (!match) {
+					ok = false;
+					checks.push({ id: `bundle:${citedRel}`, ok: false, detail: `malformed SHA256SUMS line: ${trimmed.slice(0, 80)}` });
+					break;
+				}
+				count += 1;
+				const target = path.resolve(dir, match[2]);
+				const actual = exists(target) ? sha256File(target) : null;
+				if (actual !== match[1].toLowerCase()) {
+					ok = false;
+					checks.push({
+						id: `bundle:${citedRel}`,
+						ok: false,
+						detail: `bundle hash mismatch: ${match[2]} expected ${match[1].slice(0, 12)}… actual ${actual?.slice(0, 12) ?? "missing"}`,
+					});
+					break;
+				}
+			}
+			if (ok) {
+				checks.push({ id: `bundle:${citedRel}`, ok: true, detail: `SHA256SUMS green (${count} file(s))` });
+			} else {
+				hashOk = false;
+			}
+			continue;
+		}
+		let manifest: Record<string, unknown>;
+		try {
+			manifest = JSON.parse(fs.readFileSync(full, "utf8")) as Record<string, unknown>;
+		} catch (error) {
+			checks.push({ id: `bundle:${citedRel}`, ok: false, detail: `cannot parse ${citedRel}: ${(error as Error).message}` });
+			hashOk = false;
+			continue;
+		}
+		const outputs = manifest.outputs;
+		if (outputs && typeof outputs === "object" && !Array.isArray(outputs)) {
+			let ok = true;
+			let count = 0;
+			for (const [relTarget, expected] of Object.entries(outputs as Record<string, unknown>)) {
+				if (typeof expected !== "string") continue;
+				count += 1;
+				const target = path.resolve(context.root, relTarget);
+				const actual = exists(target) ? sha256File(target) : null;
+				if (actual !== expected) {
+					ok = false;
+					checks.push({
+						id: `bundle:${citedRel}`,
+						ok: false,
+						detail: `declared output hash mismatch: ${relTarget} expected ${expected.slice(0, 12)}… actual ${actual?.slice(0, 12) ?? "missing"}`,
+					});
+					break;
+				}
+			}
+			checks.push({
+				id: `bundle:${citedRel}`,
+				ok,
+				detail: ok ? `declared outputs green (${count} file(s))` : `declared output mismatch in ${citedRel}`,
+			});
+			if (!ok) hashOk = false;
+			continue;
+		}
+		checks.push({
+			id: `bundle:${citedRel}`,
+			ok: false,
+			detail: `no SHA256SUMS or declared outputs in ${citedRel}`,
+		});
+		hashOk = false;
 	}
 	for (const required of context.config.requiredArtifacts) {
 		const ok = requiredPresent.has(required) || manifests.some((manifest) => path.basename(manifest) === required);

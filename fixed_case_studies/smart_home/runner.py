@@ -228,7 +228,12 @@ def run_cell(
             common.progress_tick(tag, cached=True)
             return pd.read_csv(units_path)
 
-    train, test, temp_train = train_test_for_split(split["train_end"])
+    if split.get("train_start") is not None:
+        train, test, temp_train = train_test_for_split(
+            split["train_end"], train_start=split["train_start"]
+        )
+    else:
+        train, test, temp_train = train_test_for_split(split["train_end"])
 
     try:
         temp_model = load_or_fit_temp_model(

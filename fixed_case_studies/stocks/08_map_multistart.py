@@ -840,7 +840,9 @@ def run_cell(
     forecasts: list[pd.DataFrame] = []
     for start_index in range(starts):
         model.map_approx = model.map_starts_approx[start_index]
-        forecast = model.predict(horizon=horizon)
+        forecast = model.predict(
+            horizon=runner.forecast_horizon(cell["origin"], horizon, model)
+        )
         unit = common.unit_metrics(
             model,
             stocks_test,

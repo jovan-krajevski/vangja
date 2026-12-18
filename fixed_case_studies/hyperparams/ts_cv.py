@@ -62,38 +62,59 @@ def expanding_folds(
 
 
 def predictive_draws(model, future: pd.DataFrame, n_samples: int = 200, seed: int = 42):
-    """Propagate posterior draws through the model to a future frame.
+    """Draw a posterior-predictive ensemble in the model's scaled y space.
 
-    Mirrors the draw propagation inside ``TimeSeriesModel.predict_uncertainty``
-    but returns the full ensemble ``(n_samples, n_groups, n_timesteps)``
-    instead of quantiles, so any proper scoring rule can be applied.
+    Each sampled posterior draw is propagated through the model and then
+    observed with the draw's own observation noise ``sigma``
+    (``y_new = mu_draw + sigma_draw * eps``), in the same model-scaled units
+    as ``mu_draw``.  This is a posterior-predictive ensemble, not a
+    conditional-mean ensemble; the audit P-004 fix adds the missing noise.
 
     Parameters
     ----------
     model : TimeSeriesModel
-        A fitted model with ``model.trace`` (MCMC or VI).
+        A fitted model with ``model.trace`` (MCMC, VI or MAP+ADVI trace).
     future : pd.DataFrame
         Future frame with ``ds`` and ``t`` columns.
     n_samples : int
-        Number of posterior draws to propagate.
+        Maximum number of posterior draws to propagate.
     seed : int
-        Seed for the draw subsampling.
+        Seed for the draw subsampling; observation-noise draws use seed + 1.
 
     Returns
     -------
     np.ndarray
-        ``(n_samples, n_groups, n_timesteps)`` predictive ensemble.
+        ``(n_samples, n_groups, n_timesteps)`` predictive ensemble in the
+        same scaled units used to fit ``model``.
     """
     posterior = model.trace.posterior
     n_chains = posterior.sizes["chain"]
     n_draws = posterior.sizes["draw"]
+    total = int(n_chains * n_draws)
+    n_out = min(int(n_samples), total)
     rng = np.random.default_rng(seed)
-    flat = rng.choice(n_chains * n_draws, size=n_samples, replace=False)
+    noise_rng = np.random.default_rng(seed + 1)
+    flat = rng.choice(total, size=n_out, replace=False)
+    sigma_values = (
+        posterior["sigma"].values if "sigma" in posterior.data_vars else None
+    )
     outs = []
     for f in flat:
         ci, di = int(f % n_chains), int(f // n_chains)
         draw = {var: posterior[var].values[ci, di] for var in posterior.data_vars}
-        outs.append(model._predict(future[["ds", "t"]], "mapx", draw, None))
+        pred = np.asarray(
+            model._predict(future[["ds", "t"]], "mapx", draw, None), dtype=float
+        ).copy()
+        if sigma_values is not None:
+            sigma_draw = np.atleast_1d(
+                np.asarray(sigma_values[ci, di], dtype=float)
+            )
+            for g in range(pred.shape[0]):
+                sigma_g = float(
+                    sigma_draw[g] if sigma_draw.size > 1 else sigma_draw[0]
+                )
+                pred[g, :] += sigma_g * noise_rng.standard_normal(pred.shape[1])
+        outs.append(pred)
     return np.stack(outs)
 
 
@@ -121,38 +142,74 @@ def score_fold(
 ) -> dict:
     """Score one fold: mean CRPS + MAE of the predictive mean (scaled space).
 
+    The held-out observations are rescaled with the model's own per-series
+    ``y_scale_params`` before scoring, so the truth and the posterior-predictive
+    ensemble are in the same units.  Multi-series held-out blocks are aligned
+    per group to that group's own series/date rows (audit P-004).
+
     Returns
     -------
     dict with keys ``crps``, ``mae``, ``n_groups``, ``n_points``.
     """
-    future = fold_future(model, held_out, freq=freq)
-    # Align the ensemble to the observed held-out points (match by ds).
-    future = future.set_index("ds")
-    held = held_out.set_index("ds")
-    common_idx = future.index.intersection(held.index)
+    from fixed_case_studies import common
+
+    has_series = "series" in held_out.columns
+    dates = pd.to_datetime(held_out["ds"]).drop_duplicates().sort_values()
+    future = fold_future(model, pd.DataFrame({"ds": dates}), freq=freq)
+    future = future.drop_duplicates("ds").set_index("ds")
+    held_dates = set(pd.to_datetime(held_out["ds"]))
+    common_idx = future.index.intersection(pd.DatetimeIndex(sorted(held_dates)))
     if len(common_idx) == 0:
         return {"crps": float("nan"), "mae": float("nan"), "n_groups": 0, "n_points": 0}
     ens = predictive_draws(
-        model, future.loc[common_idx].reset_index(), n_samples=n_samples, seed=seed
+        model,
+        future.loc[common_idx].rename_axis("ds").reset_index(),
+        n_samples=n_samples,
+        seed=seed,
     )
-    y = held.loc[common_idx, "y"].to_numpy()
+    scales = common.per_series_scale_params(model)
 
     crps_vals, mae_vals = [], []
+    considered_groups = 0
     for g in range(ens.shape[1]):
+        series_name = model.groups_.get(g, g)
+        if has_series:
+            rows = held_out[held_out["series"] == series_name]
+        else:
+            rows = held_out
+        if rows.empty:
+            continue
+        held_g = (
+            rows.assign(ds=pd.to_datetime(rows["ds"]))
+            .drop_duplicates("ds")
+            .set_index("ds")
+            .reindex(common_idx)
+        )
+        if series_name not in scales:
+            continue
+        y_min, y_max = scales[series_name]
+        y_raw = held_g["y"].to_numpy(dtype=float)
+        y = common.scale_y(y_raw, y_min, y_max)
+        group_points = 0
         for j in range(ens.shape[2]):
+            if not np.isfinite(y[j]):
+                continue
             crps_vals.append(crps_ensemble(ens[:, g, j], float(y[j])))
             mae_vals.append(abs(float(np.mean(ens[:, g, j])) - float(y[j])))
+            group_points += 1
+        if group_points:
+            considered_groups += 1
     if not crps_vals:
         return {
             "crps": float("nan"),
             "mae": float("nan"),
-            "n_groups": ens.shape[1],
+            "n_groups": considered_groups,
             "n_points": 0,
         }
     return {
         "crps": float(np.mean(crps_vals)),
         "mae": float(np.mean(mae_vals)),
-        "n_groups": int(ens.shape[1]),
+        "n_groups": int(considered_groups),
         "n_points": int(len(crps_vals)),
     }
 

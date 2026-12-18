@@ -1164,9 +1164,10 @@ class TimeSeriesModel:
         """Predict with uncertainty intervals.
 
         For MCMC/VI methods, uncertainty is derived from posterior samples.
-        Each posterior draw is propagated through the model to produce a
-        family of prediction trajectories, from which percentile-based
-        credible intervals are computed.
+        Each posterior draw is propagated through the model and augmented
+        with its own observation noise ``sigma`` to produce a family of
+        predictive trajectories, from which percentile-based credible
+        intervals are computed.
 
         For MAP methods, uncertainty is estimated using a hybrid approach:
 
@@ -1235,6 +1236,15 @@ class TimeSeriesModel:
             # all_predictions: list of (n_groups, n_timepoints) arrays
             stacked = np.stack(all_predictions, axis=0)  # (n_samples, n_groups, T)
 
+            # Observation noise: a prediction interval is for a new
+            # observation, not only for its conditional mean.  Each posterior
+            # draw carries its own sigma (scalar or per-group, in the model's
+            # scaled space), so draw y_new = mu_draw + sigma_draw * eps.
+            sigma_values = (
+                posterior["sigma"].values if "sigma" in posterior.data_vars else None
+            )
+            noise_rng = np.random.default_rng(43)
+
             # Point forecast from mean
             forecasts = self._predict(future, self.method, self.map_approx, self.trace)
 
@@ -1247,7 +1257,20 @@ class TimeSeriesModel:
 
                 new_cols[f"yhat_{group_code}"] = forecasts[group_code] * scale + y_min
 
-                group_samples = stacked[:, group_code, :]  # (n_samples, T)
+                group_samples = stacked[:, group_code, :].copy()  # (n_samples, T)
+                if sigma_values is not None:
+                    eps = noise_rng.standard_normal(group_samples.shape)
+                    for s in range(n_samples):
+                        ci, di = int(chain_indices[s]), int(draw_indices[s])
+                        sigma_draw = np.atleast_1d(
+                            np.asarray(sigma_values[ci, di], dtype=float)
+                        )
+                        sigma_g = float(
+                            sigma_draw[group_code]
+                            if sigma_draw.size > 1
+                            else sigma_draw[0]
+                        )
+                        group_samples[s, :] += sigma_g * eps[s, :]
                 new_cols[f"yhat_lower_{group_code}"] = (
                     np.quantile(group_samples, lower_q, axis=0) * scale + y_min
                 )
