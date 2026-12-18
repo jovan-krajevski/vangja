@@ -136,8 +136,11 @@ def test_jss_local_manuscript_hash_mismatch_is_rejected(tmp_path, monkeypatch):
 
 def test_s002_fourier_individual_prior_from_idata_matches_source_moments():
     data = _multi_data()
-    beta = np.tile(np.array([[0.1, 0.2, 0.3, 0.4]]), (1, 8, 1))
-    idata = _idata({"fs_0 - beta": beta.reshape(1, 8, 4)})
+    beta = np.arange(4, dtype=float)[None, None, :] + np.linspace(
+        0.1, 0.8, 8
+    )[None, :, None]
+    source = beta.reshape(1, 8, 4)
+    idata = _idata({"fs_0 - beta": source})
     fs = FourierSeasonality(
         period=60, series_order=2, tune_method="prior_from_idata", pool_type="individual"
     )
@@ -154,6 +157,49 @@ def test_s002_fourier_individual_prior_from_idata_matches_source_moments():
         # Independent N(mu, sd) with the source marginal moments, broadcast per group.
         assert isinstance(beta_var.owner.op, pm.Normal)
         assert beta_var.type.shape == (2, 4)
+        mu = np.asarray(beta_var.owner.inputs[2].eval()).ravel()
+        sd = np.asarray(beta_var.owner.inputs[3].eval()).ravel()
+        assert np.allclose(mu, source.mean(axis=(1, 0)))
+        assert np.allclose(sd, source.std(axis=(1, 0)))
+        assert np.all(sd > 0)
+        assert not np.allclose(mu, 0.0)
+
+
+def test_s002_individual_delta_prior_from_idata_uses_marginal_laplace_moments():
+    data = _multi_data()
+    rng = np.random.default_rng(0)
+    slope = np.linspace(0.4, 0.6, 10)[None, :]
+    delta = 0.1 + rng.normal(0.0, 0.02, size=(1, 10, 2))
+    idata = _idata({"lt_0 - slope": slope, "lt_0 - delta": delta})
+    lt = LinearTrend(
+        n_changepoints=2,
+        tune_method="prior_from_idata",
+        delta_tune_method="prior_from_idata",
+        pool_type="individual",
+    )
+    with pm.Model() as model:
+        lt.definition(
+            model,
+            data,
+            {},
+            priors={
+                "prior_lt_0 - slope": pytensor.tensor.as_tensor(999.0),
+                "prior_lt_0 - delta": pytensor.tensor.as_tensor(
+                    np.array([999.0, 999.0])
+                ),
+            },
+            idata=idata,
+        )
+        delta_var = model.named_vars["lt_0 - delta"]
+        assert delta_var in model.free_RVs
+        assert isinstance(delta_var.owner.op, pm.Laplace)
+        assert delta_var.type.shape == (2, 2)
+        mu = np.asarray(delta_var.owner.inputs[2].eval()).ravel()
+        scale = np.asarray(delta_var.owner.inputs[3].eval()).ravel()
+        assert np.allclose(mu, delta.mean(axis=(0, 1)))
+        assert np.allclose(scale, delta.std(axis=(0, 1)) / np.sqrt(2))
+        assert np.all(scale > 0)
+        assert not np.allclose(mu, 999.0)
 
 
 @pytest.mark.parametrize(

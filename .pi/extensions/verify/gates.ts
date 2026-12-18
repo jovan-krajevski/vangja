@@ -508,7 +508,6 @@ export function gateArtifactsComplete(context: GateContext): GateEntry {
 	for (const dir of context.config.artifactPaths) {
 		for (const file of expandGlobs(context.root, [`${dir}/**/manifest.json`])) manifests.push(file);
 	}
-	if (manifests.length === 0) return skipped(context, id, "artifacts complete", "no artifact manifests found");
 	const checks: GateCheck[] = [];
 	let hashOk = true;
 	const requiredPresent = new Set<string>();
@@ -641,6 +640,9 @@ export function gateArtifactsComplete(context: GateContext): GateEntry {
 			detail: `no SHA256SUMS or declared outputs in ${citedRel}`,
 		});
 		hashOk = false;
+	}
+	if (manifests.length === 0 && cited.size === 0) {
+		return skipped(context, id, "artifacts complete", "no artifact manifests found");
 	}
 	for (const required of context.config.requiredArtifacts) {
 		const ok = requiredPresent.has(required) || manifests.some((manifest) => path.basename(manifest) === required);

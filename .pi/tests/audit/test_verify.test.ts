@@ -296,3 +296,52 @@ test("artifacts-complete resolves repo-root-relative SHA256SUMS for a cited bund
 	assert.equal(failed?.status, "fail");
 	assert.equal(failed?.hash_ok, false);
 });
+
+test("artifacts-complete validates cited bundles without any lowercase artifact manifest", () => {
+	const root = scratchFixture();
+	const cfgPath = path.join(root, ".pi", "config", "audit.json");
+	const config = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+	config.requiredArtifacts = [];
+	fs.writeFileSync(cfgPath, `${JSON.stringify(config, null, 2)}\n`);
+	fs.rmSync(path.join(root, "artifacts"), { recursive: true, force: true });
+	const claimsPath = path.join(root, "paper", "CLAIMS.json");
+	const claims = JSON.parse(fs.readFileSync(claimsPath, "utf8"));
+	claims.claims.push({
+		id: "C-BUNDLE-ONLY",
+		statement: "cited bundle without lowercase manifests",
+		value: 1,
+		artifact: "fixed_case_studies/mechanism/summary/MANIFEST.json",
+		sha: "fixture",
+	});
+	fs.writeFileSync(claimsPath, `${JSON.stringify(claims, null, 2)}\n`);
+	const dir = path.join(root, "fixed_case_studies", "mechanism", "summary");
+	fs.mkdirSync(dir, { recursive: true });
+	const failures = path.join(dir, "failures.csv");
+	fs.writeFileSync(failures, "series,reason\n");
+	const digest = crypto.createHash("sha256").update(fs.readFileSync(failures)).digest("hex");
+	fs.writeFileSync(
+		path.join(dir, "MANIFEST.json"),
+		`${JSON.stringify({ schema: "vangja-bundle/1", files: [{ path: "failures.csv", sha256: digest }] }, null, 2)}\n`,
+	);
+	const sumsPath = path.join(dir, "SHA256SUMS");
+	fs.writeFileSync(
+		sumsPath,
+		`${digest}  fixed_case_studies/mechanism/summary/failures.csv\n`,
+	);
+	const gates = runGates(root, { cycle: 8, snapshot: "fixture@sha" });
+	const artifacts = gates.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(artifacts?.status, "pass", artifacts?.detail);
+	// The cited bundle must still be checked when no lowercase manifest exists.
+	fs.writeFileSync(sumsPath, "not-a-sha  fixed_case_studies/mechanism/summary/failures.csv\n");
+	const malformed = runGates(root, { cycle: 9, snapshot: "fixture@sha" });
+	const failed = malformed.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(failed?.status, "fail");
+	assert.ok(
+		failed?.checks?.some(
+			(check) =>
+				check.id.startsWith("bundle:") &&
+				!check.ok &&
+				/malformed SHA256SUMS/.test(check.detail),
+		),
+	);
+});
