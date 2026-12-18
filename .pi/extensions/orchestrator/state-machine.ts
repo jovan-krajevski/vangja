@@ -1662,7 +1662,14 @@ export const RULES: Rule[] = [
 		when: (state, ledgers) => {
 			if (state.state !== "PAPER_REVIEW") return false;
 			const pr = (state.pr_id ? ledgers.prs.find((candidate) => candidate.id === state.pr_id && candidate.kind === "paper") : null) ?? latestPaperPr(ledgers.prs, ["open", "review", "merged"]);
-			return pr !== null && latestReviewForPr(ledgers.reviews, pr.id) !== null;
+			if (pr === null) return false;
+			const review = latestReviewForPr(ledgers.reviews, pr.id);
+			if (review === null) return false;
+			// A review against an older PR head is stale: fall through to
+			// paper-review-spawn so the new head gets a fresh supervisor instead
+			// of bouncing PAPER_REVIEW→PAPER on the old changes_requested verdict.
+			const stale = Boolean(review.target_head_sha && pr.head_sha && review.target_head_sha !== pr.head_sha);
+			return !stale;
 		},
 		action: (state, ledgers) => {
 			const pr = (state.pr_id ? ledgers.prs.find((candidate) => candidate.id === state.pr_id && candidate.kind === "paper") : null) ?? latestPaperPr(ledgers.prs, ["open", "review", "merged"]);

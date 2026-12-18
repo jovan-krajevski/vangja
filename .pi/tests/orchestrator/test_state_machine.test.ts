@@ -722,6 +722,24 @@ test("PAPER supervises the newest open paper PR over an older changes_requested 
 	assert.equal(accepted.pr_id, "PR-002");
 });
 
+test("PAPER_REVIEW ignores a stale changes_requested review and spawns a fresh supervisor", () => {
+	const paperPr = pr({ id: "PR-001", kind: "paper", status: "open", head_sha: "b".repeat(40) });
+	const staleReview = review({
+		id: "RV-001",
+		pr_id: "PR-001",
+		decision: "changes_requested",
+		target_head_sha: "a".repeat(40),
+	});
+	const action = nextAction(
+		loopState({ state: "PAPER_REVIEW", pr_id: "PR-001", attempt: 12 }),
+		view({ prs: [paperPr], reviews: [staleReview] }),
+		loopOptions(),
+	);
+	assert.equal(action.kind, "spawn");
+	assert.equal(action.agent, "supervisor");
+	assert.equal(action.key, "paper-review:PR-001:13");
+});
+
 test("AUDIT stops at the cycle cap and spawns the agent that owns the current phase", () => {
 	// The first AUDIT step (no AUDIT.json yet) is the deterministic gate phase —
 	// plan/07_AUDIT_HARNESS.md §8 requires gates before any finder.
