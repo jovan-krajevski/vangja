@@ -2,7 +2,7 @@
 # title: Test-set config selection, no validation split; Vangja pool ~1,296x the baseline's
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 1fd3e774c9847f878d1ee87b90f9e74bc460dc90
+# audited_sha: e095bbd415568c5a47682b1c0c6bc841beba3d40
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: paper/T-039-audit-repair
 # cwd: /home/jovan/repos/vangja
