@@ -2,7 +2,7 @@
 # title: 'Faster than Prophet' README claim not benchmarked against Prophet
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: 6dd79d00468de22688c6dc1bc4a208dc5ccb6720
+# audited_sha: fb605e27e5d5e6e6b34a68d4edbf03f1754aafbd
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: paper/T-039-audit-repair
 # cwd: /home/jovan/repos/vangja

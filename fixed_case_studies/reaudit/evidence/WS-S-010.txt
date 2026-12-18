@@ -2,7 +2,7 @@
 # title: MAP 'uncertainty' is a Prophet-style heuristic; no calibration reported
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 6dd79d00468de22688c6dc1bc4a208dc5ccb6720
+# audited_sha: fb605e27e5d5e6e6b34a68d4edbf03f1754aafbd
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: paper/T-039-audit-repair
 # cwd: /home/jovan/repos/vangja
@@ -17,7 +17,7 @@ ls: cannot access 'fixed_case_studies/stocks/06_covariance_transfer.py': No such
 ls: cannot access 'fixed_case_studies/stocks/07_calibration.py': No such file or directory
 ---
 299:- The planned `stocks/06_covariance_transfer.py` was never implemented.
-1679:either. The legacy placeholder names `07_calibration.py` and
-1680:`06_covariance_transfer.py` were never created (their stage is now
-1774:| calibrated uncertainty (F-15) | §3.10 + §3.16 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`) + `calibration/` (MANIFEST sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`; T-037 P2-1 stored-artifact analysis: 124 cells / 248 files accounted, 10 ADVI cells / 8 canonical sets scored descriptively for coverage/sharpness/CRPS/log score/PIT/horizon/target/transfer/overconfidence/negative-transfer/seed/source-gap, 114 MAP-heuristic cells accounted but not scored, 13 protocol gaps, 0 silent drops; descriptive only, no full-panel/NUTS/calibrated-interval validity/covariance claim; stage `stocks/16_calibration.py` + `tests/test_calibration.py`; legacy `07_calibration.py` placeholder replaced) |
+1687:either. The legacy placeholder names `07_calibration.py` and
+1688:`06_covariance_transfer.py` were never created (their stage is now
+1782:| calibrated uncertainty (F-15) | §3.10 + §3.16 + `posterior_predictive/` (mean-field ADVI 10-cell partial §11 bundle, MANIFEST sha256 `3238524c...`) + `calibration/` (MANIFEST sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`; T-037 P2-1 stored-artifact analysis: 124 cells / 248 files accounted, 10 ADVI cells / 8 canonical sets scored descriptively for coverage/sharpness/CRPS/log score/PIT/horizon/target/transfer/overconfidence/negative-transfer/seed/source-gap, 114 MAP-heuristic cells accounted but not scored, 13 protocol gaps, 0 silent drops; descriptive only, no full-panel/NUTS/calibrated-interval validity/covariance claim; stage `stocks/16_calibration.py` + `tests/test_calibration.py`; legacy `07_calibration.py` placeholder replaced) |
 
