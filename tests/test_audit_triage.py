@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import arviz as az
 import numpy as np
@@ -28,6 +29,7 @@ import xarray as xr
 
 from fixed_case_studies import baselines, common
 from vangja import FlatTrend, FourierSeasonality, LinearTrend
+from vangja.components import NormalConstant, UniformConstant
 
 
 def _frame(n: int = 20, series: str = "s", t: np.ndarray | None = None) -> pd.DataFrame:
@@ -127,6 +129,60 @@ def test_s002_fourier_individual_prior_from_idata_matches_source_moments():
         # Independent N(mu, sd) with the source marginal moments, broadcast per group.
         assert isinstance(beta_var.owner.op, pm.Normal)
         assert beta_var.type.shape == (2, 4)
+
+
+@pytest.mark.parametrize(
+    ("component_factory", "key", "expected_op"),
+    [
+        (
+            lambda: FlatTrend(tune_method="prior_from_idata", pool_type="individual"),
+            "ft_0 - intercept",
+            pm.Normal,
+        ),
+        (
+            lambda: NormalConstant(
+                tune_method="prior_from_idata", pool_type="individual"
+            ),
+            "nc_0 - c",
+            pm.Normal,
+        ),
+        (
+            lambda: UniformConstant(
+                -5,
+                5,
+                tune_method="prior_from_idata",
+                pool_type="individual",
+            ),
+            "uc_0 - c",
+            pm.TruncatedNormal,
+        ),
+    ],
+    ids=["flat_trend", "normal_constant", "uniform_constant"],
+)
+def test_s002_other_components_individual_prior_from_idata_use_marginal_moments(
+    component_factory, key, expected_op
+):
+    data = _multi_data()
+    source = np.linspace(0.4, 0.6, 10)[None, :]
+    idata = _idata({key: source})
+    component = component_factory()
+    with pm.Model() as model:
+        component.definition(
+            model,
+            data,
+            {},
+            priors={"prior_sentinel": pytensor.tensor.as_tensor(999.0)},
+            idata=idata,
+        )
+        var = model.named_vars[key]
+        assert var in model.free_RVs
+        assert isinstance(var.owner.op, expected_op)
+        assert var.type.shape == (2,)
+        mu = float(np.asarray(var.owner.inputs[2].eval()).ravel()[0])
+        sd = float(np.asarray(var.owner.inputs[3].eval()).ravel()[0])
+        assert mu == pytest.approx(float(source.mean()))
+        assert sd == pytest.approx(float(source.std()))
+        assert mu != pytest.approx(999.0)
 
 
 # ---------------------------------------------------------------------------
@@ -275,13 +331,13 @@ def test_p004_predictive_draws_include_observation_noise():
     from fixed_case_studies.hyperparams import ts_cv
 
     model = _FakeTraceModel(
-        ["A"], {"A": (0.0, 1.0)}, {"A": np.zeros(3)}, sigma=0.5
+        ["A"], {"A": (0.0, 1.0)}, {"A": np.zeros(3)}, sigma=0.5, draws=1000
     )
     future = pd.DataFrame({"ds": pd.date_range("2020-02-01", periods=3), "t": [0.0, 0.1, 0.2]})
-    draws = ts_cv.predictive_draws(model, future, n_samples=4, seed=0)
-    assert draws.shape == (4, 1, 3)
-    # Zero-mean predictions plus N(0, 0.5) observation noise.
-    assert float(np.std(draws)) == pytest.approx(0.5, abs=0.25)
+    draws = ts_cv.predictive_draws(model, future, n_samples=1000, seed=0)
+    assert draws.shape == (1000, 1, 3)
+    # Zero-mean predictions plus N(0, 0.5) observation noise (3000 draws).
+    assert float(np.std(draws)) == pytest.approx(0.5, abs=0.03)
 
 
 # ---------------------------------------------------------------------------
@@ -362,7 +418,7 @@ def test_i003_failing_baseline_records_fallback_columns_and_manifest(tmp_path):
         raise RuntimeError("fit exploded")
 
     log: list[dict] = []
-    unit, forecasts, elapsed = baselines.evaluate_baselines(
+    unit, forecasts, _elapsed = baselines.evaluate_baselines(
         train,
         test,
         [("broken", "Broken", broken), ("persistence", "Persistence", baselines.persistence)],
@@ -406,21 +462,29 @@ def test_d001_forecast_horizon_extends_to_split_date_and_rejects_missing_dates()
     from fixed_case_studies.stocks import runner
 
     class _Model:
-        t_scale_params = {"ds_max": pd.Timestamp("2023-09-29")}  # Friday before Sunday origin
+        t_scale_params: ClassVar[dict] = {
+            "ds_max": pd.Timestamp("2023-09-29")
+        }  # Friday before Sunday origin
 
     assert runner.forecast_horizon("2023-10-01", 365, _Model()) == 367
     assert runner.forecast_horizon("2023-10-02", 365, _Model()) == 368
     assert runner.forecast_horizon("2023-10-02", 10, SimpleNamespace()) == 10
 
     class _SameDayModel:
-        t_scale_params = {"ds_max": pd.Timestamp("2023-10-02")}
+        t_scale_params: ClassVar[dict] = {"ds_max": pd.Timestamp("2023-10-02")}
 
     assert runner.forecast_horizon("2023-10-02", 365, _SameDayModel()) == 365
 
     class _MetricModel:
-        y_scale_params = {"scaler": "maxabs", "y_min": 0.0, "y_max": 1.0}
-        groups_ = {0: "A"}
-        data = pd.DataFrame({"series": ["A"] * 2, "y": [0.0, 1.0]})
+        y_scale_params: ClassVar[dict] = {
+            "scaler": "maxabs",
+            "y_min": 0.0,
+            "y_max": 1.0,
+        }
+        groups_: ClassVar[dict] = {0: "A"}
+        data: ClassVar[pd.DataFrame] = pd.DataFrame(
+            {"series": ["A"] * 2, "y": [0.0, 1.0]}
+        )
 
     test = pd.DataFrame(
         {"ds": pd.to_datetime(["2023-09-30", "2023-10-01"]), "y": [1.0, 2.0], "series": "A"}

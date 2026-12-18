@@ -567,14 +567,28 @@ export function gateArtifactsComplete(context: GateContext): GateEntry {
 					break;
 				}
 				count += 1;
-				const target = path.resolve(dir, match[2]);
-				const actual = exists(target) ? sha256File(target) : null;
-				if (actual !== match[1].toLowerCase()) {
+				// Some cited bundles record repo-root-relative targets (e.g.
+				// fixed_case_studies/mechanism/summary/SHA256SUMS) and others record
+				// bundle-relative targets. Resolve repo-root-first then bundle-dir
+				// and fail closed if neither candidate matches.
+				const candidates = [path.resolve(context.root, match[2]), path.resolve(dir, match[2])];
+				let matched = false;
+				let observed: string | null = null;
+				for (const candidate of candidates) {
+					if (!exists(candidate)) continue;
+					const actual = sha256File(candidate);
+					if (observed === null) observed = actual;
+					if (actual === match[1].toLowerCase()) {
+						matched = true;
+						break;
+					}
+				}
+				if (!matched) {
 					ok = false;
 					checks.push({
 						id: `bundle:${citedRel}`,
 						ok: false,
-						detail: `bundle hash mismatch: ${match[2]} expected ${match[1].slice(0, 12)}… actual ${actual?.slice(0, 12) ?? "missing"}`,
+						detail: `bundle hash mismatch: ${match[2]} expected ${match[1].slice(0, 12)}… actual ${observed?.slice(0, 12) ?? "missing"}`,
 					});
 					break;
 				}

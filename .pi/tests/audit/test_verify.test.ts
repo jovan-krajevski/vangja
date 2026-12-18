@@ -259,3 +259,40 @@ test("artifacts-complete accepts object-shaped files and bare-digest sidecars wi
 	const protocol = gates.gates.find((gate) => gate.id === "protocol-hashes");
 	assert.equal(protocol?.status, "pass", protocol?.detail);
 });
+
+test("artifacts-complete resolves repo-root-relative SHA256SUMS for a cited bundle", () => {
+	const root = scratchFixture();
+	const claimsPath = path.join(root, "paper", "CLAIMS.json");
+	const claims = JSON.parse(fs.readFileSync(claimsPath, "utf8"));
+	claims.claims.push({
+		id: "C-BUNDLE",
+		statement: "cited bundle claim",
+		value: 1,
+		artifact: "fixed_case_studies/mechanism/summary/MANIFEST.json",
+		sha: "fixture",
+	});
+	fs.writeFileSync(claimsPath, `${JSON.stringify(claims, null, 2)}\n`);
+	const dir = path.join(root, "fixed_case_studies", "mechanism", "summary");
+	fs.mkdirSync(dir, { recursive: true });
+	const failures = path.join(dir, "failures.csv");
+	fs.writeFileSync(failures, "series,reason\n");
+	const digest = crypto.createHash("sha256").update(fs.readFileSync(failures)).digest("hex");
+	fs.writeFileSync(
+		path.join(dir, "MANIFEST.json"),
+		`${JSON.stringify({ schema: "vangja-bundle/1", files: [{ path: "failures.csv", sha256: digest }] }, null, 2)}\n`,
+	);
+	// Real mechanism/summary/SHA256SUMS records paths relative to the repo root.
+	fs.writeFileSync(
+		path.join(dir, "SHA256SUMS"),
+		`${digest}  fixed_case_studies/mechanism/summary/failures.csv\n`,
+	);
+	const gates = runGates(root, { cycle: 6, snapshot: "fixture@sha" });
+	const artifacts = gates.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(artifacts?.status, "pass", artifacts?.detail);
+	// A tampered target must still fail closed when neither candidate matches.
+	fs.writeFileSync(failures, "series,reason\nA,fallback\n");
+	const tampered = runGates(root, { cycle: 7, snapshot: "fixture@sha" });
+	const failed = tampered.gates.find((gate) => gate.id === "artifacts-complete");
+	assert.equal(failed?.status, "fail");
+	assert.equal(failed?.hash_ok, false);
+});

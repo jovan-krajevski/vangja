@@ -1395,9 +1395,10 @@ could not demonstrate that posterior *covariance* was preserved. Here:
 
 The human-ordered audit triage (D-065) triaged all 33 S0/S1 finder records in
 `AUDIT_TRIAGE.md` at the repository root and fixed the confirmed code/docs
-issues with regression tests. The committed frozen artifacts were not refitted
-or resealed (except the disclosed re-audit reseal), so the following frozen
-numbers remain as originally produced and are qualified in the paper and here:
+issues with regression tests. The committed frozen result payloads were not
+refitted; only the hash/pin refreshes disclosed under **Disclosed bundle
+refreshes** below were re-sealed, so the following frozen numbers remain as
+originally produced and are qualified in the paper and here:
 
 - **Package fixes:** partial pooling without transfer now samples a free
   shared slope and changepoint location (S-001); individual pooling with
@@ -1428,15 +1429,25 @@ numbers remain as originally produced and are qualified in the paper and here:
   scripts/README relabel Vangja configurations as Prophet-like / TimeSeers-like
   (not the official packages); literature and TimeSeers-pooling statements in
   both manuscripts were corrected; the Fourier partial-pooling scale prior is
-  documented as HalfNormal in code/manuscripts rather than HalfCauchy.
+  documented as HalfNormal in code/manuscripts rather than HalfCauchy; the
+  `artifacts-complete` harness gate resolves cited-bundle `SHA256SUMS` targets
+  repo-root-first then bundle-dir (fail closed) with a node regression test,
+  and regression tests cover all five S-002 components plus the JSS
+  local-manuscript hash guard.
 - **Disclosed bundle refreshes:** `historical_provenance` stable outputs and
   manifest were re-derived after the `common.py`/smart-home code fixes
   (discrepancy category counts and comparison verdicts unchanged), the
   root `PROVENANCE.md` hashes were refreshed, and `p2_3_evidence` was
   re-pinned/re-frozen to track those input hashes (its generated tables and
-  claims are unchanged). The re-audit bundle was resealed at the code commit
-  because `fixed_case_studies/README.md` is in its citation set; status counts
-  and dispositions are unchanged.
+  claims are unchanged). `examples/jss/**` and
+  `fixed_case_studies/jss_paper/{MANIFEST.json,SHA256SUMS}` were re-frozen for
+  the refreshed example-registry/manuscript hash pins (generated tables and
+  50 JSS claims unchanged), and the sealed-bundle pins in
+  `fixed_case_studies/stocks/17_scaling_sensitivity.py` were updated for the
+  refreshed `historical_provenance`/`p2_3_evidence` manifests (the scaling
+  bundle itself is unchanged). The re-audit bundle was resealed at the code
+  commit because `fixed_case_studies/README.md` is in its citation set; status
+  counts and dispositions are unchanged.
 - **Environment/guard residuals:** the main checkout's gitignored stocks data
   tree is partial (388 files) versus the frozen 614-file tree and the
   388-vs-614 data-dependent bundle tests fail in this checkout only; the
