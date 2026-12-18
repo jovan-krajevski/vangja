@@ -76,10 +76,12 @@ the basis of a new fit; all printed numbers still trace to committed bundles.
   `49e6090f0b861e3ce7d8fb132d6e9ee5df0765584942cb9a4b764593cd7fcf22`,
   `paper/jss/paper.tex`
   `59a6e7219639b0304693fc63700a8aa0618ba7315ea7c3fbcdb094121a5384ff`,
-  `paper/CLAIMS.json`
-  `3cd0d625c7871d670acaca5a0ddfd4f4d61d577ed6747bcd3b2629021a0fcd49`;
-  `paper/generated/MANIFEST.json` regenerated at the final head (hash in PR
-  summary).
+  `paper/CLAIMS.json` and `paper/generated/MANIFEST.json` embed the final HEAD
+  commit SHA (`commit`/`head_sha` fields for structural claims and the
+  paper-build manifest), so their exact hashes are recorded in the PR summary
+  at the final head; both were regenerated and checked at that head with the
+  counts above (666 claims / 749 decimals / 22 generated files / 44 structural
+  values).
 - **Bundle checks**: `paper_tables --check` `7 tables, 154 claims (147 table +
   7 prose), 2 gaps, 0 unbacked`; `p2_3_evidence --check` `9 tables, 371 claims,
   2 gaps`; `jss_paper --check` `2 tables, 50 jss claims, 1 gap, environment
