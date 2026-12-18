@@ -1258,7 +1258,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `historical_provenance` and the T-028 anchors. It is pure offline,
   deterministic and fit-free (zero fits/experiments, no results-tree read or
   write, no `paper/**` write). Package `MANIFEST.json` sha256
-  `d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`
+  `87b4de42962a47abe2fc9991f3e4eb2565223702f59401446ed679a247ab924d`
   (`fixed_case_studies/p2_3_evidence/MANIFEST.json`); `SHA256SUMS` records
   repo-root-relative paths and covers every package file except itself
   (`sha256sum -c fixed_case_studies/p2_3_evidence/SHA256SUMS`).
@@ -1429,6 +1429,14 @@ numbers remain as originally produced and are qualified in the paper and here:
   (not the official packages); literature and TimeSeers-pooling statements in
   both manuscripts were corrected; the Fourier partial-pooling scale prior is
   documented as HalfNormal in code/manuscripts rather than HalfCauchy.
+- **Disclosed bundle refreshes:** `historical_provenance` stable outputs and
+  manifest were re-derived after the `common.py`/smart-home code fixes
+  (discrepancy category counts and comparison verdicts unchanged), the
+  root `PROVENANCE.md` hashes were refreshed, and `p2_3_evidence` was
+  re-pinned/re-frozen to track those input hashes (its generated tables and
+  claims are unchanged). The re-audit bundle was resealed at the code commit
+  because `fixed_case_studies/README.md` is in its citation set; status counts
+  and dispositions are unchanged.
 - **Environment/guard residuals:** the main checkout's gitignored stocks data
   tree is partial (388 files) versus the frozen 614-file tree and the
   388-vs-614 data-dependent bundle tests fail in this checkout only; the
@@ -1670,7 +1678,7 @@ P2-1 calibration/UQ stage `fixed_case_studies/stocks/16_calibration.py`
 sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) is documented in §3.16 and the bundle README and is not a
 new §5.1 command. The P2-3 evidence refresh package
 `fixed_case_studies/p2_3_evidence/build.py` (T-038, MANIFEST sha256
-`d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`) is
+`87b4de42962a47abe2fc9991f3e4eb2565223702f59401446ed679a247ab924d`) is
 documented in §3.17 and is not a new §5.1 command either. The P2-4
 scaling-transform sensitivity stage
 `fixed_case_studies/stocks/17_scaling_sensitivity.py` (T-039, bundle MANIFEST
@@ -1790,7 +1798,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 `../paper/main/paper.tex` and `../paper/jss/paper.tex` must be revised against these runs (PLAN P2-3); nothing in
 the paper should be written until the confirmation results are in. The WORK
 half of P2-3 is now `fixed_case_studies/p2_3_evidence/` (§3.17, MANIFEST
-sha256 `d1a283e55f98feb6f6eba1372c127ca10bcf8ef32e939a21e3906411edc83f11`),
+sha256 `87b4de42962a47abe2fc9991f3e4eb2565223702f59401446ed679a247ab924d`),
 which supplies nine committed tables, the `claims_draft_p2_3.json` merge
 source and refreshed `DISCLOSURES.md`; the manuscript edits and build below
 remain PAPER-only, so P2-3/B-05/B-06 are NOT complete.
