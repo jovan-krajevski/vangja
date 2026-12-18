@@ -2,7 +2,7 @@
 # title: PyMC not a declared dependency; the sampler stack floats on every install
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 2933475e63389c39fce9ff52007cf6d870530cda
+# audited_sha: 2ceb9708d54abb75f6b35d01a3d825861e7a03d1
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: paper/T-039-audit-repair
 # cwd: /home/jovan/repos/vangja
