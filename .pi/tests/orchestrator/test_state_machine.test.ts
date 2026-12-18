@@ -697,6 +697,31 @@ test("PAPER_REVIEW changes_requested returns to PAPER and revision spawns instea
 	assert.equal(revisionDone.to, "PAPER_REVIEW");
 });
 
+test("PAPER supervises the newest open paper PR over an older changes_requested duplicate", () => {
+	const oldPr = pr({ id: "PR-001", kind: "paper", status: "open", head_sha: "a".repeat(40) });
+	const newPr = pr({ id: "PR-002", kind: "paper", status: "open", head_sha: "b".repeat(40) });
+	const oldReview = review({ id: "RV-001", pr_id: "PR-001", decision: "changes_requested" });
+	const supervise = nextAction(
+		loopState({ state: "PAPER", attempt: 1010 }),
+		view({ prs: [oldPr, newPr], reviews: [oldReview] }),
+		loopOptions(),
+	);
+	assert.equal(supervise.kind, "bookkeep");
+	assert.equal(supervise.to, "PAPER_REVIEW");
+	assert.equal(supervise.pr_id, "PR-002");
+	const accepted = nextAction(
+		loopState({ state: "PAPER_REVIEW", pr_id: "PR-002", attempt: 1010 }),
+		view({
+			prs: [oldPr, newPr],
+			reviews: [oldReview, review({ id: "RV-002", pr_id: "PR-002", decision: "accept" })],
+		}),
+		loopOptions(),
+	);
+	assert.equal(accepted.kind, "bookkeep");
+	assert.equal(accepted.to, "MERGE");
+	assert.equal(accepted.pr_id, "PR-002");
+});
+
 test("AUDIT stops at the cycle cap and spawns the agent that owns the current phase", () => {
 	// The first AUDIT step (no AUDIT.json yet) is the deterministic gate phase —
 	// plan/07_AUDIT_HARNESS.md §8 requires gates before any finder.

@@ -487,6 +487,17 @@ export function latestReviewForPr(reviews: ReviewView[], prId: string | null | u
 	return matching.length > 0 ? matching[matching.length - 1] : null;
 }
 
+export function latestPaperPr(
+	prs: PrView[],
+	statuses: string[] = ["open", "review"],
+): PrView | null {
+	for (let i = prs.length - 1; i >= 0; i--) {
+		const pr = prs[i];
+		if (pr.kind === "paper" && statuses.includes(pr.status)) return pr;
+	}
+	return null;
+}
+
 /** Number of completed executions of an action-key prefix (used for counters). */
 export function completions(events: EventView[], prefix: string): number {
 	return events.filter((event) => event.action_phase === "complete" && (event.action_key ?? "").startsWith(prefix))
@@ -1613,7 +1624,7 @@ export const RULES: Rule[] = [
 		id: "paper-review",
 		when: (state, ledgers) => {
 			if (state.state !== "PAPER") return false;
-			const pr = ledgers.prs.find((candidate) => candidate.kind === "paper" && ["open", "review"].includes(candidate.status));
+			const pr = latestPaperPr(ledgers.prs);
 			if (!pr) return false;
 			const review = latestReviewForPr(ledgers.reviews, pr.id);
 			if (!review || review.decision === "accept") return true;
@@ -1627,7 +1638,7 @@ export const RULES: Rule[] = [
 			return revisionDone || stale;
 		},
 		action: (state, ledgers) => {
-			const pr = ledgers.prs.find((candidate) => candidate.kind === "paper" && ["open", "review"].includes(candidate.status)) ?? null;
+			const pr = latestPaperPr(ledgers.prs);
 			return bookkeep(state, "PAPER_REVIEW", [], `paper PR ${pr?.id} is open; supervise it`, pr?.id ?? "loop", { pr_id: pr?.id ?? null });
 		},
 	},
@@ -1635,25 +1646,24 @@ export const RULES: Rule[] = [
 		id: "paper-spawn",
 		when: (state) => state.state === "PAPER",
 		action: (state, ledgers) => {
-			const pr = ledgers.prs.find((candidate) => candidate.kind === "paper") ?? null;
+			const pr = latestPaperPr(ledgers.prs, ["open", "review", "merged", "closed"]);
 			return spawn(state, `paper:${state.attempt + 1}`, "phd_candidate", `write/revise the paper (attempt ${state.attempt + 1})`, paperBrief(state, pr), ["paper/CLAIMS.json"]);
 		},
 	},
 	{
 		id: "paper-review-no-pr",
-		when: (state, ledgers) =>
-			state.state === "PAPER_REVIEW" && !ledgers.prs.some((pr) => pr.kind === "paper" && ["open", "review"].includes(pr.status)),
+		when: (state, ledgers) => state.state === "PAPER_REVIEW" && latestPaperPr(ledgers.prs) === null,
 		action: (state) => bookkeep(state, "PAPER", [], "no paper PR exists; return to PAPER"),
 	},
 	{
 		id: "paper-review-decision",
 		when: (state, ledgers) => {
 			if (state.state !== "PAPER_REVIEW") return false;
-			const pr = ledgers.prs.find((candidate) => candidate.kind === "paper" && ["open", "review", "merged"].includes(candidate.status)) ?? null;
+			const pr = (state.pr_id ? ledgers.prs.find((candidate) => candidate.id === state.pr_id && candidate.kind === "paper") : null) ?? latestPaperPr(ledgers.prs, ["open", "review", "merged"]);
 			return pr !== null && latestReviewForPr(ledgers.reviews, pr.id) !== null;
 		},
 		action: (state, ledgers) => {
-			const pr = ledgers.prs.find((candidate) => candidate.kind === "paper") ?? null;
+			const pr = (state.pr_id ? ledgers.prs.find((candidate) => candidate.id === state.pr_id && candidate.kind === "paper") : null) ?? latestPaperPr(ledgers.prs, ["open", "review", "merged"]);
 			const review = latestReviewForPr(ledgers.reviews, pr?.id);
 			if (review?.decision === "accept") {
 				return bookkeep(state, "MERGE", [], `paper review ${review.id} accepted; merge the paper PR`, pr?.id ?? "loop", { pr_id: pr?.id ?? null });
@@ -1665,7 +1675,7 @@ export const RULES: Rule[] = [
 		id: "paper-review-spawn",
 		when: (state) => state.state === "PAPER_REVIEW",
 		action: (state, ledgers) => {
-			const pr = ledgers.prs.find((candidate) => candidate.kind === "paper") ?? null;
+			const pr = (state.pr_id ? ledgers.prs.find((candidate) => candidate.id === state.pr_id && candidate.kind === "paper") : null) ?? latestPaperPr(ledgers.prs, ["open", "review"]);
 			return spawn(
 				state,
 				`paper-review:${pr?.id ?? "loop"}:${state.attempt + 1}`,
