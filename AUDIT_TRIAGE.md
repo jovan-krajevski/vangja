@@ -77,7 +77,7 @@ the basis of a new fit; all printed numbers still trace to committed bundles.
   `paper/jss/paper.tex`
   `59a6e7219639b0304693fc63700a8aa0618ba7315ea7c3fbcdb094121a5384ff`,
   `paper/CLAIMS.json`
-  `d35320cb9e2813019d5d13a633ec041152a4e738edad44d50fc935012a705b97`;
+  `3cd0d625c7871d670acaca5a0ddfd4f4d61d577ed6747bcd3b2629021a0fcd49`;
   `paper/generated/MANIFEST.json` regenerated at the final head (hash in PR
   summary).
 - **Bundle checks**: `paper_tables --check` `7 tables, 154 claims (147 table +
