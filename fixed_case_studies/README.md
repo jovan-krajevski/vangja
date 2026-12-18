@@ -1263,7 +1263,7 @@ could not demonstrate that posterior *covariance* was preserved. Here:
   `historical_provenance` and the T-028 anchors. It is pure offline,
   deterministic and fit-free (zero fits/experiments, no results-tree read or
   write, no `paper/**` write). Package `MANIFEST.json` sha256
-  `87b4de42962a47abe2fc9991f3e4eb2565223702f59401446ed679a247ab924d`
+  `1d26df3e4443002e1ce3997523dce99c374fb8da16b2f866e695f031615aad33`
   (`fixed_case_studies/p2_3_evidence/MANIFEST.json`); `SHA256SUMS` records
   repo-root-relative paths and covers every package file except itself
   (`sha256sum -c fixed_case_studies/p2_3_evidence/SHA256SUMS`).
@@ -1702,7 +1702,7 @@ P2-1 calibration/UQ stage `fixed_case_studies/stocks/16_calibration.py`
 sha256 `8d9d7c751f253c2a007d7a7cbdd12a0c66b987e4312adcc5921654c4363d801e`) is documented in §3.16 and the bundle README and is not a
 new §5.1 command. The P2-3 evidence refresh package
 `fixed_case_studies/p2_3_evidence/build.py` (T-038, MANIFEST sha256
-`87b4de42962a47abe2fc9991f3e4eb2565223702f59401446ed679a247ab924d`) is
+`1d26df3e4443002e1ce3997523dce99c374fb8da16b2f866e695f031615aad33`) is
 documented in §3.17 and is not a new §5.1 command either. The P2-4
 scaling-transform sensitivity stage
 `fixed_case_studies/stocks/17_scaling_sensitivity.py` (T-039, bundle MANIFEST
@@ -1822,7 +1822,7 @@ reference CPU, exit 0, zero failed cells (T-012). The estimates remain in
 `../paper/main/paper.tex` and `../paper/jss/paper.tex` must be revised against these runs (PLAN P2-3); nothing in
 the paper should be written until the confirmation results are in. The WORK
 half of P2-3 is now `fixed_case_studies/p2_3_evidence/` (§3.17, MANIFEST
-sha256 `87b4de42962a47abe2fc9991f3e4eb2565223702f59401446ed679a247ab924d`),
+sha256 `1d26df3e4443002e1ce3997523dce99c374fb8da16b2f866e695f031615aad33`),
 which supplies nine committed tables, the `claims_draft_p2_3.json` merge
 source and refreshed `DISCLOSURES.md`; the manuscript edits and build below
 remain PAPER-only, so P2-3/B-05/B-06 are NOT complete.
