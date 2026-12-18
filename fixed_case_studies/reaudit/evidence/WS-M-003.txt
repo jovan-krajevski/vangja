@@ -2,7 +2,7 @@
 # title: Abstract omits classical baseline beats Vangja on stocks; 'persistence' framing inaccurate
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 5d82f0bb7e5a7a8f725e391cd361962fe933b88c
+# audited_sha: 1fd3e774c9847f878d1ee87b90f9e74bc460dc90
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # branch: paper/T-039-audit-repair
 # cwd: /home/jovan/repos/vangja
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_fixed_case_studies.py .                                       [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.74s ===============================
 ---
 6:``03_run_confirmation.py`` and ``04_run_baselines.py``:
 16:* the selected configuration against the best classical baseline on the
@@ -36,7 +36,7 @@ tests/test_fixed_case_studies.py .                                       [100%]
 178:  `fixed_case_studies/baselines.py`) on the identical processed data — the
 474:  baselines are point forecasts only; no probabilistic baseline was added),
 756:  already observed at T-012), category 3 stays absent (frozen baselines are
-1505:# the classical baselines additionally need statsmodels:
+1516:# the classical baselines additionally need statsmodels:
 --- pre-fix historical snapshot ---
 timeseries,start_date,use_temp_df,hierarchical,uniform_constant,tune_method,tune_loss_factor,shrinkage_strength,intercept_sd,beta_sd,scaler,mse,rmse,mae,mape
 Boston,2013-01-01,with_temp_df,partial,False,parametric,0,1,0.1,0.5,maxabs,10.909671905103618,3.3029792468472485,2.5775342570406052,0.4179247552627533
