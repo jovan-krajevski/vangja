@@ -1611,7 +1611,21 @@ export const RULES: Rule[] = [
 	},
 	{
 		id: "paper-review",
-		when: (state, ledgers) => state.state === "PAPER" && ledgers.prs.some((pr) => pr.kind === "paper" && ["open", "review"].includes(pr.status)),
+		when: (state, ledgers) => {
+			if (state.state !== "PAPER") return false;
+			const pr = ledgers.prs.find((candidate) => candidate.kind === "paper" && ["open", "review"].includes(candidate.status));
+			if (!pr) return false;
+			const review = latestReviewForPr(ledgers.reviews, pr.id);
+			if (!review || review.decision === "accept") return true;
+			const revisionDone = ledgers.events.some(
+				(event) =>
+					event.action_phase === "complete" &&
+					event.action_key === `paper:${state.attempt}` &&
+					event.exit_state === "ok",
+			);
+			const stale = Boolean(review.target_head_sha && pr.head_sha && review.target_head_sha !== pr.head_sha);
+			return revisionDone || stale;
+		},
 		action: (state, ledgers) => {
 			const pr = ledgers.prs.find((candidate) => candidate.kind === "paper" && ["open", "review"].includes(candidate.status)) ?? null;
 			return bookkeep(state, "PAPER_REVIEW", [], `paper PR ${pr?.id} is open; supervise it`, pr?.id ?? "loop", { pr_id: pr?.id ?? null });
