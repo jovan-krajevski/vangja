@@ -116,28 +116,38 @@ accounted for in their source bundles and the `AUDIT_TRIAGE.md` disclosures.
     run python fixed_case_studies/reaudit/run_audit.py --write` at code commits
     `6dd79d0`, `fb605e2` (after README/p2_3 updates), `5d82f0b` (after the
     scaling-sensitivity sealed-bundle pin refresh), `1fd3e77` (RV-074 README
-    wording fix), `e095bbd` (RV-074 test-suite fix, committed at `36bcc3f`)
-    and `2933475` (RV-074 follow-up §11/README/doc edits, committed at
-    `14b3946`); latest `MANIFEST.json` sha256
-    `9a3a409e4bb56f5a0b2163e6b310d9ab421c8b3c6bbcc0ef88aaeb8e8645d8f7`,
-    `audited_sha` `2933475e63389c39fce9ff52007cf6d870530cda`, 27 rows /
+    wording fix), `e095bbd` (RV-074 test-suite fix, committed at `36bcc3f`),
+    `2933475` (RV-074 follow-up §11/README/doc edits, committed at `14b3946`)
+    and `2ceb970` (after the historical/p2_3/examples hash cascade, committed
+    at `145c8d1`); latest `MANIFEST.json` sha256
+    `201cd0b6ac85f1bf033fb6ccc3c2699f54e6494f9acff59ff6b28726be659465`,
+    `audited_sha` `2ceb9708d54abb75f6b35d01a3d825861e7a03d1`, 27 rows /
     status_counts **15 fixed / 12 still-open / 0 refuted / 0 retired**,
     routed 13, `MANIFEST.logs` 44 — identical to base; `--check` reports
     0 difference(s) at the final branch head and `SHA256SUMS` is 46/46.
   - `examples/jss/**` and `fixed_case_studies/jss_paper/{MANIFEST.json,SHA256SUMS}`:
-    re-frozen at code_head `6dd79d0` for R-002; `examples/jss/BLOCKS.json`
-    now pins final manuscript hash `59a6e721...`; `jss_paper/build.py` checks
-    the local manuscript when present.
+    re-frozen at code_head `6dd79d0` for R-002 and at code_head `6d6feab`
+    after the `API_CONFORMANCE.md` row-14 line-pin refresh (manifest sha256
+    `4b1abd2a46d60c2898c75433b773b1aa344b57e1dc562ed5ce4e4a06a87f532c`);
+    `examples/jss/BLOCKS.json` now pins final manuscript hash `59a6e721...`;
+    `jss_paper/build.py` checks the local manuscript when present.
   - `fixed_case_studies/historical_provenance/**`: stable outputs
     (`anchors.json`, `comparison.csv`, `discrepancies.csv`) re-derived with the
-    bundle harness after `common.py`/smart-home fixes; category counts and
-    comparison verdicts unchanged (10 discrepancies; 7 definitional_mismatch /
-    2 not_comparable / 0 exact_match); manifest re-frozen at code_head
-    `56be94f`. `PROVENANCE.md` hashes refreshed accordingly.
+    bundle harness after `common.py`/smart-home fixes and again after the
+    §11 metadata edit (only `common.py` hash and dependent discrepancy rows
+    move; category counts and comparison verdicts unchanged: 10
+    discrepancies, 7 definitional_mismatch / 2 not_comparable / 0
+    exact_match); manifest re-frozen at code_head `56be94f` and then
+    `644316e` (manifest sha256
+    `98e072ad937f306cb604a0ca2d1755ed91ffb54349408b139d06a5ca1454b796`).
+    `PROVENANCE.md` hashes refreshed accordingly (sha256
+    `3129e3b248436970270abcfb5894942346935fa7b59329d79eb84299d8b5e06b`).
   - `fixed_case_studies/p2_3_evidence/{build.py,DISCLOSURES.md,README.md,MANIFEST.json,SHA256SUMS}`:
     explicit PROVENANCE/historical_provenance pins updated and manifest
-    re-frozen at code_head `d6026e0`; generated tables/claims unchanged
-    (371 claims).
+    re-frozen at code_head `d6026e0` and again at code_head `d08de3f`
+    (manifest sha256
+    `1d26df3e4443002e1ce3997523dce99c374fb8da16b2f866e695f031615aad33`);
+    generated tables/claims unchanged (371 claims).
   - `fixed_case_studies/stocks/17_scaling_sensitivity.py` source pins for the
     refreshed `historical_provenance` and `p2_3_evidence` manifests updated
     (the scaling bundle itself is unchanged; its `--check` passes when the
@@ -256,7 +266,19 @@ revision addresses every required change:
   the final head and its log is archived at
   `.pi/artifacts/tasks/T-039/audit_repair/provenance_probe_rv074.log`.
 - **Re-audit reseal after these edits:** rerun after the README/source/test
-  changes, committed as the child of the code commit, with `SHA256SUMS` 46/46,
-  `--check` 0 differences at the final head, 27-row status/status_counts
-  unchanged and `MANIFEST.logs` 44.
+  changes (`2933475`, committed `14b3946`) and again after the historical/
+  p2_3/examples hash cascade (`2ceb970`, committed `145c8d1`), with
+  `SHA256SUMS` 46/46, `--check` 0 differences at the final head, 27-row
+  status/status_counts unchanged and `MANIFEST.logs` 44.
+- **Cascade refresh (historical/p2_3/examples):** the fail-closed §11 code
+  edit changed `fixed_case_studies/common.py`, so the disclosed historical-
+  provenance stable outputs and `PROVENANCE.md` hashes were re-derived
+  (category counts/verdicts unchanged), the historical manifest re-frozen at
+  `644316e` (`98e072ad...`), `p2_3_evidence` pins/docs/manifest re-frozen at
+  `d08de3f` (`1d26df3e...`, generated tables/claims unchanged), the
+  `17_scaling_sensitivity.py` sealed-bundle pins updated, and
+  `examples/jss/API_CONFORMANCE.md` row 14 moved from
+  `src/vangja/time_series.py:1952-1959` to `:1962-1969` with the examples
+  manifest re-frozen at `6d6feab` (`4b1abd2a...`). Frozen confirmation/
+  calibration/data/protocol inputs were not touched.
 
