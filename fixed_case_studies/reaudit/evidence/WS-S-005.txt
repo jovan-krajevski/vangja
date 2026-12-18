@@ -2,24 +2,24 @@
 # title: fit() exposes no target_accept; NUTS stuck at the default 0.8
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 0d4ad5092d27d18d0e4afb1e9bce8d9c0b9ab5b7
+# audited_sha: 6dd79d00468de22688c6dc1bc4a208dc5ccb6720
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-039-p24-scaling-sensitivity
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+# branch: paper/T-039-audit-repair
+# cwd: /home/jovan/repos/vangja
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_time_series.py::TestFitSeedsAndSamplerDispatch::test_target_accept_default_none_means_no_kwarg -q; echo '---'; grep -n "target_accept" src/vangja/time_series.py | head -12
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+rootdir: /home/jovan/repos/vangja
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 1 item
 
 tests/test_time_series.py .                                              [100%]
 
-============================== 1 passed in 1.77s ===============================
+============================== 1 passed in 1.80s ===============================
 ---
 656:        target_accept: float | None = None,
 733:        target_accept: float | None

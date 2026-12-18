@@ -2,10 +2,10 @@
 # title: 'Faster than Prophet' README claim not benchmarked against Prophet
 # status: still-open
 # disposition: routed:B-10
-# audited_sha: 0d4ad5092d27d18d0e4afb1e9bce8d9c0b9ab5b7
+# audited_sha: 6dd79d00468de22688c6dc1bc4a208dc5ccb6720
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-039-p24-scaling-sensitivity
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+# branch: paper/T-039-audit-repair
+# cwd: /home/jovan/repos/vangja
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && grep -n "significantly faster than fitting sequentially with Facebook Prophet" README.md; echo '---'; grep -rn "perf_counter\|timeit\|elapsed\|import prophet" --include='*.py' --exclude-dir=reaudit fixed_case_studies/ case_studies/ | LC_ALL=C sort; echo '---'; grep -n "Vangja vs Facebook Prophet" -A 8 README.md | head -12
 # exit_code: 0
@@ -41,14 +41,14 @@ case_studies/stocks/run_baselines.py:181:    return forecast, elapsed, best_labe
 case_studies/stocks/run_baselines.py:495:                elapsed = time.time() - t_start
 case_studies/stocks/run_baselines.py:500:                m["elapsed"] = elapsed
 case_studies/stocks/run_baselines.py:516:        summary = metrics_df.groupby("model")[["rmse", "mae", "mape", "elapsed"]].mean()
-fixed_case_studies/baselines.py:314:    (unit_df, forecasts_df, elapsed)
-fixed_case_studies/baselines.py:317:        ``baseline``, ``yhat``); ``elapsed`` per-baseline wall seconds.
-fixed_case_studies/baselines.py:321:    elapsed: dict[str, float] = {}
-fixed_case_studies/baselines.py:325:        t0 = time.perf_counter()
-fixed_case_studies/baselines.py:345:        elapsed[code] = time.perf_counter() - t0
-fixed_case_studies/baselines.py:374:    return unit_df, forecasts_df, elapsed
-fixed_case_studies/baselines.py:405:    unit_df, forecasts_df, elapsed = evaluate_baselines(
-fixed_case_studies/baselines.py:430:                code: {"name": name, "elapsed_s": round(elapsed.get(code, 0.0), 3)}
+fixed_case_studies/baselines.py:337:    (unit_df, forecasts_df, elapsed)
+fixed_case_studies/baselines.py:340:        ``baseline``, ``yhat``); ``elapsed`` per-baseline wall seconds.
+fixed_case_studies/baselines.py:344:    elapsed: dict[str, float] = {}
+fixed_case_studies/baselines.py:348:        t0 = time.perf_counter()
+fixed_case_studies/baselines.py:394:        elapsed[code] = time.perf_counter() - t0
+fixed_case_studies/baselines.py:443:    return unit_df, forecasts_df, elapsed
+fixed_case_studies/baselines.py:475:    unit_df, forecasts_df, elapsed = evaluate_baselines(
+fixed_case_studies/baselines.py:504:                    "elapsed_s": round(elapsed.get(code, 0.0), 3),
 fixed_case_studies/confirmation_readiness/check.py:1366:                and entry.get("elapsed_seconds") is not None
 fixed_case_studies/confirmation_readiness/check.py:1368:                return float(entry["elapsed_seconds"])
 fixed_case_studies/confirmation_readiness/check.py:1397:            "$ python -c \"<stage elapsed_seconds from .pi/state/worktrees/T-008/.../pipeline/t008-fetch-final/manifest.json>\"",
@@ -57,8 +57,8 @@ fixed_case_studies/device_benchmark.py:180:        started = time.perf_counter()
 fixed_case_studies/device_benchmark.py:182:        seconds.append(time.perf_counter() - started)
 fixed_case_studies/hyperparams/bayesian.py:194:    t0 = time.perf_counter()
 fixed_case_studies/hyperparams/bayesian.py:196:    wall = time.perf_counter() - t0
-fixed_case_studies/hyperparams/ts_cv.py:219:        t0 = time.perf_counter()
-fixed_case_studies/hyperparams/ts_cv.py:232:        wall = time.perf_counter() - t0
+fixed_case_studies/hyperparams/ts_cv.py:276:        t0 = time.perf_counter()
+fixed_case_studies/hyperparams/ts_cv.py:289:        wall = time.perf_counter() - t0
 fixed_case_studies/leaderboard.py:232:        "| study | stage | status | exit | elapsed s |",
 fixed_case_studies/leaderboard.py:239:        elapsed = "—" if skipped else stage.get("elapsed_seconds", "—")
 fixed_case_studies/leaderboard.py:242:            f"{exit_code} | {elapsed} |"
@@ -101,7 +101,7 @@ fixed_case_studies/run_pipeline.py:529:                    "elapsed_seconds": ro
 fixed_case_studies/stocks/08_map_multistart.py:651:    elapsed: float,
 fixed_case_studies/stocks/08_map_multistart.py:782:            "elapsed_seconds": float(elapsed),
 fixed_case_studies/stocks/08_map_multistart.py:831:    elapsed = time.time() - start_time
-fixed_case_studies/stocks/08_map_multistart.py:871:        elapsed,
+fixed_case_studies/stocks/08_map_multistart.py:873:        elapsed,
 ---
 375:### Vangja vs Facebook Prophet vs TimeSeers
 376-

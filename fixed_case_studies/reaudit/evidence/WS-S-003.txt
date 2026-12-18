@@ -2,24 +2,24 @@
 # title: FourierSeasonality lam inconsistent across pooling modes (~22x) & undocumented
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 0d4ad5092d27d18d0e4afb1e9bce8d9c0b9ab5b7
+# audited_sha: 6dd79d00468de22688c6dc1bc4a208dc5ccb6720
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-039-p24-scaling-sensitivity
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+# branch: paper/T-039-audit-repair
+# cwd: /home/jovan/repos/vangja
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestSeasonalRegularizationScale -q; echo '---'; grep -n "lam = " -A 4 src/vangja/components/fourier_seasonality.py
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+rootdir: /home/jovan/repos/vangja
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 9 items
 
 tests/test_regularization.py .........                                   [100%]
 
-============================== 9 passed in 2.58s ===============================
+============================== 9 passed in 2.69s ===============================
 ---
 325:                lam = 1.0 / n_t if self.period > 2 * n_obs_min else 0.0
 326-                pm.Potential(
@@ -33,11 +33,11 @@ tests/test_regularization.py .........                                   [100%]
 421-                            1.0 / n_t
 422-                            if self.period > 2 * data[self.group == group_code].shape[0]
 --
-510:                lam = np.array(
-511-                    [
-512-                        (
-513-                            1.0 / n_t
-514-                            if self.period > 2 * data[self.group == group_code].shape[0]
+513:                lam = np.array(
+514-                    [
+515-                        (
+516-                            1.0 / n_t
+517-                            if self.period > 2 * data[self.group == group_code].shape[0]
 
 # --- discrimination transcript ---
 # discrimination demo: WS-S-003

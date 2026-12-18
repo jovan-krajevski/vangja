@@ -2,42 +2,42 @@
 # title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 0d4ad5092d27d18d0e4afb1e9bce8d9c0b9ab5b7
+# audited_sha: 6dd79d00468de22688c6dc1bc4a208dc5ccb6720
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-039-p24-scaling-sensitivity
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+# branch: paper/T-039-audit-repair
+# cwd: /home/jovan/repos/vangja
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestTrendRegularization -q; echo '---'; grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py
 # exit_code: 0
 # --- output ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+rootdir: /home/jovan/repos/vangja
 configfile: pyproject.toml
 plugins: cov-7.1.0, zarr-3.3.0
 collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.87s ==============================
+============================== 10 passed in 2.24s ==============================
 ---
-488:                    f"{slope_key} - loss",
-489-                    -self.loss_factor_for_tune * pm.math.sqr(slope - slope_mean),
-490-                )
-491-
-492-            return trend
+497:                    f"{slope_key} - loss",
+498-                    -self.loss_factor_for_tune
+499-                    * pm.math.sqr(end_of_history_slope - slope_mean),
+500-                )
+501-
 --
-663:                    f"{slope_key} - loss",
-664-                    -self.loss_factor_for_tune
-665-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
-666-                )
-667-
+689:                    f"{slope_key} - loss",
+690-                    -self.loss_factor_for_tune
+691-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+692-                )
+693-
 --
-748:                    f"{slope_key} - loss",
-749-                    -self.loss_factor_for_tune
-750-                    * pm.math.sum(pm.math.sqr(slope - slope_mu)),
-751-                )
-752-
+820:                    f"{slope_key} - loss",
+821-                    -self.loss_factor_for_tune
+822-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+823-                )
+824-
 
 # --- discrimination transcript ---
 # discrimination demo: WS-S-002
@@ -73,4 +73,5 @@ FAILED tests/test_regularization.py::TestTrendRegularization::test_complete_nega
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py
 # fix_commit: 6c8a5a7
+6dd79d0 T-039: triage and fix confirmed S0/S1 audit findings with regression tests
 6c8a5a7 Enhance agent framework with audits, hyperparameter search, and documentation (#16)

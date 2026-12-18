@@ -2,10 +2,10 @@
 # title: Reproducibility claim not supported as stated
 # status: still-open
 # disposition: routed:B-05
-# audited_sha: 0d4ad5092d27d18d0e4afb1e9bce8d9c0b9ab5b7
+# audited_sha: 6dd79d00468de22688c6dc1bc4a208dc5ccb6720
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: work/T-039-p24-scaling-sensitivity
-# cwd: /home/jovan/repos/vangja/.pi/state/worktrees/T-039
+# branch: paper/T-039-audit-repair
+# cwd: /home/jovan/repos/vangja
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && git ls-tree 8028c51 paper/; echo '---'; git ls-tree HEAD paper/; echo '---'; grep -n "^paper/" .gitignore; echo '---'; M=$(git rev-parse --path-format=absolute --git-common-dir)/..; P="$M/paper/main/paper.tex"; if [ -f "$P" ]; then grep -c "All experiments" "$P"; else echo 'manuscript not present in this checkout'; fi; echo '---'; git ls-tree HEAD fixed_case_studies/run_pipeline.py
 # exit_code: 0
@@ -23,7 +23,7 @@
 195:paper/**/*.pdf
 196:paper/**/*.synctex.gz
 ---
-1
+0
 ---
 100644 blob b58cd9f2468753fa556cf39253e77622d8c80774	fixed_case_studies/run_pipeline.py
 
