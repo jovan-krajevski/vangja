@@ -18,7 +18,7 @@ scope; no finding was silently dropped.
 | ID(s) | Sev | Classification | Evidence (base reproduction / verification) | Fix applied or residual |
 |---|---|---|---|---|
 | S-001 | S0 | confirmed-code | `linear_trend.py` partial no-transfer branch set `slope_shared = 0` and `delta_shared = 0` (lines 539/581); probe showed `slope_shared` absent from `free_RVs`. | **Fixed code** (`src/vangja/components/linear_trend.py`): free `Normal(slope_mean, slope_sd)` `slope_shared` and `Laplace(delta_mean, delta_sd)` `delta_shared`; regression test `tests/test_audit_triage.py::test_s001_partial_pooling_shared_slope_and_delta_are_free_rvs`. **Residual:** frozen `no_transfer`/`context_group` arms and contrasts involving them were produced by pre-fix code and were not refitted; qualified in `paper/main/paper.tex` and `fixed_case_studies/README.md` §3.19. |
-| S-002 | S1 | confirmed-code | Individual-pooling `prior_from_idata` branches wrapped the shared MVN draw as location plus `Normal(sigma=posterior_sd)` / `Laplace(scale=posterior_scale)`, doubling variance and diluting covariance; probe showed `sd=sqrt(2)*source_sd`. | **Fixed code** in `linear_trend.py`, `fourier_seasonality.py`, `flat_trend.py`, `normal_constant.py`, `uniform_constant.py` (individual pooling uses independent marginal priors at the source posterior mean/scale); tests `test_s002_individual_prior_from_idata_uses_marginal_mean_and_sd`, `test_s002_fourier_individual_prior_from_idata_matches_source_moments`, and parametrized `test_s002_other_components_individual_prior_from_idata_use_marginal_moments` covering FlatTrend/NormalConstant/UniformConstant (RV-074 F8). The PROTOCOL §11 transferred-prior writer (`common.save_uncertainty_artifacts` + `TimeSeriesModel.individual_prior_from_idata_vars`) now fails closed for individual-pooling `prior_from_idata` cells instead of labelling the unused joint MVN as the prior used, with regression test `test_individual_prior_from_idata_section11_writer_fails_closed`; existing joint-artifact tests use a partial-pooling fixture so they exercise the joint path. **Residual:** frozen `transfer_only` arm, four-arm arm 2 and contrasts involving them were not refitted; paper/README qualified. Joint covariance claim now explicitly restricted to shared-vector (complete/partial) paths. |
+| S-002 | S1 | confirmed-code | Individual-pooling `prior_from_idata` branches wrapped the shared MVN draw as location plus `Normal(sigma=posterior_sd)` / `Laplace(scale=posterior_scale)`, doubling variance and diluting covariance; probe showed `sd=sqrt(2)*source_sd`. | **Fixed code** in `linear_trend.py`, `fourier_seasonality.py`, `flat_trend.py`, `normal_constant.py`, `uniform_constant.py` (individual pooling uses independent marginal priors at the source posterior mean/scale); tests `test_s002_individual_prior_from_idata_uses_marginal_mean_and_sd`, `test_s002_fourier_individual_prior_from_idata_matches_source_moments`, and parametrized `test_s002_other_components_individual_prior_from_idata_use_marginal_moments` covering FlatTrend/NormalConstant/UniformConstant (RV-074 F8), plus moment assertions for Fourier `mu`/`sd` and individual-delta Laplace `loc`/`scale` (`test_s002_individual_delta_prior_from_idata_uses_marginal_laplace_moments`). The PROTOCOL §11 transferred-prior writer (`common.save_uncertainty_artifacts` + `TimeSeriesModel.individual_prior_from_idata_vars`) now fails closed for individual-pooling `prior_from_idata` cells instead of labelling the unused joint MVN as the prior used, with regression test `test_individual_prior_from_idata_section11_writer_fails_closed`; existing joint-artifact tests use a partial-pooling fixture so they exercise the joint path. **Residual:** frozen `transfer_only` arm, four-arm arm 2 and contrasts involving them were not refitted; paper/README qualified. Joint covariance claim now explicitly restricted to shared-vector (complete/partial) paths. |
 | S-003 | S1 | confirmed-code | `pm.Potential` used `slope - slope_mean/slope_mu` under `delta_side="left"` where source transfer target is end-of-history `slope + sum(delta)`; probe gave non-zero penalty at matching end slope. | **Fixed code** in `_complete_definition`/`_partial_definition`/`_individual_definition`; test `test_s003_left_side_potential_zero_at_matching_end_of_history_slope`. **Residual:** the left-side parametric and individual-marginal branches still centre the base slope prior on end-of-history moments while also using the raw delta prior mean (double-counting `sum(delta)`); disclosed in `paper/main/paper.tex` limitations and README §3.19. Frozen stocks/mechanism/device models use `delta_side="right"` (unaffected); only the left-side potential is claimed corrected. |
 | M-001 / D-002 / E-002 | S1 | confirmed-experiment | `smart_home/config.py:train_test_for_split` sliced only `ds < train_end`; `origin_jul` trained 2016-01-01..2016-06-30 (182 days) instead of declared 2016-04-01..2016-06-30 (91 days); same pattern in `02_select_hyperparams.py`, `04_run_baselines.py`, `10_posterior_predictive.py`, `14_seasonal_diagnostics.py`. | **Fixed code**: `train_test_for_split(train_end, train_start=...)` and all callers honor both split endpoints; `02_select_hyperparams.py` passes declared train starts; regression test `test_m001_train_test_for_split_honors_train_start`. **Residual:** frozen smart-home `origin_jul` cells were not refitted; `paper/main/paper.tex` and README §3.7/§3.19 disclose the 182-day frozen window. |
 | M-002 / E-001 | S1 | confirmed-experiment | Selection default origins were `["2016-04-01","2016-07-01"]`; the 2016-07-01 frame trained on 2016-01-01..2016-06-30, overlapping the primary 260-day test horizon on 91 days, and `prior_selection/run.py` pooled both temperature frames. | **Fixed code**: added `SMART_HOME_SELECTION_CUTOFFS = ["2016-04-01"]`; `prior_selection/run.py` selects only those; `02_select_hyperparams.py` defaults to `2016-04-01` and rejects cutoffs after the primary test start; test `test_m002_selection_cutoffs_end_before_primary_test_start`; `tests/test_prior_selection.py` deliberately updated to assert selection never reaches test-horizon cutoffs. **Residual:** frozen selected hyperparameters/context priors were not re-selected; disclosed in paper, `HYPERPARAMETER_SELECTION.md`, `smart_home/best_hyperparams.md`, README §3.7/§3.19. |
@@ -79,7 +79,7 @@ accounted for in their source bundles and the `AUDIT_TRIAGE.md` disclosures.
   either manuscript; 0 undefined refs/cites; PDFs recompiled: main 28 pages,
   JSS 13 pages (exact PDF sha256 values recorded in the PR summary at the
   final head). Final local manuscript hashes: `paper/main/paper.tex`
-  `fca94616e5bb05a5e9a32f930ae2b95cb181fc77df1065e561bc8d440cef8ecd`,
+  `58d10fbf77fd8a828b10e3bfbddde98866e3f2a70f792cd6db592a9acf7ec18a`,
   `paper/jss/paper.tex`
   `59a6e7219639b0304693fc63700a8aa0618ba7315ea7c3fbcdb094121a5384ff`;
   `paper/CLAIMS.json` and `paper/generated/MANIFEST.json` embed the final HEAD
@@ -94,14 +94,14 @@ accounted for in their source bundles and the `AUDIT_TRIAGE.md` disclosures.
   matches`; `15_parametric_sensitivity.py --check` `ok: true`; `scaling_sensitivity`
   and covariance/four-arm data-tree checks fail only on the known partial
   main-checkout stocks data tree (`388 != 614` files), unchanged from base.
-- **Tests**: new `tests/test_audit_triage.py` 19 passed; delivered node gate
-  test `.pi/tests/audit/test_verify.test.ts` 14 passed; targeted suite
+- **Tests**: new `tests/test_audit_triage.py` 20 passed; delivered node gate
+  test `.pi/tests/audit/test_verify.test.ts` 15 passed; targeted suite
   (`test_historical_provenance`, `test_p2_3_evidence`, `test_jss_examples`,
   `test_jss_paper`, `test_reaudit_findings`, `test_audit_triage`,
-  `test_parametric_sensitivity`, `test_paper_build`) 170 passed; prior targeted
+  `test_parametric_sensitivity`, `test_paper_build`) 171 passed; prior targeted
   suites (`test_components`, `test_regularization`, `test_transfer_learning`,
   `test_hyperparams`, `test_time_series`) 184 passed. Full suite at head:
-  **4 failed, 1114 passed, 17 warnings**
+  **4 failed, 1115 passed, 17 warnings**
   (`.pi/artifacts/tasks/T-039/audit_repair/pytest_full_head_rv074.log`); the four
   failures are exactly the pre-existing main-checkout partial-data bundle
   checks (`test_covariance_evaluation::test_committed_bundle_check_when_present`,
@@ -117,11 +117,12 @@ accounted for in their source bundles and the `AUDIT_TRIAGE.md` disclosures.
     `6dd79d0`, `fb605e2` (after README/p2_3 updates), `5d82f0b` (after the
     scaling-sensitivity sealed-bundle pin refresh), `1fd3e77` (RV-074 README
     wording fix), `e095bbd` (RV-074 test-suite fix, committed at `36bcc3f`),
-    `2933475` (RV-074 follow-up §11/README/doc edits, committed at `14b3946`)
-    and `2ceb970` (after the historical/p2_3/examples hash cascade, committed
-    at `145c8d1`); latest `MANIFEST.json` sha256
-    `201cd0b6ac85f1bf033fb6ccc3c2699f54e6494f9acff59ff6b28726be659465`,
-    `audited_sha` `2ceb9708d54abb75f6b35d01a3d825861e7a03d1`, 27 rows /
+    `2933475` (RV-074 follow-up §11/README/doc edits, committed at `14b3946`),
+    `2ceb970` (after the historical/p2_3/examples hash cascade, committed at
+    `145c8d1`) and `6de6b2e` (S-002 moment assertions, committed at
+    `e1f4f93`); latest `MANIFEST.json` sha256
+    `6d0da7351f87982fe19a783ccee03e31890d2c5f6f9656801481b77f1f187ba3`,
+    `audited_sha` `6de6b2e9f211d77156f25c76a8c77f2b07882c99`, 27 rows /
     status_counts **15 fixed / 12 still-open / 0 refuted / 0 retired**,
     routed 13, `MANIFEST.logs` 44 — identical to base; `--check` reports
     0 difference(s) at the final branch head and `SHA256SUMS` is 46/46.
@@ -281,4 +282,15 @@ revision addresses every required change:
   `src/vangja/time_series.py:1952-1959` to `:1962-1969` with the examples
   manifest re-frozen at `6d6feab` (`4b1abd2a...`). Frozen confirmation/
   calibration/data/protocol inputs were not touched.
+- **Critic follow-up at b53323f:** `gateArtifactsComplete` no longer returns
+  `skip` when `.pi/artifacts` has no lowercase manifest; cited bundles are
+  validated first and the skip applies only when both manifest sets are
+  empty, with a node regression test that removes the seeded lowercase
+  manifest and asserts validated pass/malformed-`SHA256SUMS` failure
+  (`.pi/tests/audit/test_verify.test.ts` 15 passed); Fourier and individual
+  delta S-002 moment assertions added (`test_audit_triage.py` 20 passed); the
+  stale `paper/main/paper.tex` hash in section 3 corrected to `58d10fbf...`;
+  full suite at the new head is 4 failed / 1115 passed / 17 warnings. The
+  re-audit bundle was resealed after the test edit (`MANIFEST.json` sha256
+  `6d0da735...`, audited `6de6b2e`, committed `e1f4f93`).
 
