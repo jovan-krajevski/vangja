@@ -18,8 +18,8 @@ scope; no finding was silently dropped.
 | ID(s) | Sev | Classification | Evidence (base reproduction / verification) | Fix applied or residual |
 |---|---|---|---|---|
 | S-001 | S0 | confirmed-code | `linear_trend.py` partial no-transfer branch set `slope_shared = 0` and `delta_shared = 0` (lines 539/581); probe showed `slope_shared` absent from `free_RVs`. | **Fixed code** (`src/vangja/components/linear_trend.py`): free `Normal(slope_mean, slope_sd)` `slope_shared` and `Laplace(delta_mean, delta_sd)` `delta_shared`; regression test `tests/test_audit_triage.py::test_s001_partial_pooling_shared_slope_and_delta_are_free_rvs`. **Residual:** frozen `no_transfer`/`context_group` arms and contrasts involving them were produced by pre-fix code and were not refitted; qualified in `paper/main/paper.tex` and `fixed_case_studies/README.md` §3.19. |
-| S-002 | S1 | confirmed-code | Individual-pooling `prior_from_idata` branches wrapped the shared MVN draw as location plus `Normal(sigma=posterior_sd)` / `Laplace(scale=posterior_scale)`, doubling variance and diluting covariance; probe showed `sd=sqrt(2)*source_sd`. | **Fixed code** in `linear_trend.py`, `fourier_seasonality.py`, `flat_trend.py`, `normal_constant.py`, `uniform_constant.py` (individual pooling uses independent marginal priors at the source posterior mean/scale); tests `test_s002_individual_prior_from_idata_uses_marginal_mean_and_sd`, `test_s002_fourier_individual_prior_from_idata_matches_source_moments`, and parametrized `test_s002_other_components_individual_prior_from_idata_use_marginal_moments` covering FlatTrend/NormalConstant/UniformConstant (RV-074 F8). **Residual:** frozen `transfer_only` arm, four-arm arm 2 and contrasts involving them were not refitted; paper/README qualified. Joint covariance claim now explicitly restricted to shared-vector (complete/partial) paths. |
-| S-003 | S1 | confirmed-code | `pm.Potential` used `slope - slope_mean/slope_mu` under `delta_side="left"` where source transfer target is end-of-history `slope + sum(delta)`; probe gave non-zero penalty at matching end slope. | **Fixed code** in `_complete_definition`/`_partial_definition`/`_individual_definition`; test `test_s003_left_side_potential_zero_at_matching_end_of_history_slope`. Frozen stocks/mechanism/device models use `delta_side="right"` (unaffected); paper limitation notes the library-default fix. |
+| S-002 | S1 | confirmed-code | Individual-pooling `prior_from_idata` branches wrapped the shared MVN draw as location plus `Normal(sigma=posterior_sd)` / `Laplace(scale=posterior_scale)`, doubling variance and diluting covariance; probe showed `sd=sqrt(2)*source_sd`. | **Fixed code** in `linear_trend.py`, `fourier_seasonality.py`, `flat_trend.py`, `normal_constant.py`, `uniform_constant.py` (individual pooling uses independent marginal priors at the source posterior mean/scale); tests `test_s002_individual_prior_from_idata_uses_marginal_mean_and_sd`, `test_s002_fourier_individual_prior_from_idata_matches_source_moments`, and parametrized `test_s002_other_components_individual_prior_from_idata_use_marginal_moments` covering FlatTrend/NormalConstant/UniformConstant (RV-074 F8). The PROTOCOL §11 transferred-prior writer (`common.save_uncertainty_artifacts` + `TimeSeriesModel.individual_prior_from_idata_vars`) now fails closed for individual-pooling `prior_from_idata` cells instead of labelling the unused joint MVN as the prior used, with regression test `test_individual_prior_from_idata_section11_writer_fails_closed`; existing joint-artifact tests use a partial-pooling fixture so they exercise the joint path. **Residual:** frozen `transfer_only` arm, four-arm arm 2 and contrasts involving them were not refitted; paper/README qualified. Joint covariance claim now explicitly restricted to shared-vector (complete/partial) paths. |
+| S-003 | S1 | confirmed-code | `pm.Potential` used `slope - slope_mean/slope_mu` under `delta_side="left"` where source transfer target is end-of-history `slope + sum(delta)`; probe gave non-zero penalty at matching end slope. | **Fixed code** in `_complete_definition`/`_partial_definition`/`_individual_definition`; test `test_s003_left_side_potential_zero_at_matching_end_of_history_slope`. **Residual:** the left-side parametric and individual-marginal branches still centre the base slope prior on end-of-history moments while also using the raw delta prior mean (double-counting `sum(delta)`); disclosed in `paper/main/paper.tex` limitations and README §3.19. Frozen stocks/mechanism/device models use `delta_side="right"` (unaffected); only the left-side potential is claimed corrected. |
 | M-001 / D-002 / E-002 | S1 | confirmed-experiment | `smart_home/config.py:train_test_for_split` sliced only `ds < train_end`; `origin_jul` trained 2016-01-01..2016-06-30 (182 days) instead of declared 2016-04-01..2016-06-30 (91 days); same pattern in `02_select_hyperparams.py`, `04_run_baselines.py`, `10_posterior_predictive.py`, `14_seasonal_diagnostics.py`. | **Fixed code**: `train_test_for_split(train_end, train_start=...)` and all callers honor both split endpoints; `02_select_hyperparams.py` passes declared train starts; regression test `test_m001_train_test_for_split_honors_train_start`. **Residual:** frozen smart-home `origin_jul` cells were not refitted; `paper/main/paper.tex` and README §3.7/§3.19 disclose the 182-day frozen window. |
 | M-002 / E-001 | S1 | confirmed-experiment | Selection default origins were `["2016-04-01","2016-07-01"]`; the 2016-07-01 frame trained on 2016-01-01..2016-06-30, overlapping the primary 260-day test horizon on 91 days, and `prior_selection/run.py` pooled both temperature frames. | **Fixed code**: added `SMART_HOME_SELECTION_CUTOFFS = ["2016-04-01"]`; `prior_selection/run.py` selects only those; `02_select_hyperparams.py` defaults to `2016-04-01` and rejects cutoffs after the primary test start; test `test_m002_selection_cutoffs_end_before_primary_test_start`; `tests/test_prior_selection.py` deliberately updated to assert selection never reaches test-horizon cutoffs. **Residual:** frozen selected hyperparameters/context priors were not re-selected; disclosed in paper, `HYPERPARAMETER_SELECTION.md`, `smart_home/best_hyperparams.md`, README §3.7/§3.19. |
 | M-003 / D-001 | S1 | confirmed-code | Model `_make_future_df` ended at `ds_max + horizon`; at non-trading-day origins `ds_max < split_date`, dropping 1–2 trailing test days while baselines scored full window; `common.unit_metrics` inner-merged silently. | **Fixed code**: `stocks/runner.py:forecast_horizon` adds `split_date - ds_max` gap; used by `runner.run_cell`, `08_map_multistart.py`, `10_posterior_predictive.py`, `17_scaling_sensitivity.py`; `common.unit_metrics` raises a named `ValueError` if a target test date is missing; test `test_d001_forecast_horizon_extends_to_split_date_and_rejects_missing_dates`. **Residual:** frozen affected units (12/96 confirmation cells across 3/24 origins; development similarly) were not refitted; paper and README §3.19 qualify the "identical windows" wording. |
@@ -40,7 +40,7 @@ scope; no finding was silently dropped.
 | C-004 | S1 | confirmed-paper | `FourierSeasonality` partial pooling uses `HalfNormal(sigma=beta_sd/shrinkage)` for `beta_sigma` while both manuscripts stated HalfCauchy; `LinearTrend.slope_sigma`/delta use HalfCauchy. | **Fixed manuscripts and documented code reality**: `paper/main/paper.tex` equations/prose and `paper/jss/paper.tex` pooling section now state Fourier scale factor is HalfNormal while trend slope/changepoint remain HalfCauchy; regression test pins the prior families `test_c004_fourier_partial_scale_is_halfnormal_and_trend_is_halfcauchy`. Frozen results unchanged (they used the HalfNormal code). |
 | L-001 | S1 | confirmed-paper | Main/JSS novelty claims said per-component pooling controls were absent from the ecosystem, but pinned TimeSeers exposes per-component `pool_type`/`pool_cols` (only individual pooling is absent). | **Fixed paper text** in `paper/main/paper.tex` contributions/Extending TimeSeers and `paper/jss/paper.tex` abstract/contributions/design: credits TimeSeers per-component pooling and narrows contribution to individual (ungrouped) pooling and independent per-parameter pooling/noise choices. |
 | L-002 | S1 | confirmed-paper | JSS design principles said both Prophet and TimeSeers use an implicit fixed-list component decomposition, while TimeSeers already exposes composable component classes with operator overloading. | **Fixed paper text** (`paper/jss/paper.tex` design principles): only Prophet uses the implicit fixed list; TimeSeers already exposes composable components and Vangja kept that API design. |
-| L-003 | S1 | confirmed-paper | Main related-work claimed Otovic et al. found 76% success only "when domains were compatible" and consistently higher intra-domain success, reversing the source's overall 76%/240, cross-domain findings and conclusion. | **Fixed paper text** (`paper/main/paper.tex`): reports 76% of 240 comparisons overall, intra-domain 43/48 vs 52/72 (performance) and 28/48 vs 125/192 (convergence), and the source's conclusion that seemingly unrelated domains can transfer. RV-074 F6: these external literature figures are quoted from Otovic et al., and the abstract/§2 wording now scopes "all numbers" to empirical numbers generated from committed bundles while stating literature figures are quoted from cited sources. |
+| L-003 | S1 | confirmed-paper | Main related-work claimed Otovic et al. found 76% success only "when domains were compatible" and consistently higher intra-domain success, reversing the source's overall 76%/240, cross-domain findings and conclusion. | **Fixed paper text** (`paper/main/paper.tex`): reports 76% of 240 comparisons overall, intra-domain 43/48 vs 52/72 (performance) and 28/48 vs 125/192 (convergence), and the source's conclusion that seemingly unrelated domains can transfer. RV-074 F6: these external literature figures are quoted from Otovic et al., and the abstract/§2 wording now scopes "all numbers" to empirical decimal values generated from committed bundles while stating literature figures are quoted from cited sources. |
 | L-004 | S1 | confirmed-paper | Main related-work attributed "catastrophic forgetting during domain adaptation" to Fawaz et al. and Ye & Dai, neither of which reports that mechanism. | **Fixed paper text** (`paper/main/paper.tex`): attributes source/dataset selection findings to those works and removes the unsupported catastrophic-forgetting attribution; phrase now explicitly says those works do not establish it. |
 
 ## 2. Confirmed fixes not visible in frozen evidence
@@ -51,11 +51,14 @@ qualified in `paper/main/paper.tex` (Post-audit code fixes; Frozen split,
 selection and bootstrap audit residuals; baselines fallback limitation;
 calibration convergence caveat) and `paper/jss/paper.tex` limitations, and in
 `fixed_case_studies/README.md` §3.19. No paper or CLAIMS.json entry was added on
-the basis of a new fit; all printed empirical numbers still trace to committed
-bundles (via `paper/CLAIMS.json` and `paper_build/build.py`), while external
-literature figures (e.g. the Otovic et al. percentages/fractions quoted in the
-related-work paragraph) are quoted from the cited source publication rather
-than generated from a committed bundle.
+the basis of a new fit; all printed empirical decimal values still trace to
+committed bundles (via `paper/CLAIMS.json` and `paper_build/build.py`), while
+external literature figures (e.g. the Otovic et al. percentages/fractions
+quoted in the related-work paragraph) are quoted from the cited source
+publication rather than generated from a committed bundle. Empirical integer
+counts printed in the manuscripts (for example 96 cells, 124 calibration
+cells, 37 missing tickers) are not claims-registry decimals; they are
+accounted for in their source bundles and the `AUDIT_TRIAGE.md` disclosures.
 
 ## 3. Verification evidence (final branch state)
 
@@ -91,14 +94,14 @@ than generated from a committed bundle.
   matches`; `15_parametric_sensitivity.py --check` `ok: true`; `scaling_sensitivity`
   and covariance/four-arm data-tree checks fail only on the known partial
   main-checkout stocks data tree (`388 != 614` files), unchanged from base.
-- **Tests**: new `tests/test_audit_triage.py` 18 passed; delivered node gate
+- **Tests**: new `tests/test_audit_triage.py` 19 passed; delivered node gate
   test `.pi/tests/audit/test_verify.test.ts` 14 passed; targeted suite
   (`test_historical_provenance`, `test_p2_3_evidence`, `test_jss_examples`,
   `test_jss_paper`, `test_reaudit_findings`, `test_audit_triage`,
-  `test_parametric_sensitivity`, `test_paper_build`) 169 passed; prior targeted
+  `test_parametric_sensitivity`, `test_paper_build`) 170 passed; prior targeted
   suites (`test_components`, `test_regularization`, `test_transfer_learning`,
   `test_hyperparams`, `test_time_series`) 184 passed. Full suite at head:
-  **4 failed, 1113 passed, 18 warnings**
+  **4 failed, 1114 passed, 17 warnings**
   (`.pi/artifacts/tasks/T-039/audit_repair/pytest_full_head_rv074.log`); the four
   failures are exactly the pre-existing main-checkout partial-data bundle
   checks (`test_covariance_evaluation::test_committed_bundle_check_when_present`,
@@ -113,10 +116,11 @@ than generated from a committed bundle.
     run python fixed_case_studies/reaudit/run_audit.py --write` at code commits
     `6dd79d0`, `fb605e2` (after README/p2_3 updates), `5d82f0b` (after the
     scaling-sensitivity sealed-bundle pin refresh), `1fd3e77` (RV-074 README
-    wording fix) and `e095bbd` (RV-074 test-suite fix, committed at `36bcc3f`);
-    latest `MANIFEST.json` sha256
-    `f6fe07a7d1c43f80a897f3eff669bd5339dcd54b250908e6372edb4fc3e031ae`,
-    `audited_sha` `e095bbd415568c5a47682b1c0c6bc841beba3d40`, 27 rows /
+    wording fix), `e095bbd` (RV-074 test-suite fix, committed at `36bcc3f`)
+    and `2933475` (RV-074 follow-up §11/README/doc edits, committed at
+    `14b3946`); latest `MANIFEST.json` sha256
+    `9a3a409e4bb56f5a0b2163e6b310d9ab421c8b3c6bbcc0ef88aaeb8e8645d8f7`,
+    `audited_sha` `2933475e63389c39fce9ff52007cf6d870530cda`, 27 rows /
     status_counts **15 fixed / 12 still-open / 0 refuted / 0 retired**,
     routed 13, `MANIFEST.logs` 44 — identical to base; `--check` reports
     0 difference(s) at the final branch head and `SHA256SUMS` is 46/46.
@@ -171,8 +175,10 @@ revision addresses every required change:
 - **F1 (main abstract):** removed the duplicated limitation sentence in
   `paper/main/paper.tex:18`; one complete sentence now retains both the
   "whose convergence is not established" and "frozen bootstrap intervals
-  understate resampling spread" caveats. The manuscript was rebuilt and both
-  PDFs recompiled.
+  understate resampling spread" caveats, and the registry sentence says "All
+  empirical decimal values generated from committed bundles" (the claims
+  checker is decimal-only; empirical integer counts are not claims-registry
+  entries). The manuscript was rebuilt and both PDFs recompiled.
 - **F2 (R-004 gate):** `.pi/extensions/verify/gates.ts` resolves cited-bundle
   `SHA256SUMS` targets repo-root-first then bundle-dir and fails closed if
   neither matches, fixing the `fixed_case_studies/mechanism/summary`
@@ -196,18 +202,61 @@ revision addresses every required change:
   weakening), so a head-scoped `pre-merge:integrity` waiver limited to those
   classes is requested; the author cannot approve or waive.
 - **F6/F7 (traceability/docs):** `paper/main/paper.tex:18` and section 2 above
-  scope "all numbers" to empirical bundle-generated numbers and state
-  external literature figures (Otovic et al. 76%, 240, 43/48, 52/72, 28/48,
-  125/192) are quoted from the cited source; `fixed_case_studies/README.md`
-  §3.19 no longer says "not resealed" and lists every disclosed refresh
-  (historical_provenance/PROVENANCE.md, p2_3_evidence, examples/jss +
-  jss_paper manifests, 17_scaling_sensitivity source pins, re-audit reseal).
+  scope "all numbers" to empirical decimal values generated from committed
+  bundles and state external literature figures (Otovic et al. 76%, 240,
+  43/48, 52/72, 28/48, 125/192) are quoted from the cited source;
+  `fixed_case_studies/README.md` §3.19 no longer says "not resealed" and
+  lists every disclosed refresh (historical_provenance/PROVENANCE.md,
+  p2_3_evidence, examples/jss + jss_paper manifests, 17_scaling_sensitivity
+  source pins, re-audit reseal).
 - **F8 (tests):** added direct S-002 tests for the remaining components and a
   JSS local-manuscript mismatch/clean-clone/matching test
   (`tests/test_audit_triage.py`).
-- **Process:** methodologist and critic verdicts were re-run at the final head
-  and recorded in the PR record; the disclosed re-audit reseal was rerun after
-  the README/test edits (46/46 SHA256SUMS, 0 differences, 27-row status and
-  status_counts unchanged, `MANIFEST.logs` 44). Full targeted/full test
-  evidence and paper build/claims/verify were rerun at the final head.
+- **Process:** methodologist and critic verdicts were re-run at the revised
+  head (their 130b74a review requested the decimal wording, §11 metadata
+  alignment, left-side limitation statement, warning count and PR-record
+  fixes recorded in section 6 below) and are recorded in the PR record at the
+  final head; the disclosed re-audit reseal was rerun after the README/test
+  edits (46/46 SHA256SUMS, 0 differences, 27-row status and status_counts
+  unchanged, `MANIFEST.logs` 44). Full targeted/full test evidence and paper
+  build/claims/verify were rerun at the final head.
+
+## 6. Follow-up to methodologist/critic review at 130b74a
+
+- **Decimal registry scope:** abstract sentence now reads "All empirical
+  decimal values generated from committed bundles are recorded in the claims
+  registry"; section 2 above states empirical integer counts are not claims-
+  registry entries. This matches the decimal-only `claims_check` and the
+  749-decimals / 666-claims counts.
+- **§11 prior metadata (S-002):** `TimeSeriesModel.individual_prior_from_idata_vars`
+  and `common.save_uncertainty_artifacts` now fail closed with
+  `UncertaintyArtifactError` before writing any §11 file for individual-pooling
+  `prior_from_idata` cells (they use independent marginal priors, not the joint
+  MVN). Docstrings and README §3.19 state the guarantee; regression test
+  `test_individual_prior_from_idata_section11_writer_fails_closed` covers it.
+  The joint-artifact tests in `tests/test_uncertainty_artifacts.py` now use a
+  partial-pooling fixture (`_transfer_target`) so they exercise the joint MVN
+  path that matches their asserted `prior_from_idata_mvn` payload; frozen §11
+  bundles are untouched.
+- **Left-side prior centering (S-003 residual):** `paper/main/paper.tex`
+  limitations and README §3.19 now state that the left-side parametric and
+  individual-marginal branches still centre the base slope prior on
+  end-of-history moments while also using the raw delta prior mean
+  (double-counting Σδ); all frozen/study models use `delta_side="right"` and
+  only the left-side regularisation potential is claimed corrected.
+- **Full-suite count:** the completed run at head `130b74a` was 4 failed,
+  1113 passed, 17 warnings in 752.03 s; the earlier 18-warning figure was a
+  typo. The log was still being written when `130b74a` was committed; it is
+  complete at `.pi/artifacts/tasks/T-039/audit_repair/pytest_full_head_rv074.log`.
+- **PR record provenance (F3):** the PR record at the final head declares only
+  the committed bundle directories with valid manifests
+  (`fixed_case_studies/reaudit/`, `fixed_case_studies/historical_provenance/`,
+  `fixed_case_studies/p2_3_evidence/`, `fixed_case_studies/jss_paper/`,
+  `examples/jss/`); `checkProvenance` was run on a clean detached checkout of
+  the final head and its log is archived at
+  `.pi/artifacts/tasks/T-039/audit_repair/provenance_probe_rv074.log`.
+- **Re-audit reseal after these edits:** rerun after the README/source/test
+  changes, committed as the child of the code commit, with `SHA256SUMS` 46/46,
+  `--check` 0 differences at the final head, 27-row status/status_counts
+  unchanged and `MANIFEST.logs` 44.
 
