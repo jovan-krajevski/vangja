@@ -28,9 +28,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from fixed_case_studies.paper_tables import build as pt  # noqa: E402
-from fixed_case_studies.p2_3_evidence import build as p23  # noqa: E402
-from fixed_case_studies.jss_paper import build as jssb  # noqa: E402
+from fixed_case_studies.jss_paper import build as jssb
+from fixed_case_studies.p2_3_evidence import build as p23
+from fixed_case_studies.paper_tables import build as pt
 
 MAIN_GEN = ROOT / "paper" / "main" / "generated"
 JSS_GEN = ROOT / "paper" / "jss" / "generated"
@@ -96,6 +96,20 @@ STRUCTURAL_DECIMALS: dict[str, str] = {
     "1.4": "TikZ/figure coordinate literal in the manuscript",
     "8.5": "table column width literal in the generated scope table",
     "2.6": "TikZ node minimum width literal in the manuscript",
+}
+
+# Papers in which each structural token actually occurs. Tokens not listed
+# occur only in the main manuscript; these entries are the cross-paper cases
+# verified against the manuscript sources (JSS-only 0.9, 2.6 and 6.4; both
+# papers 0.05, 2.4 and 365.25). Every structural claim is emitted per paper so
+# per-paper traceability never borrows a value from the other manuscript.
+STRUCTURAL_PAPERS: dict[str, tuple[str, ...]] = {
+    "0.9": ("jss",),
+    "2.6": ("jss",),
+    "6.4": ("jss",),
+    "0.05": ("main", "jss"),
+    "2.4": ("main", "jss"),
+    "365.25": ("main", "jss"),
 }
 
 
@@ -314,7 +328,6 @@ def build_scaling_tables(head: str) -> tuple[dict[str, str], list[dict]]:
             f"paper_build: scaling_sensitivity MANIFEST sha {manifest_sha} != frozen {EXPECTED_SCALING_SHA}"
         )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    commit = last_commit_for(SCALING_MANIFEST, head)
     claims: list[dict] = []
     claims_by_value: dict[float, dict] = {}
 
@@ -569,25 +582,26 @@ def build_payload(head: str) -> tuple[dict[str, str], dict, list[dict]]:
     # the claims record the commit SHA from the manifest/claim.sha directly.
     for token, description in sorted(STRUCTURAL_DECIMALS.items()):
         number = numeric(token)
-        structural_claims.append(
-            {
-                "id": f"structural/{token}",
-                "paper": "main" if not token.startswith("jss:") else "jss",
-                "value": token,
-                "number": number,
-                "numbers": [number, abs(number)] if number < 0 else [number],
-                "text": f"Non-empirical structural value (typesetting/configuration constant, not a result): {description}",
-                "artifact": manifest_path,
-                "source_artifact": manifest_path,
-                "manifest_sha": "",
-                "artifact_sha256": "",
-                "commit": head,
-                "sha": head,
-                "status": "verified",
-                "config": None,
-                "seed": None,
-            }
-        )
+        for paper in STRUCTURAL_PAPERS.get(token, ("main",)):
+            structural_claims.append(
+                {
+                    "id": f"structural/{paper}/{token}",
+                    "paper": paper,
+                    "value": token,
+                    "number": number,
+                    "numbers": [number, abs(number)] if number < 0 else [number],
+                    "text": f"Non-empirical structural value (typesetting/configuration constant, not a result): {description}",
+                    "artifact": manifest_path,
+                    "source_artifact": manifest_path,
+                    "manifest_sha": "",
+                    "artifact_sha256": "",
+                    "commit": head,
+                    "sha": head,
+                    "status": "verified",
+                    "config": None,
+                    "seed": None,
+                }
+            )
 
     paths: dict[str, Path] = {}
     for rel in sorted(outputs):
@@ -684,9 +698,10 @@ def write_outputs(outputs: dict[str, str]) -> None:
 
 
 def token_coverage_errors(claims: list[dict]) -> list[str]:
-    """Mirror paper/claims_check.py and the generic traceability scanner."""
+    """Mirror paper/claims_check.py, per-paper attribution and traceability."""
     claims_check_values: set[float] = set()
     traceability_values: set[float] = set()
+    per_paper_values: dict[str, set[float]] = {"main": set(), "jss": set()}
     for claim in claims:
         raw = claim.get("value")
         if isinstance(raw, (int, float)):
@@ -700,6 +715,10 @@ def token_coverage_errors(claims: list[dict]) -> list[str]:
                 pass
         for value in claim_numbers(claim):
             traceability_values.add(round(value, 10))
+        paper = claim.get("paper")
+        if paper in per_paper_values:
+            for value in claim_numbers(claim):
+                per_paper_values[paper].add(round(value, 10))
     errors: list[str] = []
     files: list[Path] = []
     for base, pattern in (
@@ -712,6 +731,7 @@ def token_coverage_errors(claims: list[dict]) -> list[str]:
             continue
         files.extend(sorted(base.glob(pattern)))
     for path in sorted(set(files)):
+        paper = path.relative_to(ROOT / "paper").parts[0]
         text = path.read_text(encoding="utf-8")
         for lineno, line in enumerate(text.splitlines(), start=1):
             if line.lstrip().startswith("%"):
@@ -721,12 +741,16 @@ def token_coverage_errors(claims: list[dict]) -> list[str]:
                 value = round(float(token), 10)
                 if value not in traceability_values:
                     errors.append(f"{path.relative_to(ROOT)}:{lineno}: unbacked decimal {token} (traceability)")
+                if value not in per_paper_values[paper]:
+                    errors.append(f"{path.relative_to(ROOT)}:{lineno}: unbacked decimal {token} (paper attribution)")
             replaced = line.replace(TEX_NEGATIVE, "-")
             for match in DECIMAL_RE.finditer(replaced):
                 token = match.group(0)
                 value = round(float(token), 10)
                 if value not in claims_check_values:
                     errors.append(f"{path.relative_to(ROOT)}:{lineno}: unbacked decimal {token} (claims_check)")
+                if value not in per_paper_values[paper]:
+                    errors.append(f"{path.relative_to(ROOT)}:{lineno}: unbacked decimal {token} (paper attribution)")
     return errors
 
 
