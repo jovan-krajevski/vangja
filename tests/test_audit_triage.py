@@ -503,3 +503,19 @@ def test_r006_normalise_retained_roots_maps_host_absolute_paths():
     assert normal["smart_home_results_root"] == ".pi/state/worktrees/T-022/fixed_case_studies/smart_home/results/main"
     assert normal["stocks_results_root"] == record["stocks_results_root"]
     assert normal["other"] == 1
+
+
+# ---------------------------------------------------------------------------
+# C-004: Fourier partial-pooling scale prior is HalfNormal (paper now matches)
+# ---------------------------------------------------------------------------
+
+
+def test_c004_fourier_partial_scale_is_halfnormal_and_trend_is_halfcauchy():
+    data = _multi_data()
+    lt = LinearTrend(n_changepoints=0, pool_type="partial", tune_method=None)
+    fs = FourierSeasonality(period=60, series_order=2, pool_type="partial", tune_method=None)
+    with pm.Model() as model:
+        lt.definition(model, data, {}, priors=None, idata=None)
+        fs.definition(model, data, {}, priors=None, idata=None)
+        assert isinstance(model.named_vars["lt_0 - slope_sigma"].owner.op, pm.HalfCauchy)
+        assert isinstance(model.named_vars["fs_0 - beta_sigma"].owner.op, pm.HalfNormal)

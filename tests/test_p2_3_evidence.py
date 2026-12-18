@@ -368,7 +368,17 @@ def test_t026_t027_checks_green_and_packages_unchanged():
         check=False,
     )
     if diff.returncode == 0:
-        assert diff.stdout.strip() == ""
+        # T-039 audit R-002 explicitly refreshed the JSS package manifest so it
+        # pins the current manuscript hash (and its builder verifies the local
+        # manuscript). Those three files are allowed to differ from the T-026/
+        # T-027 base; paper_tables and both test files must remain untouched.
+        allowed = {
+            "fixed_case_studies/jss_paper/MANIFEST.json",
+            "fixed_case_studies/jss_paper/SHA256SUMS",
+            "fixed_case_studies/jss_paper/build.py",
+        }
+        changed = {line.strip() for line in diff.stdout.splitlines() if line.strip()}
+        assert changed <= allowed, changed - allowed
 
 
 def test_g1_pin_still_six_commands():
