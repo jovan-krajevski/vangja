@@ -19,10 +19,11 @@ uv run python -m next_loop.run_loop
 The driver can run in the foreground (recommended inside tmux/screen) or detached:
 
 ```bash
+mkdir -p next_loop/logs
 nohup uv run python -m next_loop.run_loop >> next_loop/logs/driver.out 2>&1 &
 ```
 
-To run in the background cleanly with a long-lived TUI status bar, open `pi` in the repository (the new `.pi/extensions/dataset-status/index.ts` is auto-discovered and polls `next_loop/STATUS.json` every 5 s) and start the driver in another terminal/tmux pane.
+To see the live status bar, open/restart `pi` in the repository (or run `/reload` in an existing pi session) so `.pi/extensions/dataset-status/index.ts` is auto-discovered; it polls `next_loop/STATUS.json` every 5 s. Start the driver in another terminal/tmux pane.
 
 Useful flags:
 
