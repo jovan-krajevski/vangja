@@ -1,0 +1,10 @@
+# Runtime logs, agent sessions, backups, and raw caches for the lightweight loop
+logs/
+sessions/
+paper_backups/
+raw/
+cache/
+tmp/
+.driver.lock
+__pycache__/
+*.pyc

@@ -1,0 +1,92 @@
+{
+  "schema": "vangja-next-status/1",
+  "total": 8,
+  "done": 0,
+  "rejected": 0,
+  "left": 8,
+  "vangja_wins": 0,
+  "active": null,
+  "datasets": [
+    {
+      "id": "T01_opsd_load",
+      "dataset_id": "A2_opsd",
+      "slug": "opsd_load",
+      "title": "OPSD country electricity load",
+      "status": "queued",
+      "win": null,
+      "summary": "",
+      "reason": ""
+    },
+    {
+      "id": "T02_melbourne_pedestrian",
+      "dataset_id": "A7_pedestrian",
+      "slug": "melbourne_pedestrian",
+      "title": "Melbourne pedestrian counts",
+      "status": "queued",
+      "win": null,
+      "summary": "",
+      "reason": ""
+    },
+    {
+      "id": "T03_epa_ozone",
+      "dataset_id": "A5_ozone",
+      "slug": "epa_ozone",
+      "title": "EPA AQS daily ozone (MDA8)",
+      "status": "queued",
+      "win": null,
+      "summary": "",
+      "reason": ""
+    },
+    {
+      "id": "T04_eurostat_mortality",
+      "dataset_id": "A4_mortality",
+      "slug": "eurostat_mortality",
+      "title": "Eurostat NUTS3 weekly mortality",
+      "status": "queued",
+      "win": null,
+      "summary": "",
+      "reason": ""
+    },
+    {
+      "id": "T05_monash_solar",
+      "dataset_id": "A3_solar",
+      "slug": "monash_solar",
+      "title": "Monash solar PV stations",
+      "status": "queued",
+      "win": null,
+      "summary": "",
+      "reason": ""
+    },
+    {
+      "id": "T06_buildingsbench",
+      "dataset_id": "A1_buildingsbench",
+      "slug": "buildingsbench",
+      "title": "BuildingsBench 200-building transfer subset",
+      "status": "queued",
+      "win": null,
+      "summary": "",
+      "reason": ""
+    },
+    {
+      "id": "T07_bike_share",
+      "dataset_id": "A8_bikeshare",
+      "slug": "bike_share",
+      "title": "Bike-share daily rides",
+      "status": "queued",
+      "win": null,
+      "summary": "",
+      "reason": ""
+    },
+    {
+      "id": "T08_camels_streamflow",
+      "dataset_id": "A6_camels",
+      "slug": "camels_streamflow",
+      "title": "CAMELS daily streamflow",
+      "status": "queued",
+      "win": null,
+      "summary": "",
+      "reason": ""
+    }
+  ],
+  "updated_at": "2026-12-19T01:54:29Z"
+}

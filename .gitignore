@@ -224,3 +224,6 @@ instructions.md
 # build output: the generic lib/ rule above must not swallow it.
 !.pi/lib/
 !.pi/lib/**
+
+# Windows download metadata sidecars
+*.Zone.Identifier
