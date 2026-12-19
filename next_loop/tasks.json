@@ -1,37 +1,101 @@
 {
   "schema": "vangja-next-loop-tasks/1",
-  "created_at": "2026-12-19T01:53:26Z",
-  "updated_at": "2026-12-19T01:53:26Z",
+  "created_at": "2026-12-19T22:47:11Z",
+  "updated_at": "2026-12-19T22:55:21Z",
   "tasks": [
     {
       "id": "T00_protocol_freeze",
       "kind": "global",
       "dataset_id": null,
       "slug": null,
-      "title": "Freeze global protocol, frozen model configs, and dataset queue",
-      "status": "queued",
+      "title": "Freeze experimental protocol (no model fits; model designs pending human approval)",
+      "status": "done",
       "brief": "next_loop/tasks/T00_protocol_freeze.md",
       "depends_on": [],
       "required_outputs": [
         "next_loop/protocol/PROTOCOL.md",
-        "next_loop/protocol/FROZEN_CONFIG.json",
         "next_loop/protocol/datasets.csv",
         "next_loop/DECISIONS.md"
       ],
       "acceptance_criteria": [
-        "PROTOCOL.md and FROZEN_CONFIG.json exist and freeze the fit-free rules/eligibility gates/global configs by frequency",
-        "datasets.csv lists the 8 Tier A dataset tasks and their access/licence facts",
-        "DECISIONS.md records the frozen choices (no development origin, scaling, arms, baselines, status win rule, multiple origins)"
+        "experimental protocol exists and explicitly defers model design/config to Stage 0 approval",
+        "suitability gate, origins, baselines, metrics, paper requirements and design-approval gate documented",
+        "no model fitting or target outcomes used"
       ],
-      "attempts": 0,
+      "requires_design_approval": false,
+      "attempts": 1,
       "max_attempts": 3,
       "win": null,
-      "summary": "",
+      "summary": "experimental protocol frozen; model design/config deferred to Stage 0 human approval",
       "reason": "",
-      "started_at": null,
-      "finished_at": null,
+      "started_at": "2026-12-19T22:55:21Z",
+      "finished_at": "2026-12-19T22:55:21Z",
       "last_error": null,
-      "history": []
+      "history": [
+        {
+          "ts": "2026-12-19T22:55:21Z",
+          "event": "claimed",
+          "attempt": 1
+        },
+        {
+          "ts": "2026-12-19T22:55:21Z",
+          "event": "completed",
+          "summary": "experimental protocol frozen; model design/config deferred to Stage 0 human approval",
+          "win": null
+        }
+      ]
+    },
+    {
+      "id": "D01_design_proposals",
+      "kind": "design",
+      "dataset_id": null,
+      "slug": null,
+      "title": "Think through all datasets and write model/prior design proposals (NO EXPERIMENTS)",
+      "status": "done",
+      "brief": "next_loop/tasks/D01_design_proposals.md",
+      "depends_on": [
+        "T00_protocol_freeze"
+      ],
+      "required_outputs": [
+        "next_loop/design/DESIGN_COMMON.md",
+        "next_loop/design/DESIGN_SUMMARY.md",
+        "next_loop/design/opsd_load_DESIGN.md",
+        "next_loop/design/melbourne_pedestrian_DESIGN.md",
+        "next_loop/design/epa_ozone_DESIGN.md",
+        "next_loop/design/eurostat_mortality_DESIGN.md",
+        "next_loop/design/monash_solar_DESIGN.md",
+        "next_loop/design/buildingsbench_DESIGN.md",
+        "next_loop/design/bike_share_DESIGN.md",
+        "next_loop/design/camels_streamflow_DESIGN.md"
+      ],
+      "acceptance_criteria": [
+        "one design MD per queued dataset plus DESIGN_SUMMARY.md exists",
+        "each document justifies context vs target components/trend/changepoints/seasonalities/constants/additive-vs-multiplicative/priors from domain common sense",
+        "prior table in scaled units with justification and validation plan; no target outcomes used",
+        "no Vangja fit/baseline/forecast experiment was run; human approval gate pending"
+      ],
+      "requires_design_approval": false,
+      "attempts": 1,
+      "max_attempts": 3,
+      "win": null,
+      "summary": "per-dataset common-sense model/prior design proposals written (no experiments); awaiting human approval",
+      "reason": "",
+      "started_at": "2026-12-19T22:55:21Z",
+      "finished_at": "2026-12-19T22:55:21Z",
+      "last_error": null,
+      "history": [
+        {
+          "ts": "2026-12-19T22:55:21Z",
+          "event": "claimed",
+          "attempt": 1
+        },
+        {
+          "ts": "2026-12-19T22:55:21Z",
+          "event": "completed",
+          "summary": "per-dataset common-sense model/prior design proposals written (no experiments); awaiting human approval",
+          "win": null
+        }
+      ]
     },
     {
       "id": "T01_opsd_load",
@@ -42,7 +106,8 @@
       "status": "queued",
       "brief": "next_loop/tasks/T01_opsd_load.md",
       "depends_on": [
-        "T00_protocol_freeze"
+        "T00_protocol_freeze",
+        "D01_design_proposals"
       ],
       "required_outputs": [
         "fixed_case_studies/opsd_load/README.md",
@@ -59,6 +124,7 @@
         "identical arms + all required baselines with failures/fallbacks recorded",
         "summary.json, report, PROGRESS/status/paper updates complete"
       ],
+      "requires_design_approval": true,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,
@@ -78,7 +144,8 @@
       "status": "queued",
       "brief": "next_loop/tasks/T02_melbourne_pedestrian.md",
       "depends_on": [
-        "T00_protocol_freeze"
+        "T00_protocol_freeze",
+        "D01_design_proposals"
       ],
       "required_outputs": [
         "fixed_case_studies/melbourne_pedestrian/README.md",
@@ -95,6 +162,7 @@
         "identical arms + all required baselines with failures/fallbacks recorded",
         "summary.json, report, PROGRESS/status/paper updates complete"
       ],
+      "requires_design_approval": true,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,
@@ -114,7 +182,8 @@
       "status": "queued",
       "brief": "next_loop/tasks/T03_epa_ozone.md",
       "depends_on": [
-        "T00_protocol_freeze"
+        "T00_protocol_freeze",
+        "D01_design_proposals"
       ],
       "required_outputs": [
         "fixed_case_studies/epa_ozone/README.md",
@@ -131,6 +200,7 @@
         "identical arms + all required baselines with failures/fallbacks recorded",
         "summary.json, report, PROGRESS/status/paper updates complete"
       ],
+      "requires_design_approval": true,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,
@@ -150,7 +220,8 @@
       "status": "queued",
       "brief": "next_loop/tasks/T04_eurostat_mortality.md",
       "depends_on": [
-        "T00_protocol_freeze"
+        "T00_protocol_freeze",
+        "D01_design_proposals"
       ],
       "required_outputs": [
         "fixed_case_studies/eurostat_mortality/README.md",
@@ -167,6 +238,7 @@
         "identical arms + all required baselines with failures/fallbacks recorded",
         "summary.json, report, PROGRESS/status/paper updates complete"
       ],
+      "requires_design_approval": true,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,
@@ -186,7 +258,8 @@
       "status": "queued",
       "brief": "next_loop/tasks/T05_monash_solar.md",
       "depends_on": [
-        "T00_protocol_freeze"
+        "T00_protocol_freeze",
+        "D01_design_proposals"
       ],
       "required_outputs": [
         "fixed_case_studies/monash_solar/README.md",
@@ -203,6 +276,7 @@
         "identical arms + all required baselines with failures/fallbacks recorded",
         "summary.json, report, PROGRESS/status/paper updates complete"
       ],
+      "requires_design_approval": true,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,
@@ -222,7 +296,8 @@
       "status": "queued",
       "brief": "next_loop/tasks/T06_buildingsbench.md",
       "depends_on": [
-        "T00_protocol_freeze"
+        "T00_protocol_freeze",
+        "D01_design_proposals"
       ],
       "required_outputs": [
         "fixed_case_studies/buildingsbench/README.md",
@@ -239,6 +314,7 @@
         "identical arms + all required baselines with failures/fallbacks recorded",
         "summary.json, report, PROGRESS/status/paper updates complete"
       ],
+      "requires_design_approval": true,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,
@@ -258,7 +334,8 @@
       "status": "queued",
       "brief": "next_loop/tasks/T07_bike_share.md",
       "depends_on": [
-        "T00_protocol_freeze"
+        "T00_protocol_freeze",
+        "D01_design_proposals"
       ],
       "required_outputs": [
         "fixed_case_studies/bike_share/README.md",
@@ -275,6 +352,7 @@
         "identical arms + all required baselines with failures/fallbacks recorded",
         "summary.json, report, PROGRESS/status/paper updates complete"
       ],
+      "requires_design_approval": true,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,
@@ -294,7 +372,8 @@
       "status": "queued",
       "brief": "next_loop/tasks/T08_camels_streamflow.md",
       "depends_on": [
-        "T00_protocol_freeze"
+        "T00_protocol_freeze",
+        "D01_design_proposals"
       ],
       "required_outputs": [
         "fixed_case_studies/camels_streamflow/README.md",
@@ -311,6 +390,7 @@
         "identical arms + all required baselines with failures/fallbacks recorded",
         "summary.json, report, PROGRESS/status/paper updates complete"
       ],
+      "requires_design_approval": true,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,
@@ -331,6 +411,7 @@
       "brief": "next_loop/tasks/T09_finalize_papers.md",
       "depends_on": [
         "T00_protocol_freeze",
+        "D01_design_proposals",
         "T01_opsd_load",
         "T02_melbourne_pedestrian",
         "T03_epa_ozone",
@@ -355,6 +436,7 @@
         "table layout visually inspected/clean and recorded in TABLE_QA.md",
         "FINAL_HANDOFF and final status counts complete"
       ],
+      "requires_design_approval": false,
       "attempts": 0,
       "max_attempts": 3,
       "win": null,

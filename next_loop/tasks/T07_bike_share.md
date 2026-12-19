@@ -1,4 +1,8 @@
-# Task T07_bike_share — Bike-share daily rides (A8_bikeshare, slug `bike_share`)
+# Task T07_bike_share — Bike-share daily rides (evaluation after design approval)
+
+> **HARD GATE — NO EXPERIMENTS BEFORE HUMAN APPROVAL.** This evaluation task is blocked until the human approves the exact design document `next_loop/design/bike_share_DESIGN.md` (via `next_loop/design/APPROVAL.json`). The driver enforces this.
+>
+> Read `next_loop/design/bike_share_DESIGN.md` before doing anything. Implement the **approved** component/prior choices exactly; do not silently revert to a generic FlatTrend/Fourier sketch or omit a justified UniformConstant/trend/transformation. If you find a design problem, stop and request a human-approved design amendment; do not fit a different model. All fit-free screening, loader/study-folder, Bayesian context workflow, evaluation, reporting, and paper requirements from the existing brief below still apply after approval.
 
 Read `NEW_LOOP.MD` and `paired_time_series.md` first. This brief is the task-level assignment; `NEW_LOOP.MD` is the full operating contract. Execute only this task, autonomously, without asking the human.
 

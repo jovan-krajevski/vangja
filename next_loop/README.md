@@ -35,6 +35,19 @@ Useful flags:
 
 The driver holds `next_loop/.driver.lock`; never run two drivers against the same checkout. It runs one fresh `pi --print` worker per task, sequentially, with `--approve --no-extensions --no-mcp` so the old loop's guards/ledger/orchestrator are not loaded. Workers inherit this repository and `NEW_LOOP.MD`; each gets its task brief and must terminalize it using the task CLI below. Transient failures are retried up to each task's `max_attempts`; exhausted tasks become `blocked` (visible as `left`), and the driver continues with the queue/final paper task.
 
+## Mandatory pre-fit design approval (NO EXPERIMENTS)
+
+Before any dataset experiment or fit, the queue runs `D01_design_proposals` (after `T00_protocol_freeze`). It writes one domain-reasoned model/prior proposal per dataset to `next_loop/design/<slug>_DESIGN.md` plus `next_loop/design/DESIGN_SUMMARY.md` and then stops. **The human must inspect and approve the exact design files before any evaluation task can run**:
+
+```bash
+uv run python -m next_loop.design status
+uv run python -m next_loop.design approve --note "Reviewed and approved the model/prior designs"
+# optional: revoke approval (also automatic if a design file changes)
+uv run python -m next_loop.design revoke
+```
+
+The driver refuses to claim any `requires_design_approval` task (all T01–T08 evaluation tasks) until `next_loop/design/APPROVAL.json` exists and its SHA-256 hashes match the current design documents. Editing a design file invalidates the approval. This is the only human gate; after approval the loop runs autonomously. The prior-first-run OPSD/Melbourne results were discarded and the workspace restored to a clean slate (see `DECISIONS.md`).
+
 ## Task queue and helper commands
 
 - `next_loop/tasks.json` is the single queue: `T00_protocol_freeze`, eight Tier A dataset tasks (`T01_opsd_load` … `T08_camels_streamflow`), and `T09_finalize_papers`.
@@ -79,6 +92,7 @@ where `done` = accepted datasets evaluated/reported, `rejected` = permanently re
 - `next_loop/DECISIONS.md`, `PROGRESS.md`, `availability.csv`, `rejections.csv`, `results/`, `reports/` — durable decisions/progress/evidence.
 - `next_loop/gate.py`, `tasks.py`, `status.py`, `run_loop.py` — deterministic gate, queue CLI, status sync, and autonomous driver.
 - `.pi/extensions/dataset-status/` — pi status-bar extension (new, standalone; does not modify old loop state).
+- `next_loop/design/` — per-dataset model/prior proposals and human `APPROVAL.json` (no experiments before approval).
 - `NEW_LOOP.MD`, `paired_time_series.md` — operating contract and scientific report.
 - Accepted dataset studies will be created under `fixed_case_studies/<slug>/` with loader/downloader code in `src/vangja/datasets/<slug>.py` and offline tests in `tests/test_<slug>_dataset.py`; raw data stays in gitignored caches with SHA-256 manifests.
 

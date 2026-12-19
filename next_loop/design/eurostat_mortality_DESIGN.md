@@ -1,0 +1,54 @@
+# Model & prior design — Eurostat NUTS3 weekly mortality (`eurostat_mortality`, `A4_mortality`, `T04_eurostat_mortality`)
+
+**Status: DRAFT PROPOSAL FOR HUMAN APPROVAL — NO EXPERIMENTS RUN.** No target outcome inspected. Common rules are in `next_loop/design/DESIGN_COMMON.md`. Target = Eurostat `demo_r_mwk3_t` **weekly deaths** per NUTS3 region (weekly frequency). Context = **peer NUTS3 region** in the same country (deterministic pairing rule, never target itself; national aggregate only as labelled mechanical control), truncated at origin. Target history **13 weeks**; T1 horizon **13 weeks**, T2 **52 weeks**; origins spaced 13 weeks; exclude 2020–2022 COVID regime per report; fit-free screening requires ≥30 eligible regions, ≥2 origins/unit, coverage/min-mean-deaths thresholds. `maxabs`/individual scaling on training only; additive weekly death-count model; no log transform.
+
+## 1. Common-sense mechanism and expected sign/phase
+
+All-cause mortality in European regions has a strong **winter peak** (cold weather, influenza/respiratory infections, cardiovascular outcomes) and summer trough; a smooth annual cycle plus a secular **ageing/upward trend** in many regions. The long context is a **peer region's weekly deaths in the same country**, so peer and target share the same winter-peak annual phase → **positive annual similarity** (unlike temperature, peer mortality is not anti-phase). Weekly data have no day-of-week cycle (no 7-day Fourier term). Winter severity/reporting/ageing vary by region; use a positive amplitude-scale `UniformConstant(0,2)` on annual Fourier, no sign flip expected. COVID is a massive regime break excluded from primary origins.
+
+## 2. Long context vs short target models
+
+**Long context (peer region weekly deaths × origin; one series, complete pooling; NUTS):**
+
+```python
+FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_strength=100)
++ FourierSeasonality(period=365.25, series_order=2, beta_mean=0.0, beta_sd=0.3,
+                     pool_type="complete", tune_method=None, loss_factor_for_tune=0.0)
+```
+
+25 years of peer-region weekly deaths identify the smooth winter-peak shape; annual order 2 (4 coefficients) captures the broad mortality wave; no 7-day term (weekly aggregated data); no trend in context (seasonal shape only, avoid extrapolating ageing trend).
+
+**Short target (per region × origin; transfer from peer-region posterior; MAP grid):**
+
+```python
+LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.05,
+            intercept_mean=0.5, intercept_sd=0.25, delta_side="right",
+            pool_type="partial", delta_pool_type="partial", tune_method=None,
+            delta_tune_method=None, loss_factor_for_tune=0.0, shrinkage_strength=4)
++ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=4)
+  * FourierSeasonality(period=365.25, series_order=2, beta_mean=0.0, beta_sd=0.25,
+                       pool_type="partial", tune_method="prior_from_idata",
+                       loss_factor_for_tune=1.0, shrinkage_strength=4, shift_for_tune=False)
+```
+
+No weekly Fourier component (weekly sampling; no weekday cycle). Annual order 2 transferred and positively scaled; single conservative linear slope for local ageing/trend; additive deaths.
+
+## 3. Decision justification
+
+| Decision | Choice | Justification |
+|---|---|---|
+| Trend | `LinearTrend(n_changepoints=0)`, `slope_sd=0.05`, partial | Ageing/epidemiological trend plausible; 13 weeks cannot identify multiple breaks; weak slope prior; FlatTrend not assumed. |
+| Annual seasonality | Context & target order 2, transferred | Mortality winter peak is a broad smooth wave; order 2 (4 coefficients) sufficient and robust for 13-week target; weekly frequency no 7-day term. |
+| Weekly seasonality | **None** | Data are weekly totals; no weekday cycle in deaths. Do not add 7-day Fourier to weekly data. |
+| Additive/multiplicative | **Additive** weekly counts | Death counts = level + seasonal + trend increments; maxabs individual scaling; no log transform (coverage/min-mean-deaths rule handles small noisy regions). |
+| Sign/scale | Positive **`UniformConstant(0,2)`** on annual | Peer region and target share the same winter-peak seasonality (positive sign); allow amplitude differences without sign inversion. |
+| Pooling | Context complete; target partial `shrinkage_strength=4` | One peer context series; regions share seasonal shape; partial pooling handles regional heterogeneity. |
+| Priors | `DESIGN_COMMON.md` defaults: context intercept `N(.5,.3)`, beta `N(0,.3)`; target intercept `N(.5,.25)`, slope `N(0,.05)`, beta_sd .25, noise `HalfNormal(.5)` | Weakly informative scaled priors; validated context-only; no target tuning. |
+
+## 4. Dataset-specific notes and open questions
+
+- **Weekly seasonal-cap caveat:** Vangja's seasonal-cap gate compares `period` in days (365.25) to twice the observation count (13 weeks → 26), so it fires conservatively on weekly data; report this unit mismatch and do not compare cap effects across frequencies. `loss_factor_for_tune=1.0` is retained as pre-registered, with the caveat documented.
+- **COVID/regime exclusions:** exclude 2020–2022 origins from primary; use only as separate stress test if at all. Week 53/ISO week handling in loader; no silent drops. Min mean deaths rule (report default ≥20/week) and ≥80% coverage thresholds to be confirmed at screening; small regions failing → recorded excluded/rejected.
+- **Peer context:** deterministic matching within same country/nearby region; never use target itself; national aggregate only labelled mechanical control; record pairing rule/source hashes.
+- Transfer leaf order: context `FlatTrend` idx0 + annual Fourier idx1; target `LinearTrend` idx0 + annual Fourier idx1; verify `fs_1 - beta` shape (4) and `t_scale_params` equality.
+- **Questions for approval:** (1) approve peer-region long context with annual order 2, no 7-day term, target `LinearTrend(0 cp, slope_sd=0.05)`, positive `UniformConstant(0,2)`, additive? (2) confirm 13-week/52-week horizons, COVID exclusion, min mean deaths ≥20/week and coverage thresholds? (3) confirm no log transform for weekly deaths?

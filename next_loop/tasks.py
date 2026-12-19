@@ -269,7 +269,8 @@ def add_dataset_task(
         "title": title,
         "status": "queued",
         "brief": brief,
-        "depends_on": ["T00_protocol_freeze"],
+        "depends_on": ["T00_protocol_freeze", "D01_design_proposals"],
+        "requires_design_approval": True,
         "required_outputs": [
             f"fixed_case_studies/{slug}/README.md",
             f"fixed_case_studies/{slug}/PROTOCOL.md",

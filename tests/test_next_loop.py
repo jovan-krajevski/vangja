@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from next_loop import gate, run_loop, status, tasks
+from next_loop import design, gate, run_loop, status, tasks
 from next_loop.common import TASKS_SCHEMA, read_json, utc_now, write_json_atomic
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -243,3 +243,98 @@ def test_driver_blocks_after_exhausted_attempts(tmp_path: Path):
     driver_log = [json.loads(line) for line in (tmp_path / "next_loop" / "logs" / "driver.jsonl").read_text().splitlines()]
     assert driver_log[0]["returncode"] == 7
     assert driver_log[0]["status_after"] == "active"  # recorded when the worker exited, before the driver blocked it
+
+
+def test_design_approval_hashes_and_invalidation(tmp_path: Path):
+    (tmp_path / "next_loop" / "design").mkdir(parents=True)
+    (tmp_path / "next_loop" / "tasks.json").write_text(
+        json.dumps(
+            _tasks_payload([_dataset("T01_opsd_load", "opsd_load")])
+        )
+    )
+    summary = tmp_path / "next_loop" / "design" / "DESIGN_SUMMARY.md"
+    common = tmp_path / "next_loop" / "design" / "DESIGN_COMMON.md"
+    proposal = tmp_path / "next_loop" / "design" / "opsd_load_DESIGN.md"
+    common.write_text("# common\n")
+    summary.write_text("# summary\n")
+    proposal.write_text("# design\n")
+
+    approved, reason = design.is_approved(tmp_path)
+    assert approved is False and "no recorded design approval" in reason
+    design.approve(tmp_path, note="test approval")
+    approved, reason = design.is_approved(tmp_path)
+    assert approved is True and "hashes match" in reason
+    proposal.write_text("# changed design\n")
+    approved, reason = design.is_approved(tmp_path)
+    assert approved is False and "design documents changed after approval" in reason
+    design.revoke(tmp_path)
+    approved, reason = design.is_approved(tmp_path)
+    assert approved is False and "no recorded design approval" in reason
+
+
+def test_driver_pauses_for_design_approval_and_resumes_after_approve(tmp_path: Path):
+    (tmp_path / "NEW_LOOP.MD").write_text("# test prompt\n")
+    (tmp_path / "next_loop" / "tasks").mkdir(parents=True)
+    (tmp_path / "next_loop" / "design").mkdir(parents=True)
+    (tmp_path / "next_loop" / "tasks" / "brief.md").write_text("# brief\n")
+    t00 = _global("T00_protocol_freeze")
+    d01 = _global("D01_design_proposals")
+    d01["kind"] = "design"
+    d01["depends_on"] = ["T00_protocol_freeze"]
+    d01["required_outputs"] = [
+        "next_loop/design/DESIGN_COMMON.md",
+        "next_loop/design/DESIGN_SUMMARY.md",
+        "next_loop/design/opsd_load_DESIGN.md",
+    ]
+    t01 = _dataset("T01_opsd_load", "opsd_load", deps=["T00_protocol_freeze", "D01_design_proposals"])
+    t01["requires_design_approval"] = True
+    _write_tasks(tmp_path, [t00, d01, t01])
+
+    stub = tmp_path / "stub_design.py"
+    stub.write_text(
+        "#!" + sys.executable + "\n"
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        f"sys.path.insert(0, {str(REPO_ROOT)!r})\n"
+        "from next_loop import tasks\n"
+        "root = Path(os.environ['NEXT_LOOP_ROOT'])\n"
+        "task = os.environ['NEXT_LOOP_TASK']\n"
+        "prompt = sys.stdin.read()\n"
+        "with (root / 'next_loop' / 'calls.txt').open('a') as f: f.write(task + '\\n')\n"
+        "if task == 'D01_design_proposals':\n"
+        "    (root / 'next_loop' / 'design' / 'DESIGN_SUMMARY.md').write_text('# summary\\n')\n"
+        "    (root / 'next_loop' / 'design' / 'DESIGN_COMMON.md').write_text('# common\\n')\n"
+        "    (root / 'next_loop' / 'design' / 'opsd_load_DESIGN.md').write_text('# opsd design\\n')\n"
+        "if task == 'T01_opsd_load':\n"
+        "    tasks.complete_task(root, task, summary='dataset done after approval', win=True)\n"
+        "else:\n"
+        "    tasks.complete_task(root, task, summary='done by stub')\n"
+    )
+    stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
+
+    rc = run_loop.main(["--root", str(tmp_path), "--pi-command", str(stub), "--retry-delay-seconds", "0"])
+    assert rc == 0
+    data = tasks.load_tasks(tmp_path)
+    statuses = {t["id"]: t["status"] for t in data["tasks"]}
+    assert statuses == {"T00_protocol_freeze": "done", "D01_design_proposals": "done", "T01_opsd_load": "queued"}
+    calls = (tmp_path / "next_loop" / "calls.txt").read_text().splitlines()
+    assert calls == ["T00_protocol_freeze", "D01_design_proposals"]
+    report = (tmp_path / "next_loop" / "DRIVER_REPORT.md").read_text()
+    assert "awaiting design approval" in report
+    # dry-run also reports the pause and does not run anything
+    assert run_loop.main(["--root", str(tmp_path), "--pi-command", str(stub), "--dry-run"]) == 0
+
+    design.approve(tmp_path, note="approved after review")
+    rc = run_loop.main(["--root", str(tmp_path), "--pi-command", str(stub), "--retry-delay-seconds", "0"])
+    assert rc == 0
+    data = tasks.load_tasks(tmp_path)
+    assert {t["id"]: t["status"] for t in data["tasks"]} == {
+        "T00_protocol_freeze": "done",
+        "D01_design_proposals": "done",
+        "T01_opsd_load": "done",
+    }
+    snap = status.read_status(tmp_path)
+    assert snap["done"] == 1 and snap["vangja_wins"] == 1 and snap["left"] == 0
+    calls = (tmp_path / "next_loop" / "calls.txt").read_text().splitlines()
+    assert calls[-1] == "T01_opsd_load"
+

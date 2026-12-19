@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import status, tasks
+from . import design, status, tasks
 from .common import append_jsonl, resolve_root, utc_now, write_text_atomic
 
 
@@ -311,6 +311,11 @@ def main(argv: list[str] | None = None) -> int:
             if task is None:
                 print("no selectable queued task")
                 return 0
+            if task.get("requires_design_approval"):
+                approved, why = design.is_approved(root)
+                if not approved:
+                    print(f"paused awaiting human design approval before {task['id']}: {why}")
+                    return 0
             print(f"would run {task['id']} attempt {int(task.get('attempts', 0)) + 1}: {task.get('title', '')}")
             return 0
 
@@ -350,6 +355,16 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     print("[next_loop] no queued tasks remain", flush=True)
                 break
+
+            # Hard human approval gate: no dataset evaluation/experiment task
+            # may be claimed until the human approves the exact design files.
+            if task.get("requires_design_approval"):
+                approved, why = design.is_approved(root)
+                if not approved:
+                    print(f"[next_loop] PAUSED awaiting human design approval before {task['id']}: {why}", flush=True)
+                    exit_reason = "awaiting design approval"
+                    exit_code = 0
+                    break
 
             result = run_attempt(root, args, task)
             attempts += 1
