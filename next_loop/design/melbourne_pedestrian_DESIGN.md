@@ -19,7 +19,7 @@ Outdoor pedestrian activity increases with **warmer, drier, daylight-rich weathe
 **Long context (Melbourne T2M × origin; one series, complete pooling; NUTS):**
 
 ```python
-FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_strength=100)
+FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete")
 + FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.3,
                      pool_type="complete", tune_method=None, loss_factor_for_tune=0.0)
 ```
@@ -32,14 +32,14 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_
 LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.05,
             intercept_mean=0.5, intercept_sd=0.25, delta_side="right",
             pool_type="partial", delta_pool_type="partial", tune_method=None,
-            delta_tune_method=None, loss_factor_for_tune=0.0, shrinkage_strength=4)
-+ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=4)
+            delta_tune_method=None, loss_factor_for_tune=0.0, shrinkage_strength=100)
++ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=100)
   * FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.25,
                        pool_type="partial", tune_method="prior_from_idata",
-                       loss_factor_for_tune=1.0, shrinkage_strength=4, shift_for_tune=False)
+                       loss_factor_for_tune=1.0, shrinkage_strength=100, shift_for_tune=False)
 + FourierSeasonality(period=7, series_order=2, beta_mean=0.0, beta_sd=0.25,
                     pool_type="partial", tune_method=None, loss_factor_for_tune=0.0,
-                    shrinkage_strength=4)
+                    shrinkage_strength=100)
 ```
 
 ## 3. Decision justification
@@ -51,7 +51,7 @@ LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.
 | Weekly seasonality | Target-only period 7 order 2, partial, no transfer | Strong weekday commuter vs weekend leisure cycle identifiable across 13 weeks; weather context has no behavioral weekly cycle. |
 | Additive/multiplicative | **Additive** on `maxabs`-scaled counts | Daily counts = baseline + weather seasonal increment + weekday/weekend increment; additive normalized deviations comparable across sensors. Alternative log/multiplicative model flagged in open questions. |
 | Sign/scale | **Positive `UniformConstant(0,2)` on annual Fourier** | Temperature→outdoor-activity sign expected positive; `[0,2]` preserves sign while allowing amplitude mismatch after per-series maxabs scaling (no sign flip). |
-| Pooling | Context complete; **joint target panel with partial pooling across all sensors/short series** (`shrinkage_strength=4`) + shared-context transfer | One Melbourne temperature series is shared by all sensors; partial pooling across short series borrows strength for short histories while allowing sensor heterogeneity; TimeSeers-like is this panel without transfer, Vangja + partial pooling + transfer adds transfer; natural-short sensors remain eligible only via coverage/origin gate. |
+| Pooling | Context complete; **joint target panel with partial pooling across all sensors/short series** (`shrinkage_strength=100`) + shared-context transfer | One Melbourne temperature series is shared by all sensors; partial pooling across short series borrows strength for short histories while allowing sensor heterogeneity; TimeSeers-like is this panel without transfer, Vangja + partial pooling + transfer adds transfer; natural-short sensors remain eligible only via coverage/origin gate. |
 | Priors | `DESIGN_COMMON.md` defaults in `maxabs` units: context intercept `N(.5,.3)`, beta `N(0,.3)`; target intercept `N(.5,.25)`, slope `N(0,.05)`, beta_sd .25, noise `HalfNormal(.5)` | Weakly informative, domain-scaled; no target-outcome tuning; context-only prior predictive/sensitivity/convergence/PPC planned. |
 
 ## 4. Dataset-specific notes and open questions

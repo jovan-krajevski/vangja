@@ -301,13 +301,17 @@ def repair_tabular_specs(text: str) -> str:
 
 
 def fit_tables(text: str) -> str:
-    """Escape LaTeX specials in generated tables and fit each tabular to width.
+    """Escape LaTeX specials in generated tables and balance braces.
 
     The sealed package tables are generated for byte-identity and contain raw
     ``%``, ``_`` and single ``&`` signs in prose cells, plus a few table
     \\multicolumn notes with a missing closing brace. The paper build escapes
     those specials and balances braces without changing any printed value or
-    claim."""
+    claim.  Tables are intentionally **not** wrapped in
+    ``\\resizebox{\\textwidth}{!}``: that made wide tables unreadable; the
+    ``/paper`` layout pass instead selects readable fonts and landscape
+    ``sidewaystable`` placement based on column count.
+    """
     text = repair_tabular_specs(text)
     out: list[str] = []
     for line in text.splitlines():
@@ -323,8 +327,6 @@ def fit_tables(text: str) -> str:
             else:
                 fixed = stripped + "}"
             diff -= 1
-        fixed = fixed.replace(r"\begin{tabular}", r"\resizebox{\textwidth}{!}{\begin{tabular}")
-        fixed = fixed.replace(r"\end{tabular}", r"\end{tabular}}")
         out.append(fixed)
     return "\n".join(out) + ("\n" if text.endswith("\n") else "")
 
@@ -559,6 +561,40 @@ def build_results_section(head: str, existing_values: set[float]) -> tuple[str, 
     return "".join(parts) + "\n", claims
 
 
+def build_next_loop_claims(head: str) -> tuple[list[dict], list[str]]:
+    """Merge claims naturally recorded by human-approved new-loop datasets.
+
+    Each completed ``/loop/dataset/<ID>/paper`` command writes a sidecar
+    ``next_loop/work/<ID>/paper/claims.json`` whose entries point at the
+    persisted methodology/workflow summary artifact (whose parent directory
+    contains the loop manifest pinning its SHA-256).  Paths and manifest SHAs
+    are normalised through the same checks as the old bundles.  When no sidecar
+    exists (the default clean checkout) this returns an empty list, leaving the
+    frozen old-paper build unchanged.
+    """
+    work = ROOT / "next_loop" / "work"
+    if not work.is_dir():
+        return [], []
+    claims: list[dict] = []
+    sources: list[str] = []
+    for sidecar in sorted(work.glob("*/paper/claims.json")):
+        payload = json.loads(sidecar.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or not isinstance(payload.get("claims"), list):
+            raise SystemExit(f"paper_build: invalid next_loop claims sidecar {sidecar}")
+        sources.append(sidecar.relative_to(ROOT).as_posix())
+        for raw_claim in payload["claims"]:
+            claim = dict(raw_claim)
+            # The claim's artifact must exist; normalise_claim additionally
+            # locates its nearest MANIFEST/manifest and verifies manifest_sha.
+            artifact_rel = claim.get("artifact")
+            if not artifact_rel or not (ROOT / str(artifact_rel)).exists():
+                raise SystemExit(
+                    f"paper_build: next_loop claim {claim.get('id')} artifact missing: {artifact_rel!r}"
+                )
+            claims.append(normalise_claim(claim, head))
+    return claims, sources
+
+
 def build_payload(head: str) -> tuple[dict[str, str], dict, list[dict]]:
     outputs: dict[str, str] = {}
     pt_result = pt.build_in_memory(ROOT)
@@ -574,6 +610,9 @@ def build_payload(head: str) -> tuple[dict[str, str], dict, list[dict]]:
 
     results_text, results_claims = build_results_section(head, set())
     claims.extend(results_claims)
+
+    next_loop_claims, next_loop_claim_sources = build_next_loop_claims(head)
+    claims.extend(next_loop_claims)
 
     outputs["main/results_section.tex"] = results_text
     for rel, text in pt_result.tables.items():
@@ -669,6 +708,8 @@ def build_payload(head: str) -> tuple[dict[str, str], dict, list[dict]]:
         "tables": sorted(rel for rel in outputs if rel.endswith(".tex")),
         "structural_values": sorted(STRUCTURAL_DECIMALS),
     }
+    if next_loop_claim_sources:
+        manifest["next_loop_claim_sources"] = next_loop_claim_sources
     # The paper manifest is deterministic and its digest pins the structural
     # claims. Compute it in memory (never during --check) so no run rewrites
     # paper/generated outside the build path.

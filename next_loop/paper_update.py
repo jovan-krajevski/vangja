@@ -28,6 +28,8 @@ from .registry import (
     format_scaling_statement,
     get_dataset,
 )
+from .paper_layout import apply_paper_layout, place_dataset_appendix
+from .paper_story import apply_paper_story, build_story_payload
 from .runtime import CommandError, save_json
 from .workflow_state import (
     approval_status,
@@ -105,19 +107,141 @@ def _replace_ai_statement(text: str) -> str:
 
 
 def _append_input_once(text: str, input_name: str) -> str:
-    line = f"\\input{{{input_name}}}"
-    if line in text:
-        return text
-    marker = "\\end{document}"
-    if marker not in text:
-        raise CommandError("main manuscript has no \\end{document} marker")
-    return text.replace(marker, f"\n{line}\n{marker}", 1)
+    """Insert/move a dataset appendix input before the bibliography.
+
+    Kept as a named helper for callers/tests; delegates to the deterministic
+    layout helper so appendices never land after the references.
+    """
+    try:
+        return place_dataset_appendix(text, input_name)
+    except ValueError as exc:
+        raise CommandError(str(exc)) from exc
 
 
 def _load_json_if(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _escape_latex_text(text: Any) -> str:
+    """Escape plain text for LaTeX text mode (no math/code syntax assumed)."""
+    s = str(text)
+    return (
+        s.replace("\\", r"\textbackslash{}")
+        .replace("&", r"\&")
+        .replace("%", r"\%")
+        .replace("$", r"\$")
+        .replace("#", r"\#")
+        .replace("_", r"\_")
+        .replace("{", r"\{")
+        .replace("}", r"\}")
+        .replace("~", r"\textasciitilde{}")
+        .replace("^", r"\textasciicircum{}")
+    )
+
+
+def _latex_rich_text(text: Any) -> str:
+    """Escape proposal prose while rendering Markdown `code` as texttt code."""
+    s = str(text).replace("**", "")
+    pieces = re.split(r"(`[^`]+`)", s)
+    out: list[str] = []
+    for piece in pieces:
+        if len(piece) >= 2 and piece.startswith("`") and piece.endswith("`"):
+            out.append(r"\texttt{" + _escape_latex_text(piece[1:-1]) + "}")
+        else:
+            out.append(_escape_latex_text(piece))
+    return "".join(out)
+
+
+def _copy_workflow_figures(
+    root_path: Path,
+    spec: DatasetSpec,
+    paper_dir: Path,
+    workflow_summary: dict[str, Any] | None,
+) -> dict[str, dict[str, str]]:
+    """Copy representative persisted workflow plots into the paper tree.
+
+    Only up to two representative context units and the four standard
+    diagnostic plot types are copied; full per-unit artifacts remain under
+    ``next_loop/work/<ID>/bayesian_workflow/plots``.  Figure captions contain
+    no empirical decimals, so no new claims entries are required.
+    """
+    if not workflow_summary:
+        return {}
+    plots_dir = stage_dir(root_path, spec, "bayesian_workflow") / "plots"
+    selected = list(workflow_summary.get("selected_units") or [])
+    if not selected:
+        return {}
+    dest_dir = paper_dir / "main" / "generated" / "next_loop" / spec.slug
+    mapping: dict[str, dict[str, str]] = {}
+    for unit in selected[:2]:
+        for diag in ("prior_predictive", "ppc", "prior_sensitivity", "transfer_prior"):
+            src = plots_dir / f"{diag}_{unit}.png"
+            if not src.is_file():
+                continue
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dest = dest_dir / src.name
+            shutil.copy2(src, dest)
+            mapping.setdefault(unit, {})[diag] = dest.relative_to(paper_dir / "main").as_posix()
+    return mapping
+
+
+def _story_records(
+    root_path: Path,
+    spec: DatasetSpec,
+    methodology_summary: dict[str, Any],
+    methodology_summary_rel: str,
+    methodology_manifest_sha: str,
+) -> list[dict[str, Any]]:
+    """Collect completed dataset methodology summaries for the main story.
+
+    The current dataset is always included; other completed new-loop datasets
+    are included so successive /paper calls build a cross-dataset main table.
+    """
+    records: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(dataset_id: str, summary: dict[str, Any], rel: str, manifest_sha: str) -> None:
+        if dataset_id in seen:
+            return
+        try:
+            s = get_dataset(dataset_id)
+        except Exception:
+            return
+        records.append(
+            {
+                "spec": s,
+                "summary": summary,
+                "summary_rel": rel,
+                "manifest_sha": manifest_sha,
+            }
+        )
+        seen.add(dataset_id)
+
+    add(spec.dataset_id, methodology_summary, methodology_summary_rel, methodology_manifest_sha)
+    work_root = root_path / "next_loop" / "work"
+    if work_root.is_dir():
+        for d in sorted(work_root.iterdir()):
+            if not d.is_dir() or d.name in seen:
+                continue
+            s_path = d / "methodology" / "summary.json"
+            m_path = d / "methodology" / "manifest.json"
+            if not s_path.is_file() or not m_path.is_file():
+                continue
+            try:
+                summary = json.loads(s_path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if not isinstance(summary, dict) or "comparison_table" not in summary:
+                continue
+            add(
+                d.name,
+                summary,
+                s_path.relative_to(root_path).as_posix(),
+                sha256_file(m_path),
+            )
+    return records
 
 
 def _build_appendix(
@@ -129,6 +253,7 @@ def _build_appendix(
     workflow_summary: dict[str, Any] | None,
     workflow_manifest_sha: str | None,
     workflow_summary_rel: str | None,
+    workflow_figures: dict[str, dict[str, str]] | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     cb = ClaimBuilder(spec.dataset_id, methodology_summary_rel, methodology_manifest_sha)
     wcb = (
@@ -137,25 +262,35 @@ def _build_appendix(
         else None
     )
     lines: list[str] = []
-    lines.append(f"\\section{{Dataset appendix: {spec.title} (\\texttt{{{spec.dataset_id}}})}}")
-    lines.append(f"\\label{{app:dataset-{spec.slug}}}")
+    lines.append(
+        f"\\section{{Dataset appendix: {_escape_latex_text(spec.title)} "
+        f"(\\texttt{{{_escape_latex_text(spec.dataset_id)}}})}}"
+    )
+    lines.append(f"\\label{{app:dataset-{spec.slug.replace('_', '-')}}}")
     lines.append("")
     lines.append("\\subsection*{Dataset and experimental setup}")
-    lines.append(spec.description)
+    lines.append(_latex_rich_text(spec.description))
     lines.append("")
-    lines.append(f"Target: {spec.target}. Long context: {spec.context}.")
-    lines.append(f"Frequency: {spec.frequency}. Short target history: {spec.short_length}. "
-                 f"Horizons: {spec.horizons.get('T1', 'T1')} and {spec.horizons.get('T2', 'T2')}. "
-                 f"Origins: {spec.origins}. Units: {spec.units}.")
+    lines.append(
+        f"Target: {_latex_rich_text(spec.target)}. "
+        f"Long context: {_latex_rich_text(spec.context)}."
+    )
+    lines.append(
+        f"Frequency: {_escape_latex_text(spec.frequency)}. "
+        f"Short target history: {_latex_rich_text(spec.short_length)}. "
+        f"Horizons: {_escape_latex_text(spec.horizons.get('T1', 'T1'))} and "
+        f"{_escape_latex_text(spec.horizons.get('T2', 'T2'))}. "
+        f"Origins: {_latex_rich_text(spec.origins)}. Units: {_latex_rich_text(spec.units)}."
+    )
     lines.append("")
-    lines.append("Pooling design: " + format_pooling_statement(spec).replace("**", ""))
+    lines.append("Pooling design: " + _latex_rich_text(format_pooling_statement(spec)))
     lines.append("")
     lines.append("\\subsection*{Data scaling and justification}")
-    lines.append(format_scaling_statement(spec).replace("**", ""))
+    lines.append(_latex_rich_text(format_scaling_statement(spec)))
     lines.append("")
     lines.append("\\subsection*{Model rationale and transfer regularisation}")
     lines.append(
-        "The working design proposal is \\texttt{" + spec.design_relpath.replace("_", "\\_") + "}. "
+        "The working design proposal is \\texttt{" + _escape_latex_text(spec.design_relpath) + "}. "
         "It justifies trend, annual/weekly Fourier terms, sign/scale constants, pooling and priors "
         "from domain mechanism before fitting. The annual Fourier transfer uses the one-sided "
         "seasonal amplitude-cap potential where active; the trend-slope potential is inactive "
@@ -168,14 +303,14 @@ def _build_appendix(
         lines.append(
             "Context-only workflow evidence was persisted and is replottable from saved data "
             "without refitting. Representative context units: "
-            + ", ".join(workflow_summary.get("selected_units", []))
+            + _escape_latex_text(", ".join(workflow_summary.get("selected_units", [])))
             + "."
         )
         for code, rec in (workflow_summary.get("units") or {}).items():
             pp = rec.get("prior_predictive", {})
             ppc = rec.get("context_ppc", {})
             conv = rec.get("context_convergence", {})
-            lines.append(f"\\paragraph{{{code}.}}")
+            lines.append(f"\\paragraph{{{_escape_latex_text(code)}.}}")
             lines.append(
                 "Context NUTS convergence: "
                 + ("passed the recorded gates" if conv.get("diagnostics_ok") else "did not pass all gates; recorded as a limitation")
@@ -205,7 +340,7 @@ def _build_appendix(
             for row in rec.get("prior_sensitivity", []):
                 factor_word = factor_words.get(float(row.get("prior_scale_factor")), "alternative")
                 sens_lines.append(
-                    f"{code} {factor_word} prior scale: amplitude "
+                    f"{_escape_latex_text(code)} {factor_word} prior scale: amplitude "
                     + wcb.fmt(
                         row.get("posterior_seasonal_amplitude"),
                         2,
@@ -214,6 +349,38 @@ def _build_appendix(
                 )
         if sens_lines:
             lines.append("Prior-scale sensitivity (half, baseline and double prior scales): " + "; ".join(sens_lines) + ".")
+        # Representative workflow diagnostic figures (appendix only; full plots
+        # remain persisted under next_loop/work/<ID>/bayesian_workflow/plots).
+        if workflow_figures:
+            diag_specs = [
+                ("prior_predictive", "Prior predictive check"),
+                ("ppc", "Held-out context posterior predictive check"),
+                ("prior_sensitivity", "Prior-scale sensitivity"),
+                ("transfer_prior", "Transfer-prior coefficient moments"),
+            ]
+            for diag, title in diag_specs:
+                entries = [
+                    (unit, workflow_figures.get(unit, {}).get(diag))
+                    for unit in workflow_summary.get("selected_units", [])
+                    if workflow_figures.get(unit, {}).get(diag)
+                ]
+                if not entries:
+                    continue
+                width = "0.48\\linewidth" if len(entries) > 1 else "0.70\\linewidth"
+                unit_names = _escape_latex_text(", ".join(unit for unit, _ in entries))
+                plural = "s" if len(entries) > 1 else ""
+                lines.append(r"\begin{figure}[!htbp]")
+                lines.append(r"\centering")
+                for _unit, relpath in entries:
+                    lines.append(f"\\includegraphics[width={width}]{{{relpath}}}")
+                lines.append(
+                    f"\\caption{{{title} for representative context unit{plural} {unit_names}. "
+                    "Full diagnostic data and plots are persisted in the Bayesian-workflow artifacts.}"
+                )
+                lines.append(
+                    f"\\label{{fig:dataset-{spec.slug.replace('_', '-')}-{diag.replace('_', '-')}}}"
+                )
+                lines.append(r"\end{figure}")
     else:
         lines.append("No persisted Bayesian-workflow summary is available for this dataset yet.")
     lines.append("")
@@ -225,6 +392,9 @@ def _build_appendix(
         if not rows:
             continue
         lines.append(f"\\paragraph{{Horizon {hkey}.}}")
+        lines.append(r"\begin{center}")
+        lines.append(r"\small")
+        lines.append(r"\setlength{\tabcolsep}{4pt}")
         lines.append("\\begin{tabular}{lrr}")
         lines.append("\\hline")
         lines.append("Model & median Relative MAE & cells \\\\")
@@ -235,17 +405,18 @@ def _build_appendix(
                 4,
                 f"median Relative MAE for {r.get('model')} on horizon {hkey}",
             )
-            model = str(r.get("model", "")).replace("_", "\\_")
+            model = _escape_latex_text(r.get("model", ""))
             lines.append(f"\\texttt{{{model}}} & {val_tex} & {int(r.get('n_cells', 0))} \\\\")
         lines.append("\\hline")
         lines.append("\\end{tabular}")
+        lines.append(r"\end{center}")
         lines.append("")
     paired = methodology_summary.get("paired_contrasts") or []
     if paired:
         lines.append("\\paragraph{Paired descriptive contrasts.}")
         for r in paired:
-            a = str(r.get("a", "")).replace("_", "\\_")
-            b = str(r.get("b", "")).replace("_", "\\_")
+            a = _escape_latex_text(r.get("a", ""))
+            b = _escape_latex_text(r.get("b", ""))
             med_tex, _ = cb.fmt(
                 r.get("median_diff_a_minus_b"),
                 4,
@@ -276,17 +447,128 @@ def _build_appendix(
                 f"negative transfer rate origin {r.get('origin')} horizon {r.get('horizon')}",
             )
             lines.append(
-                f"Origin {r.get('origin')} horizon {r.get('horizon')}: negative-transfer rate {rate_tex} "
+                f"Origin {_escape_latex_text(r.get('origin'))} horizon {_escape_latex_text(r.get('horizon'))}: negative-transfer rate {rate_tex} "
                 f"over {int(r.get('n', 0))} paired units."
             )
+    # ---- Supplemental audit analyses ----
+    ctx_contrasts = methodology_summary.get("context_arm_contrasts") or []
+    calibration = methodology_summary.get("calibration") or []
+    cov = methodology_summary.get("covariance") or {}
+    parametric = methodology_summary.get("parametric_sensitivity") or []
+    scaling = methodology_summary.get("scaling_sensitivity_contrasts") or []
+    repeated = methodology_summary.get("repeated_seeds_summary") or {}
+    seasonal_summary = methodology_summary.get("seasonal_diagnostics_summary") or {}
+    cap_ablation = methodology_summary.get("seasonal_cap_ablation") or []
+    multistart = methodology_summary.get("map_multistart") or []
+    mechanism = methodology_summary.get("mechanism") or []
+    has_audit = any([ctx_contrasts, calibration, cov.get("source_rows"), parametric, scaling, repeated, seasonal_summary, cap_ablation, multistart, mechanism])
+    if has_audit:
+        lines.append("\\subsection*{Supplemental audit analyses}")
+        lines.append(
+            "The supplemental audit suite reuses saved context traces/core cells and records the "
+            "pre-registered scopes in the methodology summary; target NUTS calibration and some "
+            "sensitivity/arm analyses use the pre-registered representative panel while the core "
+            "grid remains point-only MAP."
+        )
+        if ctx_contrasts:
+            lines.append("\\paragraph{Context-type arms.}")
+            for r in ctx_contrasts:
+                med = r.get("median_diff_a_minus_b")
+                med_tex, _ = cb.fmt(
+                    med,
+                    4,
+                    f"context arm contrast {r.get('contrast')} horizon {r.get('horizon')} median diff",
+                )
+                lines.append(
+                    f"Horizon {_escape_latex_text(r.get('horizon'))}, {_escape_latex_text(r.get('contrast'))}: "
+                    f"median paired difference {med_tex} (n={int(r.get('n_paired_units', 0) or 0)})."
+                )
+        if calibration:
+            lines.append("\\paragraph{Target NUTS calibration (representative panel).}")
+            lines.append(r"\begin{center}")
+            lines.append(r"\small")
+            lines.append(r"\begin{tabular}{llrrrrl}")
+            lines.append(r"\hline")
+            lines.append(r"Origin & Unit & Horizon & Coverage 95 & CRPS & PIT & Converged \\")
+            lines.append(r"\hline")
+            for r in calibration:
+                cov_tex, _ = cb.fmt(r.get("coverage_95"), 3, f"calibration coverage95 {r.get('origin')} {r.get('series')} {r.get('horizon')}")
+                crps_tex, _ = cb.fmt(r.get("crps_mean"), 4, f"calibration CRPS {r.get('origin')} {r.get('series')} {r.get('horizon')}")
+                pit_tex, _ = cb.fmt(r.get("pit_mean"), 3, f"calibration PIT {r.get('origin')} {r.get('series')} {r.get('horizon')}")
+                lines.append(
+                    f"{_escape_latex_text(r.get('origin'))} & {_escape_latex_text(r.get('series'))} & "
+                    f"{_escape_latex_text(r.get('horizon'))} & {cov_tex} & {crps_tex} & {pit_tex} & "
+                    f"{'yes' if str(r.get('convergence_ok')).lower() == 'true' else 'no'} \\"
+                )
+            lines.append(r"\hline")
+            lines.append(r"\end{tabular}")
+            lines.append(r"\end{center}")
+            if not any(str(r.get("convergence_ok")).lower() == "true" for r in calibration):
+                lines.append("All recorded target NUTS calibration attempts failed at least one convergence gate; these predictive summaries are exploratory and no calibrated-interval claim is made.")
+        if parametric:
+            lines.append("\\paragraph{Parametric transfer sensitivity.}")
+            for r in parametric:
+                d = r.get("median_diff_second_minus_transfer")
+                d_tex, _ = cb.fmt(d, 4, f"parametric transfer median diff horizon {r.get('horizon')}")
+                lines.append(
+                    f"Horizon {_escape_latex_text(r.get('horizon'))}, {_escape_latex_text(r.get('contrast'))}: "
+                    f"median difference second minus transfer {d_tex} (n={int(r.get('n_paired', 0) or 0)})."
+                )
+        if cov.get("source_rows"):
+            lines.append(
+                f"Covariance summaries were computed for {int(cov.get('source_rows', 0))} source-context cells; "
+                f"representative transfer-prior covariance comparisons: {len(cov.get('comparison_rows') or [])}."
+            )
+            for r in (cov.get("comparison_rows") or [])[:8]:
+                diff_tex, _ = cb.fmt(r.get("max_abs_cov_diff"), 6, f"covariance max abs diff {r.get('origin')} {r.get('series')}")
+                corr_tex, _ = cb.fmt(r.get("max_abs_corr_diff"), 6, f"covariance max abs corr diff {r.get('origin')} {r.get('series')}")
+                lines.append(
+                    f"Representative cell {_escape_latex_text(r.get('origin'))}/{_escape_latex_text(r.get('series'))}: "
+                    f"max absolute covariance difference {diff_tex}, max absolute correlation difference {corr_tex}."
+                )
+        if scaling:
+            lines.append("\\paragraph{Scaling sensitivity.}")
+            for r in scaling:
+                d = r.get("median_diff_second_minus_transfer")
+                d_tex, _ = cb.fmt(d, 4, f"scaling sensitivity median diff horizon {r.get('horizon')}")
+                lines.append(
+                    f"Horizon {_escape_latex_text(r.get('horizon'))}, {_escape_latex_text(r.get('contrast'))}: "
+                    f"median difference alternative minus transfer {d_tex} (n={int(r.get('n_paired', 0) or 0)})."
+                )
+        if repeated:
+            med_r, _ = cb.fmt(repeated.get("median_range"), 6, "repeated seeds median across-seed range")
+            max_r, _ = cb.fmt(repeated.get("max_range"), 6, "repeated seeds max across-seed range")
+            lines.append(
+                f"Repeated-seed MAP checks: median across-seed Relative-MAE range {med_r}, maximum {max_r} over {int(repeated.get('n_rows', 0))} cell-horizon rows (MAP determinism, not sampling uncertainty)."
+            )
+        if seasonal_summary:
+            corr_tex, _ = cb.fmt(seasonal_summary.get("median_annual_curve_correlation"), 3, "seasonal diagnostics median annual curve correlation")
+            lines.append(
+                f"Seasonal diagnostics: {int(seasonal_summary.get('n_rows', 0))} cells; median context-target annual curve correlation {corr_tex}; {int(seasonal_summary.get('n_negative_correlation', 0))} cells have negative correlation."
+            )
+            for r in cap_ablation:
+                d = r.get("median_diff_second_minus_transfer")
+                d_tex, _ = cb.fmt(d, 4, f"seasonal cap ablation median diff horizon {r.get('horizon')}")
+                lines.append(
+                    f"Cap-off ablation horizon {_escape_latex_text(r.get('horizon'))}: median difference cap-off minus transfer {d_tex} (n={int(r.get('n_paired', 0) or 0)})."
+                )
+        if multistart:
+            lines.append(f"MAP multi-start diagnostics recorded for {len(multistart)} representative cells (five starts per cell); see methodology tables for distinct-solution counts.")
+        if mechanism:
+            lines.append("\\paragraph{Synthetic mechanism probe.}")
+            for r in mechanism:
+                ratio_tex, _ = cb.fmt(r.get("ratio_transfer_over_notransfer"), 4, f"mechanism ratio {r.get('regime')}")
+                lines.append(
+                    f"Regime {_escape_latex_text(r.get('regime'))}: transfer/no-transfer MAE ratio {ratio_tex}."
+                )
     lines.append("")
     lines.append("\\subsection*{Failures, gaps and limitations}")
     gaps = methodology_summary.get("gaps") or []
     if gaps:
         lines.append("\\begin{itemize}")
         for gap in gaps:
-            analysis = str(gap.get("analysis", "")).replace("_", "\\_")
-            reason = str(gap.get("reason", "")).replace("_", "\\_").replace("%", "\\%")
+            analysis = _escape_latex_text(gap.get("analysis", ""))
+            reason = _latex_rich_text(gap.get("reason", ""))
             lines.append(f"\\item \\texttt{{{analysis}}}: {reason}")
         lines.append("\\end{itemize}")
     else:
@@ -380,7 +662,10 @@ def run_paper(
     try:
         backup = _backup_paper(root_path, spec)
         appendix_name = f"dataset_appendix_{spec.slug}.tex"
-        appendix_text, claims = _build_appendix(
+        workflow_figures = _copy_workflow_figures(
+            root_path, spec, paper_dir, workflow_summary
+        )
+        appendix_text, appendix_claims = _build_appendix(
             spec=spec,
             methodology_summary=methodology_summary,
             methodology_manifest_sha=sha256_file(meth_manifest_path),
@@ -388,7 +673,26 @@ def run_paper(
             workflow_summary=workflow_summary,
             workflow_manifest_sha=workflow_manifest_sha,
             workflow_summary_rel=workflow_summary_rel,
+            workflow_figures=workflow_figures,
         )
+        story_records = _story_records(
+            root_path,
+            spec,
+            methodology_summary,
+            meth_summary_path.relative_to(root_path).as_posix(),
+            sha256_file(meth_manifest_path),
+        )
+        story_payload, story_claims = build_story_payload(story_records)
+        claims = list(appendix_claims) + list(story_claims)
+        seen_claim_ids: set[str] = set()
+        for claim in claims:
+            base = str(claim["id"])
+            if base in seen_claim_ids:
+                suffix = 2
+                while f"{base}-{suffix}" in seen_claim_ids:
+                    suffix += 1
+                claim["id"] = f"{base}-{suffix}"
+            seen_claim_ids.add(str(claim["id"]))
         appendix_path = paper_dir / "main" / appendix_name
         appendix_path.write_text(appendix_text, encoding="utf-8", newline="\n")
         claims_dir = out_dir
@@ -397,10 +701,13 @@ def run_paper(
             claims_dir / "claims.json",
             {"schema": "vangja-next-paper-claims/1", "dataset_id": spec.dataset_id, "claims": claims},
         )
-        # Update main manuscript include and both AI-use statements.
+        # Update main manuscript story, include, AI-use statements and layout.
         main_text = main_tex.read_text(encoding="utf-8")
-        main_text = _append_input_once(main_text, appendix_name)
         main_text = _replace_ai_statement(main_text)
+        main_text, story_info = apply_paper_story(main_text, story_payload)
+        main_text, layout_info = apply_paper_layout(
+            main_text, paper_dir / "main", appendix_input=appendix_name
+        )
         main_tex.write_text(main_text, encoding="utf-8", newline="\n")
         jss_text = jss_tex.read_text(encoding="utf-8")
         jss_text = _replace_ai_statement(jss_text)
@@ -484,6 +791,12 @@ def run_paper(
             "backup": backup_rel,
             "jss_refresh": jss_refresh,
             "build": build_result,
+            "layout": layout_info,
+            "story": {
+                **story_info,
+                "datasets": [r["spec"].dataset_id for r in story_records],
+            },
+            "workflow_figures": workflow_figures,
             "ai_use_statement_policy": AI_USE_TEXT,
             "elapsed_s": time.perf_counter() - started,
             "created_at": utc_now(),

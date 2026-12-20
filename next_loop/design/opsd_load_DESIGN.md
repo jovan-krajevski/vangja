@@ -24,7 +24,7 @@ Electricity demand is baseload plus heating/cooling plus economic/industrial/lig
 **Long context model (per country capital × origin; one series, complete pooling; NUTS):**
 
 ```python
-FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_strength=100)
+FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete")
 + FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.3,
                      pool_type="complete", tune_method=None, loss_factor_for_tune=0.0)
 ```
@@ -37,14 +37,14 @@ A smooth annual order-3 Fourier (6 coefficients) captures the weather cycle; no 
 LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.05,
             intercept_mean=0.5, intercept_sd=0.25, delta_side="right",
             pool_type="partial", delta_pool_type="partial", tune_method=None,
-            delta_tune_method=None, loss_factor_for_tune=0.0, shrinkage_strength=4)
-+ UniformConstant(lower=-1.0, upper=1.0, pool_type="partial", shrinkage_strength=4)
+            delta_tune_method=None, loss_factor_for_tune=0.0, shrinkage_strength=100)
++ UniformConstant(lower=-1.0, upper=1.0, pool_type="partial", shrinkage_strength=100)
   * FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.25,
                        pool_type="partial", tune_method="prior_from_idata",
-                       loss_factor_for_tune=1.0, shrinkage_strength=4, shift_for_tune=False)
+                       loss_factor_for_tune=1.0, shrinkage_strength=100, shift_for_tune=False)
 + FourierSeasonality(period=7, series_order=2, beta_mean=0.0, beta_sd=0.25,
                     pool_type="partial", tune_method=None, loss_factor_for_tune=0.0,
-                    shrinkage_strength=4)
+                    shrinkage_strength=100)
 ```
 
 ## 3. Decision justification
@@ -56,7 +56,7 @@ LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.
 | Weekly seasonality | Target-only period 7 order 2, partial, no transfer | Weekday/weekend industrial/occupancy cycle identifiable from 13 weekly cycles in 91 days; temperature context has no behavioral weekly cycle. |
 | Additive/multiplicative | **Additive** (`+`) | Load MW is a sum of baseload + heating/cooling + weekday activity; `maxabs` normalization preserves relative amplitude; transfer prior semantics are additive. |
 | Sign/scale | **`UniformConstant(-1,1)` on annual Fourier** | Winter heating load is anti-phase with summer temperature in many countries; `[-1,1]` allows per-country sign inversion and attenuation/amplitude scaling. Essential fix for the discarded run's missing component. |
-| Pooling | Context complete (single local series); **local long–short pair partial pooling only** (`shrinkage_strength=4` on target hierarchy); **no cross-country pooling** | Each country has its own local temperature context, so cross-country partial pooling is not applicable; partial pooling operates only between the local long series and local short series (the TimeSeers-like local model, and Vangja + partial pooling + transfer with transfer). Exact local-pair semantics to confirm after `/explain`. |
+| Pooling | Context complete (single local series); **local long–short pair partial pooling only** (`shrinkage_strength=100` on target hierarchy); **no cross-country pooling** | Each country has its own local temperature context, so cross-country partial pooling is not applicable; partial pooling operates only between the local long series and local short series (the TimeSeers-like local model, and Vangja + partial pooling + transfer with transfer). Exact local-pair semantics to confirm after `/explain`. |
 | Priors | See `DESIGN_COMMON.md`; context intercept `N(.5,.3)`, context beta `N(0,.3)`; target intercept `N(.5,.25)`, slope `N(0,.05)`, target beta heterogeneity `beta_sd=.25`, noise `HalfNormal(.5)` | Weakly informative in `maxabs` units; justified by scaled range/physics, not copied from the discarded run; validated context-only via prior predictive/sensitivity/NUTS convergence/PPC. |
 
 ## 4. Dataset-specific notes and open questions

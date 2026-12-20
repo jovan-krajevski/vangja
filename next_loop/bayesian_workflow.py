@@ -55,6 +55,16 @@ def _context_raw_scale(model) -> tuple[float, float]:
     return float(yp["y_min"]), float(yp["y_max"]) - float(yp["y_min"])
 
 
+def _ppc_actual_raw(holdout_part: pd.DataFrame) -> np.ndarray:
+    """Return held-out actuals in their raw original units.
+
+    ``context_frame`` comes from the data adapter already in original units
+    (e.g. degrees C).  Applying the fitted model's maxabs scale here would
+    double-scale the actuals and falsely collapse PPC coverage.
+    """
+    return holdout_part["y"].to_numpy(dtype=float)
+
+
 def _predict_from_draw(model, future: pd.DataFrame, draw_dict: dict[str, Any]) -> np.ndarray:
     """Evaluate one posterior draw's deterministic mean (scaled, group 0)."""
     pred = model._predict(future[["ds", "t"]].copy(), "mapx", draw_dict, None)
@@ -479,8 +489,7 @@ def run_bayesian_workflow(
             ppc_draws = _posterior_predictive_samples(
                 ppc_model, holdout_dates, n_draws=200, seed=seed
             )
-            y_ppc_min, y_ppc_scale = _context_raw_scale(ppc_model)
-            actual = holdout_part["y"].to_numpy(dtype=float) * y_ppc_scale + y_ppc_min
+            actual = _ppc_actual_raw(holdout_part)
             q025 = np.percentile(ppc_draws, 2.5, axis=0)
             q975 = np.percentile(ppc_draws, 97.5, axis=0)
             q50 = np.median(ppc_draws, axis=0)

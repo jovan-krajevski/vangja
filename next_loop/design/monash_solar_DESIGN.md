@@ -19,7 +19,7 @@ Solar PV output is governed by solar geometry and irradiance: both irradiance an
 **Long context (NASA POWER irradiance × origin; one series, complete pooling; NUTS):**
 
 ```python
-FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_strength=100)
+FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete")
 + FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.3,
                      pool_type="complete", tune_method=None, loss_factor_for_tune=0.0)
 ```
@@ -29,11 +29,11 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_
 **Short target (all eligible stations jointly as one shared-context partial-pooling panel × origin; transfer from the shared irradiance posterior; MAP grid):**
 
 ```python
-FlatTrend(intercept_mean=0.5, intercept_sd=0.25, pool_type="partial", shrinkage_strength=4)
-+ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=4)
+FlatTrend(intercept_mean=0.5, intercept_sd=0.25, pool_type="partial", shrinkage_strength=100)
++ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=100)
   * FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.25,
                        pool_type="partial", tune_method="prior_from_idata",
-                       loss_factor_for_tune=1.0, shrinkage_strength=4, shift_for_tune=False)
+                       loss_factor_for_tune=1.0, shrinkage_strength=100, shift_for_tune=False)
 ```
 
 No weekly Fourier, no linear trend: neither is physically expected; adding them would fit weather noise on 91 days. Positive UniformConstant preserves in-phase sign and scales amplitude; additive normalized daily energy.
@@ -47,7 +47,7 @@ No weekly Fourier, no linear trend: neither is physically expected; adding them 
 | Weekly seasonality | **None** | Daily solar generation has no behavioral weekday/weekend seasonal physics; weekend/weekday difference is noise. |
 | Additive/multiplicative | **Additive** normalized energy | PV energy responds approximately linearly to irradiance; additive seasonal curve on maxabs scale natural; no log transform. |
 | Sign/scale | Positive **`UniformConstant(0,2)`** on annual | Irradiance and PV output are physically in-phase; preserve positive sign while adapting normalized amplitude between context and target. |
-| Pooling | Context complete; **joint target panel with partial pooling across all stations/short series** (`shrinkage_strength=4`) + shared-context transfer | One irradiance context is shared by all stations; partial pooling across short series borrows strength while allowing station heterogeneity; TimeSeers-like is this panel without transfer, Vangja + partial pooling + transfer adds transfer. |
+| Pooling | Context complete; **joint target panel with partial pooling across all stations/short series** (`shrinkage_strength=100`) + shared-context transfer | One irradiance context is shared by all stations; partial pooling across short series borrows strength while allowing station heterogeneity; TimeSeers-like is this panel without transfer, Vangja + partial pooling + transfer adds transfer. |
 | Priors | `DESIGN_COMMON.md` defaults: context intercept `N(.5,.3)`, beta `N(0,.3)`; target intercept `N(.5,.25)`, beta_sd .25, noise `HalfNormal(.5)` | Weakly informative scaled priors; validated context-only; no target tuning. |
 
 ## 4. Dataset-specific notes and open questions

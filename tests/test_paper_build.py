@@ -37,8 +37,10 @@ def test_fit_tables_escapes_specials_and_balances_multicolumn():
     assert r"origin\_apr.}} \\" in out
     body = "\n".join(line for line in out.splitlines() if not line.lstrip().startswith("%"))
     assert body.count("{") == body.count("}")
-    assert out.count(r"\resizebox{\textwidth}{!}{\begin{tabular}") == 1
-    assert out.count(r"\end{tabular}}") == 1
+    # Tables must remain natural-width for the /paper layout pass (landscape /
+    # readable font selection); the old resizebox shrink is retired.
+    assert r"\resizebox" not in out
+    assert out.count(r"\begin{tabular}") == 1
 
 
 def test_build_payload_is_deterministic_and_claims_pin_artifacts():

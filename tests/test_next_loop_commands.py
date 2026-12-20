@@ -189,6 +189,12 @@ def test_design_model_parser_uses_current_markdown_and_rejects_unsafe_code(tmp_p
     assert linear.n_changepoints == 0 and linear.tune_method is None
     uniform = [x for x in target_leaves if type(x).__name__ == "UniformConstant"][0]
     assert (uniform.lower, uniform.upper) == (-1.0, 1.0)
+    # Target partial components use strong TimeSeers-style shrinkage; complete
+    # context proposal lines omit the inert shrinkage parameter.
+    for leaf in target_leaves:
+        assert getattr(leaf, "shrinkage_strength", None) == 100
+    context_text = spec.design_path(tmp_path).read_text().split("```python")[1].split("```")[0]
+    assert "shrinkage_strength" not in context_text
 
     # Edit the working markdown model code block and ensure parsing follows it.
     path = spec.design_path(tmp_path)
@@ -341,6 +347,9 @@ def test_paper_appendix_claims_ai_statement_and_markers():
         workflow_summary_rel="next_loop/work/A2_opsd/bayesian_workflow/summary.json",
     )
     assert "Dataset appendix: OPSD country electricity load" in text
+    assert "\\texttt{A2\\_opsd}" in text
+    assert "\\label{app:dataset-opsd-load}" in text
+    assert "`" not in text
     assert "Data scaling and justification" in text
     assert "Bayesian workflow" in text
     assert "point-only" in text
@@ -363,6 +372,16 @@ def test_paper_appendix_claims_ai_statement_and_markers():
     once = _append_input_once(doc, "dataset_appendix_opsd_load.tex")
     assert once.count("\\input{dataset_appendix_opsd_load.tex}") == 1
     assert _append_input_once(once, "dataset_appendix_opsd_load.tex") == once
+    with_bib = (
+        "\\begin{document}\n\\appendix\n\\section{A}\n"
+        "\\bibliographystyle{amsplain}\n\\bibliography{refs}\n"
+        "\\input{dataset_appendix_opsd_load.tex}\n\\end{document}\n"
+    )
+    moved = _append_input_once(with_bib, "dataset_appendix_opsd_load.tex")
+    assert moved.index("\\input{dataset_appendix_opsd_load.tex}") < moved.index("\\bibliographystyle")
+    assert moved.count("\\input{dataset_appendix_opsd_load.tex}") == 1
+    assert "\\FloatBarrier" in moved
+    assert _append_input_once(moved, "dataset_appendix_opsd_load.tex") == moved
 
 
 def test_train_eval_orchestration_training_only_with_mocked_fits(tmp_path: Path, monkeypatch):
@@ -574,3 +593,297 @@ def test_methodology_runs_nonpause_without_refits_and_records_gaps(tmp_path: Pat
     assert (meth_dir / "tables" / "gaps.csv").is_file()
     assert (meth_dir / "tables" / "section11_retention_inventory.csv").is_file()
     assert load_state(tmp_path, spec)["stages"]["methodology"]["status"] == "done"
+
+
+def test_ppc_actual_raw_keeps_adapter_units():
+    from next_loop.bayesian_workflow import _ppc_actual_raw
+
+    frame = pd.DataFrame({"y": np.array([10.0, 12.5, -1.5])})
+    np.testing.assert_allclose(_ppc_actual_raw(frame), np.array([10.0, 12.5, -1.5]))
+
+
+def test_paper_appendix_includes_workflow_figures_and_layout_fixes(tmp_path: Path):
+    from next_loop.paper_layout import apply_paper_layout
+    from next_loop.paper_update import _copy_workflow_figures
+
+    spec = get_dataset("A2_opsd")
+    # Figure copy helper uses persisted workflow plots and a paper-relative path.
+    plots = tmp_path / "next_loop" / "work" / "A2_opsd" / "bayesian_workflow" / "plots"
+    plots.mkdir(parents=True)
+    for name in ("prior_predictive_DE.png", "ppc_DE.png", "prior_sensitivity_DE.png", "transfer_prior_DE.png"):
+        (plots / name).write_bytes(b"fake-png")
+    paper_dir = tmp_path / "paper"
+    (paper_dir / "main").mkdir(parents=True)
+    figures = _copy_workflow_figures(
+        tmp_path,
+        spec,
+        paper_dir,
+        {"selected_units": ["DE"]},
+    )
+    assert set(figures["DE"]) == {"prior_predictive", "ppc", "prior_sensitivity", "transfer_prior"}
+    assert (paper_dir / "main" / figures["DE"]["ppc"]).is_file()
+
+    method = {
+        "horizons": ["T1"],
+        "comparison_table": [{"horizon": "T1", "model": "vangja_transfer", "median_rel_mae": 0.5, "n_cells": 4}],
+        "paired_contrasts": [],
+        "negative_transfer_by_origin": [],
+        "gaps": [],
+    }
+    wf = {
+        "selected_units": ["DE"],
+        "units": {
+            "DE": {
+                "prior_predictive": {"coverage_within_observed_range": 0.6},
+                "context_ppc": {"coverage_95": 0.95, "mae_median": 2.0},
+                "context_convergence": {"diagnostics_ok": True},
+                "prior_sensitivity": [],
+            }
+        },
+    }
+    text, _ = _build_appendix(
+        spec=spec,
+        methodology_summary=method,
+        methodology_manifest_sha="a" * 64,
+        methodology_summary_rel="next_loop/work/A2_opsd/methodology/summary.json",
+        workflow_summary=wf,
+        workflow_manifest_sha="b" * 64,
+        workflow_summary_rel="next_loop/work/A2_opsd/bayesian_workflow/summary.json",
+        workflow_figures=figures,
+    )
+    assert r"\includegraphics" in text
+    assert r"\label{fig:dataset-opsd-load-ppc}" in text
+    assert r"\caption{Prior predictive check for representative context unit DE" in text
+
+    gen = paper_dir / "main" / "generated"
+    gen.mkdir(parents=True, exist_ok=True)
+    (gen / "wide.tex").write_text(
+        "% generated\n\\begin{tabular}{lrrrrrrrrrr}\n\\hline\na & b & c & d & e & f & g & h & i & j \\\\\n\\hline\n\\end{tabular}\n"
+    )
+    (gen / "narrow.tex").write_text(
+        "% generated\n\\begin{tabular}{lrr}\n\\hline\na & 1 & 2 \\\\\n\\hline\n\\end{tabular}\n"
+    )
+    doc = (
+        "\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\n"
+        "\\section{Results}\n"
+        "\\begin{table}[p]\n\\centering\n\\caption{Wide.}\n\\label{tab:wide}\n"
+        "\\scriptsize\n\\input{generated/wide.tex}\n\\end{table}\n"
+        "\\begin{table}[p]\n\\centering\n\\caption{Narrow.}\n\\label{tab:narrow}\n"
+        "\\input{generated/narrow.tex}\n\\end{table}\n"
+        "\\appendix\n\\section{Diagnostics}\n"
+        "\\bibliographystyle{amsplain}\n\\bibliography{refs}\n"
+        "\\input{dataset_appendix_opsd_load.tex}\n\\end{document}\n"
+    )
+    fixed, info = apply_paper_layout(doc, paper_dir / "main", appendix_input="dataset_appendix_opsd_load.tex")
+    assert "\\usepackage{rotating}" in fixed
+    assert "\\usepackage[section]{placeins}" in fixed
+    assert fixed.index("\\input{dataset_appendix_opsd_load.tex}") < fixed.index("\\bibliographystyle")
+    assert fixed.index("\\FloatBarrier") < fixed.index("\\appendix")
+    assert "\\begin{sidewaystable}[!htbp]" in fixed
+    assert "\\begin{table}[!htbp]" in fixed
+    assert "\\footnotesize" in fixed and "\\small" in fixed
+    assert "\\resizebox" not in fixed
+    assert info["table_layout"]["tables"] == 2
+    assert info["table_layout"]["landscape"] == 1
+    again, _ = apply_paper_layout(fixed, paper_dir / "main", appendix_input="dataset_appendix_opsd_load.tex")
+    assert again == fixed
+
+
+def test_paper_story_rewrites_main_story_and_moves_legacy_results(tmp_path: Path):
+    from next_loop.paper_layout import apply_paper_layout
+    from next_loop.paper_story import apply_paper_story, build_story_payload
+
+    spec = get_dataset("A2_opsd")
+    summary = {
+        "horizons": ["T1", "T2"],
+        "comparison_table": [
+            {"horizon": "T1", "model": "vangja_transfer", "median_rel_mae": 0.5002, "n_units": 147},
+            {"horizon": "T1", "model": "vangja_notransfer", "median_rel_mae": 0.6903, "n_units": 147},
+            {"horizon": "T1", "model": "vangja_target_only", "median_rel_mae": 0.6903, "n_units": 147},
+            {"horizon": "T1", "model": "hw_da", "median_rel_mae": 0.5255, "n_units": 147},
+            {"horizon": "T2", "model": "vangja_transfer", "median_rel_mae": 0.5743, "n_units": 71},
+            {"horizon": "T2", "model": "vangja_notransfer", "median_rel_mae": 0.8800, "n_units": 71},
+            {"horizon": "T2", "model": "vangja_target_only", "median_rel_mae": 0.8799, "n_units": 71},
+            {"horizon": "T2", "model": "seasonal_naive_mean", "median_rel_mae": 0.8925, "n_units": 71},
+        ],
+    }
+    payload, claims = build_story_payload(
+        [{"spec": spec, "summary": summary, "summary_rel": "next_loop/work/A2_opsd/methodology/summary.json", "manifest_sha": "a" * 64}]
+    )
+    assert claims and all(c["id"].startswith("NS-A2_opsd-") for c in claims)
+    assert "0.5002" in payload["abstract"]
+    assert "Vangja + partial pooling + transfer" in payload["abstract"]
+    assert "smart-home" in payload["abstract"] and "just-for-fun" in payload["abstract"]
+    assert "tab:next_loop_main" in payload["results_block"]
+    doc = (
+        "\\documentclass{amsart}\n\\begin{document}\n\\begin{abstract}\nOld stocks abstract.\n\\newline\n\\noindent \\textit{Keywords.} Bayesian\n\\end{abstract}\n"
+        "\\section{Introduction}\nOld intro.\n"
+        "\\section{Methodology and experimental design}\\label{ch_methodology}\nOld methods.\n"
+        "\\section{Results}\\label{ch_results}\n\\input{generated/results_section.tex}\nOld stocks results.\n"
+        "\\section{Limitations}\\label{ch_limitations}\nOld limitations.\n"
+        "\\section{Conclusion}\\label{ch_conclusion}\nOld conclusion.\n"
+        "\\appendix\n\\section{Diagnostics}\\label{app:diagnostics}\nOld appendix.\n"
+        "\\bibliographystyle{amsplain}\n\\bibliography{refs}\n\\end{document}\n"
+    )
+    story_text, info = apply_paper_story(doc, payload)
+    assert info["moved_legacy_results"] is True
+    assert "Old stocks abstract" not in story_text
+    assert "Old stocks results" in story_text
+    assert "\\label{app:legacy_results}" in story_text
+    assert story_text.index("\\label{app:legacy_results}") < story_text.index("\\bibliographystyle")
+    assert "subch_new_benchmark" in story_text
+    assert "tab:next_loop_main" in story_text
+    assert "Old limitations" in story_text and "Scope of the new benchmark evidence" in story_text
+    assert "New benchmark summary" in story_text
+    again, _ = apply_paper_story(story_text, payload)
+    assert again == story_text
+    # layout places dataset appendix before legacy appendix and bibliography
+    layout_text, layout_info = apply_paper_layout(
+        again, tmp_path / "main", appendix_input="dataset_appendix_opsd_load.tex"
+    )
+    assert layout_text.index("\\input{dataset_appendix_opsd_load.tex}") < layout_text.index("\\label{app:legacy_results}")
+    assert layout_text.index("\\label{app:legacy_results}") < layout_text.index("\\bibliographystyle")
+    assert layout_info["table_layout"]["tables"] >= 1
+
+
+def test_methodology_consumes_audit_tables_without_gaps(tmp_path: Path):
+    from next_loop.methodology import run_methodology
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    approve_design(tmp_path, spec, note="approved")
+    hashes = design_hashes(tmp_path, spec)
+    run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
+    run_dir.mkdir(parents=True)
+    rows = []
+    for config, base in [("vangja_transfer", 0.9), ("vangja_notransfer", 1.0), ("vangja_target_only", 1.2), ("vangja_oracle", 0.8), ("hw_da", 1.05)]:
+        for origin in ["2018-01-01", "2018-04-02"]:
+            for series in ["DE", "FR"]:
+                rows.append({"series": series, "origin": origin, "horizon": "T1", "config": config, "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": base, "persistence_mae_scaled": 1.0, "rel_mae": base, "excluded": False, "target_scale": 100.0, "fallback": False, "fallback_reason": ""})
+    pd.DataFrame(rows).to_csv(run_dir / "metrics.csv", index=False)
+    (run_dir / "summary.json").write_text(json.dumps({"schema": "vangja-next-run-summary/1", "dataset_id": "A2_opsd", "slug": "opsd_load", "design_hashes": hashes, "horizons": {"T1": {"vangja_transfer": {"median_rel_mae": 0.9}, "best_baseline": {"name": "hw_da", "median_rel_mae": 1.05}}}, "arms_metadata": []}))
+    (run_dir / "manifest.json").write_text(json.dumps({"schema": "vangja-next-run-manifest/1"}))
+    audit = run_dir / "audit"
+    tables = audit / "tables"
+    tables.mkdir(parents=True)
+    (audit / "summary.json").write_text(json.dumps({"schema": "vangja-next-audit/1"}))
+    (audit / "manifest.json").write_text(json.dumps({"schema": "vangja-next-audit-manifest/1"}))
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "context_similarity": 0.2}]).to_csv(tables / "descriptors.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "horizon": "T1", "coverage_95": 0.9, "crps_mean": 1.0, "pit_mean": 0.5, "convergence_ok": False}]).to_csv(tables / "calibration_summary.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "arm": "context_N", "status": "done"}]).to_csv(tables / "context_arms.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "variable": "fs_0 - beta", "cov_condition_number": 2.0}]).to_csv(tables / "covariance_source_summary.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "max_abs_cov_diff": 0.001}]).to_csv(tables / "covariance_comparison.csv", index=False)
+    pd.DataFrame([{"contrast": "vangja_transfer vs vangja_transfer_parametric", "horizon": "T1", "n_paired": 2, "median_diff_second_minus_transfer": 0.01}]).to_csv(tables / "audit_paired_comparisons.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "status": "done"}]).to_csv(tables / "scaling_sensitivity_cells.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "horizon": "T1", "range": 0.0}]).to_csv(tables / "repeated_seeds_summary.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "annual_curve_correlation": 0.5}]).to_csv(tables / "seasonal_diagnostics.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "distinct_solutions": 1}]).to_csv(tables / "map_multistart.csv", index=False)
+    pd.DataFrame([{"regime": "aligned_shared", "ratio_transfer_over_notransfer": 1.0}]).to_csv(tables / "mechanism_summary.csv", index=False)
+    pd.DataFrame([{"origin": "2018-01-01", "series": "DE", "horizon": "T1", "config": "context_X", "rel_mae": 0.9, "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": 0.9, "persistence_mae_scaled": 1.0, "excluded": False, "target_scale": 100.0, "fallback": False, "fallback_reason": ""}, {"origin": "2018-01-01", "series": "DE", "horizon": "T1", "config": "context_N", "rel_mae": 1.1, "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": 1.1, "persistence_mae_scaled": 1.0, "excluded": False, "target_scale": 100.0, "fallback": False, "fallback_reason": ""}]).to_csv(tables / "audit_metrics.csv", index=False)
+    pd.DataFrame().to_csv(audit / "failures.csv", index=False)
+    message, summary = run_methodology(tmp_path, spec, n_bootstrap=20)
+    assert "audit tables present: True" in message
+    assert summary["calibration"] and summary["parametric_sensitivity"] and summary["mechanism"]
+    assert not any(g["analysis"] == "posterior_predictive_target/calibration" for g in summary["gaps"])
+    assert any("failed at least one convergence gate" in x for x in summary["limitations"])
+    assert (tmp_path / "next_loop" / "work" / "A2_opsd" / "methodology" / "tables" / "calibration_summary.csv").is_file()
+
+
+def test_run_resume_preserves_failures_and_calls_audit(tmp_path: Path, monkeypatch):
+    from next_loop import run_experiment as R
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    approve_design(tmp_path, spec, note="approved")
+    hashes = design_hashes(tmp_path, spec)
+    run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
+    cells_dir = run_dir / "cells"
+    cells_dir.mkdir(parents=True)
+    (run_dir / "metrics").mkdir(parents=True)
+    (run_dir / "checkpoints").mkdir(parents=True)
+    (run_dir / "forecasts").mkdir(parents=True)
+    origins = ["2018-01-01", "2018-04-02", "2018-07-02", "2018-10-01"]
+    for origin in origins:
+        (run_dir / "checkpoints" / f"{origin}.json").write_text(json.dumps({"design_hashes": hashes, "summary": {"n_metric_rows": 1, "n_failures": 1}}))
+        pd.DataFrame([{"series": "DE", "origin": origin, "horizon": "T1", "config": "vangja_transfer", "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": 1.0, "persistence_mae_scaled": 1.0, "rel_mae": 1.0, "excluded": False, "target_scale": 100.0, "fallback": False, "fallback_reason": ""}]).to_csv(run_dir / "metrics" / f"metrics_{origin}.csv", index=False)
+        pd.DataFrame([{"origin": origin, "series": "CS", "stage": "eligibility_train", "method": "", "horizon": "", "reason": "n_train=0 (<73)"}]).to_csv(run_dir / "metrics" / f"failures_{origin}.csv", index=False)
+    pd.DataFrame([{"dataset_id": "A2_opsd", "origin": "2018-01-01", "series": "CS", "horizon": "", "decision": "excluded", "reason": "n_train=0 (<73)"}]).to_csv(run_dir / "availability.csv", index=False)
+
+    class FakeAdapter:
+        implemented = True
+
+        def load_full_daily_targets(self):
+            dates = pd.date_range("2015-01-01", "2019-04-30", freq="D")
+            return {"DE": pd.DataFrame({"ds": dates, "y": np.ones(len(dates)) * 100.0})}, {"DE": "transparency"}
+
+    called = {}
+
+    def fake_audit(**kwargs):
+        called.update(kwargs)
+        return {"n_audit_metric_rows": 0, "n_failures": 0, "n_calibration_rows": 0}
+
+    monkeypatch.setattr(R, "get_adapter", lambda root, spec: FakeAdapter())
+    monkeypatch.setattr(R, "run_audit_suite", fake_audit)
+    message, summary = R.run_experiment(tmp_path, spec, resume=True)
+    assert called
+    assert "Audit suite:" in message
+    failures = pd.read_csv(run_dir / "failures.csv")
+    availability = pd.read_csv(run_dir / "availability.csv")
+    assert len(failures) == 4 and len(availability) == 1
+    assert summary["audit"]["n_audit_metric_rows"] == 0
+
+
+def test_run_paper_integration_applies_story_layout_and_claims(tmp_path: Path):
+    from next_loop.paper_update import run_paper
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    approve_design(tmp_path, spec, note="approved")
+    hashes = design_hashes(tmp_path, spec)
+    meth = tmp_path / "next_loop" / "work" / "A2_opsd" / "methodology"
+    meth.mkdir(parents=True)
+    summary = {
+        "schema": "vangja-next-methodology-summary/1",
+        "dataset_id": "A2_opsd",
+        "slug": "opsd_load",
+        "design_hashes": hashes,
+        "horizons": ["T1"],
+        "comparison_table": [
+            {"horizon": "T1", "model": "vangja_transfer", "median_rel_mae": 0.5002, "n_units": 147},
+            {"horizon": "T1", "model": "vangja_notransfer", "median_rel_mae": 0.6903, "n_units": 147},
+            {"horizon": "T1", "model": "vangja_target_only", "median_rel_mae": 0.6903, "n_units": 147},
+            {"horizon": "T1", "model": "hw_da", "median_rel_mae": 0.5255, "n_units": 147},
+        ],
+        "paired_contrasts": [],
+        "negative_transfer_by_origin": [],
+        "gaps": [],
+    }
+    (meth / "summary.json").write_text(json.dumps(summary))
+    (meth / "manifest.json").write_text(json.dumps({"schema": "vangja-next-methodology-manifest/1"}))
+    (tmp_path / "paper" / "main").mkdir(parents=True)
+    (tmp_path / "paper" / "jss").mkdir(parents=True)
+    (tmp_path / "paper" / "main" / "paper.tex").write_text(
+        "\\documentclass{amsart}\n\\begin{document}\n\\begin{abstract}\nOld abstract.\n\\newline\n\\noindent \\textit{Keywords.} test\n\\end{abstract}\n"
+        "\\section{Introduction}\nIntro.\n\\section{Methodology and experimental design}\\label{ch_methodology}\nMethods.\n"
+        "\\section{Results}\\label{ch_results}\n\\input{generated/results_section.tex}\nOld stocks results.\n"
+        "\\section{Limitations}\\label{ch_limitations}\nOld limits.\n\\section{Conclusion}\\label{ch_conclusion}\nOld conclusion.\n"
+        "\\section{AI-use statement}\\label{ch_ai_use}\nOld AI.\n\\appendix\n\\section{Diagnostics}\\label{app:diagnostics}\nOld appendix.\n"
+        "\\bibliographystyle{amsplain}\n\\bibliography{refs}\n\\end{document}\n"
+    )
+    (tmp_path / "paper" / "jss" / "paper.tex").write_text(
+        "\\documentclass{article}\n\\begin{document}\n\\section{AI-use statement}\\label{sec:aiuse}\nOld JSS AI.\n\\section{Conclusion}\nEnd.\n\\end{document}\n"
+    )
+    message, info = run_paper(tmp_path, spec, rebuild=False)
+    assert "paper update complete" in message
+    main = (tmp_path / "paper" / "main" / "paper.tex").read_text()
+    assert "Old stocks results" in main and "\\label{app:legacy_results}" in main
+    assert "\\label{tab:next_loop_main}" in main
+    assert "\\input{dataset_appendix_opsd_load.tex}" in main
+    assert main.index("\\input{dataset_appendix_opsd_load.tex}") < main.index("\\bibliographystyle")
+    assert main.index("\\label{app:legacy_results}") < main.index("\\bibliographystyle")
+    assert "\\usepackage{rotating}" in main
+    assert info["story"]["moved_legacy_results"] is True
+    claims = json.loads((tmp_path / "next_loop" / "work" / "A2_opsd" / "paper" / "claims.json").read_text())["claims"]
+    assert any(c["id"].startswith("NS-A2_opsd-") for c in claims)
+    assert any(c["id"].startswith("NL-A2_opsd-") for c in claims)
+    assert (tmp_path / "paper" / "main" / "dataset_appendix_opsd_load.tex").is_file()

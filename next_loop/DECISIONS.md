@@ -25,3 +25,17 @@ Frozen decision log for the autonomous multi-dataset benchmark. Append dated ent
 - **Data scaling and transfer regularization** are explicit in design files and `/explain`: `maxabs`/individual on training/context windows only, shared `t_scale_params`, inverse scaling for plots/metrics; annual seasonal transfer cap active where proposed, trend-slope potential inactive under current FlatTrend-context designs and flagged for human decisions.
 - **Footer cleanup:** legacy `understand_loop`/`UNDERSTAND` footer/widget and `DATASETS`/queued-dataset status widget are disabled; old loop status footer disabled; new commands render output in the transcript only when invoked.
 - **Implementation scope:** OPSD adapter and full command surface implemented initially; other seven datasets have list/explain/approval support and explicit `adapter not implemented yet` errors for fitting commands until their data/study adapters are added. Old autonomous driver/status files retained only as historical reference; no old loop state/ledger touched.
+
+
+## D4 — Manuscript layout and workflow-figure policy for subsequent `/paper` calls (2026-12-20)
+- **Appendix order:** dataset appendices are placed before the bibliography, after existing appendices, inside `\appendix`; all appendices (A, B, C, ...) precede references. Existing misplaced inputs are moved deterministically.
+- **Float drift:** `placeins` with section barriers plus explicit `\FloatBarrier` before `\appendix` and before the bibliography keep result/appendix tables and figures from drifting past appendices or references.
+- **Table readability:** generated tables are no longer wrapped in `\resizebox{\textwidth}{!}`; `/paper` selects readable fonts and `\tabcolsep`, keeps narrow tables portrait, and rotates wide tables (8+ columns) to landscape `sidewaystable` (smaller font for 12+ columns). Content/claims are unchanged.
+- **Bayesian workflow figures in appendix:** researchers commonly place representative diagnostic figures (prior predictive, held-out context PPC, prior-scale sensitivity, transfer-prior moments) in a supplementary/appendix section while keeping full per-unit artifacts in the repository. `/paper` copies up to two representative units' persisted workflow plots into the dataset appendix with captions containing no new empirical decimals; full plots remain under `next_loop/work/<ID>/bayesian_workflow/plots/`.
+
+
+## D5 — Full audit suite, whole-paper story rewrite and folder cleanup (2026-12-20)
+- `/run` now runs a resumable supplemental audit suite under `run/audit/` reusing saved context traces/core cells; `/methodology` consumes it and emits all 16 checklist analyses/tables/plots/report, with gaps only for missing precomputed artifacts.
+- `/paper` now rewrites the main story (abstract, intro note, new-benchmark methodology/results/limitations/conclusion), moves old stocks/smart-home Results to an appendix, and keeps the layout/claims/figures fixes.
+- Canonical new-loop dataset workspace is top-level `datasets/<ID>/` (symlinked from `next_loop/work/` for compatibility); OPSD loader implementation moved to `src/vangja/datasets/opsd_load.py` with `next_loop/adapters/opsd.py` kept as a shim; `fixed_case_studies/ARCHIVE.md` documents the frozen old archive.
+- Re-running `/loop/dataset/A2_opsd/run` resumes the core checkpoints and generates missing OPSD audit artifacts; then `/methodology` and `/paper` can be rerun.

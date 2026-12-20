@@ -227,3 +227,6 @@ instructions.md
 
 # Windows download metadata sidecars
 *.Zone.Identifier
+
+# New-loop per-dataset artifacts (symlink to next_loop/work)
+/datasets

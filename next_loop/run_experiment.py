@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from .adapters import get_adapter
+from .audit import run_audit_suite
 from .baselines import MANDATORY_BASELINES, persistence, seasonal_index_forecast, make_baseline_specs
 from .common import utc_now
 from .metrics import (
@@ -302,6 +303,11 @@ def run_experiment(
         all_metric_rows: list[dict[str, Any]] = []
         all_failure_rows: list[dict[str, Any]] = []
         availability_rows: list[dict[str, Any]] = []
+        existing_availability = (
+            pd.read_csv(out_dir / "availability.csv")
+            if resume and (out_dir / "availability.csv").is_file()
+            else pd.DataFrame()
+        )
         origin_summaries: dict[str, Any] = {}
         context_unit, target_unit = UNITS_BY_SLUG.get(spec.slug, ("context", "target"))
         period = 365.25
@@ -321,7 +327,23 @@ def run_experiment(
                 print(f"[run] {spec.dataset_id}: resuming from existing origin checkpoint {origin_label}", flush=True)
                 origin_df = pd.read_csv(metrics_path)
                 all_metric_rows.extend(origin_df.to_dict(orient="records"))
-                origin_summaries[origin_label] = json.loads(checkpoint_path.read_text()).get("summary", {})
+                # Preserve saved per-origin failures and availability on resume;
+                # do not overwrite them with empty rows.
+                failure_path = metrics_dir / f"failures_{origin_label}.csv"
+                if failure_path.is_file() and failure_path.stat().st_size > 0:
+                    try:
+                        fdf = pd.read_csv(failure_path)
+                        all_failure_rows.extend(fdf.to_dict(orient="records"))
+                    except pd.errors.EmptyDataError:
+                        pass
+                if not existing_availability.empty and "origin" in existing_availability.columns:
+                    av = existing_availability[existing_availability["origin"].astype(str) == origin_label]
+                    availability_rows.extend(av.to_dict(orient="records"))
+                detail_path = checkpoint_dir / f"{origin_label}_detail.json"
+                if detail_path.is_file():
+                    origin_summaries[origin_label] = json.loads(detail_path.read_text())
+                else:
+                    origin_summaries[origin_label] = json.loads(checkpoint_path.read_text()).get("summary", {})
                 continue
             print(
                 f"[run] {spec.dataset_id}: origin {origin_label} "
@@ -751,6 +773,29 @@ def run_experiment(
             )
         availability_df.to_csv(out_dir / "availability.csv", index=False)
 
+        # Supplemental pre-registered audit suite (reuses saved core context
+        # traces/cells; resumes independently; never overwrites core results).
+        print(f"[run] {spec.dataset_id}: supplemental audit suite", flush=True)
+        audit_summary = run_audit_suite(
+            root_path=root_path,
+            spec=spec,
+            out_dir=out_dir,
+            origin_plan=origin_plan,
+            context_template=context_template,
+            target_template=target_template,
+            all_targets=all_targets,
+            adapter=adapter,
+            design_hashes=hashes,
+            seed=seed,
+            resume=resume,
+        )
+        print(
+            f"[run] audit suite done: {audit_summary.get('n_audit_metric_rows')} metric rows, "
+            f"{audit_summary.get('n_failures')} failures, "
+            f"{audit_summary.get('n_calibration_rows')} calibration rows",
+            flush=True,
+        )
+
         baseline_names = list(MANDATORY_BASELINES)
         horizons_out: dict[str, Any] = {}
         horizon_labels: dict[str, str] = {}
@@ -832,6 +877,7 @@ def run_experiment(
             "created_at": utc_now(),
             "target_unit": target_unit,
             "context_unit": context_unit,
+            "audit": audit_summary,
         }
         summary["approval"] = {
             "approved_at": approval.get("approved_at"),
@@ -861,12 +907,14 @@ def run_experiment(
             status="done",
             summary=(
                 f"full experiment complete over {len(origin_plan)} origin(s): "
-                f"{int(len(metrics_df))} metric rows, {int(len(failures_df))} failures; win={win}"
+                f"{int(len(metrics_df))} core metric rows, {int(len(failures_df))} failures; "
+                f"win={win}; audit rows={audit_summary.get('n_audit_metric_rows')}"
             ),
             artifacts={
                 "summary": (out_dir / "summary.json").relative_to(root_path).as_posix(),
                 "manifest": (out_dir / "manifest.json").relative_to(root_path).as_posix(),
                 "metrics": (out_dir / "metrics.csv").relative_to(root_path).as_posix(),
+                "audit_summary": (out_dir / "audit" / "summary.json").relative_to(root_path).as_posix(),
             },
             design_hashes=hashes,
         )
@@ -894,7 +942,12 @@ def run_experiment(
                 + ("pending" if bval is None else f"{float(bval):.4f} ({best.get('name')}, n_units={best.get('n_units')})")
             )
             lines.append("")
-        lines.append(f"Artifacts: {out_dir.relative_to(root_path)} (summary.json, metrics.csv, forecasts/, cells/, checkpoints/)")
+        lines.append(
+            f"Audit suite: {audit_summary.get('n_audit_metric_rows')} metric rows, "
+            f"{audit_summary.get('n_calibration_rows')} calibration rows, "
+            f"{audit_summary.get('n_failures')} audit failures"
+        )
+        lines.append(f"Artifacts: {out_dir.relative_to(root_path)} (summary.json, metrics.csv, forecasts/, cells/, checkpoints/, audit/)")
         return "\n".join(lines) + "\n", summary
     except Exception as exc:
         record_stage(

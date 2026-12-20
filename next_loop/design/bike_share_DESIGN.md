@@ -19,7 +19,7 @@ Bicycle sharing demand rises with **warmer, drier, daylight-rich weather** (spri
 **Long context (city T2M × origin; one series, complete pooling; NUTS):**
 
 ```python
-FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_strength=100)
+FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete")
 + FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.3,
                      pool_type="complete", tune_method=None, loss_factor_for_tune=0.0)
 ```
@@ -32,14 +32,14 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_
 LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.10,
             intercept_mean=0.5, intercept_sd=0.25, delta_side="right",
             pool_type="partial", delta_pool_type="partial", tune_method=None,
-            delta_tune_method=None, loss_factor_for_tune=0.0, shrinkage_strength=4)
-+ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=4)
+            delta_tune_method=None, loss_factor_for_tune=0.0, shrinkage_strength=100)
++ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=100)
   * FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.25,
                        pool_type="partial", tune_method="prior_from_idata",
-                       loss_factor_for_tune=1.0, shrinkage_strength=4, shift_for_tune=False)
+                       loss_factor_for_tune=1.0, shrinkage_strength=100, shift_for_tune=False)
 + FourierSeasonality(period=7, series_order=2, beta_mean=0.0, beta_sd=0.25,
                     pool_type="partial", tune_method=None, loss_factor_for_tune=0.0,
-                    shrinkage_strength=4)
+                    shrinkage_strength=100)
 ```
 
 ## 3. Decision justification

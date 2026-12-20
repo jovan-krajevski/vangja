@@ -90,27 +90,44 @@ uv run python -m next_loop.cli paper A2_opsd
   control where wired; unavailable arms are recorded explicitly) and mandatory
   baseline suite on identical eligible unit×origin cells.  Persists per-origin
   checkpoints, context traces, target MAP/fit metadata, metrics, failures,
-  availability, forecasts and a manifest so later analysis never needs to refit.
+  availability, forecasts and a manifest.  It then runs the resumable
+  **supplemental audit suite** under `run/audit/`: descriptors, parametric
+  transfer, covariance summaries, seasonal cap-off and diagnostics, repeated
+  MAP seeds, MAP multi-start, scaling sensitivity, context arms X/P/A/N/S,
+  target NUTS calibration on a pre-registered representative panel, and a
+  synthetic mechanism probe.  Re-running `/run` resumes the core checkpoints
+  and generates only missing audit artifacts.
 - **`methodology`** — **non-pause**: runs to completion automatically over saved
-  `/run` and `/bayesian_workflow` artifacts only.  Computes descriptive paired
-  contrasts and two-way block-bootstrap intervals, negative-transfer summaries,
-  arm/availability inventory, comparison plots, Bayesian-workflow compilation,
-  Section-11-style retention inventory, and an explicit `gaps.csv`/`REPORT.md`
-  for analyses not precomputed by `/run` (point-only calibration, covariance,
-  sensitivity, repeated seeds, multistart, mechanism).  **No model refit.**
-- **`paper`** — backs up local-only `paper/`, generates the dataset appendix
-  from persisted methodology/workflow artifacts with one claims sidecar entry
-  per printed decimal, inserts the appendix input in the main manuscript,
-  updates both AI-use statements to the required human-made-method policy,
-  refreshes the JSS example registry, and rebuilds/checks the manuscripts.  The
-  command records a global honesty-review reminder and claims traceability.
+  `/run`, `/run/audit` and `/bayesian_workflow` artifacts only.  It implements
+  the full 16-item checklist: core comparison, paired contrasts/log ratios,
+  oracle-gap closure, negative transfer and descriptor breakdowns, context
+  arms, workflow compilation, target NUTS calibration, covariance, parametric
+  and scaling sensitivity, repeated seeds, seasonal diagnostics/cap ablation,
+  MAP multi-start, mechanism, Section-11 retention inventory, provenance/QA,
+  and the audit-flags checklist.  Missing artifacts remain explicit gaps.
+  **No model refit.**
+- **`paper`** — backs up local-only `paper/`, rewrites the **whole main story**
+  (abstract, introduction evidence note, new-benchmark methodology, new main
+  Results section with a cross-dataset table, limitations and conclusion),
+  moves the old stocks/smart-home Results body to a legacy appendix, generates
+  the dataset appendix from persisted methodology/workflow/audit artifacts with
+  one claims sidecar entry per printed decimal, updates both AI-use statements
+  to the required human-made-method policy, refreshes the JSS example registry,
+  and rebuilds/checks the manuscripts.  It also applies a deterministic,
+  idempotent layout pass: all appendices (including dataset appendices) precede
+  the bibliography, float barriers prevent drift, old `\resizebox` table
+  shrinking is removed, wide tables move to landscape `sidewaystable` with
+  readable fonts, and representative workflow diagnostic plots are copied into
+  the dataset appendix.
 
 ## State, approval and artifacts
 
-State and artifacts live under gitignored `next_loop/work/<dataset_id>/`:
+State and artifacts live under the gitignored per-dataset workspace
+`datasets/<dataset_id>/` (top-level symlink to `next_loop/work/` for
+backward compatibility with existing manifests/claims):
 
 ```text
-next_loop/work/<ID>/
+datasets/<ID>/  (== next_loop/work/<ID>/)
   state.json                 # stage history + cached approval status
   approval.json              # human approval hashes/evidence (written by approve_design)
   train_eval/                # training-only plots, metrics, fit artifacts, manifest

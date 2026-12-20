@@ -110,6 +110,8 @@ def fit_context_model(
     retry_samples: int = 2000,
     retry_tune: int = 2000,
     progressbar: bool = False,
+    scaler: str = "maxabs",
+    scale_mode: str = "individual",
 ) -> FitResult:
     """Fit a long-context model with NUTS/nutpie, checking convergence gates.
 
@@ -131,8 +133,8 @@ def fit_context_model(
         start = time.perf_counter()
         model.fit(
             context_frame,
-            scaler="maxabs",
-            scale_mode="individual",
+            scaler=scaler,
+            scale_mode=scale_mode,
             method="nuts",
             nuts_sampler="nutpie",
             samples=int(n_samples),
@@ -185,15 +187,18 @@ def fit_target_map(
     optimization_method: str = "L-BFGS-B",
     maxiter: int = 10000,
     progressbar: bool = False,
+    scaler: str = "maxabs",
+    scale_mode: str = "individual",
+    map_starts: int = 1,
 ) -> TimeSeriesModel:
     model = clone_model(template)
     kwargs: dict[str, Any] = {
-        "scaler": "maxabs",
-        "scale_mode": "individual",
+        "scaler": scaler,
+        "scale_mode": scale_mode,
         "method": "mapx",
         "optimization_method": optimization_method,
         "maxiter": int(maxiter),
-        "map_starts": 1,
+        "map_starts": int(map_starts),
         "random_seed": int(seed),
         "sigma_sd": 0.5,
         "sigma_pool_type": "individual",
@@ -210,6 +215,113 @@ def fit_target_map(
     if model.map_approx is None:
         raise CommandError("target MAP fit did not produce a map_approx")
     return model
+
+
+def fit_target_nuts(
+    template: TimeSeriesModel,
+    target_frame: pd.DataFrame,
+    *,
+    context_model: TimeSeriesModel,
+    seed: int = 42,
+    target_accept: float = 0.9,
+    samples: int = 1000,
+    tune: int = 1000,
+    chains: int = 2,
+    cores: int = 1,
+    allow_convergence_retry: bool = True,
+    retry_samples: int = 2000,
+    retry_tune: int = 2000,
+    progressbar: bool = False,
+    scaler: str = "maxabs",
+    scale_mode: str = "individual",
+) -> FitResult:
+    """Fit a target model with NUTS using a saved context posterior trace."""
+    if context_model is None or getattr(context_model, "trace", None) is None:
+        raise CommandError("target NUTS requires a context model with a posterior trace")
+    attempts: list[dict[str, Any]] = []
+    specs = [(int(samples), int(tune))]
+    if allow_convergence_retry and (int(retry_samples), int(retry_tune)) != (int(samples), int(tune)):
+        specs.append((int(retry_samples), int(retry_tune)))
+    last_model: TimeSeriesModel | None = None
+    last_ok = False
+    last_reason = ""
+    for idx, (n_samples, n_tune) in enumerate(specs, start=1):
+        model = clone_model(template)
+        start = time.perf_counter()
+        model.fit(
+            target_frame,
+            scaler=scaler,
+            scale_mode=scale_mode,
+            t_scale_params=context_model.t_scale_params,
+            idata=context_model.trace,
+            method="nuts",
+            nuts_sampler="nutpie",
+            samples=n_samples,
+            tune=n_tune,
+            chains=int(chains),
+            cores=int(cores),
+            target_accept=float(target_accept),
+            random_seed=int(seed),
+            progressbar=progressbar,
+            sigma_sd=0.5,
+            sigma_pool_type="individual",
+            sigma_shrinkage_strength=1,
+        )
+        elapsed = time.perf_counter() - start
+        diag = model.fit_info.get("mcmc_diagnostics") if isinstance(model.fit_info, dict) else None
+        ok, reason = mcmc_diagnostics_ok(diag)
+        attempts.append(
+            {
+                "attempt": idx,
+                "samples": n_samples,
+                "tune": n_tune,
+                "chains": int(chains),
+                "target_accept": float(target_accept),
+                "seed": int(seed),
+                "elapsed_s": elapsed,
+                "diagnostics_ok": ok,
+                "diagnostics_reason": reason,
+                "mcmc_diagnostics": diag,
+            }
+        )
+        last_model, last_ok, last_reason = model, ok, reason
+        if ok:
+            break
+    assert last_model is not None
+    return FitResult(model=last_model, attempts=attempts, diagnostics_ok=last_ok, diagnostics_reason=last_reason)
+
+
+def load_trace_npz(path: Path) -> Any:
+    """Reconstruct an ArviZ InferenceData posterior from a saved trace npz.
+
+    Only posterior variables are needed for transfer/audit analyses; the
+    original chain/draw ordering is preserved.
+    """
+    import arviz as az
+    import xarray as xr
+
+    data = np.load(path)
+    vars_dict: dict[str, Any] = {}
+    for key in data.files:
+        if not key.startswith("posterior__"):
+            continue
+        name = key[len("posterior__") :]
+        arr = np.asarray(data[key])
+        safe = "".join(ch if ch.isalnum() else "_" for ch in name)
+        if arr.ndim >= 2:
+            dims = ["chain", "draw"] + [f"dim_{i}_{safe}" for i in range(arr.ndim - 2)]
+        elif arr.ndim == 1:
+            # one-dimensional saved arrays are treated as a single chain/draw
+            arr = arr.reshape(1, -1)
+            dims = ["chain", "draw"]
+        else:
+            arr = arr.reshape(1, 1)
+            dims = ["chain", "draw"]
+        vars_dict[name] = (tuple(dims), arr)
+    ds = xr.Dataset(vars_dict)
+    # ArviZ 1.x is DataTree-based; use the documented fixture constructor so
+    # `idata["posterior"]` and `.posterior` both work in Vangja.
+    return az.InferenceData(xr.Dataset(), children={"posterior": xr.DataTree(ds)})
 
 
 def _scale_for_group(model: TimeSeriesModel, group_code: int) -> tuple[float, float]:

@@ -21,7 +21,7 @@ Streamflow has a seasonal hydrological cycle driven by precipitation, snow accum
 **Long context (peer basin streamflow × origin; one series, complete pooling; NUTS; on approved `log1p` transform):**
 
 ```python
-FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_strength=100)
+FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete")
 + FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.3,
                      pool_type="complete", tune_method=None, loss_factor_for_tune=0.0)
 ```
@@ -31,11 +31,11 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_
 **Short target (per basin × origin; local peer-context pair; transfer from paired peer-basin posterior; MAP grid):**
 
 ```python
-FlatTrend(intercept_mean=0.5, intercept_sd=0.25, pool_type="partial", shrinkage_strength=4)
-+ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=4)
+FlatTrend(intercept_mean=0.5, intercept_sd=0.25, pool_type="partial", shrinkage_strength=100)
++ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=100)
   * FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.25,
                        pool_type="partial", tune_method="prior_from_idata",
-                       loss_factor_for_tune=1.0, shrinkage_strength=4, shift_for_tune=False)
+                       loss_factor_for_tune=1.0, shrinkage_strength=100, shift_for_tune=False)
 ```
 
 No weekly component (no behavioral weekly cycle; dam operations not a regular weekly Fourier term). Additive on `log1p`-flow (proportional multiplicative on raw flow after back-transform); positive UniformConstant preserves same-variable seasonal sign. `FlatTrend` default because streamflow is treated as stationary over 91 days and local trends are easily noise; a single-slope `LinearTrend(0 cp, slope_sd=0.05)` is an open alternative if the human prefers capturing local drift.
