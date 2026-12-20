@@ -162,3 +162,21 @@ fallbacks, and per-dataset human approval gate.
 the superseded autonomous workflow and are retained only for historical
 reference/tests.  Do not use them to advance datasets; use the pi commands or
 `next_loop.cli` above.
+
+
+## Unified appendices, placeholders and visual table QA (2026-12-20 update)
+- `/paper` now maintains ten uniform dataset appendices (one per dataset):
+  OPSD, seven benchmark placeholders, smart-home development showcase and
+  stocks negative result (the old legacy appendix is split in two).  Every
+  appendix has the same section skeleton; completed datasets fill it from
+  persisted methodology/audit/workflow artifacts, while pending datasets keep
+  explicit placeholders.  Main story claims are regenerated globally under
+  `next_loop/work/paper_story/paper/claims.json`, so each new dataset updates
+  abstract, results table, conclusion and claims without duplicate IDs.
+- The non-OPSD adapters are now implemented as cache-backed adapters
+  (`next_loop/adapters/generic.py` and `src/vangja/datasets/<slug>.py`) with
+  local-pair, shared-context panel and weekly-frequency support.  The cache
+  format and source hints are in `next_loop/cache/README.md`.
+- `/paper` renders every PDF page containing a table to one PNG and runs one
+  fresh pi subagent per PNG (`next_loop/visual_qa.py`); the command fails if
+  any table page is reported unreadable, clipped, overlapping or tiny.

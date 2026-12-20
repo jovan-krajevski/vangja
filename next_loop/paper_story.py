@@ -14,6 +14,7 @@ from typing import Any
 import pandas as pd
 
 from .common import utc_now
+from .registry import all_datasets
 
 
 class StoryClaimBuilder:
@@ -166,7 +167,8 @@ def _legacy_append(text: str, marker_name: str, heading: str, content: str) -> s
     return text[:bib].rstrip() + "\n\n" + legacy_section + text[bib:]
 
 
-def _placeholder_dataset_paragraphs() -> str:
+def _placeholder_dataset_paragraphs(completed_slugs: set[str] | None = None) -> str:
+    completed_slugs = completed_slugs or set()
     items = [
         ("Dataset 2: Melbourne pedestrian counts", "daily frequency; one shared Melbourne daily temperature context from 1981 onward truncated at origin minus one day; 66 pedestrian sensors before eligibility screening; 91-day short target history; horizons 91 and 365 days; four quarterly origins where each sensor supports them; shared-context partial pooling across sensors"),
         ("Dataset 3: EPA AQS daily ozone (MDA8)", "daily frequency; site-coordinate daily temperature context from 1981 onward truncated at origin minus one day; monitoring-site short series; 91-day target history; horizons 91 and 365 days; four quarterly origins including seasonal heterogeneity; local site-context pairs with no cross-site pooling"),
@@ -176,12 +178,27 @@ def _placeholder_dataset_paragraphs() -> str:
         ("Dataset 7: Bike-share daily rides", "daily frequency; city daily temperature context from 1981 onward truncated at origin minus one day; station or system short series depending on the approved scope; 91-day target history; horizons 91 and 365 days; four quarterly origins excluding the 2020 collapse; shared-city or local-city pooling conditional on scope"),
         ("Dataset 8: CAMELS daily streamflow", "daily frequency; peer-basin daily streamflow context in the same hydro-climatic region truncated at origin; basin short series; 91-day target history; horizons 91 and 365 days; four quarterly origins where supported; local peer-basin pairs with no cross-basin pooling; proposed log-transform flagged for approval"),
     ]
+    slug_map = {
+        "Dataset 2: Melbourne pedestrian counts": "melbourne_pedestrian",
+        "Dataset 3: EPA AQS daily ozone (MDA8)": "epa_ozone",
+        "Dataset 4: Eurostat NUTS3 weekly mortality": "eurostat_mortality",
+        "Dataset 5: Monash solar PV stations": "monash_solar",
+        "Dataset 6: BuildingsBench 200-building subset": "buildingsbench",
+        "Dataset 7: Bike-share daily rides": "bike_share",
+        "Dataset 8: CAMELS daily streamflow": "camels_streamflow",
+    }
     out = []
     for title, facts in items:
-        out.append(
-            f"\\paragraph{{{title}.}} {facts}. "
-            "\\emph{Placeholder: this dataset has not yet been evaluated; its finalized sample size, unit counts, evaluated origins and dataset-specific appendix will be filled after the runs.}"
-        )
+        slug = slug_map.get(title)
+        if slug in completed_slugs:
+            out.append(
+                f"\\paragraph{{{title}.}} Evaluated in this version. {facts}. Full dataset methodology, scaling, workflow, results and audit analyses are reported in Appendix~\\ref{{app:dataset-{slug.replace('_', '-')}}}."
+            )
+        else:
+            out.append(
+                f"\\paragraph{{{title}.}} {facts}. "
+                "\\emph{Placeholder: this dataset has not yet been evaluated; its finalized sample size, unit counts, evaluated origins and dataset-specific appendix will be filled after the runs.}"
+            )
     return "\n\n".join(out)
 
 
@@ -205,6 +222,7 @@ def build_story_payload(
         return fmt_rec(records[0], value, digits, text) if records else "NA"
 
     dataset_names = ", ".join(_escape_tex(rec["spec"].title) for rec in records)
+    completed_slugs = {rec["spec"].slug for rec in records}
 
     # ------------------------------------------------------------------
     # Abstract
@@ -269,13 +287,13 @@ def build_story_payload(
         "Frequency: daily. Long context: NASA POWER daily mean temperature at each country capital over a trailing five-year window ending at origin minus one day (1,826 daily values at 2018-01-01), local to each country. "
         "Short series: 91-day daily mean electricity load per country. Horizons: 91 days (T1) and 365 days (T2). Origins: four quarterly T1 origins (2018-01-01, 2018-04-02, 2018-07-02, 2018-10-01) and two T2 origins (2018-01-01, 2018-04-02); after screening there are 147 T1 and 71 T2 eligible country-origin units. "
         "Dataset details, scaling, workflow and audit tables are in Appendix~\\ref{app:dataset-opsd-load}.\n\n"
-        + _placeholder_dataset_paragraphs()
+        + _placeholder_dataset_paragraphs(completed_slugs)
         + "\n\n\\paragraph{Dataset 9: Smart-home development study.} "
         "Frequency: daily. Context: daily Boston temperature truncated at the end of each target training window. Short series: four appliance-level daily-average series (Furnace 1, Furnace 2, Fridge, Wine cellar) derived from one-minute readings. Training window: 91 days in the primary split; primary horizon 260 days; the rolling-origin sensitivity labels are documented in the legacy appendix. "
-        "Vangja was developed and extensively tested on this dataset, so the results are probably overfitted to development choices and are not claimed as confirmation evidence; details are in Appendix~\\ref{app:legacy_results}.\n\n"
+        "Vangja was developed and extensively tested on this dataset, so the results are probably overfitted to development choices and are not claimed as confirmation evidence; details are in Appendix~\\ref{app:dataset-smart-home}.\n\n"
         "\\paragraph{Dataset 10: Stocks negative result.} "
         "Frequency: daily trading days. Context: S\\&P 500 index over a 1460-day window ending at the target training cutoff. Short series: S\\&P 500 constituents reconstructed from a frozen index-membership snapshot; 24 monthly origins from January 2023 to December 2024; 91-day target training window (about 63 trading days); 365-day horizon (about 252 trading days); minimum 50 training observations. "
-        "This study was intentionally constructed as a negative result to show where Vangja can fail; its full legacy tables are in Appendix~\\ref{app:legacy_results}.\n\n"
+        "This study was intentionally constructed as a negative result to show where Vangja can fail; its full legacy tables are in Appendix~\\ref{app:dataset-stocks}.\n\n"
         "\\subsection{Forecasting task, metrics and evaluation procedure}\\label{subch_metrics}\n"
         "For every target series the context series is truncated at the end of the target training window; no future target or context value is supplied to the model. Targets and context are evaluated on identical frozen splits, and the same scaling and exclusion rules are used for all arms and baselines. "
         "The primary metric is the Relative MAE against persistence for each target$\\times$origin unit, computed on the scaled target: the absolute forecast error is divided by the persistence error of the last training value. The dataset aggregate is the median over eligible units; a unit is excluded when its persistence MAE on the scaled target is below the frozen epsilon. Failures and availability outcomes are recorded explicitly and never silently dropped. "
@@ -290,19 +308,20 @@ def build_story_payload(
         "\\paragraph{Dataset 1: OPSD.} "
         "The context model is a complete-pooling flat trend plus annual Fourier seasonality of order 3, fitted with NUTS. The target model combines a partial-pooling linear trend with no changepoints and a weak local slope prior, a partial-pooling sign/scale uniform constant on $[-1,1]$ multiplying the annual Fourier order 3 transferred from the context posterior with the one-sided seasonal amplitude-cap potential active, and a target-only weekly Fourier term of order 2. Partial hierarchies use strong shrinkage strength 100. Target scaling is maxabs/individual on the training window only; context scaling is maxabs/individual on the context window only; time scaling is shared and inherited from the context fit. The trend-transfer potential is inactive because the context has a flat trend and the target slope is a local prior. Targets use single-start MAP in the core grid; full detail is in Appendix~\\ref{app:dataset-opsd-load}.\n\n"
         + "\n\n".join(
-            f"\\paragraph{{Dataset {i}: {name}.}} \\emph{{Model specification placeholder: the approved configuration for this dataset will be reported here after its run and approval; see the dataset appendix to be generated after the run.}}"
-            for i, name in enumerate(
-                [
-                    "Melbourne pedestrian",
-                    "EPA ozone",
-                    "Eurostat mortality",
-                    "Monash solar",
-                    "BuildingsBench",
-                    "Bike-share",
-                    "CAMELS streamflow",
-                ],
-                start=2,
+            (
+                f"\\paragraph{{Dataset {i}: {name}.}} The approved design is \\texttt{{{spec.design_relpath}}}; the fitted configuration and results are reported in Appendix~\\ref{{app:dataset-{spec.slug.replace('_', '-')}}}."
+                if spec.slug in completed_slugs
+                else f"\\paragraph{{Dataset {i}: {name}.}} \\emph{{Model specification placeholder: the approved configuration for this dataset will be reported here after its run and approval; see the dataset appendix to be generated after the run.}}"
             )
+            for i, name, spec in [
+                (2, "Melbourne pedestrian", next(s for s in all_datasets() if s.slug == "melbourne_pedestrian")),
+                (3, "EPA ozone", next(s for s in all_datasets() if s.slug == "epa_ozone")),
+                (4, "Eurostat mortality", next(s for s in all_datasets() if s.slug == "eurostat_mortality")),
+                (5, "Monash solar", next(s for s in all_datasets() if s.slug == "monash_solar")),
+                (6, "BuildingsBench", next(s for s in all_datasets() if s.slug == "buildingsbench")),
+                (7, "Bike-share", next(s for s in all_datasets() if s.slug == "bike_share")),
+                (8, "CAMELS streamflow", next(s for s in all_datasets() if s.slug == "camels_streamflow")),
+            ]
         )
         + "\n\n\\paragraph{Dataset 9: Smart-home development study.} "
         "The temperature context model has a flat trend and yearly Fourier order 5. The target combines a flat trend, yearly Fourier order 5 transferred from the temperature posterior, target-only weekly Fourier order 2, and a sign-flipping uniform constant on $[-1,1]$ multiplying the yearly component. It uses partial pooling with shrinkage strength 1, minmax/individual scaling and single-start MAP; the seasonal amplitude cap is disabled in the primary configuration and enabled in the regularised ablation. Because this dataset drove the development of Vangja, it is reported only as a development showcase.\n\n"
@@ -312,7 +331,7 @@ def build_story_payload(
         "All classical baselines are computed in the Vangja repository on the identical splits, target scaling and exclusion rule, and fallback to persistence is recorded explicitly when a baseline fit fails. The mandatory set is persistence (the Relative-MAE denominator), drift, seasonal naive, seasonal-naive mean, rolling means over short and long windows, global mean, ARIMA(1,1,1), ARIMA(2,1,1), an AIC-selected ARIMA/SARIMA over a small frozen candidate set, Holt-Winters with additive trend and additive seasonal, multiplicative seasonal, and damped additive trend with additive seasonal components, plus a model-free seasonal-index baseline that uses the fitted context annual curve without future context values. "
         "The seasonal period is seven days for daily data and 52 weeks for weekly data. No official Facebook Prophet or TimeSeers package is run; the Prophet-like target-only Vangja configuration and the hierarchical no-transfer Vangja configuration are the corresponding structural comparators. No context-informed regression using future context values is included, and no matched hyperparameter-search budget is claimed: Vangja uses fixed a-priori settings while the AIC-selected ARIMA searches a small frozen candidate set on each training window only.\n\n"
         "\\subsection{Prior selection for the long-context model}\\label{subch_prior_selection}\n"
-        "Short target series inherit their priors from the posterior of the long context model, so the free prior choices are the context model's. They are selected using prior predictive calibration, PSIS-LOO on context training windows and a NUTS verification of the top candidates, before any target-horizon evaluation; the procedure is documented in the legacy prior-selection appendix and in the dataset design files. The legacy table of the two prior-selection decisions that changed under the pre-registered one-dse rule is retained in Appendix~\\ref{app:legacy_results} for provenance.\n"
+        "Short target series inherit their priors from the posterior of the long context model, so the free prior choices are the context model's. They are selected using prior predictive calibration, PSIS-LOO on context training windows and a NUTS verification of the top candidates, before any target-horizon evaluation; the procedure is documented in the smart-home and stocks appendices and in the dataset design files. The legacy table of the two prior-selection decisions that changed under the pre-registered one-dse rule is retained in Appendix~\\ref{app:dataset-stocks} for provenance.\n"
     )
 
     # ------------------------------------------------------------------
@@ -356,18 +375,20 @@ def build_story_payload(
             table1.append(
                 f"{short_label} & {hkey} & {t_v} & {nt_v} & {po_v} & {best_cell} & {int(t.get('n_units', 0) or 0)} \\\\"
             )
-    placeholder_names = [
-        "Melbourne",
-        "Ozone",
-        "Mortality",
-        "Solar",
-        "BuildingsBench",
-        "Bike-share",
-        "CAMELS",
-    ]
-    for i, name in enumerate(placeholder_names, start=2):
+    short_names = {
+        "melbourne_pedestrian": "Melbourne",
+        "epa_ozone": "Ozone",
+        "eurostat_mortality": "Mortality",
+        "monash_solar": "Solar",
+        "buildingsbench": "BuildingsBench",
+        "bike_share": "Bike-share",
+        "camels_streamflow": "CAMELS",
+    }
+    for i, sp in enumerate([s for s in all_datasets() if s.slug != "opsd_load"], start=2):
+        if sp.slug in completed_slugs:
+            continue
         for hkey in ("T1", "T2"):
-            table1.append(f"{i} {name} & {hkey} & pending & pending & pending & pending & -- \\\\")
+            table1.append(f"{i} {short_names.get(sp.slug, sp.slug)} & {hkey} & pending & pending & pending & pending & -- \\\\")
     table1 += [r"\hline", r"\end{tabular}", r"\end{table}"]
 
     result_parts: list[str] = ["\\subsection{Main benchmark results}\\label{subch_results_main}"]
@@ -414,9 +435,15 @@ def build_story_payload(
                     para2 += f" and {_escape_tex(best2[1].get('model'))} at {b.fmt(best2[1].get('median_rel_mae'), 4, f'results T2 second baseline {spec.dataset_id}')[0]}"
             para2 += ". The advantage over both structural comparators is larger at the longer horizon."
             result_parts.append(para2)
-    result_parts.append(
-        "Datasets two through eight have not yet been evaluated; their rows in Table~\\ref{tab:next_loop_main} are placeholders that will be filled after the dataset-by-dataset runs. Smart-home results remain a development showcase, and the stocks study remains an intentional negative result; both are reported in Appendix~\\ref{app:legacy_results}."
-    )
+    pending_slugs = [s.slug for s in all_datasets() if s.slug not in completed_slugs]
+    if pending_slugs:
+        result_parts.append(
+            f"{len(pending_slugs)} benchmark dataset(s) have not yet been evaluated; their rows in Table~\\ref{{tab:next_loop_main}} are placeholders that will be filled after the dataset-by-dataset runs. Smart-home results remain a development showcase (Appendix~\\ref{{app:dataset-smart-home}}), and the stocks study remains an intentional negative result (Appendix~\\ref{{app:dataset-stocks}})."
+        )
+    else:
+        result_parts.append(
+            "All eight benchmark datasets are evaluated; smart-home remains a development showcase (Appendix~\\ref{app:dataset-smart-home}) and stocks remains an intentional negative result (Appendix~\\ref{app:dataset-stocks})."
+        )
     result_parts.append("\n".join(table1))
     if methodology_figures and methodology_figures.get("model_comparison"):
         result_parts.append(
@@ -677,7 +704,7 @@ def build_story_payload(
         "\\paragraph{Representative-panel scope.} Scaling-transform sensitivity, context-type arms, MAP multi-start diagnostics and target NUTS calibration are evaluated on the pre-registered representative panel. Parametric-transfer and seasonal-cap-off ablations, repeated-seed MAP checks, covariance summaries, descriptors, seasonal diagnostics and the synthetic mechanism probe are saved separately in the dataset audit artifacts. These scopes limit external generalisation and are disclosed rather than hidden.\n"
         "\\paragraph{Covariance and transfer shape.} Covariance comparisons are descriptive on saved context traces and representative transferred priors, and parametric transfer differs negligibly on the recorded point forecasts. No claim of empirical covariance preservation or joint-versus-marginal superiority is made.\n"
         "\\paragraph{Inference and dependence.} Paired intervals are descriptive two-way block-bootstrap percentiles on dependent units with overlapping horizons; they are not nominal confidence intervals, and no multiplicity-adjusted or causal claim is made. Oracle-gap closure is descriptive and can be unstable when its denominator is small or negative.\n"
-        "\\paragraph{Design and legacy evidence.} All designs, origins and analysis scopes were approved before test evaluation and no cross-validation or test-horizon selection was used. Smart-home results are retained only as a development showcase, and the stocks study is an intentional negative result. Legacy tables, detailed disclosures and qualifications are preserved in Appendix~\\ref{app:legacy_results}."
+        "\\paragraph{Design and legacy evidence.} All designs, origins and analysis scopes were approved before test evaluation and no cross-validation or test-horizon selection was used. Smart-home results are retained only as a development showcase, and the stocks study is an intentional negative result. Legacy tables, detailed disclosures and qualifications are preserved in Appendix~\\ref{app:dataset-smart-home} and Appendix~\\ref{app:dataset-stocks}."
     )
 
     # ------------------------------------------------------------------

@@ -125,6 +125,29 @@ def place_dataset_appendix(text: str, input_name: str) -> str:
     return prefix + "\n" + line + "\n\n" + suffix
 
 
+def place_dataset_appendices(text: str, filenames: list[str]) -> str:
+    """Ensure all dataset appendix inputs appear once, in order, after \\appendix."""
+    bib = _find_bibliography_pos(text)
+    if bib is None:
+        bib = text.rfind(r"\end{document}")
+        if bib < 0:
+            raise ValueError("manuscript has no bibliography and no \\end{document} marker")
+    suffix = text[bib:]
+    app_m = re.search(r"\\appendix\b", text[:bib])
+    if app_m is not None:
+        prefix = text[: app_m.start()]
+        # Remove an old inline legacy appendix placed before \\appendix.
+        legacy_before = re.search(r"\\section\{Legacy case studies[,:][^\n]*\n", prefix)
+        if legacy_before is not None:
+            prefix = prefix[: legacy_before.start()]
+    else:
+        prefix = text[:bib]
+    prefix = re.sub(r"(?m)^[ \t]*\\input\{dataset_appendix_[^}]+\}[ \t]*\n?", "", prefix).rstrip()
+    if not re.search(r"\\appendix\b", prefix):
+        prefix += "\n\\appendix"
+    inputs = "\n\n".join(f"\\FloatBarrier\n\\input{{{name}}}" for name in filenames)
+    return prefix + "\n\n" + inputs + "\n\n\\FloatBarrier\n" + suffix.lstrip("\n")
+
 def _count_columns_from_table_text(table_text: str) -> int:
     spec_match = re.search(r"\\begin\{tabular\*?\}\{([^}]*)\}", table_text)
     if spec_match:

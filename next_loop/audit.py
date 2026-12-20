@@ -36,7 +36,7 @@ import pandas as pd
 from .common import utc_now
 from .metrics import aggregate_rel_mae, compute_unit_metrics
 from .model_spec import clone_model, force_individual_pooling, strip_transfer
-from .registry import DatasetSpec
+from .registry import DatasetSpec, min_context_obs, train_days as spec_train_days
 from .runtime import (
     CommandError,
     annual_component_raw,
@@ -110,17 +110,28 @@ def _train_frame(full_target: pd.DataFrame, origin: pd.Timestamp, train_days: in
     return frame.sort_values("ds").reset_index(drop=True)
 
 
-def _obs_frame(full_target: pd.DataFrame, origin: pd.Timestamp, steps: int) -> pd.DataFrame:
-    end = origin + pd.Timedelta(days=int(steps) - 1)
+def _obs_frame(full_target: pd.DataFrame, origin: pd.Timestamp, steps: int, freq: str = "D") -> pd.DataFrame:
+    dates = pd.date_range(origin, periods=int(steps), freq=freq)
+    end = dates[-1] if len(dates) else origin
     return full_target[(full_target["ds"] >= origin) & (full_target["ds"] <= end)].copy().sort_values("ds").reset_index(drop=True)
 
 
-def _context_window(origin: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp]:
-    return origin - pd.DateOffset(years=5), origin - pd.Timedelta(days=1)
+def _context_window(origin: pd.Timestamp, spec: DatasetSpec | None = None) -> tuple[pd.Timestamp, pd.Timestamp]:
+    years = None
+    if spec is not None:
+        years = spec.extra.get("context_years")
+    if years is None:
+        years = 5
+    return origin - pd.DateOffset(years=int(years)), origin - pd.Timedelta(days=1)
 
 
-def _context_t_scale(origin: pd.Timestamp) -> dict[str, pd.Timestamp]:
-    start, end = _context_window(origin)
+def _context_t_scale(origin: pd.Timestamp, context_frame: pd.DataFrame | None = None, spec: DatasetSpec | None = None) -> dict[str, pd.Timestamp]:
+    if context_frame is not None and len(context_frame):
+        return {
+            "ds_min": pd.Timestamp(pd.to_datetime(context_frame["ds"]).min()),
+            "ds_max": pd.Timestamp(pd.to_datetime(context_frame["ds"]).max()),
+        }
+    start, end = _context_window(origin, spec)
     return {"ds_min": pd.Timestamp(start), "ds_max": pd.Timestamp(end)}
 
 
@@ -129,24 +140,29 @@ def _scale_from_frame(frame: pd.DataFrame) -> dict[str, Any]:
     return {"scaler": "maxabs", "y_min": 0.0, "y_max": float(np.nanmax(np.abs(y))) if len(y) else 1.0}
 
 
-def _fake_context_model(trace, context_frame: pd.DataFrame):
-    return SimpleNamespace(trace=trace, t_scale_params=_context_t_scale(pd.Timestamp(context_frame["ds"].max()) + pd.Timedelta(days=1)))
+def _fake_context_model(trace, context_frame: pd.DataFrame, spec: DatasetSpec | None = None):
+    return SimpleNamespace(trace=trace, t_scale_params=_context_t_scale(pd.Timestamp(context_frame["ds"].max()) + pd.Timedelta(days=1), context_frame, spec))
 
 
 def _assign_single_group(model, code: str) -> None:
+    _assign_groups(model, {0: code})
+
+
+def _assign_groups(model, groups: dict[int, str]) -> None:
     model._assign_model_idx({})
+    norm = {int(k): str(v) for k, v in groups.items()}
     for leaf in model._get_leaf_components():
-        leaf.groups_ = {0: code}
-        leaf.n_groups = 1
-    model.groups_ = {0: code}
-    model.n_groups = 1
+        leaf.groups_ = dict(norm)
+        leaf.n_groups = len(norm)
+    model.groups_ = dict(norm)
+    model.n_groups = len(norm)
 
 
-def _reconstruct_context_model(template, code: str, context_frame: pd.DataFrame, trace):
+def _reconstruct_context_model(template, code: str, context_frame: pd.DataFrame, trace, spec: DatasetSpec | None = None):
     model = clone_model(template)
     _assign_single_group(model, code)
     model.y_scale_params = {0: _scale_from_frame(context_frame)}
-    model.t_scale_params = _context_t_scale(pd.Timestamp(context_frame["ds"].max()) + pd.Timedelta(days=1))
+    model.t_scale_params = _context_t_scale(pd.Timestamp(context_frame["ds"].max()) + pd.Timedelta(days=1), context_frame, spec)
     model.trace = trace
     model.map_approx = None
     model.method = "nuts"
@@ -160,11 +176,33 @@ def _reconstruct_target_map_model(
     train_frame: pd.DataFrame,
     origin: pd.Timestamp,
     map_approx: dict[str, Any],
+    *,
+    payload: dict[str, Any] | None = None,
+    spec: DatasetSpec | None = None,
 ):
     model = clone_model(template)
-    _assign_single_group(model, code)
-    model.y_scale_params = {0: _scale_from_frame(train_frame)}
-    model.t_scale_params = _context_t_scale(origin)
+    payload = payload or {}
+    groups_raw = payload.get("groups") if isinstance(payload, dict) else None
+    if isinstance(groups_raw, dict) and groups_raw:
+        groups = {int(k): str(v) for k, v in groups_raw.items()}
+        _assign_groups(model, groups)
+        gcode = next((int(k) for k, v in groups.items() if str(v) == str(code)), 0)
+        ysp = payload.get("y_scale_params")
+        if isinstance(ysp, dict) and str(gcode) in ysp:
+            model.y_scale_params = {int(k): v for k, v in ysp.items()}
+        elif isinstance(ysp, dict) and "scaler" in ysp:
+            model.y_scale_params = ysp
+        else:
+            model.y_scale_params = {int(k): _scale_from_frame(train_frame) for k in groups}
+        tsp = payload.get("t_scale_params")
+        if isinstance(tsp, dict) and "ds_min" in tsp:
+            model.t_scale_params = {k: pd.Timestamp(v) for k, v in tsp.items()}
+        else:
+            model.t_scale_params = _context_t_scale(origin, None, spec)
+    else:
+        _assign_single_group(model, code)
+        model.y_scale_params = {0: _scale_from_frame(train_frame)}
+        model.t_scale_params = _context_t_scale(origin, None, spec)
     model.map_approx = {str(k): np.asarray(v, dtype=float) for k, v in map_approx.items()}
     model.trace = None
     model.method = "mapx"
@@ -187,7 +225,7 @@ def _evaluate_model(
     origin_label = origin.strftime("%Y-%m-%d")
     train_y = train_frame["y"].to_numpy(dtype=float)
     for hkey, steps in horizon_cases:
-        obs = _obs_frame(full_target, origin, steps)
+        obs = _obs_frame(full_target, origin, steps, freq)
         min_obs = int(math.ceil(0.8 * steps))
         if len(obs) < min_obs:
             continue
@@ -356,7 +394,7 @@ def _r2_ols(X: np.ndarray, y: np.ndarray) -> float:
     return float(1.0 - np.sum((y - pred) ** 2) / sst)
 
 
-def _descriptor_row(code: str, origin: pd.Timestamp, train_frame: pd.DataFrame, context_frame: pd.DataFrame) -> dict[str, Any]:
+def _descriptor_row(code: str, origin: pd.Timestamp, train_frame: pd.DataFrame, context_frame: pd.DataFrame, freq_alias: str = "D") -> dict[str, Any]:
     dates = pd.DatetimeIndex(pd.to_datetime(train_frame["ds"]))
     y = train_frame["y"].to_numpy(dtype=float)
     t = (dates - dates.min()).days.to_numpy(dtype=float)
@@ -364,9 +402,14 @@ def _descriptor_row(code: str, origin: pd.Timestamp, train_frame: pd.DataFrame, 
     annual = _fourier_cols(dates, 365.25, 3)
     weekly = _fourier_cols(dates, 7.0, 2)
     trend = t[:, None]
-    r2_annual = _r2_ols(np.column_stack([trend, weekly, annual]), y) - _r2_ols(np.column_stack([trend, weekly]), y)
-    r2_weekly = _r2_ols(np.column_stack([trend, annual, weekly]), y) - _r2_ols(np.column_stack([trend, annual]), y)
-    r2_trend = _r2_ols(np.column_stack([annual, weekly, trend]), y) - _r2_ols(np.column_stack([annual, weekly]), y)
+    if freq_alias == "D":
+        r2_annual = _r2_ols(np.column_stack([trend, weekly, annual]), y) - _r2_ols(np.column_stack([trend, weekly]), y)
+        r2_weekly = _r2_ols(np.column_stack([trend, annual, weekly]), y) - _r2_ols(np.column_stack([trend, annual]), y)
+        r2_trend = _r2_ols(np.column_stack([annual, weekly, trend]), y) - _r2_ols(np.column_stack([annual, weekly]), y)
+    else:
+        r2_annual = _r2_ols(np.column_stack([trend, annual]), y) - _r2_ols(trend, y)
+        r2_weekly = float("nan")
+        r2_trend = _r2_ols(np.column_stack([annual, trend]), y) - _r2_ols(annual, y)
     # Context similarity: correlation of the annual seasonal profiles on the
     # target training calendar dates (training-only data).
     c_dates = pd.DatetimeIndex(pd.to_datetime(context_frame["ds"]))
@@ -452,6 +495,7 @@ def _predictive_calibration(
     *,
     seed: int,
     max_draws: int = 200,
+    group_code: int = 0,
 ) -> tuple[dict[str, float], dict[str, Any]]:
     posterior = model.trace.posterior
     n_chains = int(posterior.sizes["chain"])
@@ -467,7 +511,7 @@ def _predictive_calibration(
     y_min, scale = (0.0, 1.0)
     yp = model.y_scale_params
     if isinstance(yp, dict) and "scaler" not in yp:
-        yp = yp[0]
+        yp = yp.get(int(group_code), next(iter(yp.values())))
     y_min = float(yp["y_min"])
     scale = float(yp["y_max"]) - y_min
     sigma_values = posterior["sigma"].values if "sigma" in posterior.data_vars else None
@@ -479,11 +523,11 @@ def _predictive_calibration(
         pred = model._predict(frame.copy(), "mapx", draw_dict, None)
         arr = np.asarray(pred, dtype=float)
         if arr.ndim == 2:
-            arr = arr[0]
+            arr = arr[int(group_code)] if arr.shape[0] > int(group_code) else arr[0]
         mu_raw = arr * scale + y_min
         if sigma_values is not None:
             sig = np.asarray(sigma_values[ci, di], dtype=float).reshape(-1)
-            sig_g = float(sig[0]) if sig.size else 0.0
+            sig_g = float(sig[int(group_code)]) if sig.size > int(group_code) else (float(sig[0]) if sig.size else 0.0)
             samples[j] = mu_raw + sig_g * scale * noise_rng.standard_normal(len(frame))
         else:
             samples[j] = mu_raw
@@ -693,6 +737,36 @@ def run_audit_suite(
     scaling_rows: list[dict[str, Any]] = []
     seed_rows: list[dict[str, Any]] = []
     context_cache: dict[tuple[str, str], pd.DataFrame] = {}
+    is_shared = bool(getattr(adapter, "shared_context", False) or spec.pooling_regime == "shared")
+    origin_panel_train: dict[str, pd.DataFrame] = {}
+    if is_shared:
+        by_origin_cells: dict[str, list[dict[str, Any]]] = {}
+        for cell in all_cells:
+            by_origin_cells.setdefault(cell["origin_label"], []).append(cell)
+        for ol, cells in by_origin_cells.items():
+            parts = []
+            for c in cells:
+                ft = all_targets[c["code"]].copy()
+                ft["ds"] = pd.to_datetime(ft["ds"])
+                tr = _train_frame(ft, c["origin"], train_days=spec_train_days(spec))
+                parts.append(tr.assign(series=c["code"]))
+            if parts:
+                origin_panel_train[ol] = pd.concat(parts, ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
+    panel_target_cache: dict[tuple[Any, ...], Any] = {}
+
+    def _panel_payload(model, arm: str, origin_label: str, code: str) -> dict[str, Any]:
+        return {
+            "arm": arm,
+            "origin": origin_label,
+            "unit": code,
+            "map_approx": map_approx_json(model),
+            "map_summary": map_params_summary(model),
+            "fit_info": model.fit_info,
+            "groups": {str(k): str(v) for k, v in getattr(model, "groups_", {}).items()},
+            "n_groups": int(getattr(model, "n_groups", 1)),
+            "y_scale_params": json_safe(getattr(model, "y_scale_params", {})),
+            "t_scale_params": json_safe(getattr(model, "t_scale_params", {})),
+        }
 
     def context_for(code: str, origin: pd.Timestamp) -> pd.DataFrame:
         key = (code, origin.strftime("%Y-%m-%d"))
@@ -714,10 +788,10 @@ def run_audit_suite(
         code = cell["code"]
         full_target = all_targets[code].copy()
         full_target["ds"] = pd.to_datetime(full_target["ds"])
-        train_frame = _train_frame(full_target, origin_ts)
+        train_frame = _train_frame(full_target, origin_ts, train_days=spec_train_days(spec))
         try:
             ctx_frame = context_for(code, origin_ts)
-            descriptor_rows.append(_descriptor_row(code, origin_ts, train_frame, ctx_frame))
+            descriptor_rows.append(_descriptor_row(code, origin_ts, train_frame, ctx_frame, spec.freq_alias))
         except Exception as exc:  # noqa: BLE001
             failure_rows.append({"origin": cell["origin_label"], "series": code, "stage": "descriptors", "method": "descriptor", "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
         try:
@@ -726,9 +800,10 @@ def run_audit_suite(
             failure_rows.append({"origin": cell["origin_label"], "series": code, "stage": "covariance_summary", "method": "source_cov", "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
         try:
             trace = load_trace_npz(cell["cell_dir"] / "context_trace_posterior.npz")
-            ctx_model = _reconstruct_context_model(context_template, code, ctx_frame, trace)
-            target_model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, core_map_approx(cell))
-            grid_dates = pd.date_range("2017-01-01", "2017-12-31", freq="D")
+            ctx_model = _reconstruct_context_model(context_template, code, ctx_frame, trace, spec)
+            core_payload = _json_load(cell["cell_dir"] / "target_vangja_transfer.json")
+            target_model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, core_payload.get("map_approx", {}), payload=core_payload, spec=spec)
+            grid_dates = pd.date_range("2017-01-01", "2017-12-31", freq=spec.freq_alias)
             c_curve, c_meta = annual_component_raw(ctx_model, grid_dates, group_code=0, is_context=True)
             t_curve, t_meta = annual_component_raw(target_model, grid_dates, group_code=0, is_context=False)
             corr = float(np.corrcoef(c_curve, t_curve)[0, 1]) if np.std(c_curve) > 1e-12 and np.std(t_curve) > 1e-12 else float("nan")
@@ -772,35 +847,44 @@ def run_audit_suite(
         code = cell["code"]
         full_target = all_targets[code].copy()
         full_target["ds"] = pd.to_datetime(full_target["ds"])
-        train_frame = _train_frame(full_target, origin_ts)
+        train_frame = _train_frame(full_target, origin_ts, train_days=spec_train_days(spec))
         try:
             ctx_frame = context_for(code, origin_ts)
             trace = load_trace_npz(cell["cell_dir"] / "context_trace_posterior.npz")
-            ctx_fake = SimpleNamespace(trace=trace, t_scale_params=_context_t_scale(origin_ts))
+            ctx_fake = SimpleNamespace(trace=trace, t_scale_params=_context_t_scale(origin_ts, ctx_frame, spec))
             # Parametric transfer arm
             param_path = audit_dir / "cells" / cell["origin_label"] / code / "target_vangja_transfer_parametric.json"
             if resume and param_path.is_file():
                 param_payload = _json_load(param_path)
-                # Re-evaluate from saved map_approx so metrics remain recoverable.
-                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, param_payload.get("map_approx", {}))
-                # The parametric model has the same parameterization keys as the
-                # standard target model; reconstruct via the same target template.
+                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, param_payload.get("map_approx", {}), payload=param_payload, spec=spec)
                 _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_parametric", train_frame, spec.freq_alias, metric_rows, failure_rows)
             else:
-                model = _fit_extra_target(target_template, train_frame, ctx_fake, code, variant="parametric", seed=seed)
+                if is_shared:
+                    key = ("parametric", cell["origin_label"], int(seed))
+                    if key not in panel_target_cache:
+                        panel_target_cache[key] = fit_target_map(_variant_template(target_template, "parametric"), origin_panel_train[cell["origin_label"]], context_model=ctx_fake, use_transfer=True, seed=seed)
+                    model = panel_target_cache[key]
+                else:
+                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, variant="parametric", seed=seed)
                 param_path.parent.mkdir(parents=True, exist_ok=True)
-                save_json(param_path, {"arm": "vangja_transfer_parametric", "origin": cell["origin_label"], "unit": code, "map_approx": map_approx_json(model), "fit_info": model.fit_info, "map_summary": map_params_summary(model)})
+                save_json(param_path, _panel_payload(model, "vangja_transfer_parametric", cell["origin_label"], code))
                 _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_parametric", train_frame, spec.freq_alias, metric_rows, failure_rows)
             # Cap-off ablation
             cap_path = audit_dir / "cells" / cell["origin_label"] / code / "target_vangja_transfer_cap_off.json"
             if resume and cap_path.is_file():
                 cap_payload = _json_load(cap_path)
-                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, cap_payload.get("map_approx", {}))
+                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, cap_payload.get("map_approx", {}), payload=cap_payload, spec=spec)
                 _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_cap_off", train_frame, spec.freq_alias, metric_rows, failure_rows)
             else:
-                model = _fit_extra_target(target_template, train_frame, ctx_fake, code, variant="cap_off", seed=seed)
+                if is_shared:
+                    key = ("cap_off", cell["origin_label"], int(seed))
+                    if key not in panel_target_cache:
+                        panel_target_cache[key] = fit_target_map(_variant_template(target_template, "cap_off"), origin_panel_train[cell["origin_label"]], context_model=ctx_fake, use_transfer=True, seed=seed)
+                    model = panel_target_cache[key]
+                else:
+                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, variant="cap_off", seed=seed)
                 cap_path.parent.mkdir(parents=True, exist_ok=True)
-                save_json(cap_path, {"arm": "vangja_transfer_cap_off", "origin": cell["origin_label"], "unit": code, "map_approx": map_approx_json(model), "fit_info": model.fit_info, "map_summary": map_params_summary(model)})
+                save_json(cap_path, _panel_payload(model, "vangja_transfer_cap_off", cell["origin_label"], code))
                 _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_cap_off", train_frame, spec.freq_alias, metric_rows, failure_rows)
             # Repeated seeds (extra seeds; seed 42 is the core headline arm)
             for alt_seed in REPEATED_SEEDS:
@@ -809,11 +893,19 @@ def run_audit_suite(
                 seed_path = audit_dir / "cells" / cell["origin_label"] / code / f"target_vangja_transfer_seed{alt_seed}.json"
                 if resume and seed_path.is_file():
                     payload = _json_load(seed_path)
-                    model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, payload.get("map_approx", {}))
+                    model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, payload.get("map_approx", {}), payload=payload, spec=spec)
                 else:
-                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, seed=int(alt_seed))
+                    if is_shared:
+                        key = ("seed", cell["origin_label"], int(alt_seed))
+                        if key not in panel_target_cache:
+                            panel_target_cache[key] = fit_target_map(target_template, origin_panel_train[cell["origin_label"]], context_model=ctx_fake, use_transfer=True, seed=int(alt_seed))
+                        model = panel_target_cache[key]
+                    else:
+                        model = _fit_extra_target(target_template, train_frame, ctx_fake, code, seed=int(alt_seed))
                     seed_path.parent.mkdir(parents=True, exist_ok=True)
-                    save_json(seed_path, {"arm": "vangja_transfer", "seed": int(alt_seed), "origin": cell["origin_label"], "unit": code, "map_approx": map_approx_json(model), "fit_info": model.fit_info})
+                    payload = _panel_payload(model, "vangja_transfer", cell["origin_label"], code)
+                    payload["seed"] = int(alt_seed)
+                    save_json(seed_path, payload)
                 _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, f"vangja_transfer_seed{alt_seed}", train_frame, spec.freq_alias, metric_rows, failure_rows)
         except Exception as exc:  # noqa: BLE001
             failure_rows.append({"origin": cell["origin_label"], "series": code, "stage": "audit_target_arm", "method": "parametric/cap/repeated_seed", "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
@@ -828,10 +920,10 @@ def run_audit_suite(
         code = cell["code"]
         full_target = all_targets[code].copy()
         full_target["ds"] = pd.to_datetime(full_target["ds"])
-        train_frame = _train_frame(full_target, origin_ts)
+        train_frame = _train_frame(full_target, origin_ts, train_days=spec_train_days(spec))
         ctx_frame = context_for(code, origin_ts)
         trace = load_trace_npz(cell["cell_dir"] / "context_trace_posterior.npz")
-        ctx_fake = SimpleNamespace(trace=trace, t_scale_params=_context_t_scale(origin_ts))
+        ctx_fake = SimpleNamespace(trace=trace, t_scale_params=_context_t_scale(origin_ts, ctx_frame, spec))
         cell_out = audit_dir / "cells" / origin_label / code
         cell_out.mkdir(parents=True, exist_ok=True)
 
@@ -874,18 +966,36 @@ def run_audit_suite(
                 for row in saved.get("metrics", []):
                     metric_rows.append(row)
             else:
-                alt_ctx = fit_context_model(context_template, ctx_frame, seed=seed, scaler="minmax", scale_mode="individual")
-                alt_model = alt_ctx.model
-                save_trace_npz(alt_model, cell_out / "context_scaling_minmax_trace.npz")
-                alt_target = fit_target_map(
-                    target_template,
-                    train_frame.assign(series=code),
-                    context_model=alt_model,
-                    use_transfer=True,
-                    seed=seed,
-                    scaler="minmax",
-                    scale_mode="individual",
-                )
+                if is_shared:
+                    key = ("scaling_minmax", origin_label)
+                    if key not in panel_target_cache:
+                        alt_ctx = fit_context_model(context_template, ctx_frame, seed=seed, scaler="minmax", scale_mode="individual")
+                        alt_model = alt_ctx.model
+                        save_trace_npz(alt_model, cell_out / "context_scaling_minmax_trace.npz")
+                        alt_target = fit_target_map(
+                            target_template,
+                            origin_panel_train[origin_label],
+                            context_model=alt_model,
+                            use_transfer=True,
+                            seed=seed,
+                            scaler="minmax",
+                            scale_mode="individual",
+                        )
+                        panel_target_cache[key] = (alt_target, alt_ctx)
+                    alt_target, alt_ctx = panel_target_cache[key]
+                else:
+                    alt_ctx = fit_context_model(context_template, ctx_frame, seed=seed, scaler="minmax", scale_mode="individual")
+                    alt_model = alt_ctx.model
+                    save_trace_npz(alt_model, cell_out / "context_scaling_minmax_trace.npz")
+                    alt_target = fit_target_map(
+                        target_template,
+                        train_frame.assign(series=code),
+                        context_model=alt_model,
+                        use_transfer=True,
+                        seed=seed,
+                        scaler="minmax",
+                        scale_mode="individual",
+                    )
                 before = len(metric_rows)
                 _evaluate_model(alt_target, full_target, origin_ts, cell["horizon_cases"], code, "scaling_minmax", train_frame, spec.freq_alias, metric_rows, failure_rows)
                 saved_rows = metric_rows[before:]
@@ -907,43 +1017,13 @@ def run_audit_suite(
                         metric_rows.append(row)
                     context_arm_rows.append({"origin": origin_label, "series": code, "arm": arm, "status": "resumed"})
                     continue
-                if arm == "context_P":
-                    peer = _peer_country(code, eligible_codes)
-                    if peer is None:
-                        raise CommandError("no eligible peer country")
-                    peer_df = all_targets[peer].copy()
-                    peer_df["ds"] = pd.to_datetime(peer_df["ds"])
-                    start, end = _context_window(origin_ts)
-                    arm_ctx = peer_df[(peer_df["ds"] >= start) & (peer_df["ds"] <= end)].copy()
-                    arm_ctx = arm_ctx.dropna().reset_index(drop=True)
-                    if len(arm_ctx) < 730:
-                        raise CommandError(f"peer {peer} context_n={len(arm_ctx)} (<730)")
-                elif arm == "context_A":
-                    start, end = _context_window(origin_ts)
-                    pieces = []
-                    for other in eligible_codes:
-                        if other == code:
-                            continue
-                        df = all_targets[other].copy()
-                        df["ds"] = pd.to_datetime(df["ds"])
-                        df = df[(df["ds"] >= start) & (df["ds"] <= end)][["ds", "y"]]
-                        if not df.empty:
-                            pieces.append(df.set_index("ds")["y"])
-                    if not pieces:
-                        raise CommandError("no aggregate context series available")
-                    agg = pd.concat(pieces, axis=1).mean(axis=1).dropna()
-                    arm_ctx = pd.DataFrame({"ds": agg.index, "y": agg.to_numpy(dtype=float)}).reset_index(drop=True)
-                    if len(arm_ctx) < 730:
-                        raise CommandError(f"aggregate context_n={len(arm_ctx)} (<730)")
-                elif arm == "context_N":
-                    arm_ctx = ctx_frame.copy()
-                    arm_ctx["y"] = arm_ctx["y"].shift(182).bfill().ffill()
-                else:  # context_S temporal-self
-                    start, end = _context_window(origin_ts)
-                    own = full_target[(full_target["ds"] >= start) & (full_target["ds"] <= end)].copy().reset_index(drop=True)
-                    if len(own) < 730:
-                        raise CommandError(f"temporal-self context_n={len(own)} (<730)")
-                    arm_ctx = own
+                arm_ctx = adapter.context_arm_frame(arm, code, origin_ts, ctx_frame, all_targets, eligible_codes)
+                if arm_ctx.empty:
+                    raise CommandError(f"{arm} returned empty context")
+                arm_ctx = arm_ctx.sort_values("ds").reset_index(drop=True)
+                min_ctx = 60 if spec.freq_alias == "D" else 8
+                if len(arm_ctx) < min_ctx:
+                    raise CommandError(f"{arm} context_n={len(arm_ctx)} (<{min_ctx})")
                 arm_ctx_result = fit_context_model(context_template, arm_ctx, seed=seed)
                 arm_ctx_model = arm_ctx_result.model
                 save_trace_npz(arm_ctx_model, cell_out / f"{arm}_context_trace.npz")
@@ -968,19 +1048,24 @@ def run_audit_suite(
             ms_path = cell_out / "map_multistart.json"
             if resume and ms_path.is_file():
                 payload = _json_load(ms_path)
-                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, payload.get("map_approx", {}))
+                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, payload.get("map_approx", {}), payload=payload, spec=spec)
                 _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "map_multistart", train_frame, spec.freq_alias, metric_rows, failure_rows)
                 ms_payload = payload
             else:
-                model = _fit_extra_target(target_template, train_frame, ctx_fake, code, seed=seed, map_starts=MULTISTART_STARTS)
+                if is_shared:
+                    key = ("multistart", origin_label)
+                    if key not in panel_target_cache:
+                        panel_target_cache[key] = fit_target_map(target_template, origin_panel_train[origin_label], context_model=ctx_fake, use_transfer=True, seed=seed, map_starts=MULTISTART_STARTS)
+                    model = panel_target_cache[key]
+                else:
+                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, seed=seed, map_starts=MULTISTART_STARTS)
                 ms_info = model.fit_info.get("map_multistart") if isinstance(model.fit_info, dict) else None
                 ms_payload = {
                     "origin": origin_label,
                     "series": code,
                     "map_starts": MULTISTART_STARTS,
                     "map_multistart": ms_info,
-                    "map_approx": map_approx_json(model),
-                    "fit_info": model.fit_info,
+                    **_panel_payload(model, "map_multistart", origin_label, code),
                 }
                 save_json(ms_path, ms_payload)
                 _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "map_multistart", train_frame, spec.freq_alias, metric_rows, failure_rows)
@@ -1014,17 +1099,40 @@ def run_audit_suite(
                 saved = _json_load(nuts_path)
                 calibration_rows.extend(saved.get("rows", []))
             else:
-                nuts_fit = fit_target_nuts(target_template, train_frame.assign(series=code), context_model=ctx_fake, seed=seed)
-                nuts_model = nuts_fit.model
-                save_trace_npz(nuts_model, cell_out / "target_nuts_trace.npz")
+                if is_shared:
+                    key = ("nuts", origin_label)
+                    if key not in panel_target_cache:
+                        nuts_fit = fit_target_nuts(target_template, origin_panel_train[origin_label], context_model=ctx_fake, seed=seed)
+                        nuts_model = nuts_fit.model
+                        save_trace_npz(nuts_model, cell_out / "target_nuts_trace.npz")
+                        panel_target_cache[key] = (nuts_fit, nuts_model, cell_out / "target_nuts_trace.npz")
+                    nuts_fit, nuts_model, trace_path = panel_target_cache[key]
+                    if trace_path != (cell_out / "target_nuts_trace.npz") and not (cell_out / "target_nuts_trace.npz").is_file():
+                        (cell_out / "target_nuts_trace.npz").write_bytes(trace_path.read_bytes())
+                    # Reconstruct the panel model with the shared trace for this unit.
+                    from .runtime import load_trace_npz as _load_trace
+                    shared_trace = _load_trace(trace_path)
+                    nuts_model = clone_model(target_template)
+                    _assign_groups(nuts_model, {int(k): str(v) for k, v in panel_target_cache[key][1].groups_.items()})
+                    nuts_model.y_scale_params = {int(k): v for k, v in panel_target_cache[key][1].y_scale_params.items()}
+                    nuts_model.t_scale_params = dict(panel_target_cache[key][1].t_scale_params)
+                    nuts_model.trace = shared_trace
+                    nuts_model.map_approx = None
+                    nuts_model.method = "nuts"
+                    gcode = _group_code_for_series(nuts_model, code)
+                else:
+                    nuts_fit = fit_target_nuts(target_template, train_frame.assign(series=code), context_model=ctx_fake, seed=seed)
+                    nuts_model = nuts_fit.model
+                    save_trace_npz(nuts_model, cell_out / "target_nuts_trace.npz")
+                    gcode = 0
                 rows: list[dict[str, Any]] = []
                 for hkey, steps in cell["horizon_cases"]:
-                    obs = _obs_frame(full_target, origin_ts, steps)
+                    obs = _obs_frame(full_target, origin_ts, steps, spec.freq_alias)
                     if len(obs) < int(math.ceil(0.8 * steps)):
                         continue
                     future = _future_frame_for_model(nuts_model, origin_ts, steps, spec.freq_alias)
                     actual = obs["y"].to_numpy(dtype=float)
-                    metrics, arrays = _predictive_calibration(nuts_model, future, actual, seed=seed)
+                    metrics, arrays = _predictive_calibration(nuts_model, future, actual, seed=seed, group_code=gcode)
                     np.savez_compressed(cell_out / f"target_nuts_ppc_{hkey}.npz", **arrays)
                     row = {
                         "origin": origin_label,

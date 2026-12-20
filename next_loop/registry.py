@@ -92,6 +92,7 @@ _DATASETS: dict[str, DatasetSpec] = {
             "Context amendment adopted from human review: trailing 5-year window ending at origin-1, not full 1981 history.",
             "The human explicitly accepted local temperature -> local load transfer; partial pooling is only between the local long and local short series (no cross-country pooling).",
         ),
+        extra={"min_context_obs": 1500, "context_years": 5},
     ),
     "A7_pedestrian": DatasetSpec(
         dataset_id="A7_pedestrian",
@@ -117,6 +118,9 @@ _DATASETS: dict[str, DatasetSpec] = {
             "weekday/weekend commuting cycle."
         ),
         adapter="melbourne_pedestrian",
+        default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
+        default_t2_origins=("2018-01-01", "2018-04-01"),
+        default_representative_units=(),
         notes=(
             "Shared long context: per human clarification partial pooling must be used across all short series (sensors) in addition to transfer from the shared temperature posterior.",
         ),
@@ -145,6 +149,9 @@ _DATASETS: dict[str, DatasetSpec] = {
             "weekday/weekend cycle."
         ),
         adapter="epa_ozone",
+        default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
+        default_t2_origins=("2018-01-01", "2018-04-01"),
+        default_representative_units=(),
         notes=(
             "Local site-coordinate temperature context: partial pooling only between the local long and local short series, no cross-site pooling.",
         ),
@@ -172,6 +179,9 @@ _DATASETS: dict[str, DatasetSpec] = {
             "seasonal-cap gate caveat is documented in the proposal."
         ),
         adapter="eurostat_mortality",
+        default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
+        default_t2_origins=("2018-01-01", "2018-04-01"),
+        default_representative_units=(),
         notes=(
             "Paired peer-region context: partial pooling only between the local long and local short series; no cross-region pooling.",
             "Weekly data: seasonal-cap gate compares period in days to twice the observation count; report the unit caveat and do not compare cap effects across frequencies.",
@@ -200,6 +210,9 @@ _DATASETS: dict[str, DatasetSpec] = {
             "capacity implies no expected trend and no weekly behavioral cycle."
         ),
         adapter="monash_solar",
+        default_t1_origins=("2006-04-01", "2006-07-01"),
+        default_t2_origins=(),
+        default_representative_units=(),
         notes=(
             "Shared long context: per human clarification partial pooling must be used across all stations/short series in addition to transfer from the shared irradiance posterior.",
         ),
@@ -229,6 +242,9 @@ _DATASETS: dict[str, DatasetSpec] = {
             "and amplitude scale via a bounded uniform constant."
         ),
         adapter="buildingsbench",
+        default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
+        default_t2_origins=("2018-01-01", "2018-04-01"),
+        default_representative_units=(),
         notes=(
             "Local true-location building context: partial pooling only between the local long and local short series; no cross-building pooling.",
             "Check true actual_location vs dummy CONUS latlon during data fetch/screening.",
@@ -258,6 +274,9 @@ _DATASETS: dict[str, DatasetSpec] = {
             "system/station growth trends."
         ),
         adapter="bike_share",
+        default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
+        default_t2_origins=("2018-01-01", "2018-04-01"),
+        default_representative_units=(),
         notes=(
             "Conditional pooling scope: if one city context is shared by all short series, apply shared-context partial pooling across short series; if multi-city city-specific contexts, apply local long-short pair pooling only (no cross-city pooling). Confirm after explain.",
         ),
@@ -285,6 +304,9 @@ _DATASETS: dict[str, DatasetSpec] = {
             "right-skewed, motivating the proposed log1p transform."
         ),
         adapter="camels_streamflow",
+        default_t1_origins=("2010-01-01", "2010-04-01", "2010-07-01", "2010-10-01"),
+        default_t2_origins=("2010-01-01", "2010-04-01"),
+        default_representative_units=(),
         notes=(
             "Local paired peer-basin context: partial pooling only between the local long and local short series; no cross-basin pooling.",
             "Heavy fetch and proposed log1p transform are flagged for approval; reject/defer with exact reason if practical budget exceeded.",
@@ -313,6 +335,44 @@ def all_datasets() -> list[DatasetSpec]:
 
 def dataset_ids() -> list[str]:
     return list(DATASET_ORDER)
+
+
+def min_train_obs(spec: DatasetSpec) -> int:
+    """Minimum training observations for eligibility (91-day window)."""
+    if spec.extra.get("min_train_obs") is not None:
+        return int(spec.extra["min_train_obs"])
+    return 73 if spec.freq_alias == "D" else 10
+
+
+def min_context_obs(spec: DatasetSpec) -> int:
+    """Minimum context observations required before fitting."""
+    if spec.extra.get("min_context_obs") is not None:
+        return int(spec.extra["min_context_obs"])
+    return 365 if spec.freq_alias == "D" else 104
+
+
+def context_years(spec: DatasetSpec) -> int | None:
+    value = spec.extra.get("context_years")
+    return int(value) if value is not None else None
+
+
+def train_days(spec: DatasetSpec) -> int:
+    return int(spec.extra.get("train_days", 91))
+
+
+def horizon_steps(label: str) -> int:
+    """Parse the first integer from a horizon label (days or weeks/steps)."""
+    import re
+    match = re.search(r"(\d+)", str(label))
+    if not match:
+        raise ValueError(f"cannot parse horizon length from {label!r}")
+    return int(match.group(1))
+
+
+def horizon_end(origin, steps: int, freq_alias: str):
+    import pandas as pd
+    dates = pd.date_range(pd.Timestamp(origin), periods=int(steps), freq=freq_alias)
+    return dates[-1] if len(dates) else pd.Timestamp(origin)
 
 
 def format_pooling_statement(spec: DatasetSpec) -> str:

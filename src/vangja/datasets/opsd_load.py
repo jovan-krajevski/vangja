@@ -77,6 +77,8 @@ MIN_TRAIN_DAYS_DEFAULT = 73
 
 class OPSDAdapter:
     implemented = True
+    shared_context = False
+    transform = "none"
 
     def __init__(self, root: Path, spec: DatasetSpec):
         self.root = Path(root)
@@ -382,6 +384,61 @@ class OPSDAdapter:
             else:
                 excluded[code] = f"n_train={n} (<{min_train_days})"
         return eligible, excluded
+
+    def context_arm_frame(
+        self,
+        arm: str,
+        code: str,
+        origin: pd.Timestamp,
+        ctx_frame: pd.DataFrame,
+        all_targets: dict[str, pd.DataFrame],
+        eligible_codes,
+    ) -> pd.DataFrame:
+        origin = pd.Timestamp(origin)
+        if arm == "context_X":
+            return ctx_frame.copy()
+        if arm == "context_N":
+            out = ctx_frame.copy()
+            out["y"] = out["y"].shift(182).bfill().ffill()
+            return out
+        start = origin - pd.DateOffset(years=5)
+        end = origin - pd.Timedelta(days=1)
+        if arm == "context_S":
+            own = all_targets[code].copy()
+            own["ds"] = pd.to_datetime(own["ds"])
+            own = own[(own["ds"] >= start) & (own["ds"] <= end)].copy().reset_index(drop=True)
+            if len(own) < 730:
+                raise ValueError(f"temporal-self context_n={len(own)} (<730)")
+            return own[["ds", "y"]]
+        if arm == "context_P":
+            from next_loop.audit import _peer_country
+            peer = _peer_country(code, sorted(eligible_codes))
+            if peer is None:
+                raise ValueError("no eligible peer country")
+            peer_df = all_targets[peer].copy()
+            peer_df["ds"] = pd.to_datetime(peer_df["ds"])
+            out = peer_df[(peer_df["ds"] >= start) & (peer_df["ds"] <= end)].dropna().reset_index(drop=True)
+            if len(out) < 730:
+                raise ValueError(f"peer {peer} context_n={len(out)} (<730)")
+            return out[["ds", "y"]]
+        if arm == "context_A":
+            pieces = []
+            for other in sorted(eligible_codes):
+                if other == code or other not in all_targets:
+                    continue
+                df = all_targets[other].copy()
+                df["ds"] = pd.to_datetime(df["ds"])
+                df = df[(df["ds"] >= start) & (df["ds"] <= end)][["ds", "y"]]
+                if not df.empty:
+                    pieces.append(df.set_index("ds")["y"])
+            if not pieces:
+                raise ValueError("no aggregate context series available")
+            agg = pd.concat(pieces, axis=1).mean(axis=1).dropna()
+            out = pd.DataFrame({"ds": agg.index, "y": agg.to_numpy(dtype=float)}).reset_index(drop=True)
+            if len(out) < 730:
+                raise ValueError(f"aggregate context_n={len(out)} (<730)")
+            return out
+        raise ValueError(f"unknown context arm {arm!r}")
 
     def provenance_snapshot(self) -> dict[str, Any]:
         return json.loads(json.dumps(self._provenance))

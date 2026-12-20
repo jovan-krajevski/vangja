@@ -145,6 +145,101 @@ Study & Split & Config & Empirical coverage & CRPS mean & PIT mean \\
 \smallskip
 \noindent{\footnotesize Partial 10-cell mean-field ADVI panel; mean-field ADVI is not a NUTS posterior. Points within a cell are dependent. Descriptive only; no full-panel, convergence or calibrated-interval-validity claim.}
 """,
+    "table_parametric_sensitivity.tex": r"""% Simplified legacy table: parametric-transfer sensitivity.
+\begin{tabular}{ll}
+\hline
+Decision item & Value \\
+\hline
+decision & \texttt{sensitivity\_not\_required} \\
+n\_sources\_all & 26 \\
+n\_scalars\_all & 332 \\
+n\_eligible\_sources & 2 \\
+n\_eligible\_scalars & 20 \\
+n\_eligible\_flagged & 0 \\
+n\_descriptive\_only\_sources & 24 \\
+n\_descriptive\_only\_scalars & 312 \\
+n\_descriptive\_only\_flagged & 0 \\
+n\_stocks\_usable & 0 \\
+n\_stocks\_under\_mixed\_descriptive\_only & 24 \\
+max\_abs\_skewness\_all & 0.775317 \\
+max\_bimodality\_coefficient\_all & 0.453910 \\
+max\_abs\_skewness\_eligible & 0.118677 \\
+max\_bimodality\_coefficient\_eligible & 0.361482 \\
+n\_dropped\_scalars & 0 \\
+\hline
+\end{tabular}
+
+\par\medskip\noindent
+\begin{tabular}{p{4cm} l r r l l}
+\hline
+Eligible source & Study & Scalars & Flagged & Source usable & Evidence eligible \\
+\hline
+smart-home origin\_apr & smart\_home & 10 & 0 & yes & yes \\
+smart-home origin\_jul & smart\_home & 10 & 0 & yes & yes \\
+\hline
+\end{tabular}
+
+\smallskip
+\noindent{\footnotesize Pre-registered rule returned \texttt{sensitivity\_not\_required} for the evidence-eligible smart-home source draw sets; stock sources are descriptive-only and stock transfer sensitivity remains unresolved. Sarle BC is a moment-based heuristic, not a multimodality test; no moment-matching validation or alternative-approximation claim is made.}
+""",
+    "table_map_multistart.tex": r"""% Simplified legacy table: MAP multi-start diagnostics.
+\begin{tabular}{lrrrrr}
+\hline
+Config & Cells & Median distinct & Max distinct & $<2$ converged & Delivered not converged \\
+\hline
+\texttt{seasonal\_reg\_on} & 24 & 5.0 & 5.0 & 2 & 3 \\
+\texttt{no\_transfer} & 24 & NA & NA & 24 & 24 \\
+\texttt{transfer\_only} & 24 & 5.0 & 5.0 & 0 & 0 \\
+\texttt{target\_only} & 24 & 5.0 & 5.0 & 0 & 0 \\
+\hline
+\end{tabular}
+
+\smallskip
+\noindent{\footnotesize Median and maximum distinct counts are over cells with at least two converged starts; delivered not converged counts cells whose lowest-objective start has non-zero status. Counts are distinct final parameter vectors, not certified optima; no KKT check is recorded.}
+""",
+    "table_posterior_predictive.tex": r"""% Simplified legacy table: protocol section 11 six-category coverage.
+\begin{tabular}{l p{4cm} p{2cm} r r}
+\hline
+Cat. & PROTOCOL requirement & Status & Cells & Cases \\
+\hline
+1 & the selected transfer model & partial & 5 & not derivable \\
+2 & the selected non-transfer Vangja model & partial & 5 & not derivable \\
+3 & the main probabilistic baseline (where available) & absent & 0 & 0 \\
+4 & representative successful-transfer cases & partial & 2 & 5 \\
+5 & representative negative-transfer cases & partial & 2 & 5 \\
+6 & a representative covariance-capable source comparison & absent & 0 & 0 \\
+\hline
+\end{tabular}
+
+\smallskip
+\noindent{\footnotesize Partial 10-cell mean-field ADVI panel; mean-field ADVI is not a NUTS posterior. Categories 3 (probabilistic baseline) and 6 (covariance-capable source comparison) are absent; no full-panel, convergence or calibrated-interval-validity claim is made.}
+""",
+    "table_covariance_evaluation.tex": r"""% Simplified legacy table: covariance-transfer evaluation.
+\begin{tabular}{l l r r l}
+\hline
+Row & Label & Origins & Sources usable & Covariance usable \\
+\hline
+\texttt{main} & main contribution & 24 & 0 & no \\
+\texttt{secondary} & secondary contribution & 24 & 0 & no \\
+\texttt{package\_capability\_only} & package capability only & 24 & 0 & no \\
+\texttt{no\_empirical\_claim} & no empirical covariance claim & 24 & 0 & no \\
+\hline
+\end{tabular}
+
+\smallskip
+\begin{tabular}{l r r r r}
+\hline
+Scope & Paired units & Joint median & Marginal median & Median diff \\
+\hline
+pooled & 22842 & 1.8015 & 1.5483 & $-$0.0616 \\
+twin:seasonal\_reg\_on\_marginal & 11421 & 1.5535 & 1.5806 & $-$0.0180 \\
+twin:transfer\_only\_marginal & 11421 & 2.2071 & 1.5172 & $-$0.4435 \\
+\hline
+\end{tabular}
+
+\smallskip
+\noindent{\footnotesize Selected pre-declared outcome \texttt{no\_empirical\_claim}: no source posterior meets the usability gate, so no covariance evidence exists. Targets are MAP residual heuristics, not posterior predictives; paired units are dependent; the descriptive point-forecast contrast is not covariance-preservation, calibration, accuracy, significance, selection or ranking evidence.}
+""",
 }
 
 

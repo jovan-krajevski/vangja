@@ -374,6 +374,42 @@ def run_methodology(
         else:
             desc_breakdown = pd.DataFrame()
 
+        # ---- Failure/availability accounting and descriptor summaries ----
+        failures.to_csv(tables_dir / "failures.csv", index=False)
+        availability.to_csv(tables_dir / "availability.csv", index=False)
+        failure_summary = (
+            failures.groupby([c for c in ["stage", "method", "horizon"] if c in failures.columns], dropna=False)
+            .size()
+            .reset_index(name="count")
+            if not failures.empty
+            else pd.DataFrame(columns=["stage", "method", "horizon", "count"])
+        )
+        failure_summary.to_csv(tables_dir / "failure_summary.csv", index=False)
+        availability_summary = (
+            availability.groupby([c for c in ["decision", "horizon"] if c in availability.columns], dropna=False)
+            .size()
+            .reset_index(name="count")
+            if not availability.empty
+            else pd.DataFrame(columns=["decision", "horizon", "count"])
+        )
+        availability_summary.to_csv(tables_dir / "availability_summary.csv", index=False)
+        descriptor_summary_rows = []
+        if not descriptors.empty:
+            for col in ["context_similarity", "r2_annual", "r2_weekly", "r2_trend", "context_to_target_amp_ratio"]:
+                if col not in descriptors.columns:
+                    continue
+                vals = pd.to_numeric(descriptors[col], errors="coerce").dropna()
+                descriptor_summary_rows.append(
+                    {
+                        "descriptor": col,
+                        "n": int(len(vals)),
+                        "mean": float(vals.mean()) if len(vals) else None,
+                        "median": float(vals.median()) if len(vals) else None,
+                    }
+                )
+        descriptor_summary_df = pd.DataFrame(descriptor_summary_rows)
+        descriptor_summary_df.to_csv(tables_dir / "descriptors_summary.csv", index=False)
+
         # ---- Arm availability and extended arm/context analysis (items 2/4) ----
         arm_rows = []
         audit_configs = set(audit_metrics["config"].astype(str)) if not audit_metrics.empty else set()
@@ -425,16 +461,75 @@ def run_methodology(
 
         # ---- 3/4 negative transfer descriptor breakdown already saved ----
 
+        # ---- Arm / negative-control ablation summary and posterior-predictive categories ----
+        arm_ablation_rows = []
+        for hkey in horizons_present:
+            sub_cmp = comparison_df[comparison_df["horizon"] == hkey] if not comparison_df.empty else pd.DataFrame()
+            for model_name in [
+                "vangja_transfer",
+                "vangja_notransfer",
+                "vangja_target_only",
+                "vangja_context_group",
+                "vangja_oracle",
+                "vangja_transfer_trend",
+            ]:
+                row = sub_cmp[sub_cmp["model"] == model_name] if not sub_cmp.empty else pd.DataFrame()
+                if not row.empty:
+                    rr = row.iloc[0]
+                    arm_ablation_rows.append(
+                        {
+                            "horizon": hkey,
+                            "kind": "core_arm",
+                            "arm": model_name,
+                            "median_rel_mae": rr.get("median_rel_mae"),
+                            "n_units": int(rr.get("n_units", rr.get("n_cells", 0)) or 0),
+                        }
+                    )
+            if not context_arm_metrics.empty:
+                sub_ctx = context_arm_metrics[context_arm_metrics["horizon"] == hkey]
+                for cfg, grp in sub_ctx.groupby("config"):
+                    vals = pd.to_numeric(grp["rel_mae"], errors="coerce").dropna()
+                    arm_ablation_rows.append(
+                        {
+                            "horizon": hkey,
+                            "kind": "context_control",
+                            "arm": str(cfg),
+                            "median_rel_mae": float(vals.median()) if len(vals) else None,
+                            "n_units": int(len(vals)),
+                        }
+                    )
+        arm_ablation_df = pd.DataFrame(arm_ablation_rows)
+        arm_ablation_df.to_csv(tables_dir / "arm_ablation_summary.csv", index=False)
+
+
         # ---- 5 Bayesian workflow compilation ----
         workflow_dir = stage_dir(root_path, spec, "bayesian_workflow")
         workflow_summary_path = workflow_dir / "summary.json"
+        prior_selection_rows = []
         if workflow_summary_path.is_file():
             wf_summary = json.loads(workflow_summary_path.read_text())
             save_json(out_dir / "bayesian_workflow_summary.json", wf_summary)
             wf_copy = _write_workflow_tables(wf_summary, tables_dir, plots_dir, workflow_dir)
+            for code, rec in (wf_summary.get("units") or {}).items():
+                pp = rec.get("prior_predictive") or {}
+                ppc = rec.get("context_ppc") or {}
+                conv = rec.get("context_convergence") or {}
+                prior_selection_rows.append(
+                    {
+                        "unit": code,
+                        "context_convergence_ok": conv.get("diagnostics_ok"),
+                        "prior_predictive_coverage_within_observed_range": pp.get("coverage_within_observed_range"),
+                        "context_ppc_coverage_95": ppc.get("coverage_95"),
+                        "context_ppc_mae_median": ppc.get("mae_median"),
+                        "context_ppc_convergence_ok": ppc.get("diagnostics_ok"),
+                        "n_prior_sensitivity_scales": len(rec.get("prior_sensitivity") or []),
+                    }
+                )
         else:
             wf_copy = {"summary_present": False}
             _write_gap(gaps, "bayesian_workflow", "missing", "no saved bayesian_workflow artifacts; run that command before /paper if appendix workflow evidence is required")
+        prior_selection_df = pd.DataFrame(prior_selection_rows)
+        prior_selection_df.to_csv(tables_dir / "prior_selection_summary.csv", index=False)
 
         # ---- 6-13 audit analyses ----
         calibration_df = pd.DataFrame()
@@ -505,6 +600,61 @@ def run_methodology(
                     dest = out_dir / "covariance_priors" / rel
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(path, dest)
+        pp_category_rows = []
+        n_transfer_cells = int(len(metrics[metrics["config"] == "vangja_transfer"])) if not metrics.empty else 0
+        n_notransfer_cells = int(len(metrics[metrics["config"] == "vangja_notransfer"])) if not metrics.empty else 0
+        calib_cells = int(len(calibration_df)) if not calibration_df.empty else 0
+        calib_cell_units = int(calibration_df[["origin", "series"]].drop_duplicates().shape[0]) if not calibration_df.empty else 0
+        neg_units = int(nt_df["transfer_worse"].sum()) if not nt_df.empty else 0
+        neg_cells = int(nt_df[["origin", "series"]].drop_duplicates().shape[0]) if not nt_df.empty else 0
+        cov_cells = int(len(covariance_eval_df)) if not covariance_eval_df.empty else 0
+        pp_category_rows = [
+            {
+                "category": 1,
+                "requirement": "the selected transfer model",
+                "status": "partial (MAP point forecasts; target NUTS calibration exploratory)" if n_transfer_cells else "absent",
+                "cells": n_transfer_cells,
+                "cases": n_transfer_cells,
+            },
+            {
+                "category": 2,
+                "requirement": "the selected non-transfer Vangja model",
+                "status": "partial (MAP point forecasts)" if n_notransfer_cells else "absent",
+                "cells": n_notransfer_cells,
+                "cases": n_notransfer_cells,
+            },
+            {
+                "category": 3,
+                "requirement": "the main probabilistic baseline (where available)",
+                "status": "absent (no probabilistic baseline arm in the approved design)",
+                "cells": 0,
+                "cases": 0,
+            },
+            {
+                "category": 4,
+                "requirement": "representative successful-transfer cases",
+                "status": "partial (representative NUTS panel)" if calib_cells else "absent",
+                "cells": calib_cell_units,
+                "cases": calib_cells,
+            },
+            {
+                "category": 5,
+                "requirement": "representative negative-transfer cases",
+                "status": "partial (paired transfer/no-transfer core grid)" if neg_units else "absent",
+                "cells": neg_cells,
+                "cases": neg_units,
+            },
+            {
+                "category": 6,
+                "requirement": "a representative covariance-capable source comparison",
+                "status": "present descriptive" if cov_cells else "absent",
+                "cells": cov_cells,
+                "cases": cov_cells,
+            },
+        ]
+        pp_category_df = pd.DataFrame(pp_category_rows)
+        pp_category_df.to_csv(tables_dir / "posterior_predictive_categories.csv", index=False)
+
         if calibration_df.empty:
             _write_gap(
                 gaps,
@@ -800,15 +950,28 @@ def run_methodology(
                 med_s = "NA" if pd.isna(med) else f"{float(med):.4f}"
                 lines.append(f"- {r['horizon']} {r['contrast']}: median diff={med_s}, n={int(r.get('n_paired_units', 0))}")
         lines.append("")
-        lines.append("## 5. Bayesian workflow")
+        lines.append("## 5. Bayesian workflow and prior selection")
         lines.append("")
         lines.append(
             "- Saved workflow summary present: "
             + ("YES — tables/plots compiled without refit" if wf_copy.get("summary_present") else "NO — gap recorded")
         )
+        if not prior_selection_df.empty:
+            for _, r in prior_selection_df.iterrows():
+                lines.append(
+                    f"- prior-selection/workflow unit {r.get('unit')}: convergence={r.get('context_convergence_ok')}, "
+                    f"prior predictive coverage={r.get('prior_predictive_coverage_within_observed_range')}, "
+                    f"context PPC coverage95={r.get('context_ppc_coverage_95')}, PPC MAE={r.get('context_ppc_mae_median')}"
+                )
         lines.append("")
         lines.append("## 6. Posterior predictive / calibration / uncertainty")
         lines.append("")
+        if not pp_category_df.empty:
+            for _, r in pp_category_df.iterrows():
+                lines.append(
+                    f"- protocol category {r.get('category')} ({r.get('requirement')}): {r.get('status')} "
+                    f"cells={r.get('cells')} cases={r.get('cases')}"
+                )
         if calibration_df.empty:
             lines.append("- No target NUTS calibration artifacts; point-only gap recorded.")
         else:
@@ -888,6 +1051,8 @@ def run_methodology(
         lines.append("- Section 11 inventory: `tables/section11_retention_inventory.csv`")
         lines.append("- Reproducibility QA: `tables/reproducibility_qa.csv`")
         lines.append("- Audit flags checklist: `tables/audit_flags_checklist.csv`")
+        lines.append("- Failures summary: `tables/failure_summary.csv`; availability summary: `tables/availability_summary.csv`")
+        lines.append("- Arm/negative-control summary: `tables/arm_ablation_summary.csv`; descriptor summary: `tables/descriptors_summary.csv`")
         lines.append("")
         lines.append("## Gaps / explicit limitations")
         lines.append("")
@@ -931,7 +1096,13 @@ def run_methodology(
             "negative_transfer_by_origin": nt_summary.to_dict(orient="records") if not nt_summary.empty else [],
             "oracle_gap_closure": oracle_df.to_dict(orient="records") if not oracle_df.empty else [],
             "negative_transfer_descriptors": desc_breakdown.to_dict(orient="records") if not desc_breakdown.empty else [],
+            "descriptors_summary": descriptor_summary_df.to_dict(orient="records") if not descriptor_summary_df.empty else [],
             "arm_availability": arm_df.to_dict(orient="records"),
+            "arm_ablation_summary": arm_ablation_df.to_dict(orient="records") if not arm_ablation_df.empty else [],
+            "posterior_predictive_categories": pp_category_df.to_dict(orient="records"),
+            "prior_selection": prior_selection_df.to_dict(orient="records") if not prior_selection_df.empty else [],
+            "failures_summary": failure_summary.to_dict(orient="records") if not failure_summary.empty else [],
+            "availability_summary": availability_summary.to_dict(orient="records") if not availability_summary.empty else [],
             "context_arm_contrasts": context_arm_contrasts.to_dict(orient="records") if not context_arm_contrasts.empty else [],
             "bayesian_workflow": wf_copy,
             "calibration": calibration_df.to_dict(orient="records") if not calibration_df.empty else [],
@@ -954,6 +1125,7 @@ def run_methodology(
             "limitations": limitations,
             "gaps": gaps,
             "section11_retention": retention_rows,
+            "qa_rows": qa_rows,
             "no_refits": True,
             "elapsed_s": time.perf_counter() - started,
             "created_at": utc_now(),

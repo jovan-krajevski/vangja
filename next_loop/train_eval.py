@@ -31,7 +31,7 @@ from .plots import (
     plot_three_panel,
     plot_train_fit,
 )
-from .registry import DatasetSpec, REPO_ROOT, get_dataset
+from .registry import DatasetSpec, REPO_ROOT, get_dataset, min_context_obs, min_train_obs, train_days
 from .runtime import (
     CommandError,
     fit_context_model,
@@ -173,12 +173,6 @@ def run_train_eval(
         summary=f"training-only inspection at origin {origin_ts.date()}",
     )
     try:
-        if spec.pooling_regime == "shared":
-            raise CommandError(
-                "shared-context joint-panel training is not yet wired for this "
-                "dataset adapter; the proposal is ready for /explain and "
-                "adaptive data/loader implementation before /train_eval"
-            )
         # OPSD/local-pair adapter path.  Requesting an explicit unit list lets
         # us avoid loading any target columns not needed for inspection.
         requested = list(units) if units else list(spec.default_representative_units)
@@ -186,14 +180,14 @@ def run_train_eval(
         # panel so an ineligible preferred unit can fall back deterministically.
         all_targets, all_sources = adapter.load_training_targets(
             origin_ts,
-            train_days=91,
+            train_days=train_days(spec),
             units=requested if units else None,
         )
         if not requested:
             requested = sorted(all_targets)
         # If a preferred representative unit is absent/too short, fall back to
         # deterministic eligible units and record the exclusion.
-        eligible_all, excluded_all = adapter.unit_eligibility(all_targets)
+        eligible_all, excluded_all = adapter.unit_eligibility(all_targets, min_train_days=min_train_obs(spec))
         selected = [u for u in requested if u in eligible_all]
         for code in requested:
             if code not in selected and code not in excluded_all:
@@ -205,7 +199,7 @@ def run_train_eval(
                 selected.append(code)
         if not selected:
             raise CommandError(
-                f"no eligible target units in the 91-day training window ending {cutoff.date()}; "
+                f"no eligible target units in the training window ending {cutoff.date()}; "
                 f"exclusions: {excluded_all}"
             )
         # Keep only selected target/context frames; target frames are strictly
@@ -228,11 +222,195 @@ def run_train_eval(
         target_unit = UNITS_BY_SLUG.get(spec.slug, ("context", "target"))[1]
         context_unit = UNITS_BY_SLUG.get(spec.slug, ("context", "target"))[0]
 
-        for idx, code in enumerate(selected, start=1):
+        if getattr(adapter, "shared_context", False):
+            # Shared-context datasets fit ONE context model and ONE joint target
+            # panel with partial pooling across all selected short series.
+            code0 = selected[0]
+            context_frame = adapter.load_context(code0, origin_ts)
+            if len(context_frame) < min_context_obs(spec):
+                raise CommandError(f"context_n={len(context_frame)} (<{min_context_obs(spec)})")
+            context_model, c_metrics, c_extra = _fit_context_for_unit(
+                context_template,
+                context_frame,
+                code="shared",
+                seed=seed,
+                context_plots_dir=plots_dir,
+                fit_artifacts_dir=fit_dir,
+            )
+            c_metrics["series"] = "shared"
+            c_metrics["unit"] = "shared"
+            ctx_metrics.append(c_metrics)
+            panel_parts = []
+            selected_frames = {}
+            for code in selected:
+                frame = all_targets[code].copy()
+                if frame.empty:
+                    continue
+                if pd.Timestamp(frame["ds"].max()) > cutoff:
+                    raise CommandError(f"training-only guard failed: {code} has target rows after {cutoff.date()}")
+                selected_frames[code] = frame
+                panel_parts.append(frame.assign(series=code))
+            if not panel_parts:
+                raise CommandError("no target frames available for shared panel fit")
+            panel_frame = pd.concat(panel_parts, ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
+            t_start = time.perf_counter()
+            target_model = fit_target_map(
+                target_template,
+                panel_frame,
+                context_model=context_model,
+                use_transfer=True,
+                seed=seed,
+                progressbar=False,
+            )
+            target_fit_s = time.perf_counter() - t_start
+            fit_frame_all = training_fit_dataframe(target_model)
+            panel_fit_dir = fit_dir / "shared_panel"
+            panel_fit_dir.mkdir(parents=True, exist_ok=True)
+            save_json(
+                panel_fit_dir / "target_fit.json",
+                {
+                    "fit_info": target_model.fit_info,
+                    "map_approx": map_approx_json(target_model),
+                    "map_summary": map_params_summary(target_model),
+                    "components": describe_model_components(target_model).splitlines(),
+                    "model_str": str(target_model),
+                    "groups": {str(k): str(v) for k, v in getattr(target_model, "groups_", {}).items()},
+                },
+            )
+            for idx, code in enumerate(selected, start=1):
+                if code not in selected_frames:
+                    excluded_all[code] = "no target rows in training window"
+                    continue
+                target_frame = selected_frames[code]
+                train_start = target_frame["ds"].min()
+                train_end = target_frame["ds"].max()
+                fit_frame = fit_frame_all[fit_frame_all["series"].astype(str) == str(code)].copy()
+                t_metrics = _single_series_metrics(fit_frame)
+                t_metrics.update(
+                    {
+                        "series": code,
+                        "unit": code,
+                        "context_source": "shared_context",
+                        "n_target_train": int(len(target_frame)),
+                        "target_train_start": train_start.strftime("%Y-%m-%d"),
+                        "target_train_end": train_end.strftime("%Y-%m-%d"),
+                        "target_fit_seconds": target_fit_s / max(1, len(selected)),
+                    }
+                )
+                target_metrics.append(t_metrics)
+                prediction_frames.append(fit_frame.assign(unit=code))
+                fit_unit_dir = fit_dir / code
+                fit_unit_dir.mkdir(parents=True, exist_ok=True)
+                save_json(
+                    fit_unit_dir / "target_fit.json",
+                    {
+                        "fit_info": target_model.fit_info,
+                        "map_approx": map_approx_json(target_model),
+                        "map_summary": map_params_summary(target_model),
+                        "components": describe_model_components(target_model).splitlines(),
+                        "model_str": str(target_model),
+                        "groups": {str(k): str(v) for k, v in getattr(target_model, "groups_", {}).items()},
+                    },
+                )
+                three_meta = plot_three_panel(
+                    context=context_frame,
+                    target=target_frame,
+                    origin=origin_ts,
+                    unit_label=code,
+                    context_label=spec.context,
+                    target_label=spec.target,
+                    output=plots_dir / f"three_panel_{code}_{origin_ts.date()}.png",
+                    context_unit=context_unit,
+                    target_unit=target_unit,
+                )
+                train_fit_path = plot_train_fit(
+                    fit_frame=fit_frame,
+                    unit_label=code,
+                    metrics=t_metrics,
+                    output=plots_dir / f"train_fit_{code}_{origin_ts.date()}.png",
+                    target_unit=target_unit,
+                )
+                grid_year = pd.Timestamp(train_end).year
+                grid_dates = pd.date_range(f"{grid_year}-01-01", f"{grid_year}-12-31", freq="D")
+                from .run_experiment import _group_code_for_series
+                gcode = _group_code_for_series(target_model, code)
+                season_summary, season_curve = plot_seasonality_transfer(
+                    context_model=context_model,
+                    target_model=target_model,
+                    unit_label=code,
+                    grid_dates=grid_dates,
+                    output=plots_dir / f"seasonality_transfer_{code}_{origin_ts.date()}.png",
+                    context_unit=context_unit,
+                    target_unit=target_unit,
+                    group_code=gcode,
+                    context_group_code=0,
+                )
+                season_summary["origin"] = origin_ts.strftime("%Y-%m-%d")
+                seasonality_summaries.append(season_summary)
+                seasonality_curves.append(season_curve)
+                no_truth_unit_summary = {}
+                for hkey in ("T1", "T2"):
+                    hlabel = spec.horizons.get(hkey)
+                    if not hlabel:
+                        continue
+                    steps = horizon_steps(hlabel)
+                    forecast_df, fsummary = no_truth_forecast_frame(
+                        target_model,
+                        origin=origin_ts,
+                        horizon=steps,
+                        freq=spec.freq_alias,
+                        group_code=gcode,
+                    )
+                    fsummary.update({"unit": code, "horizon_key": hkey, "horizon_label": hlabel})
+                    fcsv = out_dir / f"forecast_{code}_{hkey}_{steps}_no_truth.csv"
+                    forecast_df.to_csv(fcsv, index=False)
+                    fsummary["csv"] = fcsv.relative_to(root_path).as_posix()
+                    fsummary["plot"] = plot_no_truth_forecast(
+                        forecast=forecast_df,
+                        summary=fsummary,
+                        unit_label=code,
+                        horizon_label=f"{hkey} ({steps} steps)",
+                        output=plots_dir / f"forecast_{code}_{hkey}_{steps}_no_truth.png",
+                        target_unit=target_unit,
+                    )
+                    fsummary["plot"] = str(Path(fsummary["plot"]).relative_to(root_path)) if Path(fsummary["plot"]).is_relative_to(root_path) else fsummary["plot"]
+                    forecast_rows.append(forecast_df.assign(unit=code, horizon_key=hkey, horizon_steps=steps))
+                    forecast_summaries.append(fsummary)
+                    no_truth_unit_summary[hkey] = fsummary
+                per_unit[code] = {
+                    "three_panel": {
+                        **three_meta,
+                        "path": str(Path(three_meta["path"]).relative_to(root_path))
+                        if Path(three_meta["path"]).is_relative_to(root_path)
+                        else three_meta["path"],
+                    },
+                    "train_fit_plot": str(Path(train_fit_path).relative_to(root_path))
+                    if Path(train_fit_path).is_relative_to(root_path)
+                    else train_fit_path,
+                    "seasonality_transfer": season_summary,
+                    "no_truth_forecasts": no_truth_unit_summary,
+                    "target_training_metrics": t_metrics,
+                    "context_training_metrics": c_metrics,
+                }
+                print(
+                    f"[train_eval] {code}: context R2={c_metrics.get('train_r2', float('nan')):.3f} "
+                    f"target train R2={t_metrics.get('train_r2', float('nan')):.3f} "
+                    f"MAE={t_metrics.get('train_mae', float('nan')):.1f} {target_unit} "
+                    f"({target_fit_s:.2f}s target MAP)",
+                    flush=True,
+                )
+            # jump to persistence code by skipping the local loop via a flag
+            selected = [c for c in selected if c in selected_frames]
+            local_loop_needed = False
+        else:
+            local_loop_needed = True
+
+        for idx, code in enumerate(selected, start=1) if local_loop_needed else []:
+
             print(f"[train_eval] {spec.dataset_id}: fitting {idx}/{len(selected)} {code} (training-only origin {origin_ts.date()})", flush=True)
             context_frame = adapter.load_context(code, origin_ts)
-            if len(context_frame) < 365:
-                excluded_all[code] = f"context_n={len(context_frame)} (<365)"
+            if len(context_frame) < min_context_obs(spec):
+                excluded_all[code] = f"context_n={len(context_frame)} (<{min_context_obs(spec)})"
                 continue
             target_frame = all_targets[code].copy()
             train_start = target_frame["ds"].min()

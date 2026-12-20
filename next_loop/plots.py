@@ -156,10 +156,11 @@ def plot_seasonality_transfer(
     context_unit: str,
     target_unit: str,
     group_code: int = 0,
+    context_group_code: int = 0,
 ) -> tuple[dict[str, Any], pd.DataFrame]:
     _ensure_parent(output)
     ctx_curve, ctx_meta = annual_component_raw(
-        context_model, grid_dates, group_code=group_code, is_context=True
+        context_model, grid_dates, group_code=context_group_code, is_context=True
     )
     tgt_curve, tgt_meta = annual_component_raw(
         target_model, grid_dates, group_code=group_code, is_context=False

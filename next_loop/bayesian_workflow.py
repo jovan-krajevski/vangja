@@ -27,7 +27,7 @@ from .model_spec import (
     parse_design_models,
     scale_component_priors,
 )
-from .registry import DatasetSpec, REPO_ROOT, get_dataset
+from .registry import DatasetSpec, REPO_ROOT, get_dataset, min_context_obs, min_train_obs, train_days
 from .runtime import (
     CommandError,
     annual_component_raw,
@@ -313,16 +313,10 @@ def run_bayesian_workflow(
         summary=f"Bayesian workflow at origin {origin_ts.date()}",
     )
     try:
-        if spec.pooling_regime == "shared":
-            raise CommandError(
-                "shared-context joint-panel Bayesian workflow is not yet wired for "
-                "this dataset adapter; implement its loader/study adapter before "
-                "running this command"
-            )
         targets, sources = adapter.load_training_targets(
-            origin_ts, train_days=91, units=list(units) if units else None
+            origin_ts, train_days=train_days(spec), units=list(units) if units else None
         )
-        eligible, excluded = adapter.unit_eligibility(targets)
+        eligible, excluded = adapter.unit_eligibility(targets, min_train_days=min_train_obs(spec))
         requested = list(units) if units else list(spec.default_representative_units)
         selected = [u for u in requested if u in eligible]
         for code in sorted(eligible):
@@ -364,6 +358,8 @@ def run_bayesian_workflow(
             context_frame = adapter.load_context(code, origin_ts)
             if context_frame.empty or pd.Timestamp(context_frame["ds"].max()) > cutoff:
                 raise CommandError("context frame missing or beyond cutoff")
+            if len(context_frame) < min_context_obs(spec):
+                raise CommandError(f"context_n={len(context_frame)} (<{min_context_obs(spec)})")
             fit_result = fit_context_model(context_template, context_frame, seed=seed)
             model = fit_result.model
             trace_info = save_trace_npz(
@@ -480,7 +476,8 @@ def run_bayesian_workflow(
             )
 
             # ---- Context-only held-out posterior predictive check ----
-            holdout_n = min(int(holdout_days), max(1, len(context_frame) // 4))
+            holdout_steps = int(holdout_days) if spec.freq_alias == "D" else max(8, int(round(int(holdout_days) / 7)))
+            holdout_n = min(holdout_steps, max(1, len(context_frame) // 4))
             train_part = context_frame.iloc[:-holdout_n].copy()
             holdout_part = context_frame.iloc[-holdout_n:].copy()
             ppc_fit = fit_context_model(context_template, train_part, seed=seed)

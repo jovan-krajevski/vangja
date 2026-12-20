@@ -39,3 +39,11 @@ Frozen decision log for the autonomous multi-dataset benchmark. Append dated ent
 - `/paper` now rewrites the main story (abstract, intro note, new-benchmark methodology/results/limitations/conclusion), moves old stocks/smart-home Results to an appendix, and keeps the layout/claims/figures fixes.
 - Canonical new-loop dataset workspace is top-level `datasets/<ID>/` (symlinked from `next_loop/work/` for compatibility); OPSD loader implementation moved to `src/vangja/datasets/opsd_load.py` with `next_loop/adapters/opsd.py` kept as a shim; `fixed_case_studies/ARCHIVE.md` documents the frozen old archive.
 - Re-running `/loop/dataset/A2_opsd/run` resumes the core checkpoints and generates missing OPSD audit artifacts; then `/methodology` and `/paper` can be rerun.
+
+
+## D6 — Uniform 10-appendices structure, generic dataset adapters and visual table QA (2026-12-20)
+- `/paper` maintains one appendix per dataset in fixed order (OPSD, 7 pending placeholders, smart home, stocks), all with identical top-level section headings. The old legacy appendix is split into separate smart-home and stocks appendices.
+- All seven non-OPSD adapters are implemented through a normalized cache adapter; generic local/shared/weekly analysis paths and shared-panel audit fits are wired; source hints and cache format are documented in `next_loop/cache/README.md` and `src/vangja/datasets/<slug>.py`.
+- Missing audit analyses present in legacy studies were added to the loop and appendix: posterior-predictive protocol categories, arm/negative-control ablation summary, prior-selection workflow table, failure/availability accounting, descriptor summary, QA/retention/audit-flag tables.
+- `/paper` now performs mandatory visual table QA: one rendered PDF table page PNG per fresh pi subagent; failure blocks paper acceptance.
+- Global story claims live in `next_loop/work/paper_story/paper/claims.json`; per-dataset appendix claims stay in `next_loop/work/<ID>/paper/claims.json`.

@@ -161,11 +161,11 @@ def test_cli_approve_list_explain_and_unimplemented_dataset(tmp_path: Path, caps
     assert cli_main(["--root", str(tmp_path), "explain", "A7_pedestrian"]) == 0
     out = capsys.readouterr().out
     assert "Data scaling and justification" in out
-    # A7 has no data adapter implemented yet: train_eval must fail clearly and
-    # must not create any test results.
+    # The A7 adapter is wired but its normalized cache is absent: train_eval
+    # must fail clearly with a cache hint and must not create results.
     assert cli_main(["--root", str(tmp_path), "train_eval", "A7_pedestrian"]) == 2
     err = capsys.readouterr().err
-    assert "not implemented in this checkout yet" in err
+    assert "target cache" in err and "not found" in err
     assert not (tmp_path / "next_loop" / "work" / "A7_pedestrian" / "run").exists()
 
 
@@ -293,9 +293,11 @@ def test_opsd_training_loader_never_reads_post_origin_target_rows(tmp_path: Path
         nasa_path, pd.Timestamp("2020-01-01"), pd.Timestamp("2020-01-02")
     )
     assert parsed["y"].tolist() == [5.0]
-    # Unimplemented adapter commands fail clearly; no experiment side effects.
-    with pytest.raises(NotImplementedError, match="not implemented in this checkout yet"):
-        run_train_eval(tmp_path, "A7_pedestrian")
+    # Non-OPSD adapters are wired and fail clearly when their cache is absent;
+    # no experiment side effects are created.
+    from next_loop.adapters import get_adapter
+    with pytest.raises(FileNotFoundError, match="cache"):
+        get_adapter(tmp_path, get_dataset("A7_pedestrian")).load_training_targets(origin, units=["S1"])
 
 
 def test_paper_appendix_claims_ai_statement_and_markers():
@@ -788,6 +790,8 @@ def test_methodology_consumes_audit_tables_without_gaps(tmp_path: Path):
     message, summary = run_methodology(tmp_path, spec, n_bootstrap=20)
     assert "audit tables present: True" in message
     assert summary["calibration"] and summary["parametric_sensitivity"] and summary["mechanism"]
+    assert summary["posterior_predictive_categories"] and summary["arm_ablation_summary"]
+    assert summary["qa_rows"] and "failures_summary" in summary
     assert not any(g["analysis"] == "posterior_predictive_target/calibration" for g in summary["gaps"])
     assert any("failed at least one convergence gate" in x for x in summary["limitations"])
     assert (tmp_path / "next_loop" / "work" / "A2_opsd" / "methodology" / "tables" / "calibration_summary.csv").is_file()
@@ -880,14 +884,89 @@ def test_run_paper_integration_applies_story_layout_and_claims(tmp_path: Path):
     message, info = run_paper(tmp_path, spec, rebuild=False)
     assert "paper update complete" in message
     main = (tmp_path / "paper" / "main" / "paper.tex").read_text()
-    assert "Old stocks results" in main and "\\label{app:legacy_results}" in main
+    assert "Old stocks results" not in main
     assert "\\label{tab:next_loop_main}" in main
-    assert "\\input{dataset_appendix_opsd_load.tex}" in main
-    assert main.index("\\input{dataset_appendix_opsd_load.tex}") < main.index("\\bibliographystyle")
-    assert main.index("\\label{app:legacy_results}") < main.index("\\bibliographystyle")
     assert "\\usepackage{rotating}" in main
-    assert info["story"]["moved_legacy_results"] is True
-    claims = json.loads((tmp_path / "next_loop" / "work" / "A2_opsd" / "paper" / "claims.json").read_text())["claims"]
-    assert any(c["id"].startswith("NS-A2_opsd-") for c in claims)
-    assert any(c["id"].startswith("NL-A2_opsd-") for c in claims)
-    assert (tmp_path / "paper" / "main" / "dataset_appendix_opsd_load.tex").is_file()
+    assert "\\input{dataset_appendix_opsd_load.tex}" in main
+    assert "\\input{dataset_appendix_smart_home.tex}" in main
+    assert "\\input{dataset_appendix_stocks.tex}" in main
+    assert main.index("\\input{dataset_appendix_opsd_load.tex}") < main.index("\\bibliographystyle")
+    assert main.index("\\input{dataset_appendix_smart_home.tex}") < main.index("\\input{dataset_appendix_stocks.tex}")
+    assert main.index("\\input{dataset_appendix_stocks.tex}") < main.index("\\bibliographystyle")
+    # all ten appendices exist, including the seven placeholders
+    for slug in ["opsd_load", "melbourne_pedestrian", "epa_ozone", "eurostat_mortality", "monash_solar", "buildingsbench", "bike_share", "camels_streamflow", "smart_home", "stocks"]:
+        path = tmp_path / "paper" / "main" / f"dataset_appendix_{slug}.tex"
+        assert path.is_file(), slug
+    assert "Placeholder" in (tmp_path / "paper" / "main" / "dataset_appendix_melbourne_pedestrian.tex").read_text()
+    assert "\\label{app:dataset-smart-home}" in (tmp_path / "paper" / "main" / "dataset_appendix_smart_home.tex").read_text()
+    assert "\\label{app:dataset-stocks}" in (tmp_path / "paper" / "main" / "dataset_appendix_stocks.tex").read_text()
+    appendix_claims = json.loads((tmp_path / "next_loop" / "work" / "A2_opsd" / "paper" / "claims.json").read_text())["claims"]
+    assert any(c["id"].startswith("NL-A2_opsd-") for c in appendix_claims)
+    story_claims = json.loads((tmp_path / "next_loop" / "work" / "paper_story" / "paper" / "claims.json").read_text())["claims"]
+    assert any(c["id"].startswith("NS-A2_opsd-") for c in story_claims)
+
+
+def test_run_paper_fills_previous_placeholder_and_revises_story_after_new_dataset(tmp_path: Path):
+    from next_loop.paper_update import run_paper
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    approve_design(tmp_path, spec, note="approved")
+    hashes = design_hashes(tmp_path, spec)
+    a2 = tmp_path / "next_loop" / "work" / "A2_opsd" / "methodology"
+    a2.mkdir(parents=True)
+    (a2 / "summary.json").write_text(json.dumps({
+        "schema": "x", "dataset_id": "A2_opsd", "slug": "opsd_load", "design_hashes": hashes,
+        "horizons": ["T1"],
+        "comparison_table": [
+            {"horizon": "T1", "model": "vangja_transfer", "median_rel_mae": 0.5002, "n_units": 147},
+            {"horizon": "T1", "model": "vangja_notransfer", "median_rel_mae": 0.6903, "n_units": 147},
+            {"horizon": "T1", "model": "vangja_target_only", "median_rel_mae": 0.6903, "n_units": 147},
+            {"horizon": "T1", "model": "hw_da", "median_rel_mae": 0.5255, "n_units": 147},
+        ],
+        "paired_contrasts": [], "negative_transfer_by_origin": [], "gaps": [],
+    }))
+    (a2 / "manifest.json").write_text("{}")
+    a7 = tmp_path / "next_loop" / "work" / "A7_pedestrian" / "methodology"
+    a7.mkdir(parents=True)
+    (a7 / "summary.json").write_text(json.dumps({
+        "schema": "x", "dataset_id": "A7_pedestrian", "slug": "melbourne_pedestrian",
+        "design_hashes": {}, "horizons": ["T1"],
+        "comparison_table": [
+            {"horizon": "T1", "model": "vangja_transfer", "median_rel_mae": 0.8000, "n_units": 10},
+            {"horizon": "T1", "model": "vangja_notransfer", "median_rel_mae": 0.9000, "n_units": 10},
+            {"horizon": "T1", "model": "vangja_target_only", "median_rel_mae": 0.9500, "n_units": 10},
+            {"horizon": "T1", "model": "arima_111", "median_rel_mae": 0.8500, "n_units": 10},
+        ],
+        "paired_contrasts": [], "negative_transfer_by_origin": [], "gaps": [],
+    }))
+    (a7 / "manifest.json").write_text("{}")
+    (tmp_path / "paper" / "main").mkdir(parents=True)
+    (tmp_path / "paper" / "jss").mkdir(parents=True)
+    (tmp_path / "paper" / "main" / "paper.tex").write_text(
+        "\\documentclass{amsart}\n\\begin{document}\n\\begin{abstract}\nOld.\n\\newline\n\\noindent \\textit{Keywords.} x\n\\end{abstract}\n"
+        "\\section{Introduction}\nIntro.\n\\section{Methodology and experimental design}\\label{ch_methodology}\nMethods.\n"
+        "\\section{Results}\\label{ch_results}\nOld results.\n\\section{Limitations}\\label{ch_limitations}\nOld limits.\n"
+        "\\section{Conclusion}\\label{ch_conclusion}\nOld conclusion.\n\\section{AI-use statement}\\label{ch_ai_use}\nOld AI.\n"
+        "\\appendix\n\\bibliographystyle{amsplain}\n\\bibliography{refs}\n\\end{document}\n"
+    )
+    (tmp_path / "paper" / "jss" / "paper.tex").write_text(
+        "\\documentclass{article}\n\\begin{document}\n\\section{AI-use statement}\\label{sec:aiuse}\nOld.\n\\section{Conclusion}\nEnd.\n\\end{document}\n"
+    )
+    message, info = run_paper(tmp_path, spec, rebuild=False)
+    assert "paper update complete" in message
+    main = (tmp_path / "paper" / "main" / "paper.tex").read_text()
+    assert "0.8000" in main  # new completed dataset appears in main results table/story
+    assert "Melbourne" in main
+    mel_app = (tmp_path / "paper" / "main" / "dataset_appendix_melbourne_pedestrian.tex").read_text()
+    assert "Placeholder" not in mel_app
+    assert "\\label{app:dataset-melbourne-pedestrian}" in mel_app
+    # Both completed datasets have appendix claims; global story claims include both.
+    a2_claims = json.loads((tmp_path / "next_loop" / "work" / "A2_opsd" / "paper" / "claims.json").read_text())["claims"]
+    a7_claims = json.loads((tmp_path / "next_loop" / "work" / "A7_pedestrian" / "paper" / "claims.json").read_text())["claims"]
+    assert any(c["id"].startswith("NL-A2_opsd-") for c in a2_claims)
+    assert any(c["id"].startswith("NL-A7_pedestrian-") for c in a7_claims)
+    story_claims = json.loads((tmp_path / "next_loop" / "work" / "paper_story" / "paper" / "claims.json").read_text())["claims"]
+    assert any(c["id"].startswith("NS-A2_opsd-") for c in story_claims)
+    assert any(c["id"].startswith("NS-A7_pedestrian-") for c in story_claims)
+    assert set(info["story"]["datasets"]) == {"A2_opsd", "A7_pedestrian"}

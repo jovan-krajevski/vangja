@@ -1,0 +1,29 @@
+"""Loader skeleton for Bike-share daily rides.
+
+The loop reads the compact normalized cache documented in
+``vangja.datasets.generic_cache``; populate that cache from the public source
+below before running the loop commands for this dataset.
+
+Source: Citi Bike / Divvy trip data + NASA POWER city T2M
+Shared context: False
+"""
+from __future__ import annotations
+
+from .generic_cache import load_context as _load_context
+from .generic_cache import load_contexts, load_targets, load_training_targets as _load_training_targets
+
+SLUG = "bike_share"
+TITLE = "Bike-share daily rides"
+SOURCE_HINT = "Citi Bike / Divvy trip data + NASA POWER city T2M"
+SHARED_CONTEXT = False
+
+
+def load_training_targets(origin, *, train_days: int = 91, units=None, cache_dir=None):
+    return _load_training_targets(SLUG, origin, train_days=train_days, units=units, cache_dir=cache_dir)
+
+
+def load_context(code, origin, *, cache_dir=None):
+    return _load_context(SLUG, code, origin, shared=SHARED_CONTEXT, cache_dir=cache_dir)
+
+
+__all__ = ["SLUG", "TITLE", "SOURCE_HINT", "SHARED_CONTEXT", "load_targets", "load_contexts", "load_training_targets", "load_context"]

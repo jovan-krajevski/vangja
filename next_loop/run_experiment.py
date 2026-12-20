@@ -33,13 +33,23 @@ from .model_spec import (
     parse_design_models,
     strip_transfer,
 )
-from .registry import DatasetSpec, REPO_ROOT, get_dataset
+from .registry import (
+    DatasetSpec,
+    REPO_ROOT,
+    get_dataset,
+    horizon_end,
+    horizon_steps as registry_horizon_steps,
+    min_context_obs,
+    min_train_obs,
+    train_days as spec_train_days,
+)
 from .runtime import (
     CommandError,
     annual_component_raw,
     fit_context_model,
     fit_target_map,
     make_future_frame,
+    json_safe,
     map_approx_json,
     map_params_summary,
     mcmc_diagnostics_ok,
@@ -238,8 +248,229 @@ def _save_target_cell(
             "map_approx": map_approx_json(model),
             "map_summary": map_params_summary(model),
             "model_str": str(model),
+            "groups": {str(k): str(v) for k, v in getattr(model, "groups_", {}).items()},
+            "n_groups": int(getattr(model, "n_groups", 1)),
+            "y_scale_params": json_safe(getattr(model, "y_scale_params", {})),
+            "t_scale_params": json_safe(getattr(model, "t_scale_params", {})),
         },
     )
+
+
+def _obs_for_horizon(full_target: pd.DataFrame, origin: pd.Timestamp, steps: int, freq: str) -> pd.DataFrame:
+    dates = pd.date_range(origin, periods=int(steps), freq=freq)
+    if len(dates) == 0:
+        return full_target.iloc[0:0].copy()
+    end = dates[-1]
+    return full_target[(full_target["ds"] >= origin) & (full_target["ds"] <= end)].copy().sort_values("ds").reset_index(drop=True)
+
+
+def _run_shared_origin(
+    *,
+    root_path: Path,
+    spec: DatasetSpec,
+    adapter,
+    context_template,
+    target_template,
+    arms_by_name: dict[str, Any],
+    all_targets: dict[str, pd.DataFrame],
+    origin_ts: pd.Timestamp,
+    horizon_cases: list[tuple[str, int]],
+    cells_dir: Path,
+    forecasts_dir: Path,
+    seed: int,
+    hashes: dict[str, str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[pd.DataFrame], dict[str, Any], list[dict[str, Any]]]:
+    origin_label = origin_ts.strftime("%Y-%m-%d")
+    cutoff = origin_ts - pd.Timedelta(days=1)
+    train_start = origin_ts - pd.Timedelta(days=spec_train_days(spec))
+    min_train = min_train_obs(spec)
+    min_ctx = min_context_obs(spec)
+    seasonal_period = 7 if spec.freq_alias == "D" else 52
+    metric_rows: list[dict[str, Any]] = []
+    failure_rows: list[dict[str, Any]] = []
+    forecast_frames: list[pd.DataFrame] = []
+    availability_rows: list[dict[str, Any]] = []
+    origin_summary: dict[str, Any] = {
+        "origin": origin_label,
+        "horizons": [k for k, _ in horizon_cases],
+        "planned_units": sorted(all_targets),
+        "units_attempted": 0,
+        "units_skipped": {},
+        "context_fits": {},
+        "arm_fits": {},
+    }
+    unit_data: dict[str, tuple[pd.DataFrame, pd.DataFrame, list[tuple[str, int, pd.DataFrame]]]] = {}
+    for code in sorted(all_targets):
+        full_target = all_targets[code].copy()
+        full_target["ds"] = pd.to_datetime(full_target["ds"])
+        train_frame = full_target[(full_target["ds"] >= train_start) & (full_target["ds"] <= cutoff)].copy().sort_values("ds").reset_index(drop=True)
+        if len(train_frame) < min_train:
+            origin_summary["units_skipped"][code] = f"n_train={len(train_frame)} (<{min_train})"
+            failure_rows.append({"origin": origin_label, "series": code, "stage": "eligibility_train", "method": "", "horizon": "", "reason": f"n_train={len(train_frame)} (<{min_train})"})
+            availability_rows.append({"dataset_id": spec.dataset_id, "origin": origin_label, "series": code, "decision": "excluded", "reason": f"n_train={len(train_frame)} (<{min_train})"})
+            continue
+        horizons = []
+        for hkey, steps in horizon_cases:
+            obs = _obs_for_horizon(full_target, origin_ts, steps, spec.freq_alias)
+            min_obs = int(math.ceil(0.8 * steps))
+            if len(obs) < min_obs:
+                failure_rows.append({"origin": origin_label, "series": code, "stage": "eligibility_horizon", "method": "", "horizon": hkey, "reason": f"n_test={len(obs)} (<80% of {steps})"})
+                availability_rows.append({"dataset_id": spec.dataset_id, "origin": origin_label, "series": code, "horizon": hkey, "decision": "excluded", "reason": f"n_test={len(obs)} (<80% of {steps})"})
+                continue
+            horizons.append((hkey, steps, obs))
+        if not horizons:
+            origin_summary["units_skipped"][code] = "no horizon with sufficient observed test coverage"
+            continue
+        unit_data[code] = (full_target, train_frame, horizons)
+    if not unit_data:
+        return metric_rows, failure_rows, forecast_frames, origin_summary, availability_rows
+    origin_summary["units_attempted"] = len(unit_data)
+    first_code = sorted(unit_data)[0]
+    try:
+        context_frame = adapter.load_context(first_code, origin_ts)
+        if len(context_frame) < min_ctx:
+            raise CommandError(f"context_n={len(context_frame)} (<{min_ctx})")
+        ctx_result = fit_context_model(context_template, context_frame, seed=seed)
+        ctx_model = ctx_result.model
+    except Exception as exc:  # noqa: BLE001
+        reason = f"context_fit_error: {type(exc).__name__}: {exc}"
+        for code in unit_data:
+            failure_rows.append({"origin": origin_label, "series": code, "stage": "context_fit", "method": "", "horizon": "", "reason": reason})
+            origin_summary.setdefault("context_fit_failures", {})[code] = reason
+        return metric_rows, failure_rows, forecast_frames, origin_summary, availability_rows
+    # Save the shared context trace once and copy it into every cell so the
+    # audit/methodology artifact layout stays identical to local-context datasets.
+    first_cell = cells_dir / origin_label / first_code
+    first_cell.mkdir(parents=True, exist_ok=True)
+    trace_info = save_trace_npz(ctx_model, first_cell / "context_trace_posterior.npz")
+    ctx_fit_payload = {
+        "origin": origin_label,
+        "context_n": int(len(context_frame)),
+        "attempts": ctx_result.attempts,
+        "diagnostics_ok": ctx_result.diagnostics_ok,
+        "diagnostics_reason": ctx_result.diagnostics_reason,
+        "trace": trace_info,
+        "params_summary": trace_summary(ctx_model),
+        "fit_info": ctx_model.fit_info,
+        "shared_context": True,
+    }
+    for code in unit_data:
+        cell_dir = cells_dir / origin_label / code
+        cell_dir.mkdir(parents=True, exist_ok=True)
+        if code != first_code:
+            (cell_dir / "context_trace_posterior.npz").write_bytes((first_cell / "context_trace_posterior.npz").read_bytes())
+        save_json(cell_dir / "context_fit.json", {**ctx_fit_payload, "unit": code})
+        origin_summary["context_fits"][code] = {
+            "diagnostics_ok": ctx_result.diagnostics_ok,
+            "diagnostics_reason": ctx_result.diagnostics_reason,
+            "n_context": int(len(context_frame)),
+            "n_attempts": len(ctx_result.attempts),
+            "shared_context": True,
+        }
+    panel_train = pd.concat([train.assign(series=code) for code, (_f, train, _h) in unit_data.items()], ignore_index=True)
+    panel_train = panel_train.sort_values(["series", "ds"]).reset_index(drop=True)
+    arm_models: dict[str, Any] = {}
+
+    def fit_arm(name: str, builder) -> None:
+        if arms_by_name.get(name, {}).get("status") != "available":
+            return
+        try:
+            arm_models[name] = builder()
+            origin_summary["arm_fits"][name] = {"status": "ok"}
+        except Exception as exc:  # noqa: BLE001
+            reason = f"{type(exc).__name__}: {exc}"
+            origin_summary["arm_fits"][name] = {"status": "failed", "reason": reason}
+            for code in unit_data:
+                failure_rows.append({"origin": origin_label, "series": code, "stage": "target_fit", "method": name, "horizon": "", "reason": reason})
+
+    fit_arm("vangja_transfer", lambda: fit_target_map(target_template, panel_train, context_model=ctx_model, use_transfer=True, seed=seed))
+    fit_arm("vangja_notransfer", lambda: fit_target_map(strip_transfer(target_template), panel_train, context_model=ctx_model, use_transfer=False, seed=seed))
+    fit_arm("vangja_target_only", lambda: fit_target_map(force_individual_pooling(strip_transfer(target_template)), panel_train, context_model=ctx_model, use_transfer=False, seed=seed))
+    if arms_by_name.get("vangja_oracle", {}).get("status") == "available":
+        oracle_panel = pd.concat(
+            [full[full["ds"] <= cutoff].assign(series=code) for code, (full, _t, _h) in unit_data.items()],
+            ignore_index=True,
+        ).sort_values(["series", "ds"]).reset_index(drop=True)
+        fit_arm("vangja_oracle", lambda: fit_target_map(strip_transfer(target_template), oracle_panel, context_model=ctx_model, use_transfer=False, seed=seed))
+    if arms_by_name.get("vangja_context_group", {}).get("status") == "available":
+        ctx_series = context_frame[["ds", "y"]].copy()
+        ctx_series["series"] = "__context__"
+        panel_plus = pd.concat([panel_train, ctx_series], ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
+        fit_arm("vangja_context_group", lambda: fit_target_map(strip_transfer(target_template), panel_plus, context_model=ctx_model, use_transfer=False, seed=seed))
+    for arm_name, model in arm_models.items():
+        for code in unit_data:
+            cell_dir = cells_dir / origin_label / code
+            try:
+                _save_target_cell(cell_dir, model, arm=arm_name, code=code, origin=origin_label, design_hashes_value=hashes)
+            except Exception as exc:  # noqa: BLE001
+                failure_rows.append({"origin": origin_label, "series": code, "stage": "save_target", "method": arm_name, "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
+
+    # Evaluate panel arms per unit and horizon.
+    for code, (full_target, train_frame, horizons) in unit_data.items():
+        train_y = train_frame["y"].to_numpy(dtype=float)
+        for hkey, steps, obs in horizons:
+            obs_dates = pd.DatetimeIndex(pd.to_datetime(obs["ds"]))
+            y_true = obs["y"].to_numpy(dtype=float)
+            future = _future_frame_for_model(arm_models.get("vangja_transfer") or ctx_model, origin_ts, steps, spec.freq_alias)
+            for arm_name, model in arm_models.items():
+                try:
+                    group_code = _group_code_for_series(model, code)
+                    pred_scaled = predict_scaled(model, future)[group_code]
+                    raw = unscale_values(model, group_code, pred_scaled)
+                    forecast = pd.Series(np.asarray(raw, dtype=float), index=pd.DatetimeIndex(future["ds"]))
+                    yhat = forecast.reindex(obs_dates).to_numpy(dtype=float)
+                    if not np.all(np.isfinite(yhat)):
+                        raise ValueError("non-finite model forecast on observed test dates")
+                    row = compute_unit_metrics(y_true, yhat, train_y, series=code, origin=origin_label, horizon=hkey, method=arm_name)
+                    row["fallback"] = False
+                    row["fallback_reason"] = ""
+                    metric_rows.append(row)
+                    forecast_frames.append(pd.DataFrame({"origin": origin_label, "horizon": hkey, "series": code, "method": arm_name, "ds": obs_dates, "y_actual": y_true, "yhat": yhat, "fallback": False}))
+                except Exception as exc:  # noqa: BLE001
+                    failure_rows.append({"origin": origin_label, "series": code, "stage": "forecast", "method": arm_name, "horizon": hkey, "reason": f"{type(exc).__name__}: {exc}"})
+            baseline_specs = make_baseline_specs(train_y=train_y, horizon=steps, freq=spec.freq_alias, seasonal_period=seasonal_period, arima_seasonal_period=seasonal_period)
+            for bspec in baseline_specs:
+                notes = bspec.fallback_notes
+                notes.clear()
+                try:
+                    yhat_fb = np.asarray(bspec.func(), dtype=float)
+                    if yhat_fb.shape != (steps,) or not np.all(np.isfinite(yhat_fb)):
+                        notes.append("invalid_forecast_shape_or_nonfinite")
+                        yhat_fb = persistence(train_y, steps)
+                except Exception as exc:  # noqa: BLE001
+                    notes.append(f"baseline_exception: {type(exc).__name__}: {exc}")
+                    yhat_fb = persistence(train_y, steps)
+                fseries = pd.Series(yhat_fb, index=pd.DatetimeIndex(pd.date_range(origin_ts, periods=steps, freq=spec.freq_alias)))
+                yhat = fseries.reindex(obs_dates).to_numpy(dtype=float)
+                if not np.all(np.isfinite(yhat)):
+                    notes.append("missing_observed_date_after_forecast")
+                    yhat = fseries.reindex(obs_dates).fillna(float(train_y[-1])).to_numpy(dtype=float)
+                row = compute_unit_metrics(y_true, yhat, train_y, series=code, origin=origin_label, horizon=hkey, method=bspec.code)
+                row["fallback"] = bool(notes)
+                row["fallback_reason"] = "; ".join(notes)
+                metric_rows.append(row)
+                forecast_frames.append(pd.DataFrame({"origin": origin_label, "horizon": hkey, "series": code, "method": bspec.code, "ds": obs_dates, "y_actual": y_true, "yhat": yhat, "fallback": bool(notes)}))
+                if notes:
+                    failure_rows.append({"origin": origin_label, "series": code, "stage": "baseline_fallback", "method": bspec.code, "horizon": hkey, "reason": "; ".join(notes)})
+            try:
+                from .runtime import annual_component_raw
+                from .baselines import seasonal_index_forecast
+                train_dates = pd.DatetimeIndex(pd.to_datetime(train_frame["ds"]))
+                ctx_train_curve, _ = annual_component_raw(ctx_model, train_dates, group_code=0, is_context=True)
+                future_dates = pd.date_range(origin_ts, periods=steps, freq=spec.freq_alias)
+                ctx_future_curve, _ = annual_component_raw(ctx_model, future_dates, group_code=0, is_context=True)
+                fb_notes: list[str] = []
+                yhat_si = seasonal_index_forecast(train_frame, future_dates, context_curve_train=ctx_train_curve, context_curve_future=ctx_future_curve, fallback_notes=fb_notes)
+                si_series = pd.Series(yhat_si, index=pd.DatetimeIndex(future_dates))
+                yhat = si_series.reindex(obs_dates).to_numpy(dtype=float)
+                row = compute_unit_metrics(y_true, yhat, train_y, series=code, origin=origin_label, horizon=hkey, method="seasonal_index_baseline")
+                row["fallback"] = bool(fb_notes)
+                row["fallback_reason"] = "; ".join(fb_notes)
+                metric_rows.append(row)
+                forecast_frames.append(pd.DataFrame({"origin": origin_label, "horizon": hkey, "series": code, "method": "seasonal_index_baseline", "ds": obs_dates, "y_actual": y_true, "yhat": yhat, "fallback": bool(fb_notes)}))
+            except Exception as exc:  # noqa: BLE001
+                failure_rows.append({"origin": origin_label, "series": code, "stage": "baseline_forecast", "method": "seasonal_index_baseline", "horizon": hkey, "reason": f"{type(exc).__name__}: {exc}"})
+    return metric_rows, failure_rows, forecast_frames, origin_summary, availability_rows
 
 
 def run_experiment(
@@ -257,11 +488,6 @@ def run_experiment(
     if not getattr(adapter, "implemented", False):
         raise NotImplementedError(
             f"the data/fitting adapter for {spec.dataset_id} ({spec.slug}) is not implemented in this checkout yet"
-        )
-    if spec.pooling_regime == "shared":
-        raise CommandError(
-            "shared-context joint-panel /run is not yet wired for this dataset "
-            "adapter; implement its loader/panel runner before running /run"
         )
     design_path = spec.design_path(root_path)
     if not design_path.is_file():
@@ -351,7 +577,7 @@ def run_experiment(
                 flush=True,
             )
             cutoff = origin_ts - pd.Timedelta(days=1)
-            train_start = origin_ts - pd.Timedelta(days=91)
+            train_start = origin_ts - pd.Timedelta(days=spec_train_days(spec))
             origin_metric_rows: list[dict[str, Any]] = []
             origin_failure_rows: list[dict[str, Any]] = []
             origin_forecast_frames: list[pd.DataFrame] = []
@@ -364,14 +590,37 @@ def run_experiment(
                 "context_fits": {},
                 "arm_fits": {},
             }
-            for u_idx, code in enumerate(sorted(all_targets), start=1):
+            shared_context = bool(getattr(adapter, "shared_context", False) or spec.pooling_regime == "shared")
+            if shared_context:
+                s_metrics, s_failures, s_forecasts, s_summary, s_avail = _run_shared_origin(
+                    root_path=root_path,
+                    spec=spec,
+                    adapter=adapter,
+                    context_template=context_template,
+                    target_template=target_template,
+                    arms_by_name=arms_by_name,
+                    all_targets=all_targets,
+                    origin_ts=origin_ts,
+                    horizon_cases=horizon_cases,
+                    cells_dir=cells_dir,
+                    forecasts_dir=forecasts_dir,
+                    seed=seed,
+                    hashes=hashes,
+                )
+                origin_metric_rows.extend(s_metrics)
+                origin_failure_rows.extend(s_failures)
+                origin_forecast_frames.extend(s_forecasts)
+                origin_summary.update(s_summary)
+                availability_rows.extend(s_avail)
+            for u_idx, code in enumerate(sorted(all_targets), start=1) if not shared_context else []:
                 full_target = all_targets[code].copy()
                 full_target["ds"] = pd.to_datetime(full_target["ds"])
                 train_frame = full_target[
                     (full_target["ds"] >= train_start) & (full_target["ds"] <= cutoff)
                 ].copy().sort_values("ds").reset_index(drop=True)
-                if len(train_frame) < 73:
-                    origin_summary["units_skipped"][code] = f"n_train={len(train_frame)} (<73)"
+                min_train = min_train_obs(spec)
+                if len(train_frame) < min_train:
+                    origin_summary["units_skipped"][code] = f"n_train={len(train_frame)} (<{min_train})"
                     origin_failure_rows.append(
                         {
                             "origin": origin_label,
@@ -379,7 +628,7 @@ def run_experiment(
                             "stage": "eligibility_train",
                             "method": "",
                             "horizon": "",
-                            "reason": f"n_train={len(train_frame)} (<73)",
+                            "reason": f"n_train={len(train_frame)} (<{min_train})",
                         }
                     )
                     availability_rows.append(
@@ -388,16 +637,13 @@ def run_experiment(
                             "origin": origin_label,
                             "series": code,
                             "decision": "excluded",
-                            "reason": f"n_train={len(train_frame)} (<73)",
+                            "reason": f"n_train={len(train_frame)} (<{min_train})",
                         }
                     )
                     continue
                 horizon_data: list[tuple[str, int, pd.DataFrame]] = []
                 for hkey, steps in horizon_cases:
-                    h_end = origin_ts + pd.Timedelta(days=int(steps) - 1)
-                    obs = full_target[
-                        (full_target["ds"] >= origin_ts) & (full_target["ds"] <= h_end)
-                    ].copy().sort_values("ds").reset_index(drop=True)
+                    obs = _obs_for_horizon(full_target, origin_ts, steps, spec.freq_alias)
                     min_obs = int(math.ceil(0.8 * steps))
                     if len(obs) < min_obs:
                         origin_failure_rows.append(
@@ -429,8 +675,8 @@ def run_experiment(
                 print(f"[run] {origin_label} [{u_idx}/{len(all_targets)}] {code} train_n={len(train_frame)}", flush=True)
                 try:
                     context_frame = adapter.load_context(code, origin_ts)
-                    if len(context_frame) < 1500:
-                        raise CommandError(f"context_n={len(context_frame)} (<1500)")
+                    if len(context_frame) < min_context_obs(spec):
+                        raise CommandError(f"context_n={len(context_frame)} (<{min_context_obs(spec)})")
                     ctx_result = fit_context_model(context_template, context_frame, seed=seed)
                     ctx_model = ctx_result.model
                     cell_dir = cells_dir / origin_label / code

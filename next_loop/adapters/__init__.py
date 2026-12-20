@@ -33,6 +33,18 @@ def get_adapter(root: Path, spec: DatasetSpec):
         from .opsd import OPSDAdapter
 
         return OPSDAdapter(root, spec)
+    if spec.adapter in {
+        "melbourne_pedestrian",
+        "epa_ozone",
+        "eurostat_mortality",
+        "monash_solar",
+        "buildingsbench",
+        "bike_share",
+        "camels_streamflow",
+    }:
+        from .generic import CachedDatasetAdapter
+
+        return CachedDatasetAdapter(root, spec)
     from .unavailable import UnavailableAdapter
 
     return UnavailableAdapter(root, spec)

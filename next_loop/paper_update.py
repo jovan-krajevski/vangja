@@ -24,13 +24,24 @@ from .common import utc_now
 from .registry import (
     DatasetSpec,
     REPO_ROOT,
+    all_datasets,
     format_pooling_statement,
     format_scaling_statement,
     get_dataset,
 )
-from .paper_layout import apply_paper_layout, place_dataset_appendix
+from .paper_layout import apply_paper_layout, normalize_table_layout, place_dataset_appendices, place_dataset_appendix
+from .paper_appendices import (
+    DATASET_APPENDIX_ORDER,
+    all_appendix_filenames,
+    appendix_filename,
+    build_completed_appendix,
+    build_pending_appendix,
+    build_smart_home_appendix,
+    build_stocks_appendix,
+)
 from .paper_story import apply_paper_story, build_story_payload
 from .runtime import CommandError, save_json
+from .visual_qa import run_visual_table_qa
 from .workflow_state import (
     approval_status,
     design_hashes,
@@ -98,7 +109,7 @@ def _backup_paper(root: Path, spec: DatasetSpec) -> Path | None:
 
 def _replace_ai_statement(text: str) -> str:
     pattern = re.compile(
-        r"(\\section\{AI-use statement\}[^\n]*\n)(.*?)(?=\n\\section|\n\\bibliography|\n\\end\{document\})",
+        r"(\\section\{AI-use statement\}[^\n]*\n)(.*?)(?=\n\\section\*?|\n\\appendix|\n\\bibliography|\n\\end\{document\})",
         re.DOTALL,
     )
     if not pattern.search(text):
@@ -269,6 +280,8 @@ def _story_records(
                 s_path.relative_to(root_path).as_posix(),
                 sha256_file(m_path),
             )
+    order_map = {slug: i for i, slug in enumerate(DATASET_APPENDIX_ORDER)}
+    records.sort(key=lambda r: order_map.get(r["spec"].slug, 999))
     return records
 
 
@@ -690,20 +703,113 @@ def run_paper(
     )
     try:
         backup = _backup_paper(root_path, spec)
-        appendix_name = f"dataset_appendix_{spec.slug}.tex"
+        appendix_name = appendix_filename(spec.slug)
         workflow_figures = _copy_workflow_figures(
             root_path, spec, paper_dir, workflow_summary
         )
-        appendix_text, appendix_claims = _build_appendix(
-            spec=spec,
-            methodology_summary=methodology_summary,
-            methodology_manifest_sha=sha256_file(meth_manifest_path),
-            methodology_summary_rel=meth_summary_path.relative_to(root_path).as_posix(),
-            workflow_summary=workflow_summary,
-            workflow_manifest_sha=workflow_manifest_sha,
-            workflow_summary_rel=workflow_summary_rel,
-            workflow_figures=workflow_figures,
+        # Build all ten dataset appendices (completed, placeholders, legacy split).
+        completed_info: dict[str, dict[str, Any]] = {}
+        def _add_completed(sp, summary, summary_rel, manifest_sha, wf_summary, wf_sha, wf_rel, wf_figures):
+            completed_info[sp.slug] = {
+                "spec": sp,
+                "summary": summary,
+                "summary_rel": summary_rel,
+                "manifest_sha": manifest_sha,
+                "workflow_summary": wf_summary,
+                "workflow_sha": wf_sha,
+                "workflow_rel": wf_rel,
+                "workflow_figures": wf_figures,
+            }
+        _add_completed(
+            spec,
+            methodology_summary,
+            meth_summary_path.relative_to(root_path).as_posix(),
+            sha256_file(meth_manifest_path),
+            workflow_summary,
+            workflow_manifest_sha,
+            workflow_summary_rel,
+            workflow_figures,
         )
+        work_root = root_path / "next_loop" / "work"
+        if work_root.is_dir():
+            for d in sorted(work_root.iterdir()):
+                if not d.is_dir() or d.name in {"paper_story"}:
+                    continue
+                try:
+                    other_spec = get_dataset(d.name)
+                except Exception:
+                    continue
+                if other_spec.slug == spec.slug:
+                    continue
+                s_path = d / "methodology" / "summary.json"
+                m_path = d / "methodology" / "manifest.json"
+                if not s_path.is_file() or not m_path.is_file():
+                    continue
+                try:
+                    other_summary = json.loads(s_path.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                if not isinstance(other_summary, dict) or "comparison_table" not in other_summary:
+                    continue
+                other_wf_dir = stage_dir(root_path, other_spec, "bayesian_workflow")
+                other_wf = _load_json_if(other_wf_dir / "summary.json")
+                other_wf_manifest = other_wf_dir / "manifest.json"
+                other_wf_sha = sha256_file(other_wf_manifest) if other_wf_manifest.is_file() else None
+                other_wf_rel = (
+                    (other_wf_dir / "summary.json").relative_to(root_path).as_posix()
+                    if other_wf is not None
+                    else None
+                )
+                other_figures = _copy_workflow_figures(root_path, other_spec, paper_dir, other_wf)
+                _add_completed(
+                    other_spec,
+                    other_summary,
+                    s_path.relative_to(root_path).as_posix(),
+                    sha256_file(m_path),
+                    other_wf,
+                    other_wf_sha,
+                    other_wf_rel,
+                    other_figures,
+                )
+        specs_by_slug = {s.slug: s for s in all_datasets()}
+        all_claims_by_slug: dict[str, list[dict[str, Any]]] = {}
+        appendix_texts: dict[str, str] = {}
+        for idx, slug in enumerate(DATASET_APPENDIX_ORDER, start=1):
+            if slug == "smart_home":
+                text = build_smart_home_appendix(idx)
+                claims_for_slug: list[dict[str, Any]] = []
+            elif slug == "stocks":
+                text = build_stocks_appendix(idx)
+                claims_for_slug = []
+            elif slug in completed_info:
+                info = completed_info[slug]
+                text, claims_for_slug = build_completed_appendix(
+                    spec=info["spec"],
+                    number=idx,
+                    methodology_summary=info["summary"],
+                    methodology_manifest_sha=info["manifest_sha"],
+                    methodology_summary_rel=info["summary_rel"],
+                    workflow_summary=info["workflow_summary"],
+                    workflow_manifest_sha=info["workflow_sha"],
+                    workflow_summary_rel=info["workflow_rel"],
+                    workflow_figures=info["workflow_figures"],
+                )
+            else:
+                text = build_pending_appendix(specs_by_slug[slug], idx)
+                claims_for_slug = []
+            text, _table_info = normalize_table_layout(text, paper_dir / "main")
+            appendix_texts[slug] = text
+            all_claims_by_slug[slug] = claims_for_slug
+            (paper_dir / "main" / appendix_filename(slug)).write_text(text, encoding="utf-8", newline="\n")
+            if slug in completed_info:
+                ds_id = completed_info[slug]["spec"].dataset_id
+                sidecar_dir = root_path / "next_loop" / "work" / ds_id / "paper"
+                sidecar_dir.mkdir(parents=True, exist_ok=True)
+                save_json(
+                    sidecar_dir / "claims.json",
+                    {"schema": "vangja-next-paper-claims/1", "dataset_id": ds_id, "claims": claims_for_slug},
+                )
+        appendix_claims = all_claims_by_slug.get(spec.slug, [])
         story_records = _story_records(
             root_path,
             spec,
@@ -714,6 +820,13 @@ def run_paper(
         methodology_figures = _copy_methodology_figures(root_path, spec, paper_dir)
         story_payload, story_claims = build_story_payload(
             story_records, methodology_figures=methodology_figures
+        )
+        # Global story claims sidecar (regenerated each /paper call).
+        story_sidecar = root_path / "next_loop" / "work" / "paper_story" / "paper" / "claims.json"
+        story_sidecar.parent.mkdir(parents=True, exist_ok=True)
+        save_json(
+            story_sidecar,
+            {"schema": "vangja-next-paper-story-claims/1", "claims": story_claims},
         )
         claims = list(appendix_claims) + list(story_claims)
         seen_claim_ids: set[str] = set()
@@ -726,20 +839,21 @@ def run_paper(
                 claim["id"] = f"{base}-{suffix}"
             seen_claim_ids.add(str(claim["id"]))
         appendix_path = paper_dir / "main" / appendix_name
-        appendix_path.write_text(appendix_text, encoding="utf-8", newline="\n")
         claims_dir = out_dir
         claims_dir.mkdir(parents=True, exist_ok=True)
         save_json(
             claims_dir / "claims.json",
-            {"schema": "vangja-next-paper-claims/1", "dataset_id": spec.dataset_id, "claims": claims},
+            {"schema": "vangja-next-paper-claims/1", "dataset_id": spec.dataset_id, "claims": appendix_claims},
         )
         # Update main manuscript story, include, AI-use statements and layout.
         main_text = main_tex.read_text(encoding="utf-8")
         main_text = _replace_ai_statement(main_text)
         main_text, story_info = apply_paper_story(main_text, story_payload)
         main_text, layout_info = apply_paper_layout(
-            main_text, paper_dir / "main", appendix_input=appendix_name
+            main_text, paper_dir / "main"
         )
+        main_text = place_dataset_appendices(main_text, all_appendix_filenames())
+        layout_info["appendix_inputs"] = all_appendix_filenames()
         main_tex.write_text(main_text, encoding="utf-8", newline="\n")
         jss_text = jss_tex.read_text(encoding="utf-8")
         jss_text = _replace_ai_statement(jss_text)
@@ -796,6 +910,7 @@ def run_paper(
                     "output": out3[-4000:],
                 }
         build_result: dict[str, Any] = {"attempted": False}
+        visual_failed = False
         if rebuild:
             rc, out = _run_command(["uv", "run", "python", "paper_build/build.py"], root=root_path, timeout=1200)
             build_result["build"] = {"returncode": rc, "output": out[-4000:]}
@@ -812,6 +927,21 @@ def run_paper(
                 timeout=1200,
             )
             build_result["compile"] = {"returncode": rc3, "output": out3[-4000:]}
+            if rc3 == 0:
+                visual = run_visual_table_qa(
+                    root_path,
+                    spec,
+                    root_path / "paper" / "main" / "paper.pdf",
+                    out_dir / "visual_qa",
+                )
+                build_result["visual_qa"] = {
+                    "n_table_pages": visual["n_table_pages"],
+                    "n_passed": visual["n_passed"],
+                    "passed": visual["passed"],
+                    "one_png_per_subagent": visual["one_png_per_subagent"],
+                    "report": (out_dir / "visual_qa" / "visual_qa.json").relative_to(root_path).as_posix(),
+                }
+                visual_failed = not visual["passed"]
         backup_rel = backup.relative_to(root_path).as_posix() if backup is not None else None
         summary = {
             "schema": "vangja-next-paper-update/1",
@@ -849,6 +979,11 @@ def run_paper(
             "files": files,
         }
         save_json(out_dir / "manifest.json", manifest)
+        if visual_failed:
+            raise CommandError(
+                "paper visual table QA failed; inspect "
+                f"{out_dir / 'visual_qa' / 'visual_qa.json'} and fix the reported table pages before accepting the paper"
+            )
         record_stage(
             root_path,
             spec,
