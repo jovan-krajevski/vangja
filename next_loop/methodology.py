@@ -452,6 +452,24 @@ def run_methodology(
             repeated_df = _copy_audit_table(audit["tables"], "repeated_seeds_summary.csv", tables_dir)
             seasonal_df = _copy_audit_table(audit["tables"], "seasonal_diagnostics.csv", tables_dir)
             multistart_df = _copy_audit_table(audit["tables"], "map_multistart.csv", tables_dir)
+            if not multistart_df.empty and "distinct_solutions" in multistart_df.columns:
+                # Derive distinct-solution counts from raw start diagnostics if
+                # an older audit table left the summary column blank.
+                if multistart_df["distinct_solutions"].isna().any() and "map_multistart" in multistart_df.columns:
+                    import json as _json
+                    derived = []
+                    for val in multistart_df["map_multistart"]:
+                        try:
+                            starts = _json.loads(val) if isinstance(val, str) else val
+                        except Exception:
+                            starts = None
+                        if isinstance(starts, list):
+                            succ = [r for r in starts if isinstance(r, dict) and (r.get("success") or r.get("status") == 0)]
+                            derived.append(len({str(r.get("x_digest")) for r in succ if r.get("x_digest")}))
+                        else:
+                            derived.append(np.nan)
+                    multistart_df["distinct_solutions"] = derived
+                    multistart_df.to_csv(tables_dir / "map_multistart.csv", index=False)
             mechanism_df = _copy_audit_table(audit["tables"], "mechanism_summary.csv", tables_dir)
             if not audit_paired.empty:
                 parametric_df = audit_paired[audit_paired["contrast"].str.contains("parametric", na=False)].copy()

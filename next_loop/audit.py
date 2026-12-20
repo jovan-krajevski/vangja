@@ -984,14 +984,23 @@ def run_audit_suite(
                 }
                 save_json(ms_path, ms_payload)
                 _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "map_multistart", train_frame, spec.freq_alias, metric_rows, failure_rows)
-            ms_info = ms_payload.get("map_multistart") or {}
+            ms_info = ms_payload.get("map_multistart") or []
+            if isinstance(ms_info, list):
+                success = [r for r in ms_info if isinstance(r, dict) and (r.get("success") or r.get("status") == 0)]
+                distinct = len({str(r.get("x_digest")) for r in success if r.get("x_digest")})
+                all_conv = bool(ms_info) and all(isinstance(r, dict) and bool(r.get("success") or r.get("status") == 0) for r in ms_info)
+            elif isinstance(ms_info, dict):
+                distinct = ms_info.get("n_distinct")
+                all_conv = ms_info.get("all_converged")
+            else:
+                distinct, all_conv = None, None
             multistart_rows.append(
                 {
                     "origin": origin_label,
                     "series": code,
                     "map_starts": MULTISTART_STARTS,
-                    "distinct_solutions": ms_info.get("n_distinct") if isinstance(ms_info, dict) else None,
-                    "all_converged": ms_info.get("all_converged") if isinstance(ms_info, dict) else None,
+                    "distinct_solutions": distinct,
+                    "all_converged": all_conv,
                     "map_multistart": ms_info,
                 }
             )
