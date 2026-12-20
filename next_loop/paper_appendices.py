@@ -6,7 +6,7 @@ selection, results/model comparison, paired/negative/descriptor analyses,
 supplemental audit analyses, and failures/availability/limitations/provenance.
 Completed new-loop datasets are built from persisted artifacts; the seven
 not-yet-evaluated benchmark datasets are explicit placeholders; smart home and
-stocks are split into two separate legacy appendices.
+stocks are split into two separate prior-study appendices.
 """
 
 from __future__ import annotations
@@ -540,7 +540,7 @@ def build_completed_appendix(
     return "\n".join(lines) + "\n", claims
 
 
-def _legacy_table(lines: list[str], caption: str, label: str, rel: str) -> None:
+def _prior_study_table(lines: list[str], caption: str, label: str, rel: str) -> None:
     lines += [
         r"\begin{table}[!htbp]",
         r"\centering",
@@ -557,42 +557,42 @@ def build_smart_home_appendix(number: int) -> str:
         "\\label{app:dataset-smart-home}",
         "",
         "\\subsection*{Dataset and experimental setup}",
-        "The smart-home study uses four appliance-level daily-average series (Furnace 1, Furnace 2, Fridge, Wine cellar) derived from one-minute readings and daily-average Boston temperature as the long context series. The context is truncated at the end of each target training window. The primary split uses a 91-day training window (2016-01-01 to 2016-03-31) and a 260-day forecast horizon (2016-04-01 to 2016-12-16); rolling-origin entries are documented in the legacy methodology. Frequency: daily. The study was used to develop and heavily test Vangja, so its results are probably overfitted to development choices and are not claimed as confirmation evidence.",
+        "The smart-home study uses four appliance-level daily-average series (Furnace 1, Furnace 2, Fridge, Wine cellar) derived from one-minute readings and daily-average Boston temperature as the long context series. The context is truncated at the end of each target training window. The primary split uses a 91-day training window (2016-01-01 to 2016-03-31) and a 260-day forecast horizon (2016-04-01 to 2016-12-16); rolling-origin entries are documented in the earlier methodology. Frequency: daily. The study was used to develop and heavily test Vangja, so its results are probably overfitted to development choices and are not claimed as confirmation evidence.",
         "",
         "\\subsection*{Data scaling and justification}",
         "Target scaling is minmax/individual on each training window; the target combines a flat trend, yearly Fourier order 5 transferred from the temperature posterior, weekly Fourier order 2 target-only, and a sign-flipping uniform constant on [-1,1] multiplying the yearly component. Partial pooling uses shrinkage strength 1. Single-start MAP is used in the core retrospective grid. The seasonal amplitude cap is disabled in the primary configuration and enabled in the regularised ablation.",
         "",
         "\\subsection*{Model rationale and transfer regularisation}",
-        "The smart-home design is the legacy development configuration documented in the old methodology appendix. Its prior selection was context-only, using prior predictive calibration, PSIS-LOO on context training windows and NUTS verification; the prior-selection table is retained below for provenance. The seasonal amplitude cap is the transfer potential of interest in this design.",
+        "The smart-home design is the prior development configuration documented in the earlier methodology appendix. Its prior selection was context-only, using prior predictive calibration, PSIS-LOO on context training windows and NUTS verification; the prior-selection table is retained below for provenance. The seasonal amplitude cap is the transfer potential of interest in this design.",
         "",
         "\\subsection*{Bayesian workflow and prior selection}",
-        "The legacy workflow used context-only prior predictive checks and held-out context posterior predictive checks, with a partial mean-field ADVI target calibration panel. Mean-field ADVI is not a NUTS posterior; the panel is descriptive only and no calibrated-interval or full-panel claim is made.",
+        "The earlier workflow used context-only prior predictive checks and held-out context posterior predictive checks, with a partial mean-field ADVI target calibration panel. Mean-field ADVI is not a NUTS posterior; the panel is descriptive only and no calibrated-interval or full-panel claim is made.",
         "",
         "\\subsection*{Results and model comparison}",
     ]
-    _legacy_table(lines, "Smart-home retrospective development evidence (2016; 12 units). Committed aggregate at three decimal places; retrospective and illustrative only, not a confirmation result.", "tab:legacy-smart-home-development", "table_smart_home_development.tex")
+    _prior_study_table(lines, "Smart-home retrospective development evidence (2016; 12 units). Committed aggregate at three decimal places; retrospective and illustrative only, not a confirmation result.", "tab:prior-study-smart-home-development", "table_smart_home_development.tex")
     lines += [
         "",
         "\\subsection*{Paired contrasts, negative transfer and descriptors}",
-        "The legacy smart-home grid has no independent confirmation panel and no paired negative-transfer analysis; it is a development showcase only. The new loop applies paired contrasts and descriptor analyses to every benchmark dataset.",
+        "The prior smart-home grid has no independent confirmation panel and no paired negative-transfer analysis; it is a development showcase only. The new loop applies paired contrasts and descriptor analyses to every benchmark dataset.",
         "",
         "\\subsection*{Supplemental audit analyses}",
-        "Legacy smart-home diagnostics are retained below: repeated seeds, seasonal diagnostics, parametric sensitivity, posterior predictive category coverage, calibration, mechanism and prior selection. Scaling sensitivity, covariance evaluation and multi-start diagnostics were not precomputed for this legacy development study; the new loop applies them to every benchmark dataset.",
+        "Additional smart-home diagnostics are retained below: repeated seeds, seasonal diagnostics, parametric sensitivity, posterior predictive category coverage, calibration, mechanism and prior selection. Scaling sensitivity, covariance evaluation and multi-start diagnostics were not precomputed for this prior development study; the new loop applies them to every benchmark dataset.",
     ]
-    _legacy_table(lines, "Legacy repeated-seed robustness table (stocks and smart-home rows; zero across-seed range is MAP determinism, not seed uncertainty).", "tab:legacy-smart-home-repeated-seeds", "table_repeated_seeds.tex")
-    _legacy_table(lines, "Legacy seasonal-potential diagnostics (partial mean-field ADVI panel; descriptive only).", "tab:legacy-smart-home-seasonal", "table_seasonal_diagnostics.tex")
-    _legacy_table(lines, "Legacy parametric-transfer sensitivity inspection.", "tab:legacy-smart-home-parametric", "table_parametric_sensitivity.tex")
-    _legacy_table(lines, "Legacy posterior-predictive six-category coverage (partial panel).", "tab:legacy-smart-home-pp", "table_posterior_predictive.tex")
-    _legacy_table(lines, "Legacy descriptive calibration on the partial mean-field ADVI panel.", "tab:legacy-smart-home-calibration", "table_calibration.tex")
-    _legacy_table(lines, "Legacy synthetic mechanism study.", "tab:legacy-smart-home-mechanism", "table_mechanism.tex")
-    _legacy_table(lines, "Legacy prior-selection decisions.", "tab:legacy-smart-home-prior-selection", "table_prior_selection.tex")
+    _prior_study_table(lines, "Repeated-seed robustness table (stocks and smart-home rows; zero across-seed range is MAP determinism, not seed uncertainty).", "tab:prior-study-smart-home-repeated-seeds", "table_repeated_seeds.tex")
+    _prior_study_table(lines, "Seasonal-potential diagnostics (partial mean-field ADVI panel; descriptive only).", "tab:prior-study-smart-home-seasonal", "table_seasonal_diagnostics.tex")
+    _prior_study_table(lines, "Parametric-transfer sensitivity inspection.", "tab:prior-study-smart-home-parametric", "table_parametric_sensitivity.tex")
+    _prior_study_table(lines, "Posterior-predictive six-category coverage (partial panel).", "tab:prior-study-smart-home-pp", "table_posterior_predictive.tex")
+    _prior_study_table(lines, "Descriptive calibration on the partial mean-field ADVI panel.", "tab:prior-study-smart-home-calibration", "table_calibration.tex")
+    _prior_study_table(lines, "Synthetic mechanism study.", "tab:prior-study-smart-home-mechanism", "table_mechanism.tex")
+    _prior_study_table(lines, "Prior-selection decisions.", "tab:prior-study-smart-home-prior-selection", "table_prior_selection.tex")
     lines += [
         "",
         "\\subsection*{Failures, availability, gaps and limitations}",
-        "The smart-home study has no independent confirmation data; every result is retrospective and illustrative. Legacy split residuals, prior-selection cutoff overlap and frozen artifact qualifications are retained in the legacy methodology notes. No smart-home result is confirmatory, and no calibrated-interval or covariance-preservation claim is made.",
+        "The smart-home study has no independent confirmation data; every result is retrospective and illustrative. Earlier split residuals, prior-selection cutoff overlap and frozen artifact qualifications are retained in the earlier methodology notes. No smart-home result is confirmatory, and no calibrated-interval or covariance-preservation claim is made.",
         "",
         "\\subsection*{Provenance and reproducibility}",
-        "The smart-home legacy artifacts are retained in the sealed old-loop bundles and generated tables; all empirical decimals are recorded in the claims registry.",
+        "The smart-home archived artifacts are retained in the sealed old-loop bundles and generated tables; all empirical decimals are recorded in the claims registry.",
         "",
     ]
     return "\n".join(lines) + "\n"
@@ -607,50 +607,50 @@ def build_stocks_appendix(number: int) -> str:
         "The stocks study uses the S\\&P 500 index as long context over a 1460-day window ending at the target training cutoff, with S\\&P 500 constituents as short series reconstructed from a frozen index-membership snapshot. Frequency: daily trading days. The frozen confirmation design uses 24 monthly origins from January 2023 to December 2024, a 91-day target training window (about 63 trading days), a 365-day forecast horizon (about 252 trading days), and a minimum of 50 training observations. The development reference uses 24 monthly origins from January 2013 to December 2014. This study was intentionally constructed as a negative result showing where Vangja can fail; it is not confirmation evidence.",
         "",
         "\\subsection*{Data scaling and justification}",
-        "The legacy context is a multiplicative Vangja model with a piecewise-linear trend (25 changepoints, right-oriented slope, complete pooling), yearly Fourier order 6 and weekly Fourier order 3, fitted with NUTS using the nutpie backend. Target models use the same structure with partial or individual pooling by frozen arm and shrinkage strength 100 where partial pooling applies. Targets are rescaled into the context training range with a complete-pooling maxabs scaler and fitted with single-start MAP.",
+        "The context model is a multiplicative Vangja model with a piecewise-linear trend (25 changepoints, right-oriented slope, complete pooling), yearly Fourier order 6 and weekly Fourier order 3, fitted with NUTS using the nutpie backend. Target models use the same structure with partial or individual pooling by frozen arm and shrinkage strength 100 where partial pooling applies. Targets are rescaled into the context training range with a complete-pooling maxabs scaler and fitted with single-start MAP.",
         "",
         "\\subsection*{Model rationale and transfer regularisation}",
-        "The selected configuration uses posterior-to-prior transfer with the trend regularisation potential active and the seasonal amplitude cap enabled; the transfer-only arm uses transfer without the seasonal cap; the target-only arm uses individual pooling without transfer; the hierarchical no-transfer arm uses partial pooling without transfer. The legacy prior-selection decisions are retained below for provenance.",
+        "The selected configuration uses posterior-to-prior transfer with the trend regularisation potential active and the seasonal amplitude cap enabled; the transfer-only arm uses transfer without the seasonal cap; the target-only arm uses individual pooling without transfer; the hierarchical no-transfer arm uses partial pooling without transfer. The prior-selection decisions are retained below for provenance.",
         "",
         "\\subsection*{Bayesian workflow and prior selection}",
-        "The legacy workflow used context NUTS source fits and a partial mean-field ADVI target calibration panel. Mean-field ADVI is not a NUTS posterior; the calibration panel is descriptive only, with no calibrated-interval or full-panel claim. Prior selection used context-only prior predictive calibration, PSIS-LOO and NUTS verification.",
+        "The earlier workflow used context NUTS source fits and a partial mean-field ADVI target calibration panel. Mean-field ADVI is not a NUTS posterior; the calibration panel is descriptive only, with no calibrated-interval or full-panel claim. Prior selection used context-only prior predictive calibration, PSIS-LOO and NUTS verification.",
         "",
         "\\subsection*{Results and model comparison}",
     ]
-    _legacy_table(lines, "Stocks confirmation panel: median Relative MAE vs persistence over target-by-origin units (11,421 units per row). No configuration is selected on this evidence.", "tab:legacy-stocks-confirmation", "table_stocks_confirmation.tex")
-    _legacy_table(lines, "Stocks development reference from the frozen PROGRESS.md row set (8,925 units per row); reported for transparency only.", "tab:legacy-stocks-development", "table_stocks_development.tex")
+    _prior_study_table(lines, "Stocks confirmation panel: median Relative MAE vs persistence over target-by-origin units (11,421 units per row). No configuration is selected on this evidence.", "tab:prior-study-stocks-confirmation", "table_stocks_confirmation.tex")
+    _prior_study_table(lines, "Stocks development reference from the frozen PROGRESS.md row set (8,925 units per row); reported for transparency only.", "tab:prior-study-stocks-development", "table_stocks_development.tex")
     lines += [
         "",
         "\\subsection*{Paired contrasts, negative transfer and descriptors}",
         "The selected stocks configuration does not beat persistence or the best classical baseline and is worse than the target-only Prophet-like arm; within the Vangja family it improves over the hierarchical no-transfer comparator. The pairs are confounded by seasonal-cap and trend-regularisation differences, so they do not identify a transfer-by-pooling interaction.",
     ]
-    _legacy_table(lines, "Paired confirmation contrasts (11,421 paired units per pair); descriptive intervals, not nominal confidence intervals.", "tab:legacy-stocks-paired", "table_paired_confirmation.tex")
-    _legacy_table(lines, "Frozen confirmation finalist pairs and outcome-blind regime strata: descriptive negative-transfer rates.", "tab:legacy-stocks-negative-transfer", "table_negative_transfer.tex")
+    _prior_study_table(lines, "Paired confirmation contrasts (11,421 paired units per pair); descriptive intervals, not nominal confidence intervals.", "tab:prior-study-stocks-paired", "table_paired_confirmation.tex")
+    _prior_study_table(lines, "Frozen confirmation finalist pairs and outcome-blind regime strata: descriptive negative-transfer rates.", "tab:prior-study-stocks-negative-transfer", "table_negative_transfer.tex")
     lines += [
         "",
         "\\subsection*{Supplemental audit analyses}",
-        "Legacy stocks diagnostics are retained below: scaling sensitivity, broader-sensitivity scope decisions, S\\&P-overlap negative-control sensitivity, four-arm retrospective ablation, repeated seeds, seasonal diagnostics, parametric sensitivity, covariance evaluation, posterior predictive coverage, calibration, mechanism, MAP multi-start and prior selection.",
+        "Additional stocks diagnostics are retained below: scaling sensitivity, broader-sensitivity scope decisions, S\\&P-overlap negative-control sensitivity, four-arm retrospective ablation, repeated seeds, seasonal diagnostics, parametric sensitivity, covariance evaluation, posterior predictive coverage, calibration, mechanism, MAP multi-start and prior selection.",
     ]
-    _legacy_table(lines, "Post-hoc descriptive scaling-transform sensitivity.", "tab:legacy-stocks-scaling", "table_scaling_sensitivity.tex")
-    _legacy_table(lines, "P2-4 broader-sensitivity scope decisions.", "tab:legacy-stocks-scaling-scope", "table_scaling_scope.tex")
-    _legacy_table(lines, "S\\&P-overlap negative-control sensitivity.", "tab:legacy-stocks-negative-control", "table_negative_control.tex")
-    _legacy_table(lines, "Four-arm post-hoc retrospective development ablation.", "tab:legacy-stocks-four-arm", "table_four_arm.tex")
-    _legacy_table(lines, "Legacy repeated-seed robustness table (stocks and smart-home rows).", "tab:legacy-stocks-repeated-seeds", "table_repeated_seeds.tex")
-    _legacy_table(lines, "Legacy seasonal-potential diagnostics.", "tab:legacy-stocks-seasonal", "table_seasonal_diagnostics.tex")
-    _legacy_table(lines, "Legacy parametric-transfer sensitivity inspection.", "tab:legacy-stocks-parametric", "table_parametric_sensitivity.tex")
-    _legacy_table(lines, "Legacy covariance-transfer evaluation.", "tab:legacy-stocks-covariance", "table_covariance_evaluation.tex")
-    _legacy_table(lines, "Legacy posterior-predictive six-category coverage (partial panel).", "tab:legacy-stocks-pp", "table_posterior_predictive.tex")
-    _legacy_table(lines, "Legacy descriptive calibration on the partial mean-field ADVI panel.", "tab:legacy-stocks-calibration", "table_calibration.tex")
-    _legacy_table(lines, "Legacy synthetic mechanism study.", "tab:legacy-stocks-mechanism", "table_mechanism.tex")
-    _legacy_table(lines, "Legacy MAP multi-start diagnostics.", "tab:legacy-stocks-map-multistart", "table_map_multistart.tex")
-    _legacy_table(lines, "Legacy prior-selection decisions.", "tab:legacy-stocks-prior-selection", "table_prior_selection.tex")
+    _prior_study_table(lines, "Post-hoc descriptive scaling-transform sensitivity.", "tab:prior-study-stocks-scaling", "table_scaling_sensitivity.tex")
+    _prior_study_table(lines, "P2-4 broader-sensitivity scope decisions.", "tab:prior-study-stocks-scaling-scope", "table_scaling_scope.tex")
+    _prior_study_table(lines, "S\\&P-overlap negative-control sensitivity.", "tab:prior-study-stocks-negative-control", "table_negative_control.tex")
+    _prior_study_table(lines, "Four-arm post-hoc retrospective development ablation.", "tab:prior-study-stocks-four-arm", "table_four_arm.tex")
+    _prior_study_table(lines, "Repeated-seed robustness table (stocks and smart-home rows).", "tab:prior-study-stocks-repeated-seeds", "table_repeated_seeds.tex")
+    _prior_study_table(lines, "Seasonal-potential diagnostics.", "tab:prior-study-stocks-seasonal", "table_seasonal_diagnostics.tex")
+    _prior_study_table(lines, "Parametric-transfer sensitivity inspection.", "tab:prior-study-stocks-parametric", "table_parametric_sensitivity.tex")
+    _prior_study_table(lines, "Covariance-transfer evaluation.", "tab:prior-study-stocks-covariance", "table_covariance_evaluation.tex")
+    _prior_study_table(lines, "Posterior-predictive six-category coverage (partial panel).", "tab:prior-study-stocks-pp", "table_posterior_predictive.tex")
+    _prior_study_table(lines, "Descriptive calibration on the partial mean-field ADVI panel.", "tab:prior-study-stocks-calibration", "table_calibration.tex")
+    _prior_study_table(lines, "Synthetic mechanism study.", "tab:prior-study-stocks-mechanism", "table_mechanism.tex")
+    _prior_study_table(lines, "MAP multi-start diagnostics.", "tab:prior-study-stocks-map-multistart", "table_map_multistart.tex")
+    _prior_study_table(lines, "Prior-selection decisions.", "tab:prior-study-stocks-prior-selection", "table_prior_selection.tex")
     lines += [
         "",
         "\\subsection*{Failures, availability, gaps and limitations}",
-        "This is an intentional negative result: the selected stocks configuration loses to the target-only Prophet-like arm and the best classical baseline, the pairs are confounded, the high-weight list is an approximate non-point-in-time proxy, and the legacy sources are under-mixed. No significance, ranking, calibration, covariance-preservation or confirmation claim is made from these legacy tables.",
+        "This is an intentional negative result: the selected stocks configuration loses to the target-only Prophet-like arm and the best classical baseline, the pairs are confounded, the high-weight list is an approximate non-point-in-time proxy, and the cached sources are under-mixed. No significance, ranking, calibration, covariance-preservation or confirmation claim is made from these tables.",
         "",
         "\\subsection*{Provenance and reproducibility}",
-        "The stocks legacy artifacts are retained in the sealed old-loop bundles and generated tables; all empirical decimals are recorded in the claims registry.",
+        "The stocks archived artifacts are retained in the sealed old-loop bundles and generated tables; all empirical decimals are recorded in the claims registry.",
         "",
     ]
     return "\n".join(lines) + "\n"

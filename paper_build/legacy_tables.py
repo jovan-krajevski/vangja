@@ -9,7 +9,7 @@ tables with the methodological caveats as prose below the tabular.
 from __future__ import annotations
 
 TABLES: dict[str, str] = {
-    "table_negative_transfer.tex": r"""% Simplified legacy table: frozen confirmation negative-transfer pairs.
+    "table_negative_transfer.tex": r"""% Simplified prior-study table: frozen confirmation negative-transfer pairs.
 \begin{tabular}{llrrrrr}
 \hline
 Pair & Comparator & Units & Negative-transfer rate & Transfer median & Comparator median & Median diff \\
@@ -46,7 +46,7 @@ Pair & Dimension & Level & Units & Negative-transfer rate & Median diff \\
 \smallskip
 \noindent{\footnotesize Post-hoc descriptive analysis of already-observed frozen confirmation outcomes. Units are dependent across repeated series and overlapping horizons. No significance, heterogeneity, selection or new-confirmation claim is made.}
 """,
-    "table_scaling_sensitivity.tex": r"""% Simplified legacy table: scaling-transform sensitivity.
+    "table_scaling_sensitivity.tex": r"""% Simplified prior-study table: scaling-transform sensitivity.
 \begin{tabular}{lrrrrrr}
 \hline
 Scope & Units & Frozen median & Alternative median & Median paired diff & Q1 diff & Q3 diff \\
@@ -62,7 +62,7 @@ Scope & Units & Frozen median & Alternative median & Median paired diff & Q1 dif
 \smallskip
 \noindent{\footnotesize Descriptive only: dependent repeated series and overlapping origins. Difference is alternative minus frozen Relative MAE; positive means the alternative transform is worse on that unit. The estimand is the full alternative scaling pipeline, not a pure transform-only effect.}
 """,
-    "table_negative_control.tex": r"""% Simplified legacy table: S&P-overlap negative-control sensitivity.
+    "table_negative_control.tex": r"""% Simplified prior-study table: S&P-overlap negative-control sensitivity.
 \begin{tabular}{lrrrrr}
 \hline
 Arm & Cells & Units & Median & Q1 & Q3 \\
@@ -96,7 +96,7 @@ Origin block & Median gold & Median S\&P & Median diff & Negative-transfer rate 
 \smallskip
 \noindent{\footnotesize Descriptive high-weight-subset sensitivity; intervals are descriptive, not nominal confidence intervals. The high-weight list is an approximate non-point-in-time proxy, and the configuration is main-style rather than the selected configuration.}
 """,
-    "table_four_arm.tex": r"""% Simplified legacy table: four-arm retrospective development ablation.
+    "table_four_arm.tex": r"""% Simplified prior-study table: four-arm retrospective development ablation.
 \begin{tabular}{llrrrr}
 \hline
 Arm & Config & n units & Median & Q1 & Q3 \\
@@ -126,7 +126,7 @@ Contrast & n paired & Median diff & Q1 diff & Q3 diff \\
 \smallskip
 \noindent{\footnotesize Post-hoc retrospective development analysis only; arms are non-factorial and units are dependent across overlapping origins. No confirmation, causal, interaction or significance claim is made.}
 """,
-    "table_calibration.tex": r"""% Simplified legacy table: stored-artifact calibration on the partial ADVI panel.
+    "table_calibration.tex": r"""% Simplified prior-study table: stored-artifact calibration on the partial ADVI panel.
 \begin{tabular}{lllrrr}
 \hline
 Study & Split & Config & Empirical coverage & CRPS mean & PIT mean \\
@@ -145,7 +145,7 @@ Study & Split & Config & Empirical coverage & CRPS mean & PIT mean \\
 \smallskip
 \noindent{\footnotesize Partial 10-cell mean-field ADVI panel; mean-field ADVI is not a NUTS posterior. Points within a cell are dependent. Descriptive only; no full-panel, convergence or calibrated-interval-validity claim.}
 """,
-    "table_parametric_sensitivity.tex": r"""% Simplified legacy table: parametric-transfer sensitivity.
+    "table_parametric_sensitivity.tex": r"""% Simplified prior-study table: parametric-transfer sensitivity.
 \begin{tabular}{ll}
 \hline
 Decision item & Value \\
@@ -182,7 +182,7 @@ smart-home origin\_jul & smart\_home & 10 & 0 & yes & yes \\
 \smallskip
 \noindent{\footnotesize Pre-registered rule returned \texttt{sensitivity\_not\_required} for the evidence-eligible smart-home source draw sets; stock sources are descriptive-only and stock transfer sensitivity remains unresolved. Sarle BC is a moment-based heuristic, not a multimodality test; no moment-matching validation or alternative-approximation claim is made.}
 """,
-    "table_map_multistart.tex": r"""% Simplified legacy table: MAP multi-start diagnostics.
+    "table_map_multistart.tex": r"""% Simplified prior-study table: MAP multi-start diagnostics.
 \begin{tabular}{lrrrrr}
 \hline
 Config & Cells & Median distinct & Max distinct & $<2$ converged & Delivered not converged \\
@@ -197,7 +197,7 @@ Config & Cells & Median distinct & Max distinct & $<2$ converged & Delivered not
 \smallskip
 \noindent{\footnotesize Median and maximum distinct counts are over cells with at least two converged starts; delivered not converged counts cells whose lowest-objective start has non-zero status. Counts are distinct final parameter vectors, not certified optima; no KKT check is recorded.}
 """,
-    "table_posterior_predictive.tex": r"""% Simplified legacy table: protocol section 11 six-category coverage.
+    "table_posterior_predictive.tex": r"""% Simplified prior-study table: protocol section 11 six-category coverage.
 \begin{tabular}{l p{4cm} p{2cm} r r}
 \hline
 Cat. & PROTOCOL requirement & Status & Cells & Cases \\
@@ -214,7 +214,7 @@ Cat. & PROTOCOL requirement & Status & Cells & Cases \\
 \smallskip
 \noindent{\footnotesize Partial 10-cell mean-field ADVI panel; mean-field ADVI is not a NUTS posterior. Categories 3 (probabilistic baseline) and 6 (covariance-capable source comparison) are absent; no full-panel, convergence or calibrated-interval-validity claim is made.}
 """,
-    "table_covariance_evaluation.tex": r"""% Simplified legacy table: covariance-transfer evaluation.
+    "table_covariance_evaluation.tex": r"""% Simplified prior-study table: covariance-transfer evaluation.
 \begin{tabular}{l l r r l}
 \hline
 Row & Label & Origins & Sources usable & Covariance usable \\
@@ -239,6 +239,84 @@ twin:transfer\_only\_marginal & 11421 & 2.2071 & 1.5172 & $-$0.4435 \\
 
 \smallskip
 \noindent{\footnotesize Selected pre-declared outcome \texttt{no\_empirical\_claim}: no source posterior meets the usability gate, so no covariance evidence exists. Targets are MAP residual heuristics, not posterior predictives; paired units are dependent; the descriptive point-forecast contrast is not covariance-preservation, calibration, accuracy, significance, selection or ranking evidence.}
+""",
+    "table_repeated_seeds.tex": r"""% Simplified prior-study table: repeated-seed robustness.
+\begin{tabular}{lrrrrr}
+\hline
+Stocks config & Seeds & Cells & Median min & Median max & Median range \\
+\hline
+\texttt{no\_transfer} & 3 & 72 & 2.872770 & 2.872770 & 0.000000 \\
+\texttt{seasonal\_reg\_on} & 3 & 72 & 1.553483 & 1.553483 & 0.000000 \\
+\texttt{target\_only} & 3 & 72 & 1.334001 & 1.334001 & 0.000000 \\
+\texttt{transfer\_only} & 3 & 72 & 2.207114 & 2.207114 & 0.000000 \\
+\hline
+\end{tabular}
+
+\par\medskip\noindent
+\begin{tabular}{llrrrr}
+\hline
+Smart-home config & Split & Seeds & Cells & Median min & Median max \\
+\hline
+\texttt{main} & origin\_apr & 3 & 3 & 0.892182 & 0.892182 \\
+\texttt{main} & origin\_jul & 3 & 3 & 0.826495 & 0.826495 \\
+\texttt{main} & primary & 3 & 3 & 0.892182 & 0.892182 \\
+\texttt{no\_transfer} & origin\_apr & 3 & 3 & 1.533393 & 1.533393 \\
+\texttt{no\_transfer} & origin\_jul & 3 & 3 & 1.121605 & 1.121605 \\
+\texttt{no\_transfer} & primary & 3 & 3 & 1.533393 & 1.533393 \\
+\texttt{main} & all splits & 3 & 9 & 0.826495 & 0.892182 \\
+\texttt{no\_transfer} & all splits & 3 & 9 & 1.121605 & 1.533393 \\
+\hline
+\end{tabular}
+
+\par\medskip\noindent{\footnotesize Across-seed ranges are zero throughout this panel (MAP determinism/plumbing, not a seed distribution or uncertainty estimate). Stocks: 12 config-seed rows, 288 MAP cells, 137052 scored units, zero failures. Smart-home: 18 cells x 4 units = 72 units over 2 configs x 3 splits x 3 seeds, retrospective only.}
+""",
+    "table_seasonal_diagnostics.tex": r"""% Simplified prior-study table: seasonal-potential diagnostics.
+\begin{tabular}{lllrrr}
+\hline
+Study & Split & Config & Iters & Blocks & Tail rel change \\
+\hline
+smart\_home & origin\_apr & \texttt{main} & 8000 & 4 & 0.029964 \\
+smart\_home & origin\_apr & \texttt{no\_transfer} & 8000 & 4 & 0.026956 \\
+smart\_home & origin\_jul & \texttt{main} & 4000 & 2 & 0.036674 \\
+smart\_home & origin\_jul & \texttt{no\_transfer} & 6000 & 3 & 0.035130 \\
+smart\_home & primary & \texttt{main} & 8000 & 4 & 0.029964 \\
+smart\_home & primary & \texttt{no\_transfer} & 8000 & 4 & 0.026956 \\
+stocks & 2023-01-01 & \texttt{no\_transfer} & 8000 & 4 & 0.012766 \\
+stocks & 2023-01-01 & \texttt{seasonal\_reg\_on} & 8000 & 4 & 0.031203 \\
+stocks & 2023-01-01 & \texttt{target\_only} & 6000 & 3 & 0.021812 \\
+stocks & 2023-01-01 & \texttt{transfer\_only} & 4000 & 2 & 0.026500 \\
+\hline
+\end{tabular}
+
+\par\medskip\noindent
+\begin{tabular}{lr}
+\hline
+Decision item & Value \\
+\hline
+decision & \texttt{smoothing\_not\_required} \\
+model\_change\_applied & no \\
+elbo\_cells & 10 \\
+settled\_cells & 10 \\
+max\_tail\_rel\_change & 0.036674 \\
+min\_iterations & 4000 \\
+max\_iterations & 8000 \\
+\hline
+\end{tabular}
+
+\par\medskip\noindent
+\begin{tabular}{lrrrrr}
+\hline
+Sub-check & Rows/cells & Active & Near boundary & Margin max & Usable \\
+\hline
+cap boundary row & 94400 & 0.000000 & 0.000000 & $-$0.221696 & ok \\
+MAP multi-start boundary & 24 & 0 & 0 & 0 & -- \\
+NUTS source rows & 24 & 0 & -- & -- & 0 \\
+NUTS mechanism rows & 8 & 0 & -- & -- & 0 \\
+NUTS temperature rows & 2 & 0 & -- & -- & 2 \\
+\hline
+\end{tabular}
+
+\par\medskip\noindent{\footnotesize The unchanged pre-registered rule returned \texttt{smoothing\_not\_required} on the fixed 10-cell mean-field ADVI panel; no smoothing/model change was applied and no smoothed-model comparison was run. Mean-field ADVI is not a NUTS posterior; all 34 sealed NUTS rows are cap-inactive and no cap-active real-target NUTS fit exists.}
 """,
 }
 

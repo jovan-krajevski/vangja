@@ -131,7 +131,7 @@ def _legacy_append(text: str, marker_name: str, heading: str, content: str) -> s
             idx = text.find(end)
             return text[:idx] + block + text[idx:]
         legacy_section = (
-            "\\section{Legacy case studies, diagnostics and prior selection}\\label{app:legacy_results}\n"
+            "\\section{Earlier case studies, diagnostics and prior selection}\\label{app:legacy_results}\n"
             + begin
             + "\n"
             + block
@@ -152,7 +152,7 @@ def _legacy_append(text: str, marker_name: str, heading: str, content: str) -> s
         idx = text.find(end)
         return text[:idx] + block + text[idx:]
     legacy_section = (
-        "\\section{Legacy case studies, diagnostics and prior selection}\\label{app:legacy_results}\n"
+        "\\section{Earlier case studies, diagnostics and prior selection}\\label{app:legacy_results}\n"
         + begin
         + "\n"
         + block
@@ -289,11 +289,11 @@ def build_story_payload(
         "Dataset details, scaling, workflow and audit tables are in Appendix~\\ref{app:dataset-opsd-load}.\n\n"
         + _placeholder_dataset_paragraphs(completed_slugs)
         + "\n\n\\paragraph{Dataset 9: Smart-home development study.} "
-        "Frequency: daily. Context: daily Boston temperature truncated at the end of each target training window. Short series: four appliance-level daily-average series (Furnace 1, Furnace 2, Fridge, Wine cellar) derived from one-minute readings. Training window: 91 days in the primary split; primary horizon 260 days; the rolling-origin sensitivity labels are documented in the legacy appendix. "
+        "Frequency: daily. Context: daily Boston temperature truncated at the end of each target training window. Short series: four appliance-level daily-average series (Furnace 1, Furnace 2, Fridge, Wine cellar) derived from one-minute readings. Training window: 91 days in the primary split; primary horizon 260 days; the rolling-origin sensitivity labels are documented in the smart-home appendix. "
         "Vangja was developed and extensively tested on this dataset, so the results are probably overfitted to development choices and are not claimed as confirmation evidence; details are in Appendix~\\ref{app:dataset-smart-home}.\n\n"
         "\\paragraph{Dataset 10: Stocks negative result.} "
         "Frequency: daily trading days. Context: S\\&P 500 index over a 1460-day window ending at the target training cutoff. Short series: S\\&P 500 constituents reconstructed from a frozen index-membership snapshot; 24 monthly origins from January 2023 to December 2024; 91-day target training window (about 63 trading days); 365-day horizon (about 252 trading days); minimum 50 training observations. "
-        "This study was intentionally constructed as a negative result to show where Vangja can fail; its full legacy tables are in Appendix~\\ref{app:dataset-stocks}.\n\n"
+        "This study was intentionally constructed as a negative result to show where Vangja can fail; its full tables are in Appendix~\\ref{app:dataset-stocks}.\n\n"
         "\\subsection{Forecasting task, metrics and evaluation procedure}\\label{subch_metrics}\n"
         "For every target series the context series is truncated at the end of the target training window; no future target or context value is supplied to the model. Targets and context are evaluated on identical frozen splits, and the same scaling and exclusion rules are used for all arms and baselines. "
         "The primary metric is the Relative MAE against persistence for each target$\\times$origin unit, computed on the scaled target: the absolute forecast error is divided by the persistence error of the last training value. The dataset aggregate is the median over eligible units; a unit is excluded when its persistence MAE on the scaled target is below the frozen epsilon. Failures and availability outcomes are recorded explicitly and never silently dropped. "
@@ -331,7 +331,7 @@ def build_story_payload(
         "All classical baselines are computed in the Vangja repository on the identical splits, target scaling and exclusion rule, and fallback to persistence is recorded explicitly when a baseline fit fails. The mandatory set is persistence (the Relative-MAE denominator), drift, seasonal naive, seasonal-naive mean, rolling means over short and long windows, global mean, ARIMA(1,1,1), ARIMA(2,1,1), an AIC-selected ARIMA/SARIMA over a small frozen candidate set, Holt-Winters with additive trend and additive seasonal, multiplicative seasonal, and damped additive trend with additive seasonal components, plus a model-free seasonal-index baseline that uses the fitted context annual curve without future context values. "
         "The seasonal period is seven days for daily data and 52 weeks for weekly data. No official Facebook Prophet or TimeSeers package is run; the Prophet-like target-only Vangja configuration and the hierarchical no-transfer Vangja configuration are the corresponding structural comparators. No context-informed regression using future context values is included, and no matched hyperparameter-search budget is claimed: Vangja uses fixed a-priori settings while the AIC-selected ARIMA searches a small frozen candidate set on each training window only.\n\n"
         "\\subsection{Prior selection for the long-context model}\\label{subch_prior_selection}\n"
-        "Short target series inherit their priors from the posterior of the long context model, so the free prior choices are the context model's. They are selected using prior predictive calibration, PSIS-LOO on context training windows and a NUTS verification of the top candidates, before any target-horizon evaluation; the procedure is documented in the smart-home and stocks appendices and in the dataset design files. The legacy table of the two prior-selection decisions that changed under the pre-registered one-dse rule is retained in Appendix~\\ref{app:dataset-stocks} for provenance.\n"
+        "Short target series inherit their priors from the posterior of the long context model, so the free prior choices are the context model's. They are selected using prior predictive calibration, PSIS-LOO on context training windows and a NUTS verification of the top candidates, before any target-horizon evaluation; the procedure is documented in the smart-home and stocks appendices and in the dataset design files. The table of the two prior-selection decisions that changed under the pre-registered one-dse rule is retained in Appendix~\\ref{app:dataset-stocks} for provenance.\n"
     )
 
     # ------------------------------------------------------------------
@@ -704,7 +704,7 @@ def build_story_payload(
         "\\paragraph{Representative-panel scope.} Scaling-transform sensitivity, context-type arms, MAP multi-start diagnostics and target NUTS calibration are evaluated on the pre-registered representative panel. Parametric-transfer and seasonal-cap-off ablations, repeated-seed MAP checks, covariance summaries, descriptors, seasonal diagnostics and the synthetic mechanism probe are saved separately in the dataset audit artifacts. These scopes limit external generalisation and are disclosed rather than hidden.\n"
         "\\paragraph{Covariance and transfer shape.} Covariance comparisons are descriptive on saved context traces and representative transferred priors, and parametric transfer differs negligibly on the recorded point forecasts. No claim of empirical covariance preservation or joint-versus-marginal superiority is made.\n"
         "\\paragraph{Inference and dependence.} Paired intervals are descriptive two-way block-bootstrap percentiles on dependent units with overlapping horizons; they are not nominal confidence intervals, and no multiplicity-adjusted or causal claim is made. Oracle-gap closure is descriptive and can be unstable when its denominator is small or negative.\n"
-        "\\paragraph{Design and legacy evidence.} All designs, origins and analysis scopes were approved before test evaluation and no cross-validation or test-horizon selection was used. Smart-home results are retained only as a development showcase, and the stocks study is an intentional negative result. Legacy tables, detailed disclosures and qualifications are preserved in Appendix~\\ref{app:dataset-smart-home} and Appendix~\\ref{app:dataset-stocks}."
+        "\\paragraph{Design and earlier evidence.} All designs, origins and analysis scopes were approved before test evaluation and no cross-validation or test-horizon selection was used. Smart-home results are retained only as a development showcase, and the stocks study is an intentional negative result. Earlier tables, detailed disclosures and qualifications are preserved in Appendix~\\ref{app:dataset-smart-home} and Appendix~\\ref{app:dataset-stocks}."
     )
 
     # ------------------------------------------------------------------
@@ -808,7 +808,7 @@ def apply_paper_story(text: str, story: dict[str, str]) -> tuple[str, dict[str, 
         body_no_new, _ = _strip_marker_block(body, "results")
         old_body = body_no_new.strip()
         if old_body:
-            text = _legacy_append(text, "legacy-results", "Legacy results: smart-home development and stocks negative boundary case", old_body)
+            text = _legacy_append(text, "legacy-results", "Earlier results: smart-home development and stocks negative boundary case", old_body)
             info["moved_legacy_results"] = True
             sec = _extract_section_body(text, r"\\section\{Results\}\\label\{ch_results\}\n", r"\n\\section\{Limitations\}")
             assert sec is not None
@@ -829,7 +829,7 @@ def apply_paper_story(text: str, story: dict[str, str]) -> tuple[str, dict[str, 
         body_no_new, _ = _strip_marker_block(body, "methodology")
         old_body = body_no_new.strip()
         if old_body:
-            text = _legacy_append(text, "legacy-methodology", "Legacy methodology and experimental protocol", old_body)
+            text = _legacy_append(text, "legacy-methodology", "Earlier methodology and experimental protocol", old_body)
             info["moved_legacy_methodology"] = True
             sec = _extract_section_body(text, r"\\section\{Methodology and experimental design\}\\label\{ch_methodology\}\n", r"\n\\section\{Results\}")
             assert sec is not None
@@ -850,7 +850,7 @@ def apply_paper_story(text: str, story: dict[str, str]) -> tuple[str, dict[str, 
         body_no_new, _ = _strip_marker_block(body, "limitations")
         old_body = body_no_new.strip()
         if old_body:
-            text = _legacy_append(text, "legacy-limitations", "Legacy limitations and disclosures", old_body)
+            text = _legacy_append(text, "legacy-limitations", "Earlier limitations and disclosures", old_body)
             info["moved_legacy_limitations"] = True
             sec = _extract_section_body(text, r"\\section\{Limitations\}\\label\{ch_limitations\}\n", r"\n\\section\{Conclusion\}")
             assert sec is not None
@@ -873,7 +873,7 @@ def apply_paper_story(text: str, story: dict[str, str]) -> tuple[str, dict[str, 
         body_no_new, _ = _strip_marker_block(body, "conclusion")
         old_body = body_no_new.strip()
         if old_body:
-            text = _legacy_append(text, "legacy-conclusion", "Legacy conclusion", old_body)
+            text = _legacy_append(text, "legacy-conclusion", "Earlier conclusion", old_body)
             info["moved_legacy_conclusion"] = True
             sec = _extract_section_body(text, r"\\section\{Conclusion\}\\label\{ch_conclusion\}\n", r"\n\\section\{")
             assert sec is not None
@@ -895,7 +895,7 @@ def apply_paper_story(text: str, story: dict[str, str]) -> tuple[str, dict[str, 
         heading, body, tail = sec
         old = heading.rstrip() + "\n" + body.strip()
         text = text[: text.find(heading)] + tail
-        text = _legacy_append(text, "legacy-prior-selection", "Legacy prior selection", old)
+        text = _legacy_append(text, "legacy-prior-selection", "Earlier prior selection", old)
         info["moved_legacy_prior_selection"] = True
     sec = _extract_section_body(
         text,
@@ -906,7 +906,7 @@ def apply_paper_story(text: str, story: dict[str, str]) -> tuple[str, dict[str, 
         heading, body, tail = sec
         old = heading.rstrip() + "\n" + body.strip()
         text = text[: text.find(heading)] + tail
-        text = _legacy_append(text, "legacy-diagnostics", "Legacy diagnostics", old)
+        text = _legacy_append(text, "legacy-diagnostics", "Earlier diagnostics", old)
         info["moved_legacy_diagnostics"] = True
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text, info

@@ -2,11 +2,11 @@
   "schema": "vangja-jss-examples-manifest/1",
   "task_id": "T-027",
   "origin": "PLAN:B-06 (WORK half; B-06 is NOT complete until PAPER rewrites the blocks and compiles)",
-  "code_head": "1ca2312b6c5ff84b0edd69ad6d6c0e091260b6c0",
-  "code_head_sha": "1ca2312b6c5ff84b0edd69ad6d6c0e091260b6c0",
+  "code_head": "0748485e2dcdd3007691d10e61571380209ac766",
+  "code_head_sha": "0748485e2dcdd3007691d10e61571380209ac766",
   "code_head_semantics": "the commit whose tree contains the files hashed below; the commit that adds MANIFEST.json and SHA256SUMS is its child and changes no example byte",
   "paper": "paper/jss/paper.tex",
-  "paper_sha256": "9919dee09bb29707eaeb71415d436ec68c32ae6b725d59a5115a479af1eca711",
+  "paper_sha256": "a0f4417519277b1ce90c27df7f4d432c713aa13ffa6f67d1ce7f2e3133dc677e",
   "seeds": {
     "examples": 42
   },
@@ -73,7 +73,7 @@
     "examples/jss/03_multi_store.py": "caf509b5d071af2e763609904866595fa36c6ef7b3842c3e4cb4ef0d598154c1",
     "examples/jss/04_transfer_bike_sales.py": "c6c974f8d2dc690fb75b9aac6772ba5232464b5a018b4a56a9d7262fb7c09f3b",
     "examples/jss/API_CONFORMANCE.md": "d63cee654ae27de2d01dd80d2af72ac85bcd66807da4cffb840d9ca896e5e215",
-    "examples/jss/BLOCKS.json": "f8014f717748f6079a9a78ea5e56a4a33c7283b1c58e96e7907e292f22fb4fae",
+    "examples/jss/BLOCKS.json": "07b16ee549734735457306dba2be948c87909aefca93ee6f346e9ced8d5b1a63",
     "examples/jss/DATA.json": "e20bbf447d0fec62cc26c362465bfb5ab3ea28a858a00a460e07c80e506def08",
     "examples/jss/README.md": "1a8b00b3f69485875d6d0a75dd35efdd32217cbbcde138d4090633b5e13f1443",
     "examples/jss/_data.py": "9fdaeec2fbd0e945495379157bfaf1d4e72cc1ccadc31cf070bfdaab58ad6a7a",

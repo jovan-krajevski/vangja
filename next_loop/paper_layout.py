@@ -113,7 +113,7 @@ def place_dataset_appendix(text: str, input_name: str) -> str:
         if bib_pos < 0:
             raise ValueError("manuscript has no bibliography and no \\end{document} marker")
     # Keep dataset appendices before the moved legacy case-study appendix.
-    legacy_match = re.search(r"\\section\{Legacy case studies[,:][^\n]*\n", text[:bib_pos])
+    legacy_match = re.search(r"\\section\{(?:Legacy|Earlier) case studies[,:][^\n]*\n", text[:bib_pos])
     if legacy_match is not None:
         bib_pos = legacy_match.start()
     prefix = text[:bib_pos].rstrip()
@@ -137,7 +137,7 @@ def place_dataset_appendices(text: str, filenames: list[str]) -> str:
     if app_m is not None:
         prefix = text[: app_m.start()]
         # Remove an old inline legacy appendix placed before \\appendix.
-        legacy_before = re.search(r"\\section\{Legacy case studies[,:][^\n]*\n", prefix)
+        legacy_before = re.search(r"\\section\{(?:Legacy|Earlier) case studies[,:][^\n]*\n", prefix)
         if legacy_before is not None:
             prefix = prefix[: legacy_before.start()]
     else:

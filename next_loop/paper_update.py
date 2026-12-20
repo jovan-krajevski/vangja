@@ -707,7 +707,7 @@ def run_paper(
         workflow_figures = _copy_workflow_figures(
             root_path, spec, paper_dir, workflow_summary
         )
-        # Build all ten dataset appendices (completed, placeholders, legacy split).
+        # Build all ten dataset appendices (completed, placeholders, prior-study split).
         completed_info: dict[str, dict[str, Any]] = {}
         def _add_completed(sp, summary, summary_rel, manifest_sha, wf_summary, wf_sha, wf_rel, wf_figures):
             completed_info[sp.slug] = {
