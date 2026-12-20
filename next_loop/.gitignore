@@ -8,3 +8,6 @@ tmp/
 .driver.lock
 __pycache__/
 *.pyc
+
+# Human-driven per-dataset workflow state/artifacts
+work/

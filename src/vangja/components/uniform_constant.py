@@ -383,9 +383,19 @@ class UniformConstant(TimeSeriesModel):
         c_key = f"uc_{self.model_idx} - c"
 
         for group_code in self.groups_.keys():
-            c_value = map_approx[c_key]
+            c_value = np.asarray(map_approx[c_key], dtype=float)
+            # find_MAP squeezes singleton dims: handle scalar/1-d arrays from
+            # single-group partial or individual fits as well as per-group
+            # vectors for multi-series panels.
             if self.pool_type != "complete":
-                c_value = c_value[group_code]
+                if c_value.ndim == 0:
+                    c_value = float(c_value)
+                elif c_value.size == 1:
+                    c_value = float(c_value.reshape(-1)[0])
+                else:
+                    c_value = float(c_value.reshape(-1)[group_code])
+            else:
+                c_value = float(c_value.reshape(-1)[0])
 
             forecast = np.ones(len(future)) * c_value
             forecasts.append(forecast)

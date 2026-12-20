@@ -603,8 +603,21 @@ class FourierSeasonality(TimeSeriesModel):
             else:
                 beta = map_approx[f"prior_{beta_key}"]
 
+            beta = np.asarray(beta, dtype=float)
             if self.pool_type != "complete":
-                beta = beta[group_code]
+                expected = 2 * self.series_order
+                if beta.ndim >= 2:
+                    beta = beta[group_code]
+                elif beta.ndim == 0:
+                    beta = beta.reshape(1)
+                elif beta.size == expected:
+                    # Single-group partial/individual MAP is squeezed to the
+                    # coefficient vector; keep it as the group's beta.
+                    beta = beta.reshape(expected)
+                else:
+                    beta = beta.reshape(-1)[group_code]
+            else:
+                beta = beta.reshape(2 * self.series_order)
             forecasts.append(
                 self._det_seasonality_posterior(beta, self._fourier_series(future))
             )

@@ -277,7 +277,7 @@ async function withLoopRoot(root: string, body: () => Promise<void>): Promise<vo
 	}
 }
 
-test("wiring: /understand_loop starts chapter 1, records progress, and shows it", async () => {
+test("wiring: /understand_loop starts chapter 1, records progress, and paints no footer/widget", async () => {
 	const root = scratchRoot("vangja-understand-wire-");
 	try {
 		await withLoopRoot(root, async () => {
@@ -291,11 +291,16 @@ test("wiring: /understand_loop starts chapter 1, records progress, and shows it"
 			assert.equal(progress.current, 1);
 			assert.equal(progress.status, "awaiting");
 
-			const status = runtime.ui.statuses.find(([key, text]) => key === "understand-loop" && text !== undefined);
-			assert.ok(status, "no status line was set");
-			assert.match(String(status?.[1]), /1\/12/);
-			const widget = runtime.ui.widgets.find(([key, lines]) => key === "understand-loop-progress" && lines !== undefined);
-			assert.ok(widget, "no progress widget was set");
+			assert.equal(
+				runtime.ui.statuses.filter(([, text]) => text !== undefined).length,
+				0,
+				"legacy UNDERSTAND footer status must not be painted",
+			);
+			assert.equal(
+				runtime.ui.widgets.filter(([, lines]) => lines !== undefined).length,
+				0,
+				"legacy understand_loop progress widget must not be painted",
+			);
 		});
 	} finally {
 		fs.rmSync(root, { recursive: true, force: true });

@@ -1,0 +1,576 @@
+"""Offline tests for the human-driven next_loop commands and helpers.
+
+No model fit, baseline forecast, network call or full test-truth load is
+performed by these tests.  OPSD adapter filtering is exercised on a tiny local
+fixture with extreme sentinel values in future rows to prove training-only
+paths never inspect them.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from next_loop import baselines, metrics
+from next_loop.adapters.opsd import OPSDAdapter
+from next_loop.cli import main as cli_main
+from next_loop.explain import render_explain
+from next_loop.listing import render_list
+from next_loop.model_spec import (
+    DesignModelError,
+    models_from_code_block,
+    parse_design_models,
+)
+from next_loop.paper_update import (
+    _append_input_once,
+    _build_appendix,
+    _replace_ai_statement,
+)
+from next_loop.registry import all_datasets, get_dataset
+from next_loop.run_experiment import run_experiment
+from next_loop.train_eval import run_train_eval
+from next_loop.workflow_state import (
+    approval_status,
+    approve_design,
+    design_hashes,
+    load_state,
+    record_stage,
+    require_approval,
+    revoke_design,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _copy_design(root: Path) -> None:
+    shutil.copytree(REPO_ROOT / "next_loop" / "design", root / "next_loop" / "design")
+    (root / "next_loop" / "protocol").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        REPO_ROOT / "next_loop" / "protocol" / "datasets.csv",
+        root / "next_loop" / "protocol" / "datasets.csv",
+    )
+
+
+def test_list_explain_all_datasets_without_experiments(tmp_path: Path):
+    _copy_design(tmp_path)
+    listing = render_list(tmp_path)
+    for spec in all_datasets():
+        assert spec.dataset_id in listing
+        assert spec.slug in listing
+    assert listing.count("T1 91d-equiv") == 8
+    assert listing.count("T2 365d-equiv") == 8
+    assert "Vangja+PP+transfer=pending" in listing
+    assert "TimeSeers-like (PP,no transfer)=pending" in listing
+    assert "Prophet-like (target-only)=pending" in listing
+    assert "best baseline=pending" in listing
+    assert "DATASETS done=" not in listing
+
+    for spec in all_datasets():
+        text = render_explain(tmp_path, spec)
+        assert "Data scaling and justification" in text
+        assert "Transfer regularization" in text
+        assert "Partial pooling" in text
+        assert "Proposed model" in text
+        assert spec.design_relpath in text
+    opsd = render_explain(tmp_path, "A2_opsd")
+    assert "NOT APPLICABLE" in opsd
+    assert "local long time series and the local short time series" in opsd
+    assert "5-year" in opsd
+    assert "UniformConstant" in opsd
+    assert "test" in opsd.lower() and "never" in opsd.lower()
+
+
+def test_list_shows_four_models_once_run_summary_exists(tmp_path: Path):
+    _copy_design(tmp_path)
+    run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
+    run_dir.mkdir(parents=True)
+    summary = {
+        "schema": "vangja-next-run-summary/1",
+        "horizons": {
+            "T1": {
+                "vangja_transfer": {"median_rel_mae": 0.8123, "n_units": 36},
+                "vangja_notransfer": {"median_rel_mae": 0.9234, "n_units": 36},
+                "vangja_target_only": {"median_rel_mae": 1.1234, "n_units": 36},
+                "best_baseline": {"name": "arima_111", "median_rel_mae": 0.9912, "n_units": 36},
+            },
+            "T2": {
+                "vangja_transfer": {"median_rel_mae": 0.9123, "n_units": 36},
+                "vangja_notransfer": {"median_rel_mae": 0.9999, "n_units": 36},
+                "vangja_target_only": {"median_rel_mae": 1.2000, "n_units": 36},
+                "best_baseline": {"name": "persistence", "median_rel_mae": 1.0000, "n_units": 36},
+            },
+        },
+    }
+    (run_dir / "summary.json").write_text(json.dumps(summary))
+    listing = render_list(tmp_path)
+    block = listing.split("- **A2_opsd")[1].split("- **A7_pedestrian")[0]
+    assert "Vangja+PP+transfer=0.8123" in block
+    assert "TimeSeers-like (PP,no transfer)=0.9234" in block
+    assert "Prophet-like (target-only)=1.1234" in block
+    assert "best baseline=0.9912 (arima_111)" in block
+    assert "T2 365d-equiv" in block and "0.9123" in block and "1.0000 (persistence)" in block
+
+
+def test_approval_hash_invalidation_revoke_and_run_gate(tmp_path: Path):
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    assert approval_status(tmp_path, spec)[0] is False
+    with pytest.raises(PermissionError):
+        require_approval(tmp_path, spec)
+    with pytest.raises(PermissionError):
+        run_experiment(tmp_path, spec)
+    payload = approve_design(tmp_path, spec, note="reviewed proposal")
+    assert payload["schema"] == "vangja-next-design-approval/1"
+    assert set(payload["design_hashes"]) == {
+        "next_loop/design/DESIGN_COMMON.md",
+        "next_loop/design/DESIGN_SUMMARY.md",
+        "next_loop/design/opsd_load_DESIGN.md",
+    }
+    ok, reason, _ = approval_status(tmp_path, spec)
+    assert ok and "hashes match" in reason
+    require_approval(tmp_path, spec)
+    # Editing any design file invalidates approval.
+    with spec.design_path(tmp_path).open("a", encoding="utf-8") as handle:
+        handle.write("\n<!-- reviewed edit -->\n")
+    ok, reason, _ = approval_status(tmp_path, spec)
+    assert ok is False and "changed after approval" in reason
+    with pytest.raises(PermissionError):
+        require_approval(tmp_path, spec)
+    assert revoke_design(tmp_path, spec) is True
+    assert approval_status(tmp_path, spec)[0] is False
+    record_stage(tmp_path, spec, "train_eval", status="done", summary="diagnostic")
+    state = load_state(tmp_path, spec)
+    assert state["stages"]["train_eval"]["status"] == "done"
+    assert design_hashes(tmp_path, spec)
+
+
+def test_cli_approve_list_explain_and_unimplemented_dataset(tmp_path: Path, capsys):
+    _copy_design(tmp_path)
+    assert cli_main(["--root", str(tmp_path), "approve_design", "A7_pedestrian", "--note", "human ok"]) == 0
+    out = capsys.readouterr().out
+    assert "approved design for A7_pedestrian" in out
+    assert cli_main(["--root", str(tmp_path), "list"]) == 0
+    out = capsys.readouterr().out
+    assert "A7_pedestrian" in out and "pending" in out
+    assert cli_main(["--root", str(tmp_path), "explain", "A7_pedestrian"]) == 0
+    out = capsys.readouterr().out
+    assert "Data scaling and justification" in out
+    # A7 has no data adapter implemented yet: train_eval must fail clearly and
+    # must not create any test results.
+    assert cli_main(["--root", str(tmp_path), "train_eval", "A7_pedestrian"]) == 2
+    err = capsys.readouterr().err
+    assert "not implemented in this checkout yet" in err
+    assert not (tmp_path / "next_loop" / "work" / "A7_pedestrian" / "run").exists()
+
+
+def test_design_model_parser_uses_current_markdown_and_rejects_unsafe_code(tmp_path: Path):
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    context, target = parse_design_models(spec.design_path(tmp_path))
+    context_leaves = context._get_leaf_components()
+    target_leaves = target._get_leaf_components()
+    assert [type(x).__name__ for x in context_leaves] == ["FlatTrend", "FourierSeasonality"]
+    assert [type(x).__name__ for x in target_leaves] == [
+        "LinearTrend",
+        "UniformConstant",
+        "FourierSeasonality",
+        "FourierSeasonality",
+    ]
+    annual = [x for x in target_leaves if getattr(x, "period", None) == 365.25][0]
+    assert annual.tune_method == "prior_from_idata"
+    assert annual.loss_factor_for_tune == 1.0
+    linear = [x for x in target_leaves if type(x).__name__ == "LinearTrend"][0]
+    assert linear.n_changepoints == 0 and linear.tune_method is None
+    uniform = [x for x in target_leaves if type(x).__name__ == "UniformConstant"][0]
+    assert (uniform.lower, uniform.upper) == (-1.0, 1.0)
+
+    # Edit the working markdown model code block and ensure parsing follows it.
+    path = spec.design_path(tmp_path)
+    text = path.read_text()
+    text = text.replace("series_order=3, beta_mean=0.0, beta_sd=0.25", "series_order=4, beta_mean=0.0, beta_sd=0.25", 1)
+    path.write_text(text)
+    _, target2 = parse_design_models(path)
+    assert any(getattr(x, "series_order", None) == 4 for x in target2._get_leaf_components())
+
+    with pytest.raises(DesignModelError):
+        models_from_code_block("__import__('os').system('echo bad')")
+
+
+def test_metrics_relative_mae_and_baseline_fallbacks():
+    train = np.array([1.0, 2.0, 3.0, 4.0])
+    y = np.array([5.0, 4.0, 3.0])
+    yhat = np.array([4.5, 4.0, 2.5])
+    row = metrics.compute_unit_metrics(y, yhat, train, series="s", origin="2020-01-01", horizon="T1", method="m")
+    assert row["rel_mae"] < 1.0
+    assert row["excluded"] is False
+    assert row["mae"] == pytest.approx(1.0 / 3.0)
+    # persistence MAE on scaled target below 1e-3 -> excluded
+    flat = metrics.compute_unit_metrics(
+        np.array([2.0, 2.0, 2.0]), np.array([2.0, 2.0, 2.0]), np.array([2.0, 2.0]), series="s", origin="o", horizon="T1", method="m"
+    )
+    assert flat["excluded"] is True and np.isnan(flat["rel_mae"])
+    assert baselines.persistence(np.array([1.0, 2.0]), 3).tolist() == [2.0, 2.0, 2.0]
+    assert baselines.drift(np.array([1.0, 2.0, 3.0]), 2).shape == (2,)
+    assert baselines.seasonal_naive(np.arange(14, dtype=float), 4, 7).shape == (4,)
+    assert baselines.seasonal_naive_mean(np.arange(14, dtype=float), 4, 7).shape == (4,)
+    specs = baselines.make_baseline_specs(train_y=train, horizon=3, freq="D", seasonal_period=7)
+    codes = [s.code for s in specs]
+    assert "persistence" in codes and "arima_111" in codes and "hw_aa" in codes
+    assert "seasonal_index_baseline" in baselines.MANDATORY_BASELINES
+    notes: list[str] = []
+    fb = baselines.fit_holt_winters(train, 3, fallback_notes=notes)
+    assert fb.shape == (3,)
+    old = baselines.ExponentialSmoothing
+    baselines.ExponentialSmoothing = None
+    try:
+        notes.clear()
+        fb2 = baselines.fit_holt_winters(train, 3, fallback_notes=notes)
+        assert fb2.tolist() == [4.0, 4.0, 4.0]
+        assert "statsmodels_missing" in notes
+    finally:
+        baselines.ExponentialSmoothing = old
+    si = baselines.seasonal_index_forecast(
+        pd.DataFrame({"ds": pd.date_range("2020-01-01", periods=8), "y": np.arange(8, dtype=float)}),
+        pd.date_range("2020-01-09", periods=3),
+        context_curve_train=np.sin(np.arange(8) / 3.0),
+        context_curve_future=np.sin(np.arange(3) / 3.0),
+    )
+    assert si.shape == (3,) and np.all(np.isfinite(si))
+
+
+def test_opsd_training_loader_never_reads_post_origin_target_rows(tmp_path: Path, monkeypatch):
+    # Build a tiny hourly CSV with 91 days ending 2019-12-31 (origin
+    # 2020-01-01) and labels future rows with absurd sentinel values.
+    origin = pd.Timestamp("2020-01-01")
+    start = origin - pd.Timedelta(days=91)
+    dates = pd.date_range(start, "2020-01-05", freq="h")
+    frame = pd.DataFrame(
+        {
+            "cet_cest_timestamp": dates.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "DE_load_actual_entsoe_transparency": np.arange(len(dates), dtype=float),
+        }
+    )
+    future_mask = dates >= origin
+    frame.loc[future_mask, "DE_load_actual_entsoe_transparency"] = -9999999.0
+    # Drop one training day below the 18-hour aggregation threshold.
+    drop_day = (start + pd.Timedelta(days=2)).strftime("%Y-%m-%d")
+    keep = ~((dates.strftime("%Y-%m-%d") == drop_day) & (dates.hour >= 10))
+    frame = frame.loc[keep].reset_index(drop=True)
+    csv_path = tmp_path / "opsd_fixture.csv"
+    frame.to_csv(csv_path, index=False)
+    monkeypatch.setenv("NEXT_LOOP_OPSD_CSV", str(csv_path))
+    spec = get_dataset("A2_opsd")
+    adapter = OPSDAdapter(tmp_path, spec)
+    targets, sources = adapter.load_training_targets(origin, train_days=91, units=["DE"])
+    tr = targets["DE"]
+    assert sources["DE"] == "transparency"
+    assert len(tr) == 90  # one day excluded by >=18-hour rule
+    assert pd.Timestamp(tr["ds"].max()) <= origin - pd.Timedelta(days=1)
+    assert (tr["y"] > -1000).all(), "future sentinel values leaked into training-only load"
+    assert pd.Timestamp(tr["ds"].min()) >= start
+
+    # NASA parser filters to requested dates and handles missing sentinel.
+    nasa_path = tmp_path / "DE.csv"
+    header = "\n".join(
+        ["-BEGIN HEADER-"]
+        + [f"line {i}" for i in range(7)]
+        + ["-END HEADER-", "YEAR,MO,DY,T2M"]
+    )
+    nasa_path.write_text(header + "\n2020,1,1,5.0\n2020,1,2,-999\n2020,1,3,7.0\n")
+    parsed = OPSDAdapter._parse_nasa_csv(
+        nasa_path, pd.Timestamp("2020-01-01"), pd.Timestamp("2020-01-02")
+    )
+    assert parsed["y"].tolist() == [5.0]
+    # Unimplemented adapter commands fail clearly; no experiment side effects.
+    with pytest.raises(NotImplementedError, match="not implemented in this checkout yet"):
+        run_train_eval(tmp_path, "A7_pedestrian")
+
+
+def test_paper_appendix_claims_ai_statement_and_markers():
+    spec = get_dataset("A2_opsd")
+    methodology_summary = {
+        "horizons": ["T1", "T2"],
+        "comparison_table": [
+            {"horizon": "T1", "model": "vangja_transfer", "median_rel_mae": 0.95, "n_cells": 4},
+            {"horizon": "T1", "model": "arima_111", "median_rel_mae": 0.99, "n_cells": 4},
+        ],
+        "paired_contrasts": [
+            {
+                "horizon": "T1",
+                "contrast": "vangja_transfer vs arima_111",
+                "a": "vangja_transfer",
+                "b": "arima_111",
+                "median_diff_a_minus_b": -0.03,
+                "ci_2p5": -0.04,
+                "ci_97p5": 0.01,
+                "n_paired_units": 4,
+            }
+        ],
+        "negative_transfer_by_origin": [
+            {"origin": "2018-01-01", "horizon": "T1", "negative_transfer_rate": 0.25, "n": 4}
+        ],
+        "gaps": [{"analysis": "calibration", "status": "point_only_gap", "reason": "no target predictive draws (point-only)."}],
+    }
+    workflow_summary = {
+        "selected_units": ["DE"],
+        "units": {
+            "DE": {
+                "prior_predictive": {"coverage_within_observed_range": 0.95},
+                "context_ppc": {"coverage_95": 0.9, "mae_median": 1.2},
+                "context_convergence": {"diagnostics_ok": True},
+                "prior_sensitivity": [
+                    {"prior_scale_factor": 0.5, "posterior_seasonal_amplitude": 3.1},
+                    {"prior_scale_factor": 1.0, "posterior_seasonal_amplitude": 3.2},
+                ],
+            }
+        },
+    }
+    text, claims = _build_appendix(
+        spec=spec,
+        methodology_summary=methodology_summary,
+        methodology_manifest_sha="a" * 64,
+        methodology_summary_rel="next_loop/work/A2_opsd/methodology/summary.json",
+        workflow_summary=workflow_summary,
+        workflow_manifest_sha="b" * 64,
+        workflow_summary_rel="next_loop/work/A2_opsd/bayesian_workflow/summary.json",
+    )
+    assert "Dataset appendix: OPSD country electricity load" in text
+    assert "Data scaling and justification" in text
+    assert "Bayesian workflow" in text
+    assert "point-only" in text
+    assert len(claims) > 5
+    # Every printed decimal token (after the project's $-$ -> - convention)
+    # must be backed by a sidecar claim.
+    DECIMAL = re.compile(r"(?<![A-Za-z0-9_.])-?\d+\.\d+(?![\d.])")
+    stripped = text.replace("$-$", "-")
+    claimed = {round(float(c["value"]), 10) for c in claims}
+    for token in DECIMAL.findall(stripped):
+        assert round(float(token), 10) in claimed, f"unbacked decimal {token}"
+    assert all(c["artifact"] and c["manifest_sha"] and c["paper"] == "main" for c in claims)
+    assert all(c["id"].startswith("NL-A2_opsd-") for c in claims)
+
+    old = "\\section{AI-use statement}\\label{sec:aiuse}\nOld AI text.\n\n\\section{Conclusion}\nKeep."
+    updated = _replace_ai_statement(old)
+    assert "human-made" in updated and "AI/LLM tools" in updated
+    assert "Old AI text" not in updated and "\\section{Conclusion}" in updated
+    doc = "\\begin{document}\ntext\n\\end{document}\n"
+    once = _append_input_once(doc, "dataset_appendix_opsd_load.tex")
+    assert once.count("\\input{dataset_appendix_opsd_load.tex}") == 1
+    assert _append_input_once(once, "dataset_appendix_opsd_load.tex") == once
+
+
+def test_train_eval_orchestration_training_only_with_mocked_fits(tmp_path: Path, monkeypatch):
+    from types import SimpleNamespace
+
+    from next_loop import train_eval
+    from next_loop.runtime import FitResult
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    origin = pd.Timestamp("2018-01-01")
+    train_dates = pd.date_range(origin - pd.Timedelta(days=91), periods=91, freq="D")
+
+    class FakeAdapter:
+        implemented = True
+
+        def load_training_targets(self, origin_arg, train_days=91, units=None):
+            frame = pd.DataFrame({"ds": train_dates, "y": np.linspace(100.0, 200.0, len(train_dates))})
+            return {"DE": frame.copy(), "FR": frame.copy()}, {"DE": "transparency", "FR": "transparency"}
+
+        def unit_eligibility(self, targets, min_train_days=73):
+            return sorted(targets), {}
+
+        def load_context(self, code, origin_arg):
+            dates = pd.date_range(pd.Timestamp(origin_arg) - pd.DateOffset(years=5), pd.Timestamp(origin_arg) - pd.Timedelta(days=1), freq="D")
+            return pd.DataFrame({"ds": dates, "y": 10.0 + 8.0 * np.sin(2 * np.pi * np.arange(len(dates)) / 365.25)})
+
+        def provenance_snapshot(self):
+            return {"fake_adapter": True}
+
+    def fake_fit_context(template, frame, **kwargs):
+        model = SimpleNamespace(trace=None, fit_info={"mcmc_diagnostics": {"ok": True}}, groups_={0: "DE"}, n_groups=1)
+        return FitResult(model=model, attempts=[{"samples": 1000, "tune": 1000}], diagnostics_ok=True, diagnostics_reason="mocked ok")
+
+    def fake_fit_target(template, frame, **kwargs):
+        return SimpleNamespace(
+            trace=None,
+            map_approx={},
+            fit_info={"map_diagnostics": {"success": True}},
+            groups_={0: "DE"},
+            n_groups=1,
+            t_scale_params={"ds_min": origin - pd.Timedelta(days=1826), "ds_max": origin - pd.Timedelta(days=1)},
+            y_scale_params={0: {"scaler": "maxabs", "y_min": 0.0, "y_max": 1.0}},
+            method="mapx",
+            data=frame.copy(),
+            group=np.zeros(len(frame), dtype=int),
+            _get_leaf_components=lambda: [],
+        )
+
+    def fake_training_frame(model, selected_units=None):
+        ds = pd.date_range(origin - pd.Timedelta(days=91), periods=91, freq="D")
+        return pd.DataFrame(
+            {
+                "series": "DE",
+                "ds": ds,
+                "y_actual": np.linspace(1.0, 2.0, len(ds)),
+                "y_fit": np.linspace(1.0, 2.0, len(ds)),
+                "residual": np.zeros(len(ds)),
+            }
+        )
+
+    def fake_seasonality(**kwargs):
+        class FakeModel:  # not used by plotting because this function is mocked
+            pass
+
+        output = kwargs["output"]
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"fake-png")
+        grid = pd.DataFrame(
+            {
+                "unit": kwargs["unit_label"],
+                "ds": pd.to_datetime(kwargs["grid_dates"]),
+                "context_annual": np.zeros(len(kwargs["grid_dates"])),
+                "target_annual": np.zeros(len(kwargs["grid_dates"])),
+            }
+        )
+        return {
+            "unit": kwargs["unit_label"],
+            "correlation_context_vs_target_annual": 0.5,
+            "context_amplitude": 1.0,
+            "target_annual_amplitude": 2.0,
+            "context_peak": "Jul 01",
+            "target_peak": "Jan 01",
+            "target_meta": {"uniform_constant": 0.5},
+        }, grid
+
+    def fake_no_truth(model, **kwargs):
+        dates = pd.date_range(pd.Timestamp(kwargs["origin"]), periods=kwargs["horizon"], freq="D")
+        frame = pd.DataFrame(
+            {
+                "ds": dates,
+                "t": np.linspace(1.0, 2.0, len(dates)),
+                "yhat_total": np.full(len(dates), 150.0),
+                "yhat_total_7d_mean": np.full(len(dates), 150.0),
+                "annual_component": np.zeros(len(dates)),
+            }
+        )
+        return frame, {
+            "origin": kwargs["origin"],
+            "horizon_steps": kwargs["horizon"],
+            "freq": "D",
+            "horizon_start": dates[0].strftime("%Y-%m-%d"),
+            "horizon_end": dates[-1].strftime("%Y-%m-%d"),
+            "n_days": len(dates),
+            "test_truth_used": False,
+            "annual_component": {"uniform_constant": 0.5},
+            "predicted_total_min": 150.0,
+            "predicted_total_max": 150.0,
+            "predicted_total_7d_min": 150.0,
+            "predicted_total_7d_max": 150.0,
+            "predicted_total_7d_min_date": dates[0].strftime("%Y-%m-%d"),
+            "predicted_total_7d_max_date": dates[-1].strftime("%Y-%m-%d"),
+        }
+
+    def fake_no_truth_plot(*args, **kwargs):
+        output = kwargs["output"]
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(b"fake-png")
+        return str(output)
+
+    monkeypatch.setattr(train_eval, "get_adapter", lambda root, spec: FakeAdapter())
+    monkeypatch.setattr(train_eval, "fit_context_model", fake_fit_context)
+    monkeypatch.setattr(train_eval, "fit_target_map", fake_fit_target)
+    monkeypatch.setattr(train_eval, "training_fit_dataframe", fake_training_frame)
+    monkeypatch.setattr(train_eval, "plot_seasonality_transfer", fake_seasonality)
+    monkeypatch.setattr(train_eval, "no_truth_forecast_frame", fake_no_truth)
+    monkeypatch.setattr(train_eval, "plot_no_truth_forecast", fake_no_truth_plot)
+    message, summary = train_eval.run_train_eval(tmp_path, spec)
+    assert "training-only" in message
+    assert summary["training_only"] is True and summary["test_truth_used"] is False
+    assert summary["selected_units"] == ["DE", "FR"]
+    out_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "train_eval"
+    assert (out_dir / "summary.json").is_file()
+    assert (out_dir / "manifest.json").is_file()
+    assert (out_dir / "train_metrics.csv").is_file()
+    assert (out_dir / "no_truth_forecasts.csv").is_file()
+    assert (out_dir / "plots" / "three_panel_DE_2018-01-01.png").is_file()
+    assert (out_dir / "plots" / "forecast_DE_T2_365_no_truth.png").is_file()
+    assert load_state(tmp_path, spec)["stages"]["train_eval"]["status"] == "done"
+
+
+def test_methodology_runs_nonpause_without_refits_and_records_gaps(tmp_path: Path):
+    from next_loop.methodology import run_methodology
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    approve_design(tmp_path, spec, note="approved")
+    hashes = design_hashes(tmp_path, spec)
+    run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
+    run_dir.mkdir(parents=True)
+    rows = []
+    for method, base in [
+        ("vangja_transfer", 0.9),
+        ("vangja_notransfer", 1.0),
+        ("vangja_target_only", 1.2),
+        ("arima_111", 1.05),
+    ]:
+        for i, origin in enumerate(["2018-01-01", "2018-04-02"]):
+            for series in ["DE", "FR"]:
+                rows.append(
+                    {
+                        "series": series,
+                        "origin": origin,
+                        "horizon": "T1",
+                        "config": method,
+                        "n": 91,
+                        "mae": 1.0,
+                        "rmse": 1.0,
+                        "mape": 0.1,
+                        "mae_scaled": base + 0.01 * i,
+                        "persistence_mae_scaled": 1.0,
+                        "rel_mae": base + 0.05 * i,
+                        "excluded": False,
+                        "target_scale": 100.0,
+                        "fallback": False,
+                        "fallback_reason": "",
+                    }
+                )
+    pd.DataFrame(rows).to_csv(run_dir / "metrics.csv", index=False)
+    (run_dir / "summary.json").write_text(
+        json.dumps(
+            {
+                "schema": "vangja-next-run-summary/1",
+                "dataset_id": "A2_opsd",
+                "slug": "opsd_load",
+                "design_hashes": hashes,
+                "horizons": {
+                    "T1": {
+                        "vangja_transfer": {"median_rel_mae": 0.95},
+                        "best_baseline": {"name": "arima_111", "median_rel_mae": 1.05},
+                    }
+                },
+                "arms_metadata": [
+                    {"name": "vangja_transfer", "label": "headline", "status": "available", "reason": "design"},
+                    {"name": "vangja_transfer_trend", "label": "trend", "status": "unavailable", "reason": "no slope"},
+                ],
+            }
+        )
+    )
+    (run_dir / "manifest.json").write_text(json.dumps({"schema": "vangja-next-run-manifest/1"}))
+    message, summary = run_methodology(tmp_path, spec, n_bootstrap=20)
+    assert "non-pause" in message and "no model refits" in message
+    assert summary["no_refits"] is True
+    assert summary["horizons"] == ["T1"]
+    assert len(summary["paired_contrasts"]) >= 2
+    assert any(g["analysis"] == "posterior_predictive_target/calibration" for g in summary["gaps"])
+    meth_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "methodology"
+    assert (meth_dir / "REPORT.md").is_file()
+    assert (meth_dir / "tables" / "gaps.csv").is_file()
+    assert (meth_dir / "tables" / "section11_retention_inventory.csv").is_file()
+    assert load_state(tmp_path, spec)["stages"]["methodology"]["status"] == "done"

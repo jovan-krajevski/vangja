@@ -1,101 +1,147 @@
-# next_loop — autonomous multi-dataset Vangja benchmark loop
+# next_loop — human-driven dataset-by-dataset Vangja benchmark loop
 
-This is the lightweight, task-based, no-human-gate loop defined by `NEW_LOOP.MD` and the scientific design in `paired_time_series.md`. It is intentionally separate from the finished old loop under `.pi/state` and the old `fixed_case_studies/*` studies; do not use the old ledger, gates, waivers, audit reseals, or worktree machinery for it.
+This is the redesigned, **human-triggered command-driven** loop described by
+`next_loop/LOOP_SPEC_NOTES.md` and the scientific plan in
+`paired_time_series.md`.  It replaces the earlier autonomous task-driver
+workflow: datasets are handled **one at a time**, only when the human invokes an
+explicit pi command; the loop never advances to another dataset on its own.
 
-## Quick start
+The old `.pi/state` ledgers, gates, worktrees, audits and old frozen studies are
+read-only and untouched.  The old autonomous task driver files remain in the
+tree as historical reference only and are **not** the new entry point.  The
+legacy pi footer widgets (`understand_loop`, `DATASETS`, old `LOOP` status
+widget) are disabled so the footer/info area stays clean.
 
-Prerequisites: `uv sync --extra test --extra datasets --extra reproducibility` (statsmodels/matplotlib/etc. for the baselines) and a working authenticated `pi` CLI using the repository/default model settings. Run from the repository root.
+## Pi menu commands
+
+Commands are registered in pi by `.pi/extensions/next-loop/index.ts` in the
+nested slash form (the command name is the complete token after `/`):
+
+```text
+/loop/dataset/list
+/loop/dataset/{ID}/explain
+/loop/dataset/{ID}/train_eval
+/loop/dataset/{ID}/bayesian_workflow
+/loop/dataset/{ID}/approve_design
+/loop/dataset/{ID}/run
+/loop/dataset/{ID}/methodology
+/loop/dataset/{ID}/paper
+```
+
+Dataset IDs:
+
+| ID | slug | dataset |
+|---|---|---|
+| `A2_opsd` | `opsd_load` | OPSD country electricity load |
+| `A7_pedestrian` | `melbourne_pedestrian` | Melbourne pedestrian counts |
+| `A5_ozone` | `epa_ozone` | EPA AQS daily ozone (MDA8) |
+| `A4_mortality` | `eurostat_mortality` | Eurostat NUTS3 weekly mortality |
+| `A3_solar` | `monash_solar` | Monash solar PV stations |
+| `A1_buildingsbench` | `buildingsbench` | BuildingsBench 200-building subset |
+| `A8_bikeshare` | `bike_share` | Bike-share daily rides |
+| `A6_camels` | `camels_streamflow` | CAMELS daily streamflow |
+
+The same actions work directly from the shell for debugging:
 
 ```bash
-# Inspect the queue/status without running any agent
-uv run python -m next_loop.tasks list
-uv run python -m next_loop.status show
-uv run python -m next_loop.run_loop --dry-run
-
-# Run the whole loop autonomously until every task is done/rejected/blocked
-uv run python -m next_loop.run_loop
+uv run python -m next_loop.cli list
+uv run python -m next_loop.cli explain A2_opsd
+uv run python -m next_loop.cli train_eval A2_opsd
+uv run python -m next_loop.cli bayesian_workflow A2_opsd
+uv run python -m next_loop.cli approve_design A2_opsd --note "..."
+uv run python -m next_loop.cli run A2_opsd
+uv run python -m next_loop.cli methodology A2_opsd
+uv run python -m next_loop.cli paper A2_opsd
 ```
 
-The driver can run in the foreground (recommended inside tmux/screen) or detached:
+## What each command does
 
-```bash
-mkdir -p next_loop/logs
-nohup uv run python -m next_loop.run_loop >> next_loop/logs/driver.out 2>&1 &
+- **`list`** — shows all datasets with current status and, once `/run` has
+  completed, dataset-level median Relative MAE vs persistence on both planned
+  horizons for Vangja + partial pooling + transfer, the TimeSeers-like model
+  (partial pooling, no transfer), the Prophet-like target-only model, and the
+  best mandatory baseline.  Pending datasets show `pending`.
+- **`explain`** — read-only plain-language explanation of the dataset,
+  context/target sizes, frequency, horizons, origins, units, exact partial-
+  pooling regime (shared-context vs local-context pair), **data scaling and
+  justification**, transfer regularization, and the current working model from
+  `next_loop/design/<slug>_DESIGN.md`.  No fits, downloads or test outcomes;
+  design files remain living working documents for human-requested edits.
+- **`train_eval`** — **training-only** inspection.  Fits the current design's
+  context and short target model on training windows strictly ending at
+  `origin-1`, writes three-panel context/target plots for representative short
+  series, in-sample fit and seasonality-transfer plots, and **no-test-truth**
+  future prediction plots for both planned horizons.  It never loads, plots,
+  evaluates or compares test-horizon truths.
+- **`bayesian_workflow`** — context-only Bayesian workflow for the current
+  design: prior predictive checks, prior-scale sensitivity, NUTS convergence
+  diagnostics, held-out context posterior predictive check, and transfer-prior
+  sanity/moments.  All results, draws/arrays, summaries and plots are persisted
+  in `next_loop/work/<ID>/bayesian_workflow/`; plots are rendered from saved
+  data and can be regenerated without refitting
+  (`uv run python -m next_loop.cli replot_workflow <ID>`).
+- **`approve_design`** — **human-only** approval of the exact current design
+  hashes (dataset design MD + common/summary design files).  Writes
+  `next_loop/work/<ID>/approval.json`.  Any later edit to a design file makes
+  approval stale and blocks `/run` until explicit re-approval.
+- **`run`** — only after valid approval: full multi-origin experiment over the
+  planned horizons with all context/target fits, Vangja arms (headline transfer,
+  TimeSeers-like no-transfer, Prophet-like target-only, oracle, context-group
+  control where wired; unavailable arms are recorded explicitly) and mandatory
+  baseline suite on identical eligible unit×origin cells.  Persists per-origin
+  checkpoints, context traces, target MAP/fit metadata, metrics, failures,
+  availability, forecasts and a manifest so later analysis never needs to refit.
+- **`methodology`** — **non-pause**: runs to completion automatically over saved
+  `/run` and `/bayesian_workflow` artifacts only.  Computes descriptive paired
+  contrasts and two-way block-bootstrap intervals, negative-transfer summaries,
+  arm/availability inventory, comparison plots, Bayesian-workflow compilation,
+  Section-11-style retention inventory, and an explicit `gaps.csv`/`REPORT.md`
+  for analyses not precomputed by `/run` (point-only calibration, covariance,
+  sensitivity, repeated seeds, multistart, mechanism).  **No model refit.**
+- **`paper`** — backs up local-only `paper/`, generates the dataset appendix
+  from persisted methodology/workflow artifacts with one claims sidecar entry
+  per printed decimal, inserts the appendix input in the main manuscript,
+  updates both AI-use statements to the required human-made-method policy,
+  refreshes the JSS example registry, and rebuilds/checks the manuscripts.  The
+  command records a global honesty-review reminder and claims traceability.
+
+## State, approval and artifacts
+
+State and artifacts live under gitignored `next_loop/work/<dataset_id>/`:
+
+```text
+next_loop/work/<ID>/
+  state.json                 # stage history + cached approval status
+  approval.json              # human approval hashes/evidence (written by approve_design)
+  train_eval/                # training-only plots, metrics, fit artifacts, manifest
+  bayesian_workflow/         # persisted workflow data, traces, summaries, plots, manifest
+  run/                       # checkpoints, cells, metrics, forecasts, summary, manifest
+  methodology/               # non-pause analysis tables, plots, REPORT.md, gaps, manifest
+  paper/                     # claims sidecar, backups, update summary/manifest
 ```
 
-To see the live status bar, open/restart `pi` in the repository (or run `/reload` in an existing pi session) so `.pi/extensions/dataset-status/index.ts` is auto-discovered; it polls `next_loop/STATUS.json` every 5 s. Start the driver in another terminal/tmux pane.
+Raw downloads live under gitignored `next_loop/cache/` (OPSD adapter in
+`next_loop/adapters/opsd.py`).  New Vangja components preserve the earlier
+scientific guardrails: no CV/model selection on test folds, no test truth before
+`/run`, scaling fit only on training/context windows, explicit failures and
+fallbacks, and per-dataset human approval gate.
 
-Useful flags:
+## Implementation status of dataset adapters
 
-- `--max-steps N` — run at most N task attempts this invocation, then exit (checkpoint is on disk).
-- `--retry-blocked` — requeue tasks previously marked `blocked` and try them again.
-- `--attempt-timeout-minutes M` — optional per-worker wall timeout (default 0 = unbounded; useful as a safety watchdog).
-- `--model`, `--thinking` — optional pi model/thinking override (otherwise the project/pi defaults are used).
-- `--dry-run` — show the next task without contacting pi.
+- **OPSD (`A2_opsd`)**: data adapter, training-only path, Bayesian workflow,
+  approved multi-origin runner, methodology and paper commands are implemented
+  (not executed automatically; no fit/run is performed until a human invokes
+  the commands).
+- **Other seven queues**: `/list`, `/explain` and `/approve_design` work from
+  the current design proposals; data/fitting commands raise a clear
+  "adapter not implemented yet" error until that dataset's loader/study
+  implementation is added, so no silent placeholder data or test truth is ever
+  used.
 
-The driver holds `next_loop/.driver.lock`; never run two drivers against the same checkout. It runs one fresh `pi --print` worker per task, sequentially, with `--approve --no-extensions --no-mcp` so the old loop's guards/ledger/orchestrator are not loaded. Workers inherit this repository and `NEW_LOOP.MD`; each gets its task brief and must terminalize it using the task CLI below. Transient failures are retried up to each task's `max_attempts`; exhausted tasks become `blocked` (visible as `left`), and the driver continues with the queue/final paper task.
+## Legacy autonomous files
 
-## Mandatory pre-fit design approval (NO EXPERIMENTS)
-
-Before any dataset experiment or fit, the queue runs `D01_design_proposals` (after `T00_protocol_freeze`). It writes one domain-reasoned model/prior proposal per dataset to `next_loop/design/<slug>_DESIGN.md` plus `next_loop/design/DESIGN_SUMMARY.md` and then stops. **The human must inspect and approve the exact design files before any evaluation task can run**:
-
-```bash
-uv run python -m next_loop.design status
-uv run python -m next_loop.design approve --note "Reviewed and approved the model/prior designs"
-# optional: revoke approval (also automatic if a design file changes)
-uv run python -m next_loop.design revoke
-```
-
-The driver refuses to claim any `requires_design_approval` task (all T01–T08 evaluation tasks) until `next_loop/design/APPROVAL.json` exists and its SHA-256 hashes match the current design documents. Editing a design file invalidates the approval. This is the only human gate; after approval the loop runs autonomously. The prior-first-run OPSD/Melbourne results were discarded and the workspace restored to a clean slate (see `DECISIONS.md`).
-
-## Task queue and helper commands
-
-- `next_loop/tasks.json` is the single queue: `T00_protocol_freeze`, eight Tier A dataset tasks (`T01_opsd_load` … `T08_camels_streamflow`), and `T09_finalize_papers`.
-- `next_loop/tasks/<task_id>.md` contains the self-contained brief assigned to each worker.
-- Dataset tasks depend on `T00_protocol_freeze`; `T09_finalize_papers` depends on every dataset task reaching a terminal state (`done/rejected/blocked`).
-
-Worker/operator commands:
-
-```bash
-uv run python -m next_loop.tasks list
-uv run python -m next_loop.tasks next
-uv run python -m next_loop.tasks complete T01_opsd_load --summary "..." --win yes   # --win no for tie/loss
-uv run python -m next_loop.tasks reject T03_epa_ozone --reason "..."
-uv run python -m next_loop.tasks block T04_eurostat_mortality --reason "..."      # genuine blocker only
-uv run python -m next_loop.tasks reset-active                                        # recover interrupted active task
-uv run python -m next_loop.tasks retry-blocked
-uv run python -m next_loop.tasks add-dataset --id T10_... --dataset-id B1_... --slug ... --title "..." --brief next_loop/tasks/T10_....md
-```
-
-`complete` validates the task's `required_outputs` before marking it done. A dataset only counts as `done` after its accepted study folder, loader/tests, Bayesian workflow, summary, and report exist. `reject` records the reason in `next_loop/rejections.csv` and `next_loop/rejections/<task_id>.json`, with no Vangja fit required for a fit-free rejection. The suitability gate helper is:
-
-```bash
-uv run python -m next_loop.gate check next_loop/results/<slug>/screening.json
-```
-
-See `next_loop/protocol/PROTOCOL.md` (created by T00) for the frozen gate/thresholds/configs. Every accepted dataset must be reported in the paper at the same standard as smart-home/stocks; paper edits stay local-only (`paper/**` is gitignored). The paper **AI-use statement must state that AI/LLM tools were used only to run the experiments (the methodology), while the key ideas behind Vangja and transfer learning in the Bayesian setting are human-made**.
-
-## Status bar
-
-`next_loop.tasks` always syncs `next_loop/STATUS.json`. The pi extension `.pi/extensions/dataset-status/index.ts` displays the line:
-
-```
-DATASETS done=<done>/<total> · wins=<vangja_wins> · rejected=<rejected> · left=<left>
-```
-
-where `done` = accepted datasets evaluated/reported, `rejected` = permanently rejected/deferred datasets, `left = total - done - rejected` (queued/active/blocked), and `vangja_wins` = done datasets where the pre-registered headline Vangja transfer arm's dataset-level median Relative MAE is strictly lower than the strongest baseline on identical eligible units/origins. `next_loop/STATUS.json` can always be inspected with `uv run python -m next_loop.status show --json`.
-
-## Principal files
-
-- `next_loop/tasks.json`, `next_loop/tasks/` — task queue and briefs (one dataset per task; sequential).
-- `next_loop/protocol/` — frozen protocol/config/dataset list written by T00 before any target fit.
-- `next_loop/DECISIONS.md`, `PROGRESS.md`, `availability.csv`, `rejections.csv`, `results/`, `reports/` — durable decisions/progress/evidence.
-- `next_loop/gate.py`, `tasks.py`, `status.py`, `run_loop.py` — deterministic gate, queue CLI, status sync, and autonomous driver.
-- `.pi/extensions/dataset-status/` — pi status-bar extension (new, standalone; does not modify old loop state).
-- `next_loop/design/` — per-dataset model/prior proposals and human `APPROVAL.json` (no experiments before approval).
-- `NEW_LOOP.MD`, `paired_time_series.md` — operating contract and scientific report.
-- Accepted dataset studies will be created under `fixed_case_studies/<slug>/` with loader/downloader code in `src/vangja/datasets/<slug>.py` and offline tests in `tests/test_<slug>_dataset.py`; raw data stays in gitignored caches with SHA-256 manifests.
-
-## Resume/stop behavior
-
-State is entirely on disk: tasks/attempts in `tasks.json`, STATUS.json, briefs/decisions/results/logs, and `.prompt.md`/`.log` files in `next_loop/logs/`. If a driver or worker is killed, rerun the same command; stale `active` tasks are recovered/requeued automatically. There are no human merge/review gates and no pause for plan approval: the loop only stops when the queue has no runnable tasks (normally after `T09_finalize_papers`), or a protocol prerequisite (T00) fails, leaving waiting tasks visibly queued/blocked.
+`next_loop/run_loop.py`, `next_loop/tasks.py`, `next_loop/tasks.json`,
+`next_loop/STATUS.json` and the old `dataset-status` status widget belong to
+the superseded autonomous workflow and are retained only for historical
+reference/tests.  Do not use them to advance datasets; use the pi commands or
+`next_loop.cli` above.

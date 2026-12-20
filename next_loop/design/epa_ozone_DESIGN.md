@@ -2,6 +2,14 @@
 
 **Status: DRAFT PROPOSAL FOR HUMAN APPROVAL — NO EXPERIMENTS RUN.** No target-horizon outcome inspected; discarded partial T03 run not used. Common rules are in `next_loop/design/DESIGN_COMMON.md`. Target = daily maximum 8-hour ozone (MDA8, ppm) per monitoring site from public annual ZIP files (aggregate site-day rows to daily max); model frequency **daily**. Context = NASA POWER daily `T2M` at site coordinates, 1981 onward, cut at `origin − 1d`. Target history **91 days**; T1 horizon **91 days**, T2 **365 days**; fit-free screening requires ≥30 eligible sites and ≥2 origins/unit. `maxabs`/individual training-window scaling; additive concentration model (ppm).
 
+**Pooling regime (human clarification): local long-context pair.** Each monitoring site has its **own site-coordinate temperature context**, so partial pooling across sites is not applicable. **Partial pooling is used only between the local long time series (site temperature) and the local short time series (site ozone)**; this local relation is the TimeSeers-like model (no transfer), and Vangja + partial pooling + transfer with transfer. Do not apply or claim cross-site partial pooling. Exact local-pair implementation/semantics will be discussed again after `/explain`.
+
+## Data scaling and justification
+
+- **Target y:** daily MDA8 ozone concentration (ppm, nonnegative) is scaled **individually with `maxabs` using each site's 91-day training window only**, preserving zero/reference semantics and mapping sites roughly to `[0,1]`. Individual scaling keeps sites with different concentration ranges comparable for priors and `UniformConstant` amplitude adaptation; `minmax` would shift each site by its training minimum, z-scoring would center at the mean and break the normalized intercept/amplitude prior semantics, and global scaling would let high-concentration sites dominate. Fit-free screening checks for zeros/skew/extreme sites; no log transform is in the primary design.
+- **Context y:** site-coordinate daily `T2M` (°C, signed) is scaled **individually with `maxabs` over the site's long context window only**, preserving sign and 0°C reference. `t_scale_params` normalize time to the context window `[context_start, origin−1]` and are inherited by the target fit.
+- **No leakage/back-transform:** all scaling statistics come only from historical windows ending `origin−1`; no test horizon values enter scaling. Forecasts are inverse-scaled back to ppm for plots/metrics; baselines/metrics use raw original ppm units. Scaling is fixed pre-approval and tested later in scaling-sensitivity methodology.
+
 ## 1. Common-sense mechanism and expected sign/phase
 
 Ground-level ozone is produced photochemically from precursor emissions in heat and sunlight: higher temperature/sunlight increases ozone production, so the target annual profile is expected **in-phase with local temperature** (summer daytime peak) — known **positive** sign. Weekday/weekend traffic/industrial NOx patterns create a 7-day cycle (weekend sign can vary by site). Regulatory/meteorological changes can shift local levels; 91 days supports only a conservative local drift. Temperature is a local exogenous proxy; site climate/NOx regime/elevation cause amplitude heterogeneity. Use a **positive-bounded `UniformConstant(0,2)`** to adapt amplitude while preserving expected positive sign (no sign flip).
@@ -18,7 +26,7 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_
 
 45+ years of daily temperature identify a smooth annual cycle; no weekly term; no trend.
 
-**Short target (per site × origin; transfer from site temperature posterior; MAP grid):**
+**Short target (per site × origin; local long-context pair; transfer from site temperature posterior; MAP grid):**
 
 ```python
 LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.05,
@@ -43,7 +51,7 @@ LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.
 | Weekly seasonality | Target-only period 7 order 2, partial | Weekday/weekend NOx/emissions cycle; 13 weeks in 91 days; no weekly transfer from weather. |
 | Additive/multiplicative | **Additive** concentration (ppm) | Ozone = background + photochemical seasonal + weekly increments; concentration additive; no log transform (check zeros/skew in fit-free screening and flag if extreme). |
 | Sign/scale | Positive **`UniformConstant(0,2)`** on annual | Heat/sunlight→ozone expected in-phase positive; amplitude adaptation across sites; no sign flip. |
-| Pooling | Context complete; target partial `shrinkage_strength=4` | One temperature context series; sites share photochemical shape; partial pooling allows site heterogeneity and avoids forcing exact context amplitude. |
+| Pooling | Context complete (single local series); **local long–short pair partial pooling only**; **no cross-site pooling** | Each site has its own local temperature context, so cross-site partial pooling is not applicable; partial pooling operates only between the local long series and local short series (TimeSeers-like local model; Vangja + partial pooling + transfer adds transfer). Exact local-pair semantics to confirm after `/explain`. |
 | Priors | `DESIGN_COMMON.md` defaults: context intercept `N(.5,.3)`, beta `N(0,.3)`; target intercept `N(.5,.25)`, slope `N(0,.05)`, beta_sd .25, noise `HalfNormal(.5)` | Weakly informative scaled priors; no target-outcome tuning; context-only checks planned. |
 
 ## 4. Dataset-specific notes and open questions

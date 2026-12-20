@@ -25,6 +25,7 @@ TEST_FILES=(
 	.pi/tests/test_ledger.test.ts
 	.pi/tests/test_ledger_concurrency.test.ts
 	.pi/tests/test_status.test.ts
+	.pi/tests/next_loop/test_next_loop_extension.test.ts
 	.pi/tests/test_child_pi.test.ts
 	.pi/tests/test_ci_workflow.test.ts
 	.pi/tests/agents/test_agents_manifest.test.ts

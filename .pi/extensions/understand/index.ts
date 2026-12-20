@@ -21,8 +21,6 @@ import {
 	beginTutorial,
 	buildChapterPrompt,
 	buildQuestionPrompt,
-	formatProgressLine,
-	formatStatusLines,
 	formatStatusText,
 	goBack,
 	loadProgress,
@@ -50,16 +48,13 @@ function rootFor(ctx: ExtensionContext): string {
 }
 
 export default function (pi: ExtensionAPI) {
-	const paint = (ctx: ExtensionContext, progress: UnderstandingProgress, busy = false): void => {
+	// Footer/info cleanup: the human explicitly retired the legacy UNDERSTAND
+	// footer and understand_loop progress widget.  Clear any restored state but
+	// never paint status or widget lines; command behavior itself is unchanged.
+	const paint = (ctx: ExtensionContext, _progress: UnderstandingProgress, _busy = false): void => {
 		if (ctx.mode !== "tui") return;
-		if (progress.status === "not-started") {
-			ctx.ui.setStatus(STATUS_KEY, undefined);
-			ctx.ui.setWidget(WIDGET_KEY, undefined);
-			return;
-		}
-		const suffix = busy ? " · explaining…" : progress.status === "complete" ? " · complete" : "";
-		ctx.ui.setStatus(STATUS_KEY, `UNDERSTAND ${formatProgressLine(progress)}${suffix}`);
-		ctx.ui.setWidget(WIDGET_KEY, formatStatusLines(progress, busy), { placement: "belowEditor" });
+		ctx.ui.setStatus(STATUS_KEY, undefined);
+		ctx.ui.setWidget(WIDGET_KEY, undefined);
 	};
 
 	const send = (ctx: ExtensionCommandContext, text: string): void => {
@@ -70,19 +65,10 @@ export default function (pi: ExtensionAPI) {
 	const deliverChapter = (ctx: ExtensionCommandContext, progress: UnderstandingProgress): void => {
 		paint(ctx, progress, true);
 		send(ctx, buildChapterPrompt(progress));
-		ctx.ui.notify(
-			`understand_loop ${formatProgressLine(progress)} — ask questions in chat; /understand_loop next when ready.`,
-			"info",
-		);
 	};
 
 	const finish = (ctx: ExtensionCommandContext, progress: UnderstandingProgress): void => {
 		paint(ctx, progress);
-		ctx.ui.notify(
-			`understand_loop complete (${progress.completed.length} chapters). ` +
-				`Questions recorded: ${progress.questions.length}. /understand_loop reset to run it again.`,
-			"info",
-		);
 	};
 
 	pi.registerCommand("understand_loop", {

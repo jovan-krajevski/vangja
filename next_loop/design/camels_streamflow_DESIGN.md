@@ -4,6 +4,14 @@
 
 **Transformation proposal (needs approval):** streamflow is positive and strongly right-skewed (near-zero baseflow to flood peaks), so the design proposes **`log1p(y)` for context and target** before `maxabs`/individual scaling, and applies the same `log1p` transform to all baselines, with forecasts back-transformed to raw mm/day for scoring (relative MAE vs raw persistence; no log-of-zero issues). This turns additive Fourier/trend effects into multiplicative/proportional effects on raw flow and stabilizes variance. If the human prefers no transform for simpler baseline/metric comparability, raw-flow model with heavier-tailed noise is the alternative—flag as explicit decision; do not change after fits.
 
+**Pooling regime (human clarification): local long-context pair (paired peer basin).** Each target basin is paired with its **own peer basin in the same hydro-climatic region** as local long context (deterministic pre-registered rule; never the target itself), so contexts are local to each pair and cross-basin partial pooling is not applicable. **Partial pooling is used only between the local long time series (peer basin) and the local short time series (target basin)**; that local relation is the TimeSeers-like model, and with transfer it is Vangja + partial pooling + transfer. Do not apply or claim cross-basin partial pooling; exact pairing/local-pair semantics will be discussed again after `/explain`.
+
+## Data scaling and justification
+
+- **Target y (proposed transform):** daily discharge (mm/day, nonnegative, strongly right-skewed with near-zero baseflow and flood peaks) is proposed to be **`log1p`-transformed, then scaled individually with `maxabs` on each basin's 91-day training window only**. `log1p` stabilizes variance and makes additive seasonal/trend effects approximately proportional on raw flow; `maxabs` after `log1p` preserves the zero-after-log reference and maps basins roughly to `[0,1]` so basins with very different flow magnitudes share normalized priors. `minmax` would shift by training minimum; z-scoring would remove the physical reference and prior interpretation; global scaling would let large-flow basins dominate. If raw flow is approved instead, raw `maxabs` is the fallback with heavier tails/outliers flagged; do not switch transform after fits. Same `log1p` transform (if approved) applies to context and all baselines, with forecasts back-transformed to raw mm/day for scoring so metrics use original units.
+- **Context y:** paired peer-basin daily discharge uses the same approved transform and **`maxabs` over the long peer context window only**. Time uses shared `t_scale_params` normalized to the context window `[context_start, origin−1]`.
+- **No leakage/back-transform:** scalers/transform use only historical data ending `origin−1`; no test horizon enters scaling. Forecasts are back-transformed/inverse-scaled to raw mm/day for plots and Relative MAE/metrics; baselines also fitted/scored consistently on raw units after same transform/back-transform. Scaling is fixed pre-approval and checked later in scaling-sensitivity methodology.
+
 ## 1. Common-sense mechanism and expected sign/phase
 
 Streamflow has a seasonal hydrological cycle driven by precipitation, snow accumulation/melt, evapotranspiration and catchment storage. Snow-dominated basins have a strong spring/summer snowmelt peak; rainfall-dominated basins have wet-season peaks; neighboring basins in the same hydro-climatic region share similar timing and response, so peer and target streamflow profiles are expected **in-phase** (positive annual similarity) — same variable, same season. No weekly behavioral seasonality is expected (river flow does not know weekends; dam operations may create steps; flag/record regulated basins). Long-term trends are generally weak/stationary over 1980–2014; regulated/trending basins are a heterogeneity risk. Use a positive `UniformConstant(0,2)` only to adjust amplitude, no sign flip.
@@ -20,7 +28,7 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete", shrinkage_
 
 35 years of peer-basin daily streamflow identify the seasonal hydrograph; no weekly term; no linear trend in context (avoid extrapolating drift; peer shape supplies seasonal timing).
 
-**Short target (per basin × origin; transfer from peer basin posterior; MAP grid):**
+**Short target (per basin × origin; local peer-context pair; transfer from paired peer-basin posterior; MAP grid):**
 
 ```python
 FlatTrend(intercept_mean=0.5, intercept_sd=0.25, pool_type="partial", shrinkage_strength=4)
@@ -41,7 +49,7 @@ No weekly component (no behavioral weekly cycle; dam operations not a regular we
 | Weekly seasonality | **None** | No behavioral weekly cycle in river discharge; regulated dam operations are not modeled by a regular weekly Fourier term. |
 | Additive/multiplicative | **Proposed `log1p` + additive** (raw additive alternative flagged) | Discharge positive/right-skewed; `log1p` + additive on normalized scale is standard hydrology and gives proportional effects after back-transform; same transform for all arms/baselines to keep comparison fair. |
 | Sign/scale | Positive **`UniformConstant(0,2)`** on annual | Peer and target are the same variable/region; same seasonal timing expected; scale adapts amplitude, no sign flip. |
-| Pooling | Context complete; target partial `shrinkage_strength=4` | One peer context; basins share regional hydrograph; partial pooling allows elevation/snow heterogeneity; pairing rule pre-registered. |
+| Pooling | Context complete (single paired-peer series per target pair); **local long–short pair partial pooling only**; **no cross-basin pooling** | Each target basin has its paired peer-basin context, so cross-basin partial pooling is not applicable; partial pooling operates only between the local long series and local short series (TimeSeers-like local model; Vangja + partial pooling + transfer adds transfer); pairing rule pre-registered. Exact pairing/local-pair semantics to confirm after `/explain`. |
 | Priors | `DESIGN_COMMON.md` defaults: context intercept `N(.5,.3)`, beta `N(0,.3)`; target intercept `N(.5,.25)`, beta_sd .25, noise `HalfNormal(.5)` | Weakly informative scaled priors; validated context-only; no target tuning. |
 
 ## 4. Dataset-specific notes and open questions

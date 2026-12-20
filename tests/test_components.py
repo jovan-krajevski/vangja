@@ -2,6 +2,7 @@
 
 import re
 
+import numpy as np
 import pymc as pm
 import pytest
 
@@ -519,3 +520,76 @@ class TestSingleSeriesNonCompletePooling:
         )
         future = model.predict_uncertainty(horizon=7, uncertainty_samples=50)
         assert {"yhat_0", "yhat_lower_0", "yhat_upper_0"} <= set(future.columns)
+
+
+class TestSingletonMapPrediction:
+    """MAP outputs are squeezed for n_groups == 1; singleton partial/individual
+    fits must predict without caller-side reshaping (pilot OPSD target bug)."""
+
+    def _future(self):
+        import pandas as pd
+
+        return pd.DataFrame({"ds": pd.date_range("2020-01-01", periods=3), "t": [0.0, 1.0, 2.0]})
+
+    def test_flat_trend_partial_single_group_scalar(self):
+        ft = FlatTrend(pool_type="partial")
+        ft.model_idx = 0
+        ft.groups_ = {0: "s"}
+        ft.n_groups = 1
+        out = ft._predict_map(self._future(), {"ft_0 - intercept": np.array(2.5)})
+        np.testing.assert_allclose(out, np.full((1, 3), 2.5))
+
+    def test_uniform_constant_partial_single_group_scalar(self):
+        uc = UniformConstant(-1, 1, pool_type="partial")
+        uc.model_idx = 0
+        uc.groups_ = {0: "s"}
+        uc.n_groups = 1
+        out = uc._predict_map(self._future(), {"uc_0 - c": np.array(-0.25)})
+        np.testing.assert_allclose(out, np.full((1, 3), -0.25))
+
+    def test_fourier_partial_single_group_squeezed_beta(self):
+        fs = FourierSeasonality(period=4, series_order=1, pool_type="partial")
+        fs.model_idx = 0
+        fs.groups_ = {0: "s"}
+        fs.n_groups = 1
+        beta = np.array([1.0, 0.5])
+        out = fs._predict_map(self._future(), {"fs_0 - beta": beta})
+        expected = fs._fourier_series(self._future()) @ beta
+        np.testing.assert_allclose(out[0], expected)
+
+    def test_linear_trend_partial_single_group_squeezed_scalars(self):
+        lt = LinearTrend(n_changepoints=0, pool_type="partial")
+        lt.model_idx = 0
+        lt.groups_ = {0: "s"}
+        lt.n_groups = 1
+        future = self._future()
+        out = lt._predict_map(
+            future,
+            {"lt_0 - slope": np.array(0.25), "lt_0 - intercept": np.array(1.0)},
+        )
+        np.testing.assert_allclose(out[0], 0.25 * future["t"].to_numpy() + 1.0)
+
+    def test_linear_trend_partial_single_group_squeezed_delta(self):
+        lt = LinearTrend(
+            n_changepoints=2,
+            delta_side="right",
+            pool_type="partial",
+            delta_pool_type="partial",
+        )
+        lt.model_idx = 0
+        lt.groups_ = {0: "s"}
+        lt.n_groups = 1
+        lt.s = np.array([0.5, 0.8])
+        future = self._future()
+        delta = np.array([0.1, 0.2])
+        out = lt._predict_map(
+            future,
+            {
+                "lt_0 - slope": np.array(0.25),
+                "lt_0 - intercept": np.array(1.0),
+                "lt_0 - delta": delta,
+            },
+        )
+        A = (future["t"].to_numpy()[:, None] <= lt.s) * 1
+        expected = (0.25 + A @ delta) * future["t"].to_numpy() + (1.0 + A @ (-lt.s * delta))
+        np.testing.assert_allclose(out[0], expected)

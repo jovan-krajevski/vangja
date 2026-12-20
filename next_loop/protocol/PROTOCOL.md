@@ -1,5 +1,7 @@
 # next_loop experimental protocol (non-model rules)
 
+> **Execution note (2026-12-20):** the active execution workflow is the human-triggered command-driven loop in `next_loop/README.md` and `next_loop/LOOP_SPEC_NOTES.md` (`/loop/dataset/{ID}/...`); per-dataset human approval is written under `next_loop/work/<ID>/approval.json` by `/approve_design`. The T00/T01–T08 task-queue references below are retained as the scientific protocol background; there is no automatic task driver or dataset advance.
+
 Status: **frozen before any dataset evaluation** (T00_protocol_freeze). **No model components, model configs, or priors are frozen here.** Those are proposed per dataset in `next_loop/design/<slug>_DESIGN.md` and must be approved by the human through `next_loop/design/APPROVAL.json` before any dataset experiment starts.
 
 The previous T01 OPSD, T02 Melbourne, and partial T03 EPA ozone runs were **discarded** after a model-design failure (an inherited sketch omitted the sign-flipping `UniformConstant` and used an unjustified flat trend). No evaluation outcomes from those runs are retained in the workspace or used in this protocol.

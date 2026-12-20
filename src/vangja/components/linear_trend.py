@@ -930,6 +930,35 @@ class LinearTrend(TimeSeriesModel):
 
         return result
 
+    def _select_group_scalar(self, raw, group_code: int) -> float:
+        """Return one group's scalar from MAP output, tolerating squeeze."""
+        arr = np.asarray(raw, dtype=float)
+        if self.pool_type == "complete" or arr.ndim == 0:
+            return float(arr.reshape(-1)[0])
+        if arr.size == 1:
+            return float(arr.reshape(-1)[0])
+        return float(arr.reshape(-1)[group_code])
+
+    def _select_delta(self, raw, group_code: int, per_group: bool) -> np.ndarray:
+        """Return a length-``n_changepoints`` delta vector for one group.
+
+        ``find_MAP`` squeezes singleton dimensions, so a single-group partial
+        or individual fit can deliver shape ``(n_changepoints,)`` rather than
+        ``(1, n_changepoints)``; for a single changepoint and multiple groups
+        the transpose squeeze produces ``(n_groups,)``.  Recover the intended
+        vector using the known model dimensions in both cases.
+        """
+        arr = np.asarray(raw, dtype=float)
+        n_cp = int(self.n_changepoints)
+        if not per_group or self.n_groups == 1:
+            return arr.reshape(n_cp)
+        if n_cp == 1 and arr.ndim == 1 and arr.shape[0] == self.n_groups:
+            return np.asarray([arr[group_code]], dtype=float)
+        try:
+            return arr.reshape(self.n_groups, n_cp)[group_code]
+        except ValueError:
+            return arr.reshape(n_cp)
+
     def _predict_map(self, future, map_approx):
         forecasts = []
         self._predict_columns = {}
@@ -950,11 +979,11 @@ class LinearTrend(TimeSeriesModel):
                 else:
                     delta = map_approx[f"prior_{delta_key}"]
 
-                if self.pool_type == "individual" or (
+                per_group_delta = self.pool_type == "individual" or (
                     self.pool_type == "partial"
                     and self.delta_pool_type in ["partial", "individual"]
-                ):
-                    delta = delta[group_code]
+                )
+                delta = self._select_delta(delta, group_code, per_group_delta)
 
                 slope_correction = new_A @ delta
                 intercept_correction = new_A @ (-self.s * delta)
@@ -969,9 +998,8 @@ class LinearTrend(TimeSeriesModel):
             else:
                 intercept = map_approx[f"prior_{intercept_key}"]
 
-            if self.pool_type != "complete":
-                slope = slope[group_code]
-                intercept = intercept[group_code]
+            slope = self._select_group_scalar(slope, group_code)
+            intercept = self._select_group_scalar(intercept, group_code)
 
             slope = slope + slope_correction
             intercept = intercept + intercept_correction

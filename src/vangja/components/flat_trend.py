@@ -411,10 +411,23 @@ class FlatTrend(TimeSeriesModel):
         forecasts = []
         self._predict_columns = {}
         for group_code in self.groups_.keys():
-            intercept = map_approx[f"ft_{self.model_idx} - intercept"]
+            intercept = np.asarray(
+                map_approx[f"ft_{self.model_idx} - intercept"], dtype=float
+            )
 
+            # MAP results are squeezed by find_MAP; a single-group partial or
+            # individual fit therefore stores a 0-d scalar instead of shape
+            # (1,).  Normalise before indexing so singleton-group predictions
+            # (campaign/unit transfer pairs) work without caller-side hacks.
             if self.pool_type != "complete":
-                intercept = intercept[group_code]
+                if intercept.ndim == 0:
+                    intercept = float(intercept)
+                elif intercept.size == 1:
+                    intercept = float(intercept.reshape(-1)[0])
+                else:
+                    intercept = float(intercept.reshape(-1)[group_code])
+            else:
+                intercept = float(intercept.reshape(-1)[0])
 
             forecast = np.ones(len(future)) * intercept
             forecasts.append(forecast)
