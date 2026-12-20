@@ -154,6 +154,34 @@ def _latex_rich_text(text: Any) -> str:
     return "".join(out)
 
 
+def _copy_methodology_figures(
+    root_path: Path,
+    spec: DatasetSpec,
+    paper_dir: Path,
+) -> dict[str, str]:
+    """Copy main-text methodology figures into the paper tree."""
+    plots_dir = stage_dir(root_path, spec, "methodology") / "plots"
+    if not plots_dir.is_dir():
+        return {}
+    mapping: dict[str, str] = {}
+    names = {
+        "model_comparison": "model_comparison.png",
+        "negative_transfer_histogram": "negative_transfer_histogram.png",
+        "context_arms": "context_arms.png",
+        "calibration_panel": "calibration_panel.png",
+    }
+    dest_dir = paper_dir / "main" / "generated" / "next_loop" / spec.slug
+    for key, filename in names.items():
+        src = plots_dir / filename
+        if not src.is_file():
+            continue
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = dest_dir / f"methodology_{filename}"
+        shutil.copy2(src, dest)
+        mapping[key] = dest.relative_to(paper_dir / "main").as_posix()
+    return mapping
+
+
 def _copy_workflow_figures(
     root_path: Path,
     spec: DatasetSpec,
@@ -366,7 +394,7 @@ def _build_appendix(
                 ]
                 if not entries:
                     continue
-                width = "0.48\\linewidth" if len(entries) > 1 else "0.70\\linewidth"
+                width = r"\dimexpr\linewidth*48/100\relax" if len(entries) > 1 else r"\dimexpr\linewidth*70/100\relax"
                 unit_names = _escape_latex_text(", ".join(unit for unit, _ in entries))
                 plural = "s" if len(entries) > 1 else ""
                 lines.append(r"\begin{figure}[!htbp]")
@@ -498,7 +526,8 @@ def _build_appendix(
                 lines.append(
                     f"{_escape_latex_text(r.get('origin'))} & {_escape_latex_text(r.get('series'))} & "
                     f"{_escape_latex_text(r.get('horizon'))} & {cov_tex} & {crps_tex} & {pit_tex} & "
-                    f"{'yes' if str(r.get('convergence_ok')).lower() == 'true' else 'no'} \\"
+                    f"{'yes' if str(r.get('convergence_ok')).lower() == 'true' else 'no'}"
+                    + r" \\"
                 )
             lines.append(r"\hline")
             lines.append(r"\end{tabular}")
@@ -682,7 +711,10 @@ def run_paper(
             meth_summary_path.relative_to(root_path).as_posix(),
             sha256_file(meth_manifest_path),
         )
-        story_payload, story_claims = build_story_payload(story_records)
+        methodology_figures = _copy_methodology_figures(root_path, spec, paper_dir)
+        story_payload, story_claims = build_story_payload(
+            story_records, methodology_figures=methodology_figures
+        )
         claims = list(appendix_claims) + list(story_claims)
         seen_claim_ids: set[str] = set()
         for claim in claims:
@@ -797,6 +829,7 @@ def run_paper(
                 "datasets": [r["spec"].dataset_id for r in story_records],
             },
             "workflow_figures": workflow_figures,
+            "methodology_figures": methodology_figures,
             "ai_use_statement_policy": AI_USE_TEXT,
             "elapsed_s": time.perf_counter() - started,
             "created_at": utc_now(),

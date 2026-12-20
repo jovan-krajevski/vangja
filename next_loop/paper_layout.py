@@ -113,7 +113,7 @@ def place_dataset_appendix(text: str, input_name: str) -> str:
         if bib_pos < 0:
             raise ValueError("manuscript has no bibliography and no \\end{document} marker")
     # Keep dataset appendices before the moved legacy case-study appendix.
-    legacy_match = re.search(r"\\section\{Legacy case studies:[^\n]*\n", text[:bib_pos])
+    legacy_match = re.search(r"\\section\{Legacy case studies[,:][^\n]*\n", text[:bib_pos])
     if legacy_match is not None:
         bib_pos = legacy_match.start()
     prefix = text[:bib_pos].rstrip()
@@ -188,6 +188,9 @@ def normalize_table_layout(text: str, paper_dir: Path) -> tuple[str, dict[str, A
             tabcolsep = "3pt"
         body = font_re.sub("", body)
         body = tabcolsep_re.sub("", body)
+        # Remove legacy adjustbox wrappers left by earlier layout runs.
+        body = re.sub(r"(?m)^[ \t]*\\begin\{adjustbox\}\{[^\n]*\}[ \t]*\n?", "", body)
+        body = re.sub(r"(?m)^[ \t]*\\end\{adjustbox\}[ \t]*\n?", "", body)
         body = re.sub(r"\n{3,}", "\n\n", body)
         injection = f"\n{font}\n\\setlength{{\\tabcolsep}}{{{tabcolsep}}}\n"
         if r"\centering" in body:

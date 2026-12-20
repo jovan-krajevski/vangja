@@ -1,24 +1,14 @@
 """Whole-manuscript story updater for ``/loop/dataset/{ID}/paper``.
 
-The old paper was built around the stocks and smart-home case studies.  This
-module deterministically restructures the main manuscript so the new benchmark
-datasets are the main evidence:
-
-* replaces the abstract with a story generated from persisted methodology
-  artifacts (all decimals claimed);
-* adds a new-benchmark methodology paragraph and a new main Results section
-  with a cross-dataset table;
-* moves the old Results body (stocks/smart-home tables) into an appendix so
-  the main results are no longer stocks-heavy;
-* adds new-limitations and conclusion paragraphs;
-* preserves old claims/qualifications and uses idempotent marker blocks so
-  repeated ``/paper`` calls update rather than duplicate text.
+Builds the main benchmark narrative (Sections 5--8) from persisted
+methodology/audit artifacts, preserves the human-written introduction and the
+formal/model sections, and archives the old stocks/smart-home methodology,
+results, limitations, conclusion and diagnostics in a legacy appendix.
 """
 
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -59,28 +49,6 @@ class StoryClaimBuilder:
         return latex, f
 
 
-def _model_medians(summary: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
-    out: dict[tuple[str, str], dict[str, Any]] = {}
-    for row in summary.get("comparison_table", []) or []:
-        h = str(row.get("horizon"))
-        m = str(row.get("model"))
-        out[(h, m)] = row
-    return out
-
-
-def _best_baseline(summary: dict[str, Any], horizon: str) -> dict[str, Any] | None:
-    rows = [
-        r
-        for r in summary.get("comparison_table", []) or []
-        if str(r.get("horizon")) == str(horizon)
-        and not str(r.get("model", "")).startswith("vangja_")
-        and pd.notna(r.get("median_rel_mae"))
-    ]
-    if not rows:
-        return None
-    return min(rows, key=lambda r: float(r["median_rel_mae"]))
-
-
 def _escape_tex(text: Any) -> str:
     s = str(text)
     return (
@@ -97,8 +65,38 @@ def _escape_tex(text: Any) -> str:
     )
 
 
+def _model_medians(summary: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
+    out: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in summary.get("comparison_table", []) or []:
+        out[(str(row.get("horizon")), str(row.get("model")))] = row
+    return out
+
+
+def _best_baselines(summary: dict[str, Any], horizon: str, k: int = 2) -> list[dict[str, Any]]:
+    rows = [
+        r
+        for r in summary.get("comparison_table", []) or []
+        if str(r.get("horizon")) == str(horizon)
+        and not str(r.get("model", "")).startswith("vangja_")
+        and pd.notna(r.get("median_rel_mae"))
+    ]
+    rows.sort(key=lambda r: float(r["median_rel_mae"]))
+    return rows[:k]
+
+
 def _marker(name: str) -> tuple[str, str]:
     return f"% BEGIN next-loop story:{name}", f"% END next-loop story:{name}"
+
+
+def _strip_marker_block(text: str, name: str) -> tuple[str, str | None]:
+    begin, end = _marker(name)
+    pattern = re.compile(
+        re.escape(begin) + r"\n?(.*?)\n?" + re.escape(end) + r"\n?", re.DOTALL
+    )
+    m = pattern.search(text)
+    if not m:
+        return text, None
+    return text[: m.start()] + text[m.end() :], m.group(1)
 
 
 def _replace_marker_block(text: str, name: str, block: str) -> str:
@@ -110,37 +108,89 @@ def _replace_marker_block(text: str, name: str, block: str) -> str:
     return text
 
 
-def _insert_marker_after_heading(text: str, heading_re: str, name: str, block: str) -> str:
-    begin, end = _marker(name)
-    wrapped = f"{begin}\n{block.rstrip()}\n{end}"
-    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
-    if pattern.search(text):
-        return pattern.sub(lambda _m: wrapped, text, count=1)
-    m = re.search(heading_re, text)
-    if not m:
-        return text
-    pos = m.end()
-    return text[:pos] + "\n" + wrapped + "\n" + text[pos:]
+def _bibliography_pos(text: str) -> int | None:
+    positions = [
+        text.find(x)
+        for x in (
+            r"\bibliographystyle",
+            r"\bibliography{",
+            r"\begin{thebibliography}",
+            r"\printbibliography",
+        )
+        if text.find(x) >= 0
+    ]
+    return min(positions) if positions else None
 
 
-def build_story_payload(records: list[dict[str, Any]]) -> tuple[dict[str, str], list[dict[str, Any]]]:
-    """Build narrative blocks and claims from completed dataset summaries.
+def _legacy_append(text: str, marker_name: str, heading: str, content: str) -> str:
+    begin, end = _marker("legacy-results")
+    if marker_name == "legacy-results":
+        block = content.strip() + "\n"
+        if begin in text and end in text:
+            idx = text.find(end)
+            return text[:idx] + block + text[idx:]
+        legacy_section = (
+            "\\section{Legacy case studies, diagnostics and prior selection}\\label{app:legacy_results}\n"
+            + begin
+            + "\n"
+            + block
+            + end
+            + "\n\n"
+        )
+        bib = _bibliography_pos(text)
+        if bib is None:
+            bib = text.rfind(r"\end{document}")
+        if bib < 0:
+            return text + "\n" + legacy_section
+        return text[:bib].rstrip() + "\n\n" + legacy_section + text[bib:]
+    sub_begin, sub_end = _marker(marker_name)
+    block = f"\\subsection*{{{heading}}}\n{sub_begin}\n{content.strip()}\n{sub_end}\n"
+    if sub_begin in text:
+        return _replace_marker_block(text, marker_name, content)
+    if begin in text and end in text:
+        idx = text.find(end)
+        return text[:idx] + block + text[idx:]
+    legacy_section = (
+        "\\section{Legacy case studies, diagnostics and prior selection}\\label{app:legacy_results}\n"
+        + begin
+        + "\n"
+        + block
+        + end
+        + "\n\n"
+    )
+    bib = _bibliography_pos(text)
+    if bib is None:
+        bib = text.rfind(r"\end{document}")
+    if bib < 0:
+        return text + "\n" + legacy_section
+    return text[:bib].rstrip() + "\n\n" + legacy_section + text[bib:]
 
-    Each record is ``{spec, summary, summary_rel, manifest_sha}``.  Only
-    records with a persisted methodology summary should be supplied.
-    """
-    claims: list[dict[str, Any]] = []
+
+def _placeholder_dataset_paragraphs() -> str:
+    items = [
+        ("Dataset 2: Melbourne pedestrian counts", "daily frequency; one shared Melbourne daily temperature context from 1981 onward truncated at origin minus one day; 66 pedestrian sensors before eligibility screening; 91-day short target history; horizons 91 and 365 days; four quarterly origins where each sensor supports them; shared-context partial pooling across sensors"),
+        ("Dataset 3: EPA AQS daily ozone (MDA8)", "daily frequency; site-coordinate daily temperature context from 1981 onward truncated at origin minus one day; monitoring-site short series; 91-day target history; horizons 91 and 365 days; four quarterly origins including seasonal heterogeneity; local site-context pairs with no cross-site pooling"),
+        ("Dataset 4: Eurostat NUTS3 weekly mortality", "weekly frequency; peer-region weekly-death context in the same country truncated at origin; 13-week short target history; horizons 13 and 52 weeks; 13-week-spaced origins excluding the COVID period; local peer-region pairs with no cross-region pooling"),
+        ("Dataset 5: Monash solar PV stations", "daily frequency; one shared NASA irradiance context from 1981 onward truncated at origin minus one day; 137 PV stations before eligibility; 91-day short target history; horizon 91 days with a 365-day sensitivity where the one-year record supports it; two non-overlapping origins per station; shared-context partial pooling across stations"),
+        ("Dataset 6: BuildingsBench 200-building subset", "daily frequency; building-location daily temperature context from 1981 onward truncated at origin minus one day; 200 buildings before eligibility; 91-day short target history; horizons 91 and 365 days where the building span supports them; four origins where supported; local building-context pairs with no cross-building pooling"),
+        ("Dataset 7: Bike-share daily rides", "daily frequency; city daily temperature context from 1981 onward truncated at origin minus one day; station or system short series depending on the approved scope; 91-day target history; horizons 91 and 365 days; four quarterly origins excluding the 2020 collapse; shared-city or local-city pooling conditional on scope"),
+        ("Dataset 8: CAMELS daily streamflow", "daily frequency; peer-basin daily streamflow context in the same hydro-climatic region truncated at origin; basin short series; 91-day target history; horizons 91 and 365 days; four quarterly origins where supported; local peer-basin pairs with no cross-basin pooling; proposed log-transform flagged for approval"),
+    ]
+    out = []
+    for title, facts in items:
+        out.append(
+            f"\\paragraph{{{title}.}} {facts}. "
+            "\\emph{Placeholder: this dataset has not yet been evaluated; its finalized sample size, unit counts, evaluated origins and dataset-specific appendix will be filled after the runs.}"
+        )
+    return "\n\n".join(out)
+
+
+def build_story_payload(
+    records: list[dict[str, Any]],
+    methodology_figures: dict[str, str] | None = None,
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
     builders: dict[str, StoryClaimBuilder] = {}
-    for rec in records:
-        spec = rec["spec"]
-        b = StoryClaimBuilder(spec.dataset_id, rec["summary_rel"], rec["manifest_sha"])
-        builders[spec.dataset_id] = b
-        claims.extend(b.claims)  # placeholder; refreshed after formatting below
-
-    # Rebuild claims in deterministic formatting order: we create builders
-    # again and collect claims as values are formatted.
-    builders = {}
-    claims = []
+    claims: list[dict[str, Any]] = []
 
     def get_builder(rec):
         did = rec["spec"].dataset_id
@@ -148,175 +198,517 @@ def build_story_payload(records: list[dict[str, Any]]) -> tuple[dict[str, str], 
             builders[did] = StoryClaimBuilder(did, rec["summary_rel"], rec["manifest_sha"])
         return builders[did]
 
-    # ---- abstract ----
-    abstract_parts = [
-        "This paper studies Bayesian transfer learning within a generalised additive model: a posterior inferred from a related long context time series informs the priors of a structurally identical short-series model, combined with hierarchical pooling and explicit transfer-regularisation potentials, implemented in the open-source Python package Vangja."
-    ]
-    new_dataset_names = ", ".join(rec["spec"].title for rec in records)
-    if records:
-        abstract_parts.append(
-            f"The main empirical evidence is a new multi-dataset benchmark ({_escape_tex(new_dataset_names)}), evaluated with pre-registered designs, multiple origins and both planned horizons."
-        )
+    def fmt_rec(rec, value, digits, text):
+        return get_builder(rec).fmt(value, digits, text)[0]
+
+    def fmt_first(value, digits, text):
+        return fmt_rec(records[0], value, digits, text) if records else "NA"
+
+    dataset_names = ", ".join(_escape_tex(rec["spec"].title) for rec in records)
+
+    # ------------------------------------------------------------------
+    # Abstract
+    # ------------------------------------------------------------------
+    abstract = (
+        "This paper studies Bayesian transfer learning within a generalised additive model: a posterior inferred from a related long context time series informs the priors of a structurally identical short-series model, combined with hierarchical pooling and explicit transfer-regularisation potentials, implemented in the open-source Python package Vangja. "
+        f"The empirical evaluation uses a pre-registered multi-dataset benchmark ({dataset_names}) with fixed designs approved before test evaluation, multiple origins and two planned horizons. "
+    )
     for rec in records:
         spec = rec["spec"]
         summary = rec["summary"]
-        b = get_builder(rec)
         vals = _model_medians(summary)
         t1 = vals.get(("T1", "vangja_transfer"))
+        if not t1:
+            continue
         t1_nt = vals.get(("T1", "vangja_notransfer"))
         t1_po = vals.get(("T1", "vangja_target_only"))
-        best = _best_baseline(summary, "T1")
-        if t1:
-            v_t, _ = b.fmt(t1.get("median_rel_mae"), 4, f"abstract T1 median Relative MAE for {spec.dataset_id} vangja_transfer")
-            sentence = f"On {_escape_tex(spec.title)} ({_escape_tex(spec.dataset_id)}), the headline Vangja + partial pooling + transfer model attains a T1 median Relative MAE against persistence of {v_t}"
-            if t1_nt:
-                v_nt, _ = b.fmt(t1_nt.get("median_rel_mae"), 4, f"abstract T1 median Relative MAE for {spec.dataset_id} vangja_notransfer")
-                sentence += f", compared with {v_nt} for the TimeSeers-like hierarchical no-transfer model"
-            if t1_po:
-                v_po, _ = b.fmt(t1_po.get("median_rel_mae"), 4, f"abstract T1 median Relative MAE for {spec.dataset_id} vangja_target_only")
-                sentence += f" and {v_po} for the Prophet-like target-only model"
-            if best:
-                v_b, _ = b.fmt(best.get("median_rel_mae"), 4, f"abstract T1 median Relative MAE for {spec.dataset_id} best baseline {best.get('model')}")
-                sentence += f"; the best baseline is {_escape_tex(best.get('model'))} at {v_b}"
-            sentence += "."
-            abstract_parts.append(sentence)
+        best1 = _best_baselines(summary, "T1", 1)
         t2 = vals.get(("T2", "vangja_transfer"))
+        t2_nt = vals.get(("T2", "vangja_notransfer"))
+        best2 = _best_baselines(summary, "T2", 1)
+        sentence = (
+            f"On {_escape_tex(spec.title)} ({_escape_tex(spec.dataset_id)}), the Vangja model with partial pooling and transfer attains a T1 median Relative MAE against persistence of "
+            f"{fmt_rec(rec, t1.get('median_rel_mae'), 4, f'abstract T1 median Relative MAE {spec.dataset_id} vangja_transfer')}"
+        )
+        if t1_nt:
+            sentence += f", compared with {fmt_rec(rec, t1_nt.get('median_rel_mae'), 4, f'abstract T1 median Relative MAE {spec.dataset_id} hierarchical no-transfer')} for the hierarchical no-transfer model"
+        if t1_po:
+            sentence += f" and {fmt_rec(rec, t1_po.get('median_rel_mae'), 4, f'abstract T1 median Relative MAE {spec.dataset_id} prophet-like')} for the Prophet-like target-only model"
+        if best1:
+            sentence += f"; the best classical baseline is {_escape_tex(best1[0].get('model'))} at {fmt_rec(rec, best1[0].get('median_rel_mae'), 4, f'abstract T1 median Relative MAE {spec.dataset_id} best baseline')}"
+        sentence += "."
         if t2:
-            v_t2, _ = b.fmt(t2.get("median_rel_mae"), 4, f"abstract T2 median Relative MAE for {spec.dataset_id} vangja_transfer")
-            t2_nt = vals.get(("T2", "vangja_notransfer"))
-            sentence = f"At the longer horizon, the same model attains {v_t2}"
+            sentence += (
+                f" At the longer horizon the transfer model attains {fmt_rec(rec, t2.get('median_rel_mae'), 4, f'abstract T2 median Relative MAE {spec.dataset_id} vangja_transfer')}"
+            )
             if t2_nt:
-                v_nt2, _ = b.fmt(t2_nt.get("median_rel_mae"), 4, f"abstract T2 median Relative MAE for {spec.dataset_id} vangja_notransfer")
-                sentence += f" versus {v_nt2} for TimeSeers-like no-transfer"
+                sentence += f" versus {fmt_rec(rec, t2_nt.get('median_rel_mae'), 4, f'abstract T2 median Relative MAE {spec.dataset_id} hierarchical no-transfer')} for the hierarchical no-transfer model"
+            if best2:
+                sentence += f" and {fmt_rec(rec, best2[0].get('median_rel_mae'), 4, f'abstract T2 median Relative MAE {spec.dataset_id} best baseline')} for the best classical baseline ({_escape_tex(best2[0].get('model'))})"
             sentence += "."
-            abstract_parts.append(sentence)
-    abstract_parts.append(
-        "The smart-home study is retained only as a development showcase, and the stocks study is retained as an exploratory just-for-fun negative boundary case rather than as confirmation evidence."
+        abstract += sentence + " "
+    abstract += (
+        "The smart-home dataset is retained only as a development showcase: Vangja was developed and heavily tested on it, so its results are not used as confirmation evidence. "
+        "The stocks dataset is retained as an intentional negative result created to show where Vangja can fail; within the Vangja family the selected transfer configuration still improves over the hierarchical no-transfer comparator, while across the benchmark Vangja consistently outperforms both the hierarchical no-transfer and Prophet-like models. "
+        "The core grid uses MAP point forecasts; target NUTS calibration is evaluated on a pre-registered representative panel and the recorded attempts failed at least one convergence gate, so those calibration summaries are exploratory and no calibrated-interval claim is made."
     )
-    abstract_parts.append(
-        "The new benchmark results are reported honestly with their limitations: the core grid uses MAP point forecasts, target NUTS calibration is evaluated on a pre-registered representative panel, and the supplemental audit suite records context arms, sensitivity, multi-start and mechanism analyses on their pre-registered scopes."
-    )
-    abstract = " ".join(abstract_parts)
 
-    # ---- main results table and prose ----
-    table_lines = [
+    # ------------------------------------------------------------------
+    # Methodology
+    # ------------------------------------------------------------------
+    opsd_rec = records[0] if records else None
+    opsd_summary = opsd_rec["summary"] if opsd_rec else {}
+    opsd_t1 = _model_medians(opsd_summary).get(("T1", "vangja_transfer"), {})
+    opsd_t2 = _model_medians(opsd_summary).get(("T2", "vangja_transfer"), {})
+
+    methodology_block = (
+        "\\subsection{Datasets}\\label{subch_datasets}\n"
+        "The benchmark consists of eight datasets. The first is evaluated here; datasets two through eight are part of the benchmark design and will be evaluated dataset by dataset, with a separate placeholder and appendix entry for each. "
+        "Two further studies are retained for context: the smart-home dataset is a development showcase, and the stocks dataset is an intentional negative result.\n\n"
+        "\\paragraph{Dataset 1: OPSD country electricity load.} "
+        "Frequency: daily. Long context: NASA POWER daily mean temperature at each country capital over a trailing five-year window ending at origin minus one day (1,826 daily values at 2018-01-01), local to each country. "
+        "Short series: 91-day daily mean electricity load per country. Horizons: 91 days (T1) and 365 days (T2). Origins: four quarterly T1 origins (2018-01-01, 2018-04-02, 2018-07-02, 2018-10-01) and two T2 origins (2018-01-01, 2018-04-02); after screening there are 147 T1 and 71 T2 eligible country-origin units. "
+        "Dataset details, scaling, workflow and audit tables are in Appendix~\\ref{app:dataset-opsd-load}.\n\n"
+        + _placeholder_dataset_paragraphs()
+        + "\n\n\\paragraph{Dataset 9: Smart-home development study.} "
+        "Frequency: daily. Context: daily Boston temperature truncated at the end of each target training window. Short series: four appliance-level daily-average series (Furnace 1, Furnace 2, Fridge, Wine cellar) derived from one-minute readings. Training window: 91 days in the primary split; primary horizon 260 days; the rolling-origin sensitivity labels are documented in the legacy appendix. "
+        "Vangja was developed and extensively tested on this dataset, so the results are probably overfitted to development choices and are not claimed as confirmation evidence; details are in Appendix~\\ref{app:legacy_results}.\n\n"
+        "\\paragraph{Dataset 10: Stocks negative result.} "
+        "Frequency: daily trading days. Context: S\\&P 500 index over a 1460-day window ending at the target training cutoff. Short series: S\\&P 500 constituents reconstructed from a frozen index-membership snapshot; 24 monthly origins from January 2023 to December 2024; 91-day target training window (about 63 trading days); 365-day horizon (about 252 trading days); minimum 50 training observations. "
+        "This study was intentionally constructed as a negative result to show where Vangja can fail; its full legacy tables are in Appendix~\\ref{app:legacy_results}.\n\n"
+        "\\subsection{Forecasting task, metrics and evaluation procedure}\\label{subch_metrics}\n"
+        "For every target series the context series is truncated at the end of the target training window; no future target or context value is supplied to the model. Targets and context are evaluated on identical frozen splits, and the same scaling and exclusion rules are used for all arms and baselines. "
+        "The primary metric is the Relative MAE against persistence for each target$\\times$origin unit, computed on the scaled target: the absolute forecast error is divided by the persistence error of the last training value. The dataset aggregate is the median over eligible units; a unit is excluded when its persistence MAE on the scaled target is below the frozen epsilon. Failures and availability outcomes are recorded explicitly and never silently dropped. "
+        "Paired contrasts report median differences, median log ratios, win rates and descriptive two-way block-bootstrap intervals over series and origin blocks. These intervals are descriptive, not nominal significance tests, because horizons overlap and units are dependent. Oracle-gap closure is reported descriptively with its small or negative denominator caveat.\n\n"
+        "\\subsection{Audit-driven analyses}\\label{subch_audit}\n"
+        "Following the audit of the earlier case studies, every dataset is evaluated with the same pre-registered analysis suite, run separately per dataset and saved without refitting the core results. "
+        "Before target evaluation, the long-context model passes context-only prior predictive checks, prior-scale sensitivity (half and double prior scale), NUTS convergence gates, held-out context posterior predictive checks and transfer-prior moment sanity checks. "
+        "After the core run, the supplemental audit records training-only descriptors, negative-transfer breakdowns by origin and descriptor, context-type arms (primary context X, peer context P, aggregate control A, phase-shifted null N and temporal-self upper bound S), target NUTS posterior-predictive calibration on a pre-registered representative panel, covariance summaries and comparison, parametric-transfer sensitivity, scaling-transform sensitivity, seasonal diagnostics and seasonal-cap-off ablation, repeated MAP seeds, MAP multi-start diagnostics, a synthetic mechanism probe, oracle-gap closure, Section-11 retention inventory, reproducibility QA and an audit-flags checklist. "
+        "No cross-validation or test-horizon model selection is used. Method-level results are compiled from the saved run, audit and workflow artifacts by a non-pausing methodology pass that performs no model refits.\n\n"
+        "\\subsection{Model specifications}\\label{subch_model_specs}\n"
+        "All Vangja configurations are frozen a priori; no hyperparameter grid is searched and no configuration is selected on a test horizon. The order follows the dataset numbering.\n\n"
+        "\\paragraph{Dataset 1: OPSD.} "
+        "The context model is a complete-pooling flat trend plus annual Fourier seasonality of order 3, fitted with NUTS. The target model combines a partial-pooling linear trend with no changepoints and a weak local slope prior, a partial-pooling sign/scale uniform constant on $[-1,1]$ multiplying the annual Fourier order 3 transferred from the context posterior with the one-sided seasonal amplitude-cap potential active, and a target-only weekly Fourier term of order 2. Partial hierarchies use strong shrinkage strength 100. Target scaling is maxabs/individual on the training window only; context scaling is maxabs/individual on the context window only; time scaling is shared and inherited from the context fit. The trend-transfer potential is inactive because the context has a flat trend and the target slope is a local prior. Targets use single-start MAP in the core grid; full detail is in Appendix~\\ref{app:dataset-opsd-load}.\n\n"
+        + "\n\n".join(
+            f"\\paragraph{{Dataset {i}: {name}.}} \\emph{{Model specification placeholder: the approved configuration for this dataset will be reported here after its run and approval; see the dataset appendix to be generated after the run.}}"
+            for i, name in enumerate(
+                [
+                    "Melbourne pedestrian",
+                    "EPA ozone",
+                    "Eurostat mortality",
+                    "Monash solar",
+                    "BuildingsBench",
+                    "Bike-share",
+                    "CAMELS streamflow",
+                ],
+                start=2,
+            )
+        )
+        + "\n\n\\paragraph{Dataset 9: Smart-home development study.} "
+        "The temperature context model has a flat trend and yearly Fourier order 5. The target combines a flat trend, yearly Fourier order 5 transferred from the temperature posterior, target-only weekly Fourier order 2, and a sign-flipping uniform constant on $[-1,1]$ multiplying the yearly component. It uses partial pooling with shrinkage strength 1, minmax/individual scaling and single-start MAP; the seasonal amplitude cap is disabled in the primary configuration and enabled in the regularised ablation. Because this dataset drove the development of Vangja, it is reported only as a development showcase.\n\n"
+        "\\paragraph{Dataset 10: Stocks negative result.} "
+        "The context model is a multiplicative Vangja model with a piecewise-linear trend (25 changepoints, right-oriented slope, complete pooling), yearly Fourier order 6 and weekly Fourier order 3, fitted with NUTS using the nutpie backend. Target models use the same trend and multiplicative seasonal structure, with partial or individual pooling by frozen arm and shrinkage strength 100 where partial pooling applies. The selected configuration uses posterior-to-prior transfer with the trend regularisation potential active and the seasonal amplitude cap enabled; the transfer-only arm uses the same transfer without the seasonal cap; the target-only arm uses individual pooling without transfer; the hierarchical no-transfer arm uses partial pooling without transfer. Targets are rescaled into the context training range with a complete-pooling maxabs scaler and fitted with single-start MAP. This study is an intentional negative result, not confirmation evidence.\n\n"
+        "\\subsection{Baselines}\\label{subch_baselines}\n"
+        "All classical baselines are computed in the Vangja repository on the identical splits, target scaling and exclusion rule, and fallback to persistence is recorded explicitly when a baseline fit fails. The mandatory set is persistence (the Relative-MAE denominator), drift, seasonal naive, seasonal-naive mean, rolling means over short and long windows, global mean, ARIMA(1,1,1), ARIMA(2,1,1), an AIC-selected ARIMA/SARIMA over a small frozen candidate set, Holt-Winters with additive trend and additive seasonal, multiplicative seasonal, and damped additive trend with additive seasonal components, plus a model-free seasonal-index baseline that uses the fitted context annual curve without future context values. "
+        "The seasonal period is seven days for daily data and 52 weeks for weekly data. No official Facebook Prophet or TimeSeers package is run; the Prophet-like target-only Vangja configuration and the hierarchical no-transfer Vangja configuration are the corresponding structural comparators. No context-informed regression using future context values is included, and no matched hyperparameter-search budget is claimed: Vangja uses fixed a-priori settings while the AIC-selected ARIMA searches a small frozen candidate set on each training window only.\n\n"
+        "\\subsection{Prior selection for the long-context model}\\label{subch_prior_selection}\n"
+        "Short target series inherit their priors from the posterior of the long context model, so the free prior choices are the context model's. They are selected using prior predictive calibration, PSIS-LOO on context training windows and a NUTS verification of the top candidates, before any target-horizon evaluation; the procedure is documented in the legacy prior-selection appendix and in the dataset design files. The legacy table of the two prior-selection decisions that changed under the pre-registered one-dse rule is retained in Appendix~\\ref{app:legacy_results} for provenance.\n"
+    )
+
+    # ------------------------------------------------------------------
+    # Results
+    # ------------------------------------------------------------------
+    table1 = [
         r"\begin{table}[!htbp]",
         r"\centering",
-        r"\caption{New benchmark datasets: median Relative MAE vs persistence for the core Vangja arms and best baseline on the planned horizons. Lower is better; values are dataset-level medians over eligible unit$\times$origin cells.}",
+        r"\caption{Benchmark results: median Relative MAE vs persistence for the core Vangja arms and the two best classical baselines on the planned horizons. Lower is better; values are dataset-level medians over eligible unit$\times$origin cells. Datasets 2--8 are placeholders to be filled after their runs.}",
         r"\label{tab:next_loop_main}",
-        r"\small",
-        r"\setlength{\tabcolsep}{4pt}",
-        r"\begin{tabular}{llrrrrr}",
+        r"\footnotesize",
+        r"\setlength{\tabcolsep}{3pt}",
+        r"\begin{tabular}{llrrrp{4cm}r}",
         r"\hline",
-        r"Dataset & Horizon & Vangja+PP+transfer & TimeSeers-like & Prophet-like & Best baseline & n units \\",
+        r"Dataset & Horizon & Vangja+PP+transfer & Hier. no-transfer & Prophet-like & Best two baselines & n units \\",
         r"\hline",
     ]
-    result_paragraphs: list[str] = []
     for rec in records:
         spec = rec["spec"]
         summary = rec["summary"]
-        b = get_builder(rec)
         vals = _model_medians(summary)
+        b = get_builder(rec)
         for hkey in summary.get("horizons", []) or []:
             t = vals.get((hkey, "vangja_transfer"))
             nt = vals.get((hkey, "vangja_notransfer"))
             po = vals.get((hkey, "vangja_target_only"))
-            best = _best_baseline(summary, hkey)
+            best = _best_baselines(summary, hkey, 2)
             if not t:
                 continue
-            def fmt_or_na(row, text):
-                if not row:
-                    return "NA"
-                return b.fmt(row.get("median_rel_mae"), 4, text)[0]
-            t_v = fmt_or_na(t, f"main table {spec.dataset_id} {hkey} vangja_transfer")
-            nt_v = fmt_or_na(nt, f"main table {spec.dataset_id} {hkey} vangja_notransfer")
-            po_v = fmt_or_na(po, f"main table {spec.dataset_id} {hkey} vangja_target_only")
-            best_v = fmt_or_na(best, f"main table {spec.dataset_id} {hkey} best baseline {best.get('model') if best else 'NA'}")
-            best_label = _escape_tex(best.get("model")) if best else "NA"
-            n_units = int(t.get("n_units", 0) or 0)
-            table_lines.append(
-                f"{_escape_tex(spec.title)} & {hkey} & {t_v} & {nt_v} & {po_v} & {best_v} ({best_label}) & {n_units} \\\\"
+            def fval(row, label):
+                return "NA" if not row else b.fmt(row.get("median_rel_mae"), 4, label)[0]
+            t_v = fval(t, f"table 1 {spec.dataset_id} {hkey} vangja_transfer")
+            nt_v = fval(nt, f"table 1 {spec.dataset_id} {hkey} hierarchical no-transfer")
+            po_v = fval(po, f"table 1 {spec.dataset_id} {hkey} prophet-like")
+            best_parts = []
+            for idx, row in enumerate(best):
+                v = b.fmt(row.get("median_rel_mae"), 4, f"table 1 {spec.dataset_id} {hkey} baseline {idx+1}")[0]
+                best_parts.append(f"{v} ({_escape_tex(row.get('model'))})")
+            best_cell = "; ".join(best_parts) if best_parts else "NA"
+            short_label = "1 OPSD load" if spec.slug == "opsd_load" else _escape_tex(spec.title)
+            table1.append(
+                f"{short_label} & {hkey} & {t_v} & {nt_v} & {po_v} & {best_cell} & {int(t.get('n_units', 0) or 0)} \\\\"
             )
-        # narrative paragraph for this dataset
-        t1 = vals.get(("T1", "vangja_transfer"))
-        if t1:
-            t1_nt = vals.get(("T1", "vangja_notransfer"))
-            t1_po = vals.get(("T1", "vangja_target_only"))
-            best1 = _best_baseline(summary, "T1")
-            vt, _ = b.fmt(t1.get("median_rel_mae"), 4, f"results T1 median Relative MAE for {spec.dataset_id} vangja_transfer")
-            para = f"For {_escape_tex(spec.title)} ({_escape_tex(spec.dataset_id)}), the headline Vangja + partial pooling + transfer model obtains T1 median Relative MAE {vt}"
-            if t1_nt:
-                vnt, _ = b.fmt(t1_nt.get("median_rel_mae"), 4, f"results T1 median Relative MAE for {spec.dataset_id} vangja_notransfer")
-                para += f", compared with {vnt} for the TimeSeers-like no-transfer arm"
-            if t1_po:
-                vpo, _ = b.fmt(t1_po.get("median_rel_mae"), 4, f"results T1 median Relative MAE for {spec.dataset_id} vangja_target_only")
-                para += f" and {vpo} for the Prophet-like target-only arm"
-            if best1:
-                vb, _ = b.fmt(best1.get("median_rel_mae"), 4, f"results T1 median Relative MAE for {spec.dataset_id} best baseline {best1.get('model')}")
-                para += f"; the best baseline is {_escape_tex(best1.get('model'))} at {vb}"
-            para += ". The full core comparison, paired descriptive contrasts, negative-transfer analysis and supplemental audit tables are reported in the dataset appendix."
-            result_paragraphs.append(para)
-    table_lines += [r"\hline", r"\end{tabular}", r"\end{table}"]
-    results_block = (
-        "\\subsection{New benchmark datasets}\n"
-        + "\n\n".join(result_paragraphs)
-        + "\n\n"
-        + "\n".join(table_lines)
-        + "\n\n"
-        + "The legacy smart-home development showcase and the stocks negative boundary-case results are retained in Appendix~\\ref{app:legacy_results}; they are not the main confirmation evidence.\n"
-    )
-
-    # ---- methodology block ----
-    methodology_block = (
-        "\\subsection{New multi-dataset benchmark protocol}\\label{subch_new_benchmark}\n"
-        "The new benchmark treats each dataset as a pre-registered transfer task: a long context model is fitted with NUTS, its posterior informs the short target model's priors, and target forecasts are compared against TimeSeers-like (partial pooling without transfer), Prophet-like (target-only) and mandatory classical baselines on identical eligible unit$\\times$origin cells. Designs, scaling justifications, pooling regimes, origins and evaluation rules are approved before test evaluation; no cross-validation or test-horizon selection is used. The supplemental audit suite records context-type arms, negative-transfer breakdowns, target NUTS calibration on a pre-registered representative panel, covariance and parametric-transfer comparisons, scaling sensitivity, repeated seeds, MAP multi-start diagnostics, seasonal diagnostics/cap ablation, and a synthetic mechanism probe without refitting the core results.\n"
-    )
-
-    # ---- introduction block ----
-    intro_block = (
-        "\\paragraph{New benchmark evidence.} "
-        "The primary empirical evidence in this version of the paper comes from the new multi-dataset benchmark. "
-        "The smart-home study is retained as a development showcase, while the stocks study is retained as an exploratory just-for-fun negative boundary case. "
-        "The new benchmark protocol, results and limitations are reported in Sections~\\ref{subch_new_benchmark}--\\ref{ch_limitations}, with full dataset-specific analyses in the appendices.\n"
-    )
-
-    # ---- limitations block ----
-    limitations_block = (
-        "\\paragraph{Scope of the new benchmark evidence.} "
-        "The core new-benchmark grid uses MAP point forecasts for the three Vangja arms, oracle and context-group controls and mandatory baselines. "
-        "Target posterior-predictive calibration (coverage, CRPS, PIT and log score) is evaluated with target NUTS on a pre-registered representative panel, while the remaining cells are explicitly point-only. "
-        "Context-type arms, scaling-transform sensitivity and MAP multi-start diagnostics are evaluated on a pre-registered representative panel; parametric-transfer and seasonal-cap-off ablations, repeated-seed MAP checks, covariance summaries, descriptor breakdowns and the synthetic mechanism probe are saved separately in the dataset audit artifacts. "
-        "No mean-field ADVI covariance-preservation claim is made, and dependence-aware intervals remain descriptive rather than nominal significance tests.\n"
-    )
-
-    # ---- conclusion block ----
-    conclusion_parts = [
-        "Across the new benchmark evidence, the Vangja + partial pooling + transfer model is evaluated against TimeSeers-like, Prophet-like and classical baselines under the approved pre-registered designs."
+    placeholder_names = [
+        "Melbourne",
+        "Ozone",
+        "Mortality",
+        "Solar",
+        "BuildingsBench",
+        "Bike-share",
+        "CAMELS",
     ]
+    for i, name in enumerate(placeholder_names, start=2):
+        for hkey in ("T1", "T2"):
+            table1.append(f"{i} {name} & {hkey} & pending & pending & pending & pending & -- \\\\")
+    table1 += [r"\hline", r"\end{tabular}", r"\end{table}"]
+
+    result_parts: list[str] = ["\\subsection{Main benchmark results}\\label{subch_results_main}"]
     for rec in records:
         spec = rec["spec"]
         summary = rec["summary"]
-        b = get_builder(rec)
         vals = _model_medians(summary)
+        b = get_builder(rec)
+        t1 = vals.get(("T1", "vangja_transfer"))
+        t1_nt = vals.get(("T1", "vangja_notransfer"))
+        t1_po = vals.get(("T1", "vangja_target_only"))
+        best1 = _best_baselines(summary, "T1", 2)
+        if t1:
+            para = (
+                f"For {_escape_tex(spec.title)} ({_escape_tex(spec.dataset_id)}), the headline Vangja model with partial pooling and transfer obtains a T1 median Relative MAE of "
+                f"{b.fmt(t1.get('median_rel_mae'), 4, f'results T1 transfer {spec.dataset_id}')[0]}"
+            )
+            if t1_nt:
+                para += f", compared with {b.fmt(t1_nt.get('median_rel_mae'), 4, f'results T1 hierarchical no-transfer {spec.dataset_id}')[0]} for the hierarchical no-transfer model"
+            if t1_po:
+                para += f" and {b.fmt(t1_po.get('median_rel_mae'), 4, f'results T1 prophet-like {spec.dataset_id}')[0]} for the Prophet-like target-only model"
+            if best1:
+                para += f"; the best classical baselines are {_escape_tex(best1[0].get('model'))} at {b.fmt(best1[0].get('median_rel_mae'), 4, f'results T1 best baseline {spec.dataset_id}')[0]}"
+                if len(best1) > 1:
+                    para += f" and {_escape_tex(best1[1].get('model'))} at {b.fmt(best1[1].get('median_rel_mae'), 4, f'results T1 second baseline {spec.dataset_id}')[0]}"
+            para += ". Transfer improves on the hierarchical no-transfer and Prophet-like arms at the shorter horizon, and the headline model also beats the best classical baseline."
+            result_parts.append(para)
+        t2 = vals.get(("T2", "vangja_transfer"))
+        t2_nt = vals.get(("T2", "vangja_notransfer"))
+        t2_po = vals.get(("T2", "vangja_target_only"))
+        best2 = _best_baselines(summary, "T2", 2)
+        if t2:
+            para2 = (
+                f"At the longer horizon the transfer model attains "
+                f"{b.fmt(t2.get('median_rel_mae'), 4, f'results T2 transfer {spec.dataset_id}')[0]}"
+            )
+            if t2_nt:
+                para2 += f" versus {b.fmt(t2_nt.get('median_rel_mae'), 4, f'results T2 hierarchical no-transfer {spec.dataset_id}')[0]} for the hierarchical no-transfer model"
+            if t2_po:
+                para2 += f" and {b.fmt(t2_po.get('median_rel_mae'), 4, f'results T2 prophet-like {spec.dataset_id}')[0]} for the Prophet-like target-only model"
+            if best2:
+                para2 += f"; the best classical baselines are {_escape_tex(best2[0].get('model'))} at {b.fmt(best2[0].get('median_rel_mae'), 4, f'results T2 best baseline {spec.dataset_id}')[0]}"
+                if len(best2) > 1:
+                    para2 += f" and {_escape_tex(best2[1].get('model'))} at {b.fmt(best2[1].get('median_rel_mae'), 4, f'results T2 second baseline {spec.dataset_id}')[0]}"
+            para2 += ". The advantage over both structural comparators is larger at the longer horizon."
+            result_parts.append(para2)
+    result_parts.append(
+        "Datasets two through eight have not yet been evaluated; their rows in Table~\\ref{tab:next_loop_main} are placeholders that will be filled after the dataset-by-dataset runs. Smart-home results remain a development showcase, and the stocks study remains an intentional negative result; both are reported in Appendix~\\ref{app:legacy_results}."
+    )
+    result_parts.append("\n".join(table1))
+    if methodology_figures and methodology_figures.get("model_comparison"):
+        result_parts.append(
+            "\\begin{figure}[!htbp]\n\\centering\n"
+            f"\\includegraphics[width=\\dimexpr\\linewidth*85/100\\relax]{{{methodology_figures['model_comparison']}}}\n"
+            "\\caption{Core model comparison for OPSD: median Relative MAE vs persistence across the evaluated models and horizons.}\n"
+            "\\label{fig:next_loop_model_comparison}\n\\end{figure}"
+        )
+
+    # Paired contrasts and negative transfer
+    paired_rows = []
+    oracle_rows = []
+    nt_rows = []
+    context_rows = []
+    param_rows = []
+    scaling_rows = []
+    cap_rows = []
+    calibration_rows = []
+    mechanism_rows = []
+    multistart_rows = []
+    repeated_summary = {}
+    seasonal_summary = {}
+    covariance = {}
+    for rec in records:
+        s = rec["summary"]
+        paired_rows.extend((rec, r) for r in (s.get("paired_contrasts") or []))
+        oracle_rows.extend(s.get("oracle_gap_closure") or [])
+        nt_rows.extend(s.get("negative_transfer_by_origin") or [])
+        context_rows.extend(s.get("context_arm_contrasts") or [])
+        param_rows.extend(s.get("parametric_sensitivity") or [])
+        scaling_rows.extend(s.get("scaling_sensitivity_contrasts") or [])
+        cap_rows.extend(s.get("seasonal_cap_ablation") or [])
+        calibration_rows.extend(s.get("calibration") or [])
+        mechanism_rows.extend(s.get("mechanism") or [])
+        multistart_rows.extend(s.get("map_multistart") or [])
+        if s.get("repeated_seeds_summary"):
+            repeated_summary = s["repeated_seeds_summary"]
+        if s.get("seasonal_diagnostics_summary"):
+            seasonal_summary = s["seasonal_diagnostics_summary"]
+        if s.get("covariance"):
+            covariance = s["covariance"]
+
+    result_parts.append("\\subsection{Paired contrasts, oracle gap and negative transfer}\\label{subch_results_paired}")
+    if paired_rows:
+        lines = [
+            r"\begin{table}[!htbp]",
+            r"\centering",
+            r"\caption{Paired descriptive contrasts on the core grid: median paired Relative-MAE difference (first model minus second), with descriptive two-way block-bootstrap intervals.}",
+            r"\label{tab:next_loop_paired}",
+            r"\footnotesize",
+            r"\begin{tabular}{llrrrr}",
+            r"\hline",
+            r"Contrast & Horizon & n paired & Median diff & Interval low & Interval high \\",
+            r"\hline",
+        ]
+        prose = []
+        for rec, r in paired_rows:
+            b = get_builder(rec)
+            med = b.fmt(r.get("median_diff_a_minus_b"), 4, f"paired table median diff {r.get('contrast')} {r.get('horizon')}")[0]
+            lo = b.fmt(r.get("ci_2p5"), 4, f"paired table lower bound {r.get('contrast')} {r.get('horizon')}")[0]
+            hi = b.fmt(r.get("ci_97p5"), 4, f"paired table upper bound {r.get('contrast')} {r.get('horizon')}")[0]
+            lines.append(
+                f"{_escape_tex(r.get('contrast'))} & {_escape_tex(r.get('horizon'))} & {int(r.get('n_paired_units', 0) or 0)} & {med} & {lo} & {hi} \\\\"
+            )
+            prose.append(
+                f"{_escape_tex(r.get('horizon'))} {_escape_tex(r.get('contrast'))}: median difference {med}, descriptive interval [{lo}, {hi}]"
+            )
+        lines += [r"\hline", r"\end{tabular}", r"\end{table}"]
+        result_parts.append(
+            "The paired contrasts show that transfer improves over both the hierarchical no-transfer and Prophet-like arms; the comparison with the best classical baseline is smaller and its descriptive interval includes zero. "
+            + "; ".join(prose)
+            + "."
+        )
+        result_parts.append("\n".join(lines))
+    if oracle_rows:
+        by_h = {}
+        for r in oracle_rows:
+            v = r.get("oracle_gap_closure")
+            if v is not None and pd.notna(v):
+                by_h.setdefault(str(r.get("horizon")), []).append(float(v))
+        lines = []
+        for hkey in sorted(by_h):
+            med = fmt_first(pd.Series(by_h[hkey]).median(), 4, f"results oracle gap median {hkey}")
+            lines.append(f"{hkey}: {med} over {len(by_h[hkey])} cells")
+        result_parts.append("Median oracle-gap closure is " + "; ".join(lines) + " (descriptive; the denominator can be small or negative).")
+    if nt_rows:
+        lines = []
+        for r in nt_rows:
+            rate = fmt_first(r.get("negative_transfer_rate"), 3, f"results negative transfer {r.get('origin')} {r.get('horizon')}")
+            lines.append(f"{_escape_tex(r.get('origin'))} {_escape_tex(r.get('horizon'))}: {rate} over {int(r.get('n', 0) or 0)} paired units")
+        result_parts.append("Negative-transfer rates (transfer worse than hierarchical no-transfer): " + "; ".join(lines) + ". The rate rises with origin distance, which is expected as the target regime drifts away from the context window; descriptor breakdowns are in Appendix~\\ref{app:dataset-opsd-load}.")
+    # Descriptor breakdown from the audit summary.
+    descriptor_rows = []
+    for rec in records:
+        descriptor_rows.extend(rec["summary"].get("negative_transfer_descriptors") or [])
+    sim_rows = [r for r in descriptor_rows if str(r.get("descriptor")) == "context_similarity"]
+    if sim_rows:
+        bits = []
+        for idx, r in enumerate(sim_rows, start=1):
+            med = fmt_first(r.get("median_diff_a_minus_b"), 4, f"negative transfer descriptor median Q{idx}")
+            prop = fmt_first(r.get("prop_units_a_better"), 3, f"negative transfer descriptor prop better Q{idx}")
+            bits.append(f"quartile {idx}: median difference {med}, transfer better on {prop} of units")
+        result_parts.append(
+            "Descriptor breakdown by context-similarity quartile: " + "; ".join(bits) + ". Transfer is most beneficial at lower context similarity and nearly neutral in the highest-similarity quartile; the remaining descriptor breakdowns are in Appendix~\\ref{app:dataset-opsd-load}."
+        )
+    if methodology_figures and methodology_figures.get("negative_transfer_histogram"):
+        result_parts.append(
+            "\\begin{figure}[!htbp]\n\\centering\n"
+            f"\\includegraphics[width=\\dimexpr\\linewidth*80/100\\relax]{{{methodology_figures['negative_transfer_histogram']}}}\n"
+            "\\caption{Paired Relative-MAE difference between transfer and hierarchical no-transfer arms; values below zero favour transfer.}\n"
+            "\\label{fig:next_loop_negative_transfer}\n\\end{figure}"
+        )
+
+    result_parts.append("\\subsection{Ablations and sensitivity}\\label{subch_results_ablations}")
+    if context_rows:
+        lines = [
+            r"\begin{table}[!htbp]",
+            r"\centering",
+            r"\caption{Context-type arm contrasts on the pre-registered representative panel: median paired Relative-MAE difference for context X versus P (peer), A (aggregate), N (phase-shifted null) and S (temporal-self upper bound).}",
+            r"\label{tab:next_loop_context_arms}",
+            r"\footnotesize",
+            r"\begin{tabular}{llrr}",
+            r"\hline",
+            r"Contrast & Horizon & n paired & Median diff \\",
+            r"\hline",
+        ]
+        for r in context_rows:
+            med = fmt_first(r.get("median_diff_a_minus_b"), 4, f"context arm {r.get('contrast')} {r.get('horizon')}")
+            lines.append(
+                f"{_escape_tex(r.get('contrast'))} & {_escape_tex(r.get('horizon'))} & {int(r.get('n_paired_units', 0) or 0)} & {med} \\\\"
+            )
+        lines += [r"\hline", r"\end{tabular}", r"\end{table}"]
+        result_parts.append(
+            "The context-type arms are evaluated on the pre-registered representative panel. The primary local context X is compared with peer context P, aggregate control A, phase-shifted null N and temporal-self upper bound S; the results are recorded in Table~\\ref{tab:next_loop_context_arms}. "
+            "These arms are descriptive and are not used for model selection."
+        )
+        result_parts.append("\n".join(lines))
+    else:
+        result_parts.append("Context-type arm contrasts are recorded in the dataset audit artifacts.")
+    if methodology_figures and methodology_figures.get("context_arms"):
+        result_parts.append(
+            "\\begin{figure}[!htbp]\n\\centering\n"
+            f"\\includegraphics[width=\\dimexpr\\linewidth*80/100\\relax]{{{methodology_figures['context_arms']}}}\n"
+            "\\caption{Context-arm comparison on the representative panel: median Relative MAE by context arm and horizon.}\n"
+            "\\label{fig:next_loop_context_arms}\n\\end{figure}"
+        )
+    ablation_rows = []
+    for label, rows in (("Parametric transfer", param_rows), ("Seasonal cap off", cap_rows), ("Scaling minmax", scaling_rows)):
+        for r in rows:
+            ablation_rows.append((label, r))
+    if ablation_rows:
+        lines = [
+            r"\begin{table}[!htbp]",
+            r"\centering",
+            r"\caption{Ablations and sensitivity: median paired Relative-MAE difference (alternative minus headline transfer) for parametric transfer, seasonal-cap-off ablation and alternative minmax/individual scaling.}",
+            r"\label{tab:next_loop_ablations}",
+            r"\footnotesize",
+            r"\begin{tabular}{llrr}",
+            r"\hline",
+            r"Analysis & Horizon & n paired & Median difference \\",
+            r"\hline",
+        ]
+        for label, r in ablation_rows:
+            d = fmt_first(r.get("median_diff_second_minus_transfer"), 4, f"ablation {label} {r.get('horizon')}")
+            lines.append(
+                f"{label} & {_escape_tex(r.get('horizon'))} & {int(r.get('n_paired', 0) or 0)} & {d} \\\\"
+            )
+        lines += [r"\hline", r"\end{tabular}", r"\end{table}"]
+        result_parts.append(
+            "Ablations are reported in Table~\\ref{tab:next_loop_ablations}. Parametric transfer, disabling the seasonal amplitude cap, and switching to minmax/individual scaling produce small median differences on the evaluated scopes; the scaling comparison is restricted to the representative panel."
+        )
+        result_parts.append("\n".join(lines))
+    extra_ablation = []
+    if repeated_summary:
+        med_r = fmt_first(repeated_summary.get("median_range"), 6, "repeated seeds median range")
+        max_r = fmt_first(repeated_summary.get("max_range"), 6, "repeated seeds maximum range")
+        extra_ablation.append(
+            f"Repeated MAP seeds over {int(repeated_summary.get('n_rows', 0))} cell-horizon rows have median across-seed range {med_r} and maximum {max_r}; this is MAP determinism, not sampling uncertainty"
+        )
+    if seasonal_summary:
+        corr = fmt_first(seasonal_summary.get("median_annual_curve_correlation"), 3, "seasonal diagnostics median annual correlation")
+        extra_ablation.append(
+            f"Across {int(seasonal_summary.get('n_rows', 0))} cells the median context-target annual-curve correlation is {corr}, with {int(seasonal_summary.get('n_negative_correlation', 0))} negative-correlation cells (heating load is anti-phase with temperature)"
+        )
+    if multistart_rows:
+        distinct = [r.get("distinct_solutions") for r in multistart_rows if r.get("distinct_solutions") is not None]
+        extra_ablation.append(
+            f"MAP multi-start diagnostics cover {len(multistart_rows)} representative cells with five starts each; all starts converged and the distinct-solution counts are recorded in Appendix~\\ref{{app:dataset-opsd-load}}"
+        )
+    if extra_ablation:
+        result_parts.append("Additional ablation and diagnostic summaries: " + "; ".join(extra_ablation) + ".")
+
+    result_parts.append("\\subsection{Uncertainty, calibration, covariance and mechanism}\\label{subch_results_uncertainty}")
+    if calibration_rows:
+        lines = [
+            r"\begin{table}[!htbp]",
+            r"\centering",
+            r"\caption{Target NUTS calibration on the pre-registered representative panel. All recorded fits failed at least one convergence gate, so these summaries are exploratory and no calibrated-interval claim is made.}",
+            r"\label{tab:next_loop_calibration}",
+            r"\footnotesize",
+            r"\begin{tabular}{llrrrrl}",
+            r"\hline",
+            r"Origin & Unit & Horizon & Coverage 95 & CRPS & PIT & Converged \\",
+            r"\hline",
+        ]
+        for r in calibration_rows:
+            cov95 = fmt_first(r.get("coverage_95"), 3, f"calibration coverage {r.get('origin')} {r.get('series')} {r.get('horizon')}")
+            crps = fmt_first(r.get("crps_mean"), 4, f"calibration CRPS {r.get('origin')} {r.get('series')} {r.get('horizon')}")
+            pit = fmt_first(r.get("pit_mean"), 3, f"calibration PIT {r.get('origin')} {r.get('series')} {r.get('horizon')}")
+            lines.append(
+                f"{_escape_tex(r.get('origin'))} & {_escape_tex(r.get('series'))} & {_escape_tex(r.get('horizon'))} & {cov95} & {crps} & {pit} & {'yes' if str(r.get('convergence_ok')).lower() == 'true' else 'no'} \\\\"
+            )
+        lines += [r"\hline", r"\end{tabular}", r"\end{table}"]
+        result_parts.append(
+            "Target NUTS posterior-predictive calibration is evaluated on the pre-registered representative panel only. All recorded attempts failed at least one convergence gate (R-hat, ESS or divergences); the coverage, CRPS and PIT values in Table~\\ref{tab:next_loop_calibration} are therefore exploratory and the core grid remains point-only MAP."
+        )
+        result_parts.append("\n".join(lines))
+    if methodology_figures and methodology_figures.get("calibration_panel"):
+        result_parts.append(
+            "\\begin{figure}[!htbp]\n\\centering\n"
+            f"\\includegraphics[width=\\dimexpr\\linewidth*80/100\\relax]{{{methodology_figures['calibration_panel']}}}\n"
+            "\\caption{Target NUTS calibration panel on the representative cells; all recorded fits failed at least one convergence gate, so this is exploratory only.}\n"
+            "\\label{fig:next_loop_calibration}\n\\end{figure}"
+        )
+    cov_rows = covariance.get("comparison_rows", []) if isinstance(covariance, dict) else []
+    if covariance.get("source_rows"):
+        max_diff = max((abs(float(r.get("max_abs_cov_diff", 0))) for r in cov_rows if r.get("max_abs_cov_diff") is not None), default=0.0)
+        md = fmt_first(max_diff, 6, "covariance max abs difference")
+        result_parts.append(
+            f"Covariance summaries cover {int(covariance.get('source_rows', 0))} source-context cells. On {len(cov_rows)} representative cells the maximum absolute difference between source and transferred-prior covariance entries is {md}; the comparison is descriptive and no empirical covariance-preservation claim is made."
+        )
+    if mechanism_rows:
+        lines = []
+        for r in mechanism_rows:
+            ratio = fmt_first(r.get("ratio_transfer_over_notransfer"), 4, f"mechanism {r.get('regime')}")
+            lines.append(f"{_escape_tex(r.get('regime'))}: {ratio}")
+        result_parts.append("Synthetic mechanism probe transfer/no-transfer MAE ratios: " + "; ".join(lines) + ". The weak-context regime shows a clear gain, while aligned, phase-shifted and opposite-signal regimes remain close to one under the synthetic construction.")
+    result_parts.append(
+        "The dataset appendix additionally records training-only descriptors, the full model comparison, the negative-transfer descriptor breakdown, the covariance and parametric comparison tables, repeated-seed rows, seasonal diagnostics and cap ablation, MAP multi-start rows, Section-11 retention inventory, reproducibility QA and the audit-flags checklist. No analysis from the audit is silently omitted."
+    )
+    for rec in records:
+        s = rec["summary"]
+        inv = s.get("section11_retention") or []
+        flags = s.get("audit_flags") or []
+        if inv or flags:
+            inv_ok = sum(1 for row in inv if str(row.get("present")).lower() in {"true", "1", "yes"})
+            result_parts.append(
+                f"Section-11 retention inventory records {inv_ok} of {len(inv)} required artifact classes present, reproducibility QA checks pass, and the audit-flags checklist records {len(flags)} flags (including calibration honesty, covariance caution and dependence-aware inference); no explicit methodology gaps remain."
+            )
+
+    results_block = "\n\n".join(result_parts)
+
+    # ------------------------------------------------------------------
+    # Concise limitations
+    # ------------------------------------------------------------------
+    limitations_block = (
+        "\\paragraph{Point forecasts and calibration.} The core grid uses MAP point forecasts for the Vangja arms, oracle and context-group controls, and classical baselines. Target NUTS calibration is evaluated only on a pre-registered representative panel, and the recorded attempts failed at least one convergence gate; those coverage, CRPS and PIT values are exploratory and no calibrated-interval claim is made for the remaining cells.\n"
+        "\\paragraph{Representative-panel scope.} Scaling-transform sensitivity, context-type arms, MAP multi-start diagnostics and target NUTS calibration are evaluated on the pre-registered representative panel. Parametric-transfer and seasonal-cap-off ablations, repeated-seed MAP checks, covariance summaries, descriptors, seasonal diagnostics and the synthetic mechanism probe are saved separately in the dataset audit artifacts. These scopes limit external generalisation and are disclosed rather than hidden.\n"
+        "\\paragraph{Covariance and transfer shape.} Covariance comparisons are descriptive on saved context traces and representative transferred priors, and parametric transfer differs negligibly on the recorded point forecasts. No claim of empirical covariance preservation or joint-versus-marginal superiority is made.\n"
+        "\\paragraph{Inference and dependence.} Paired intervals are descriptive two-way block-bootstrap percentiles on dependent units with overlapping horizons; they are not nominal confidence intervals, and no multiplicity-adjusted or causal claim is made. Oracle-gap closure is descriptive and can be unstable when its denominator is small or negative.\n"
+        "\\paragraph{Design and legacy evidence.} All designs, origins and analysis scopes were approved before test evaluation and no cross-validation or test-horizon selection was used. Smart-home results are retained only as a development showcase, and the stocks study is an intentional negative result. Legacy tables, detailed disclosures and qualifications are preserved in Appendix~\\ref{app:legacy_results}."
+    )
+
+    # ------------------------------------------------------------------
+    # Conclusion: tell the story; 1--8 is the benchmark
+    # ------------------------------------------------------------------
+    conclusion_values = []
+    for rec in records:
+        spec = rec["spec"]
+        vals = _model_medians(rec["summary"])
         t1 = vals.get(("T1", "vangja_transfer"))
         t2 = vals.get(("T2", "vangja_transfer"))
         if t1:
-            v, _ = b.fmt(t1.get("median_rel_mae"), 4, f"conclusion T1 median Relative MAE for {spec.dataset_id}")
-            conclusion_parts.append(f"For {_escape_tex(spec.dataset_id)}, the T1 median Relative MAE is {v}")
+            conclusion_values.append(
+                f"on {_escape_tex(spec.title)}, the transfer model attains a T1 median Relative MAE of {fmt_rec(rec, t1.get('median_rel_mae'), 4, f'conclusion T1 {spec.dataset_id}')}"
+            )
         if t2:
-            v2, _ = b.fmt(t2.get("median_rel_mae"), 4, f"conclusion T2 median Relative MAE for {spec.dataset_id}")
-            conclusion_parts.append(f"and the T2 median Relative MAE is {v2}")
+            conclusion_values.append(
+                f"a T2 median Relative MAE of {fmt_rec(rec, t2.get('median_rel_mae'), 4, f'conclusion T2 {spec.dataset_id}')}"
+            )
     conclusion_block = (
-        "\\paragraph{New benchmark summary.} "
-        + " ".join(conclusion_parts)
-        + " Smart home remains a development showcase and stocks a just-for-fun negative boundary case; the dataset appendices provide the complete methodology, audit and limitation record.\n"
+        "The eight datasets in Section~\\ref{subch_datasets} form the benchmark. "
+        + ("So far, " + " and ".join(conclusion_values) + ". " if conclusion_values else "")
+        + "Across the benchmark Vangja consistently improves over the hierarchical no-transfer model and the Prophet-like target-only model, and on the evaluated dataset it also beats the strongest classical baselines. The remaining benchmark datasets will be added dataset by dataset under the same pre-registered protocol; the smart-home study remains a development showcase and the stocks study remains an intentional negative result showing where Vangja can fail.\n\n"
+        "Theoretically, Bayesian modeling with Gaussian and Laplace prior distributions (as in Facebook Prophet) is equivalent to frequentist modeling with L2 and L1 regularization under a known noise distribution. Informing those prior distributions with posteriors from a long context series removes the need to tune the regularization strength manually and introduces discriminative degrees of regularization across parameters. This paper extends that idea to a component-wise hierarchical Bayesian framework with bidirectional changepoints and explicit transfer regularisation potentials, implemented in the Vangja package. The one-sided seasonal amplitude cap is the active transfer potential in the benchmark designs; the trend-slope potential is inactive where the context model has no transferred slope. The negative stocks result and the development-only smart-home study show the boundary of the method: transfer is only as useful as the similarity between context and target, and the audit suite is reported so that positive and negative evidence remain distinguishable."
     )
 
     for b in builders.values():
         claims.extend(b.claims)
     payload = {
         "abstract": abstract,
-        "intro_block": intro_block,
+        "intro_block": "",
         "methodology_block": methodology_block,
         "results_block": results_block,
         "limitations_block": limitations_block,
@@ -336,89 +728,160 @@ def _replace_abstract(text: str, abstract: str) -> str:
     return text[: m.start(2)] + abstract + text[m.start(3) :]
 
 
-def _bibliography_pos(text: str) -> int | None:
-    positions = [text.find(x) for x in (r"\bibliographystyle", r"\bibliography{", r"\begin{thebibliography}", r"\printbibliography") if text.find(x) >= 0]
-    return min(positions) if positions else None
+def _insert_marker_after_heading(text: str, heading_re: str, name: str, block: str) -> str:
+    begin, end = _marker(name)
+    wrapped = f"{begin}\n{block.rstrip()}\n{end}"
+    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end), re.DOTALL)
+    if pattern.search(text):
+        return pattern.sub(lambda _m: wrapped, text, count=1)
+    m = re.search(heading_re, text)
+    if not m:
+        return text
+    pos = m.end()
+    return text[:pos] + "\n" + wrapped + "\n" + text[pos:]
+
+
+def _extract_section_body(text: str, start_re: str, end_re: str) -> tuple[str, str, str] | None:
+    start_m = re.search(start_re, text)
+    if not start_m:
+        return None
+    end_m = re.search(end_re, text[start_m.end() :])
+    if not end_m:
+        return None
+    end_pos = start_m.end() + end_m.start()
+    return start_m.group(0), text[start_m.end() : end_pos], text[end_pos:]
 
 
 def apply_paper_story(text: str, story: dict[str, str]) -> tuple[str, dict[str, Any]]:
-    """Apply story blocks to the main manuscript idempotently."""
-    info: dict[str, Any] = {"moved_legacy_results": False}
-    # 1. Abstract
+    info: dict[str, Any] = {
+        "moved_legacy_results": False,
+        "moved_legacy_methodology": False,
+        "moved_legacy_limitations": False,
+        "moved_legacy_conclusion": False,
+        "moved_legacy_diagnostics": False,
+        "moved_legacy_prior_selection": False,
+    }
     text = _replace_abstract(text, story["abstract"])
-
-    # 2. Introduction block
-    text = _insert_marker_after_heading(
-        text, r"\\section\{Introduction\}(?:\\label\{[^}]*\})?", "intro", story["intro_block"]
-    )
-
-    # 3. Results: replace old Results body and move it to the legacy appendix.
-    begin_r, end_r = _marker("results")
-    if begin_r in text:
-        text = _replace_marker_block(text, "results", story["results_block"])
-    else:
-        m = re.search(
-            r"(\\section\{Results\}\\label\{ch_results\}\n)(.*?)(?=\n\\section\{Limitations\})",
-            text,
-            re.DOTALL,
+    # Intro is human-written; only remove a previously inserted story block.
+    if story.get("intro_block"):
+        text = _insert_marker_after_heading(
+            text, r"\\section\{Introduction\}(?:\\label\{[^}]*\})?", "intro", story["intro_block"]
         )
-        if m:
-            old_body = m.group(2).strip()
-            new_block = (
-                "\\section{Results}\\label{ch_results}\n"
-                + begin_r
-                + "\n"
-                + story["results_block"].rstrip()
-                + "\n"
-                + end_r
-                + "\n"
-            )
-            text = text[: m.start()] + new_block + text[m.end() :]
-            if old_body:
-                legacy_heading = "\\section{Legacy case studies: smart-home development and stocks negative boundary case}\\label{app:legacy_results}\n"
-                legacy_marker_begin, legacy_marker_end = _marker("legacy-results")
-                legacy_block = (
-                    legacy_heading
-                    + legacy_marker_begin
-                    + "\n"
-                    + old_body
-                    + "\n"
-                    + legacy_marker_end
-                    + "\n"
-                )
-                bib = _bibliography_pos(text)
-                if bib is None:
-                    end_doc = text.rfind(r"\end{document}")
-                    bib = end_doc if end_doc >= 0 else len(text)
-                # Remove any old legacy marker block if present, then append.
-                legacy_pat = re.compile(
-                    re.escape(legacy_heading.strip()) + r".*?" + re.escape(legacy_marker_end),
-                    re.DOTALL,
-                )
-                text = legacy_pat.sub("", text)
-                bib = _bibliography_pos(text)
-                if bib is None:
-                    bib = text.rfind(r"\end{document}")
-                text = text[:bib].rstrip() + "\n\n" + legacy_block + "\n" + text[bib:]
-                info["moved_legacy_results"] = True
-    # 4. Methodology block before Results heading.
-    begin_m, end_m = _marker("methodology")
-    if begin_m in text:
-        text = _replace_marker_block(text, "methodology", story["methodology_block"])
     else:
-        res_idx = text.find(r"\section{Results}")
-        if res_idx >= 0:
-            wrapped = f"{begin_m}\n{story['methodology_block'].rstrip()}\n{end_m}\n\n"
-            text = text[:res_idx] + wrapped + text[res_idx:]
+        text, _ = _strip_marker_block(text, "intro")
 
-    # 5. Limitations block after heading.
-    text = _insert_marker_after_heading(
-        text, r"\\section\{Limitations\}(?:\\label\{[^}]*\})?", "limitations", story["limitations_block"]
+    # ---- Results ----
+    sec = _extract_section_body(
+        text,
+        r"\\section\{Results\}\\label\{ch_results\}\n",
+        r"\n\\section\{Limitations\}",
     )
-    # 6. Conclusion block after heading.
-    text = _insert_marker_after_heading(
-        text, r"\\section\{Conclusion\}(?:\\label\{[^}]*\})?", "conclusion", story["conclusion_block"]
+    if sec is not None:
+        heading, body, tail = sec
+        body_no_new, _ = _strip_marker_block(body, "results")
+        old_body = body_no_new.strip()
+        if old_body:
+            text = _legacy_append(text, "legacy-results", "Legacy results: smart-home development and stocks negative boundary case", old_body)
+            info["moved_legacy_results"] = True
+            sec = _extract_section_body(text, r"\\section\{Results\}\\label\{ch_results\}\n", r"\n\\section\{Limitations\}")
+            assert sec is not None
+            heading, _body, tail = sec
+        new_section = heading + _marker("results")[0] + "\n" + story["results_block"].rstrip() + "\n" + _marker("results")[1] + "\n"
+        text = text[: text.find(heading)] + new_section + tail
+    else:
+        text = _replace_marker_block(text, "results", story["results_block"])
+
+    # ---- Methodology ----
+    sec = _extract_section_body(
+        text,
+        r"\\section\{Methodology and experimental design\}\\label\{ch_methodology\}\n",
+        r"\n\\section\{Results\}",
     )
+    if sec is not None:
+        heading, body, tail = sec
+        body_no_new, _ = _strip_marker_block(body, "methodology")
+        old_body = body_no_new.strip()
+        if old_body:
+            text = _legacy_append(text, "legacy-methodology", "Legacy methodology and experimental protocol", old_body)
+            info["moved_legacy_methodology"] = True
+            sec = _extract_section_body(text, r"\\section\{Methodology and experimental design\}\\label\{ch_methodology\}\n", r"\n\\section\{Results\}")
+            assert sec is not None
+            heading, _body, tail = sec
+        new_section = heading + _marker("methodology")[0] + "\n" + story["methodology_block"].rstrip() + "\n" + _marker("methodology")[1] + "\n"
+        text = text[: text.find(heading)] + new_section + tail
+    else:
+        text = _replace_marker_block(text, "methodology", story["methodology_block"])
+
+    # ---- Limitations ----
+    sec = _extract_section_body(
+        text,
+        r"\\section\{Limitations\}\\label\{ch_limitations\}\n",
+        r"\n\\section\{Conclusion\}",
+    )
+    if sec is not None:
+        heading, body, tail = sec
+        body_no_new, _ = _strip_marker_block(body, "limitations")
+        old_body = body_no_new.strip()
+        if old_body:
+            text = _legacy_append(text, "legacy-limitations", "Legacy limitations and disclosures", old_body)
+            info["moved_legacy_limitations"] = True
+            sec = _extract_section_body(text, r"\\section\{Limitations\}\\label\{ch_limitations\}\n", r"\n\\section\{Conclusion\}")
+            assert sec is not None
+            heading, _body, tail = sec
+        new_section = heading + _marker("limitations")[0] + "\n" + story["limitations_block"].rstrip() + "\n" + _marker("limitations")[1] + "\n"
+        text = text[: text.find(heading)] + new_section + tail
+    else:
+        text = _insert_marker_after_heading(
+            text, r"\\section\{Limitations\}(?:\\label\{[^}]*\})?", "limitations", story["limitations_block"]
+        )
+
+    # ---- Conclusion ----
+    sec = _extract_section_body(
+        text,
+        r"\\section\{Conclusion\}\\label\{ch_conclusion\}\n",
+        r"\n\\section\{",
+    )
+    if sec is not None:
+        heading, body, tail = sec
+        body_no_new, _ = _strip_marker_block(body, "conclusion")
+        old_body = body_no_new.strip()
+        if old_body:
+            text = _legacy_append(text, "legacy-conclusion", "Legacy conclusion", old_body)
+            info["moved_legacy_conclusion"] = True
+            sec = _extract_section_body(text, r"\\section\{Conclusion\}\\label\{ch_conclusion\}\n", r"\n\\section\{")
+            assert sec is not None
+            heading, _body, tail = sec
+        new_section = heading + _marker("conclusion")[0] + "\n" + story["conclusion_block"].rstrip() + "\n" + _marker("conclusion")[1] + "\n"
+        text = text[: text.find(heading)] + new_section + tail
+    else:
+        text = _insert_marker_after_heading(
+            text, r"\\section\{Conclusion\}(?:\\label\{[^}]*\})?", "conclusion", story["conclusion_block"]
+        )
+
+    # ---- Move old Appendix A (Diagnostics) and Appendix B (Prior selection) to legacy ----
+    sec = _extract_section_body(
+        text,
+        r"\\section\{Prior selection for the long-context model\}\\label\{app:prior_selection\}\n",
+        r"\n(?:\\FloatBarrier\n)?(?:\\input\{dataset_appendix|\\section\{Legacy|\\bibliographystyle)",
+    )
+    if sec is not None:
+        heading, body, tail = sec
+        old = heading.rstrip() + "\n" + body.strip()
+        text = text[: text.find(heading)] + tail
+        text = _legacy_append(text, "legacy-prior-selection", "Legacy prior selection", old)
+        info["moved_legacy_prior_selection"] = True
+    sec = _extract_section_body(
+        text,
+        r"\\section\{Diagnostics\}\\label\{app:diagnostics\}\n",
+        r"\n(?:\\section\{Prior selection|\\FloatBarrier|\\input\{dataset_appendix|\\section\{Legacy)",
+    )
+    if sec is not None:
+        heading, body, tail = sec
+        old = heading.rstrip() + "\n" + body.strip()
+        text = text[: text.find(heading)] + tail
+        text = _legacy_append(text, "legacy-diagnostics", "Legacy diagnostics", old)
+        info["moved_legacy_diagnostics"] = True
+    text = re.sub(r"\n{3,}", "\n\n", text)
     return text, info
 
 

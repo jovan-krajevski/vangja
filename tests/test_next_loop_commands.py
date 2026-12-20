@@ -712,8 +712,12 @@ def test_paper_story_rewrites_main_story_and_moves_legacy_results(tmp_path: Path
     )
     assert claims and all(c["id"].startswith("NS-A2_opsd-") for c in claims)
     assert "0.5002" in payload["abstract"]
-    assert "Vangja + partial pooling + transfer" in payload["abstract"]
-    assert "smart-home" in payload["abstract"] and "just-for-fun" in payload["abstract"]
+    assert "Vangja model with partial pooling and transfer" in payload["abstract"]
+    assert "smart-home" in payload["abstract"]
+    assert "intentional negative result" in payload["abstract"]
+    assert "just-for-fun" not in payload["abstract"]
+    assert "TimeSeers" not in payload["abstract"]
+    assert "hierarchical no-transfer" in payload["abstract"]
     assert "tab:next_loop_main" in payload["results_block"]
     doc = (
         "\\documentclass{amsart}\n\\begin{document}\n\\begin{abstract}\nOld stocks abstract.\n\\newline\n\\noindent \\textit{Keywords.} Bayesian\n\\end{abstract}\n"
@@ -731,10 +735,10 @@ def test_paper_story_rewrites_main_story_and_moves_legacy_results(tmp_path: Path
     assert "Old stocks results" in story_text
     assert "\\label{app:legacy_results}" in story_text
     assert story_text.index("\\label{app:legacy_results}") < story_text.index("\\bibliographystyle")
-    assert "subch_new_benchmark" in story_text
+    assert "subch_datasets" in story_text
     assert "tab:next_loop_main" in story_text
-    assert "Old limitations" in story_text and "Scope of the new benchmark evidence" in story_text
-    assert "New benchmark summary" in story_text
+    assert "Old limitations" in story_text and "Point forecasts and calibration" in story_text
+    assert "The eight datasets in Section" in story_text
     again, _ = apply_paper_story(story_text, payload)
     assert again == story_text
     # layout places dataset appendix before legacy appendix and bibliography

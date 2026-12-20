@@ -15,7 +15,6 @@ Usage:
 """
 
 from __future__ import annotations
-
 import argparse
 import csv
 import hashlib
@@ -27,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from paper_build.legacy_tables import simplify_legacy_table
 
 from fixed_case_studies.jss_paper import build as jssb
 from fixed_case_studies.p2_3_evidence import build as p23
@@ -319,6 +319,15 @@ def fit_tables(text: str) -> str:
             out.append(line.replace("claims_draft_jss.json", "paper/CLAIMS.json"))
             continue
         fixed = escape_latex_prose(line)
+        # Long table-note rows were single-line multicolumn text; convert them
+        # to a wrapping p-column so they do not force extreme page overflow.
+        if r"\multicolumn" in fixed and len(fixed) > 160:
+            fixed = re.sub(
+                r"(\\multicolumn\{[0-9]+\})\{l\}",
+                lambda m: m.group(1) + r"{p{\dimexpr\linewidth-6\tabcolsep\relax}}",
+                fixed,
+                count=1,
+            )
         diff = fixed.count("{") - fixed.count("}")
         while diff > 0:
             stripped = fixed.rstrip()
@@ -624,6 +633,8 @@ def build_payload(head: str) -> tuple[dict[str, str], dict, list[dict]]:
     for rel, text in jss_result.tables.items():
         outputs[rel] = fit_tables(text)
     outputs["jss/computational_details.tex"] = jss_result.details_tex
+    for rel in list(outputs):
+        outputs[rel] = simplify_legacy_table(rel, outputs[rel])
 
     # Structural decimal claims (typesetting/config constants only).
     structural_claims: list[dict] = []

@@ -376,19 +376,25 @@ def run_methodology(
 
         # ---- Arm availability and extended arm/context analysis (items 2/4) ----
         arm_rows = []
+        audit_configs = set(audit_metrics["config"].astype(str)) if not audit_metrics.empty else set()
         for arm in summary.get("arms_metadata", []):
+            arm_name = arm.get("name")
+            in_audit = bool(arm_name in audit_configs)
+            status = arm.get("status")
+            reason = arm.get("reason")
+            if in_audit and status == "not_defined":
+                status = "available_audit_representative_panel"
+                reason = "pre-registered supplemental audit context arm evaluated on the representative panel"
             arm_rows.append(
                 {
-                    "arm": arm.get("name"),
+                    "arm": arm_name,
                     "label": arm.get("label"),
-                    "status": arm.get("status"),
-                    "reason": arm.get("reason"),
+                    "status": status,
+                    "reason": reason,
                     "present_in_run_metrics": bool(
-                        not metrics.empty and arm.get("name") in set(metrics["config"].astype(str))
+                        not metrics.empty and arm_name in set(metrics["config"].astype(str))
                     ),
-                    "present_in_audit_metrics": bool(
-                        not audit_metrics.empty and arm.get("name") in set(audit_metrics["config"].astype(str))
-                    ),
+                    "present_in_audit_metrics": in_audit,
                 }
             )
         arm_df = pd.DataFrame(arm_rows)
@@ -453,23 +459,33 @@ def run_methodology(
             seasonal_df = _copy_audit_table(audit["tables"], "seasonal_diagnostics.csv", tables_dir)
             multistart_df = _copy_audit_table(audit["tables"], "map_multistart.csv", tables_dir)
             if not multistart_df.empty and "distinct_solutions" in multistart_df.columns:
-                # Derive distinct-solution counts from raw start diagnostics if
-                # an older audit table left the summary column blank.
-                if multistart_df["distinct_solutions"].isna().any() and "map_multistart" in multistart_df.columns:
+                # Derive distinct-solution/all-converged counts from raw start
+                # diagnostics if an older audit table left summary columns blank.
+                numeric_distinct = pd.to_numeric(multistart_df["distinct_solutions"], errors="coerce")
+                if numeric_distinct.isna().any() and "map_multistart" in multistart_df.columns:
+                    import ast as _ast
                     import json as _json
-                    derived = []
+                    derived_distinct, derived_conv = [], []
                     for val in multistart_df["map_multistart"]:
                         try:
                             starts = _json.loads(val) if isinstance(val, str) else val
                         except Exception:
-                            starts = None
+                            try:
+                                starts = _ast.literal_eval(val) if isinstance(val, str) else val
+                            except Exception:
+                                starts = None
                         if isinstance(starts, list):
                             succ = [r for r in starts if isinstance(r, dict) and (r.get("success") or r.get("status") == 0)]
-                            derived.append(len({str(r.get("x_digest")) for r in succ if r.get("x_digest")}))
+                            derived_distinct.append(len({str(r.get("x_digest")) for r in succ if r.get("x_digest")}))
+                            derived_conv.append(bool(starts) and all(isinstance(r, dict) and bool(r.get("success") or r.get("status") == 0) for r in starts))
                         else:
-                            derived.append(np.nan)
-                    multistart_df["distinct_solutions"] = derived
+                            derived_distinct.append(np.nan)
+                            derived_conv.append(np.nan)
+                    multistart_df["distinct_solutions"] = derived_distinct
+                    multistart_df["all_converged"] = derived_conv
                     multistart_df.to_csv(tables_dir / "map_multistart.csv", index=False)
+                else:
+                    multistart_df["distinct_solutions"] = numeric_distinct
             mechanism_df = _copy_audit_table(audit["tables"], "mechanism_summary.csv", tables_dir)
             if not audit_paired.empty:
                 parametric_df = audit_paired[audit_paired["contrast"].str.contains("parametric", na=False)].copy()
