@@ -45,6 +45,13 @@ from .runtime import (
     training_fit_dataframe,
     training_metrics,
 )
+from .target_transform import (
+    inverse_fit_frame,
+    inverse_forecast_frame,
+    normalize_target_transform,
+    transform_target_frame,
+    update_forecast_summary_after_inverse,
+)
 from .workflow_state import (
     design_hashes,
     record_stage,
@@ -55,7 +62,7 @@ from .workflow_state import (
 
 UNITS_BY_SLUG: dict[str, tuple[str, str]] = {
     "opsd_load": ("°C", "MW"),
-    "melbourne_pedestrian": ("°C", "pedestrian count"),
+    "melbourne_pedestrian": ("comfort index", "pedestrian count"),
     "epa_ozone": ("°C", "ppm MDA8"),
     "eurostat_mortality": ("weekly deaths", "weekly deaths"),
     "monash_solar": ("kWh/m²/day", "kWh/day"),
@@ -132,6 +139,7 @@ def run_train_eval(
     root_path = Path(root) if root is not None else REPO_ROOT
     spec = get_dataset(dataset) if isinstance(dataset, str) else dataset
     adapter = get_adapter(root_path, spec)
+    target_transform = normalize_target_transform(getattr(adapter, "target_transform", "none"))
     if not getattr(adapter, "implemented", False):
         raise NotImplementedError(
             f"the data/fitting adapter for {spec.dataset_id} ({spec.slug}) is not implemented in this checkout yet"
@@ -221,6 +229,7 @@ def run_train_eval(
         per_unit: dict[str, Any] = {}
         target_unit = UNITS_BY_SLUG.get(spec.slug, ("context", "target"))[1]
         context_unit = UNITS_BY_SLUG.get(spec.slug, ("context", "target"))[0]
+        seasonality_target_unit = f"log1p {target_unit}" if target_transform == "log1p" else target_unit
 
         if getattr(adapter, "shared_context", False):
             # Shared-context datasets fit ONE context model and ONE joint target
@@ -249,7 +258,8 @@ def run_train_eval(
                 if pd.Timestamp(frame["ds"].max()) > cutoff:
                     raise CommandError(f"training-only guard failed: {code} has target rows after {cutoff.date()}")
                 selected_frames[code] = frame
-                panel_parts.append(frame.assign(series=code))
+                fit_unit_frame = transform_target_frame(frame, target_transform)
+                panel_parts.append(fit_unit_frame.assign(series=code))
             if not panel_parts:
                 raise CommandError("no target frames available for shared panel fit")
             panel_frame = pd.concat(panel_parts, ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
@@ -285,6 +295,7 @@ def run_train_eval(
                 train_start = target_frame["ds"].min()
                 train_end = target_frame["ds"].max()
                 fit_frame = fit_frame_all[fit_frame_all["series"].astype(str) == str(code)].copy()
+                fit_frame = inverse_fit_frame(fit_frame, target_transform)
                 t_metrics = _single_series_metrics(fit_frame)
                 t_metrics.update(
                     {
@@ -341,7 +352,7 @@ def run_train_eval(
                     grid_dates=grid_dates,
                     output=plots_dir / f"seasonality_transfer_{code}_{origin_ts.date()}.png",
                     context_unit=context_unit,
-                    target_unit=target_unit,
+                    target_unit=seasonality_target_unit,
                     group_code=gcode,
                     context_group_code=0,
                 )
@@ -361,6 +372,9 @@ def run_train_eval(
                         freq=spec.freq_alias,
                         group_code=gcode,
                     )
+                    if target_transform != "none":
+                        forecast_df = inverse_forecast_frame(forecast_df, target_transform)
+                        fsummary = update_forecast_summary_after_inverse(fsummary, forecast_df, target_transform)
                     fsummary.update({"unit": code, "horizon_key": hkey, "horizon_label": hlabel})
                     fcsv = out_dir / f"forecast_{code}_{hkey}_{steps}_no_truth.csv"
                     forecast_df.to_csv(fcsv, index=False)
@@ -372,6 +386,8 @@ def run_train_eval(
                         horizon_label=f"{hkey} ({steps} steps)",
                         output=plots_dir / f"forecast_{code}_{hkey}_{steps}_no_truth.png",
                         target_unit=target_unit,
+                        annual_secondary=(target_transform == "log1p"),
+                        annual_label="annual log1p component" if target_transform == "log1p" else "annual seasonal component",
                     )
                     fsummary["plot"] = str(Path(fsummary["plot"]).relative_to(root_path)) if Path(fsummary["plot"]).is_relative_to(root_path) else fsummary["plot"]
                     forecast_rows.append(forecast_df.assign(unit=code, horizon_key=hkey, horizon_steps=steps))
@@ -428,7 +444,7 @@ def run_train_eval(
             c_metrics["unit"] = code
             ctx_metrics.append(c_metrics)
 
-            target_frame_fit = target_frame.copy()
+            target_frame_fit = transform_target_frame(target_frame, target_transform)
             target_frame_fit["series"] = code
             t_start = time.perf_counter()
             target_model = fit_target_map(
@@ -441,6 +457,7 @@ def run_train_eval(
             )
             target_fit_s = time.perf_counter() - t_start
             fit_frame = training_fit_dataframe(target_model, selected_units=[code])
+            fit_frame = inverse_fit_frame(fit_frame, target_transform)
             t_metrics = _single_series_metrics(fit_frame)
             t_metrics.update(
                 {
@@ -511,7 +528,7 @@ def run_train_eval(
                 grid_dates=grid_dates,
                 output=plots_dir / f"seasonality_transfer_{code}_{origin_ts.date()}.png",
                 context_unit=context_unit,
-                target_unit=target_unit,
+                target_unit=seasonality_target_unit,
             )
             season_summary["origin"] = origin_ts.strftime("%Y-%m-%d")
             seasonality_summaries.append(season_summary)
@@ -531,6 +548,9 @@ def run_train_eval(
                     freq=spec.freq_alias,
                     group_code=0,
                 )
+                if target_transform != "none":
+                    forecast_df = inverse_forecast_frame(forecast_df, target_transform)
+                    fsummary = update_forecast_summary_after_inverse(fsummary, forecast_df, target_transform)
                 fsummary.update({"unit": code, "horizon_key": hkey, "horizon_label": hlabel})
                 fcsv = out_dir / f"forecast_{code}_{hkey}_{steps}_no_truth.csv"
                 forecast_df.to_csv(fcsv, index=False)
@@ -542,6 +562,8 @@ def run_train_eval(
                     horizon_label=f"{hkey} ({steps} steps)",
                     output=plots_dir / f"forecast_{code}_{hkey}_{steps}_no_truth.png",
                     target_unit=target_unit,
+                    annual_secondary=(target_transform == "log1p"),
+                    annual_label="annual log1p component" if target_transform == "log1p" else "annual seasonal component",
                 )
                 fsummary["plot"] = str(Path(fsummary["plot"]).relative_to(root_path)) if Path(fsummary["plot"]).is_relative_to(root_path) else fsummary["plot"]
                 forecast_rows.append(forecast_df.assign(unit=code, horizon_key=hkey, horizon_steps=steps))
@@ -602,6 +624,7 @@ def run_train_eval(
             "origin": origin_ts.strftime("%Y-%m-%d"),
             "training_only": True,
             "test_truth_used": False,
+            "target_transform": target_transform,
             "selected_units": selected,
             "excluded_units": excluded_all,
             "target_units": target_unit,

@@ -229,7 +229,45 @@ def revoke_design(root: Path, spec: DatasetSpec | str) -> bool:
     return removed
 
 
-def approval_status(root: Path, spec: DatasetSpec | str) -> tuple[bool, str, dict[str, Any] | None]:
+def _locked_run_hashes(
+    root: Path, spec: DatasetSpec, payload: dict[str, Any]
+) -> dict[str, str] | None:
+    """Return the frozen approval hashes for an already-completed run.
+
+    A finished /run is a locked artifact: later edits to shared design documents
+    for future datasets must not invalidate its historical approval.  New
+    experiment executions still require current hashes (``allow_locked=False``).
+    """
+    if payload.get("schema") != APPROVAL_SCHEMA or payload.get("approved") is not True:
+        return None
+    recorded = payload.get("design_hashes")
+    if not isinstance(recorded, dict) or not recorded:
+        return None
+    state = load_state(root, spec)
+    run_stage = state.get("stages", {}).get("run", {})
+    if not isinstance(run_stage, dict) or run_stage.get("status") != "done":
+        return None
+    run_dir = stage_dir(root, spec, "run")
+    run_summary = read_json(run_dir / "summary.json")
+    run_manifest = read_json(run_dir / "manifest.json")
+    if not isinstance(run_summary, dict) or not isinstance(run_manifest, dict):
+        return None
+    if run_summary.get("design_hashes") != recorded:
+        return None
+    if run_manifest.get("design_hashes") != recorded:
+        return None
+    stage_hashes = run_stage.get("design_hashes")
+    if isinstance(stage_hashes, dict) and stage_hashes and stage_hashes != recorded:
+        return None
+    approval_sha = sha256_file(approval_path(root, spec))
+    if run_manifest.get("approval_hash") and run_manifest.get("approval_hash") != approval_sha:
+        return None
+    return dict(recorded)
+
+
+def approval_status(
+    root: Path, spec: DatasetSpec | str, *, allow_locked: bool = True
+) -> tuple[bool, str, dict[str, Any] | None]:
     if isinstance(spec, str):
         spec = get_dataset(spec)
     path = approval_path(root, spec)
@@ -256,6 +294,15 @@ def approval_status(root: Path, spec: DatasetSpec | str) -> tuple[bool, str, dic
         if recorded.get(rel) != current.get(rel)
     )
     if changed:
+        if allow_locked and _locked_run_hashes(root, spec, payload) is not None:
+            return (
+                True,
+                "locked completed run: persisted approval and /run design hashes match; "
+                "shared design documents changed only for future datasets ("
+                + ", ".join(changed)
+                + ")",
+                payload,
+            )
         return (
             False,
             "design documents changed after approval: "
@@ -275,17 +322,25 @@ def refresh_approval_state(root: Path, spec: DatasetSpec, state: dict[str, Any])
         approval.update({"approved": False, "stale": False})
         state["approval"] = approval
         return
+    approved, _reason, status_payload = approval_status(root, spec, allow_locked=True)
     try:
         current = design_hashes(root, spec)
-        recorded = payload.get("design_hashes") if isinstance(payload.get("design_hashes"), dict) else {}
-        stale = any(recorded.get(rel) != current.get(rel) for rel in set(recorded) | set(current))
-        approved = payload.get("schema") == APPROVAL_SCHEMA and payload.get("approved") is True and not stale
+        recorded = (
+            status_payload.get("design_hashes")
+            if isinstance(status_payload, dict)
+            and isinstance(status_payload.get("design_hashes"), dict)
+            else {}
+        )
+        mismatch = any(recorded.get(rel) != current.get(rel) for rel in set(recorded) | set(current))
+        locked = bool(approved and mismatch)
     except FileNotFoundError:
-        approved, stale = False, False
+        mismatch, locked = False, False
+    stale = bool(mismatch and not approved)
     approval.update(
         {
             "approved": bool(approved),
-            "stale": bool(stale),
+            "stale": stale,
+            "locked": locked,
             "approved_at": payload.get("approved_at"),
             "note": payload.get("note", ""),
             "approval_file": path.relative_to(root).as_posix(),
@@ -303,7 +358,9 @@ def state_with_approval(root: Path, spec: DatasetSpec | str) -> dict[str, Any]:
 
 
 def require_approval(root: Path, spec: DatasetSpec | str) -> dict[str, Any]:
-    approved, reason, payload = approval_status(root, spec)
+    # A new/continued /run must match current design files; locked historical
+    # approval is valid only for already-frozen artifacts, not new executions.
+    approved, reason, payload = approval_status(root, spec, allow_locked=False)
     if not approved:
         if isinstance(spec, str):
             spec = get_dataset(spec)

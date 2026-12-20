@@ -14,7 +14,7 @@ Frozen decision log for the autonomous multi-dataset benchmark. Append dated ent
 
 ## D2 — Design proposals submitted for human approval (D01; no experiments)
 - One domain-reasoned design MD per dataset plus `DESIGN_COMMON.md` and `DESIGN_SUMMARY.md` written under `next_loop/design/`. No Vangja fit, baseline forecast, or target-horizon evaluation was performed.
-- Key design corrections vs discarded run: explicit domain sign/phase reasoning; `UniformConstant(-1,1)` on OPSD annual Fourier (and `[-1.5,1.5]` for BuildingsBench heating/cooling sign variation; positive `[0,2]` for known in-phase datasets); no inherited `FlatTrend` default (single-slope `LinearTrend(n_changepoints=0)` where local drift is plausible; `FlatTrend` only where physically justified); Fourier orders reduced to 3 daily/2 weekly-mortality; priors explicitly weak a priori scaled choices with context-only validation, not claimed tuned.
+- Key design corrections vs discarded run: explicit domain sign/phase reasoning; `UniformConstant(-1,1)` on OPSD annual Fourier (and `[-1.5,1.5]` for BuildingsBench heating/cooling sign variation; positive `[0.5,1.5]` identity-centered for known in-phase datasets); no inherited `FlatTrend` default (single-slope `LinearTrend(n_changepoints=0)` where local drift is plausible; `FlatTrend` only where physically justified); Fourier orders reduced to 3 daily/2 weekly-mortality; priors explicitly weak a priori scaled choices with context-only validation, not claimed tuned.
 - **No experiments permitted until human approves the exact design-file hashes** via `uv run python -m next_loop.design approve --note "..."`; the driver refuses `requires_design_approval` tasks until then.
 
 ## D3 — Human-triggered command-driven loop implementation (2026-12-20)

@@ -110,8 +110,13 @@ class CachedDatasetAdapter:
             "licence": cfg.get("licence"),
             "shared_context": self.shared_context,
             "transform": self.transform,
+            "target_transform": self.target_transform,
+            "context_transform": self.context_transform,
             "files": {},
         }
+        metadata_path = self.cache_dir / "metadata.json"
+        if metadata_path.is_file():
+            self._record_file(metadata_path)
 
     # ------------------------------------------------------------------
     # Config and provenance
@@ -129,6 +134,32 @@ class CachedDatasetAdapter:
     @property
     def transform(self) -> str:
         return str(self.metadata.get("transform", "none"))
+
+    @property
+    def target_transform(self) -> str:
+        cfg = self.metadata.get("target_transform", self.metadata.get("transform", "none"))
+        if isinstance(cfg, dict):
+            cfg = cfg.get("name", "none")
+        return str(cfg or "none")
+
+    @property
+    def context_transform(self) -> dict[str, Any]:
+        cfg = self.metadata.get("context_transform")
+        return dict(cfg) if isinstance(cfg, dict) else {"name": "none"}
+
+    def _apply_context_transform(self, frame: pd.DataFrame) -> pd.DataFrame:
+        cfg = self.context_transform
+        name = str(cfg.get("name", "none"))
+        if name in {"none", ""}:
+            return frame
+        if name in {"comfort_gaussian", "gaussian_comfort"}:
+            center = float(cfg.get("center_c", 20.0))
+            width = float(cfg.get("width_c", 5.0))
+            out = frame.copy()
+            y = pd.to_numeric(out["y"], errors="coerce").astype(float)
+            out["y"] = np.exp(-0.5 * ((y - center) / width) ** 2)
+            return out
+        raise CommandError(f"unknown context_transform {name!r} for {self.spec.slug}")
 
     def _record_file(self, path: Path) -> None:
         try:
@@ -202,6 +233,11 @@ class CachedDatasetAdapter:
                 "target",
                 [self.cache_dir / "targets.csv", target_dir / "<unit>.csv"],
             )
+        # Preserve units that were screened to zero usable rows (e.g. sensors
+        # appearing only after the primary cutoff) so they are reported as
+        # exclusions rather than silently absent.
+        for unit in self.metadata.get("all_units", []) or []:
+            frames.setdefault(str(unit), pd.DataFrame({"ds": pd.Series(dtype="datetime64[ns]"), "y": pd.Series(dtype=float)}))
         if path_used is not None and path_used.suffix != ".parquet":
             self._record_file(path_used)
         self._targets_cache = frames
@@ -332,7 +368,7 @@ class CachedDatasetAdapter:
         sub = sub.sort_values("ds").reset_index(drop=True)
         if not sub.empty:
             assert pd.Timestamp(sub["ds"].max()) <= end
-        return sub
+        return self._apply_context_transform(sub).reset_index(drop=True)
 
     # ------------------------------------------------------------------
     # Eligibility / context arms

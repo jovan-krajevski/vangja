@@ -12,7 +12,7 @@
 
 ## 1. Common-sense mechanism and expected sign/phase
 
-Bicycle sharing demand rises with **warmer, drier, daylight-rich weather** (spring/summer peak) and falls in cold/wet winter; local temperature and bike rides are expected **in-phase** at the annual scale in temperate cities (extreme heat/rain can mute or briefly invert short spells, but primary annual sign is positive). Weekly commuting (weekday peaks) vs weekend leisure creates a strong 7-day cycle. Dock/station network expansion creates growth trends; station churn/rebalancing adds noise. Use a **positive-bounded `UniformConstant(0,2)`** on annual Fourier to preserve expected positive sign while adapting amplitude between normalized temperature and normalized rides; no sign flip under primary design (if fit-free descriptors later show negative similarity for a city, flag for human review rather than silently flipping).
+Bicycle sharing demand rises with **warmer, drier, daylight-rich weather** (spring/summer peak) and falls in cold/wet winter; local temperature and bike rides are expected **in-phase** at the annual scale in temperate cities (extreme heat/rain can mute or briefly invert short spells, but primary annual sign is positive). Weekly commuting (weekday peaks) vs weekend leisure creates a strong 7-day cycle. Dock/station network expansion creates growth trends; station churn/rebalancing adds noise. Use an **identity-centered positive-bounded `UniformConstant(0.5,1.5)`** on annual Fourier to preserve expected positive sign while adapting amplitude between normalized temperature and normalized rides; no sign flip under primary design (if fit-free descriptors later show negative similarity for a city, flag for human review rather than silently flipping).
 
 ## 2. Long context vs short target models
 
@@ -33,7 +33,7 @@ LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.
             intercept_mean=0.5, intercept_sd=0.25, delta_side="right",
             pool_type="partial", delta_pool_type="partial", tune_method=None,
             delta_tune_method=None, loss_factor_for_tune=0.0, shrinkage_strength=100)
-+ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=100)
++ UniformConstant(lower=0.5, upper=1.5, pool_type="partial", shrinkage_strength=100)
   * FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.25,
                        pool_type="partial", tune_method="prior_from_idata",
                        loss_factor_for_tune=1.0, shrinkage_strength=100, shift_for_tune=False)
@@ -50,7 +50,7 @@ LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.
 | Annual seasonality | Context & target order 3, transferred | Smooth weather-driven cycling season; context 40+ years supplies shape; target 91 days only sees one season. |
 | Weekly seasonality | Target-only period 7 order 2, partial | Commuter weekday vs weekend leisure cycle; 13 weeks; no weekly transfer from weather. |
 | Additive/multiplicative | **Additive** daily rides after maxabs (multiplicative/log alternative flagged open) | Daily rides = base + weather-seasonal increment + weekday/weekend + growth; additive on normalized counts preserves transfer prior semantics/baseline comparability. Since counts scale with system size and growth, a multiplicative/log design may be more natural—explicit human decision requested before approval. |
-| Sign/scale | Positive **`UniformConstant(0,2)`** on annual | Warmer/drier → more cycling expected in-phase positive; scale adapts amplitude, no sign flip. Extreme heat/rain caveat noted. |
+| Sign/scale | Identity-centered positive **`UniformConstant(0.5,1.5)`** on annual | Warmer/drier → more cycling expected in-phase positive; scale adapts amplitude, no sign flip. Extreme heat/rain caveat noted; with `shrinkage_strength=100` this partial `UniformConstant` is effectively a strongly pooled near-shared amplitude multiplier across units. |
 | Pooling | Context complete; **shared-context case:** joint target panel with partial pooling across all short series; **multi-city local-context case:** local long–short pair partial pooling only, no cross-city pooling (exact scope confirmed at `/explain`) | One city context shared by all short series → partial pooling across short series; if multiple cities have local contexts → partial pooling only between each local city long series and local short series (TimeSeers-like; Vangja + partial pooling + transfer adds transfer), never cross-city pooling. |
 | Priors | `DESIGN_COMMON.md` defaults: context intercept `N(.5,.3)`, beta `N(0,.3)`; target intercept `N(.5,.25)`, slope `N(0,.10)`, beta_sd .25, noise `HalfNormal(.5)` | Weak scaled priors; no target tuning; context-only checks planned. |
 
@@ -60,4 +60,4 @@ LinearTrend(n_changepoints=0, changepoint_range=0.8, slope_mean=0.0, slope_sd=0.
 - Heavy trip files: deterministic pre-registered sample required; if beyond local budget, reject/defer with counts rather than silently dropping stations.
 - Transfer leaf order: context `FlatTrend` idx0 + annual Fourier idx1; target `LinearTrend` idx0 + annual idx1 + weekly idx2; verify `fs_1 - beta` shape (6), `t_scale_params` equality before full fit.
 - Risks: humidity/rain omitted (Vangja univariate); city-level temperature coarse; commuting patterns vary by city; station-level counts sparse/churn. Report negative/heterogeneous results honestly.
-- **Questions for approval:** (1) approve positive `UniformConstant(0,2)`, annual order 3, weekly order 2, `LinearTrend(n_changepoints=0, slope_sd=0.10)`? (2) additive maxabs daily rides vs multiplicative/log alternative—if you want multiplicative/log, design/approve before any fit. (3) confirm station-level vs system-level deterministic sample rule and 2020 exclusion before approval. (4) confirm single-city shared context vs multi-city local-context pooling scope after `/explain`.
+- **Questions for approval:** (1) approve identity-centered positive `UniformConstant(0.5,1.5)`, annual order 3, weekly order 2, `LinearTrend(n_changepoints=0, slope_sd=0.10)`? (2) additive maxabs daily rides vs multiplicative/log alternative—if you want multiplicative/log, design/approve before any fit. (3) confirm station-level vs system-level deterministic sample rule and 2020 exclusion before approval. (4) confirm single-city shared context vs multi-city local-context pooling scope after `/explain`.

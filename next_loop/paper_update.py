@@ -658,10 +658,17 @@ def run_paper(
 ) -> tuple[str, dict[str, Any]]:
     root_path = Path(root) if root is not None else REPO_ROOT
     spec = get_dataset(dataset) if isinstance(dataset, str) else dataset
-    approved, reason, _ = approval_status(root_path, spec)
+    approved, reason, approval_payload = approval_status(root_path, spec)
     if not approved:
         raise CommandError(f"cannot run /paper: design is not validly approved: {reason}")
-    current_hashes = design_hashes(root_path, spec)
+    approved_hashes = (
+        approval_payload.get("design_hashes")
+        if isinstance(approval_payload, dict)
+        and isinstance(approval_payload.get("design_hashes"), dict)
+        else None
+    )
+    if not isinstance(approved_hashes, dict):
+        raise CommandError("recorded design approval has no design hash snapshot")
     meth_dir = stage_dir(root_path, spec, "methodology")
     meth_summary_path = meth_dir / "summary.json"
     meth_manifest_path = meth_dir / "manifest.json"
@@ -671,11 +678,12 @@ def run_paper(
             f"/loop/dataset/{spec.dataset_id}/methodology first."
         )
     methodology_summary = json.loads(meth_summary_path.read_text(encoding="utf-8"))
-    if methodology_summary.get("design_hashes") != current_hashes:
+    if methodology_summary.get("design_hashes") != approved_hashes:
         raise CommandError(
-            "saved methodology artifacts belong to different design hashes; "
-            "re-run the approved workflow before /paper"
+            "saved methodology artifacts belong to different design hashes than the "
+            "recorded approval; re-run the approved workflow before /paper"
         )
+    hashes = dict(approved_hashes)
     workflow_dir = stage_dir(root_path, spec, "bayesian_workflow")
     workflow_summary = _load_json_if(workflow_dir / "summary.json")
     workflow_manifest = workflow_dir / "manifest.json"
@@ -699,7 +707,7 @@ def run_paper(
         "paper",
         status="running",
         summary="appending dataset appendix, claims and AI-use policy",
-        design_hashes=current_hashes,
+        design_hashes=hashes,
     )
     try:
         backup = _backup_paper(root_path, spec)
@@ -947,7 +955,7 @@ def run_paper(
             "schema": "vangja-next-paper-update/1",
             "dataset_id": spec.dataset_id,
             "slug": spec.slug,
-            "design_hashes": current_hashes,
+            "design_hashes": hashes,
             "appendix": appendix_path.relative_to(root_path).as_posix(),
             "claims_count": len(claims),
             "backup": backup_rel,
@@ -975,7 +983,7 @@ def run_paper(
             "created_at": utc_now(),
             "dataset_id": spec.dataset_id,
             "slug": spec.slug,
-            "design_hashes": current_hashes,
+            "design_hashes": hashes,
             "files": files,
         }
         save_json(out_dir / "manifest.json", manifest)
@@ -999,7 +1007,7 @@ def run_paper(
                 "claims": (out_dir / "claims.json").relative_to(root_path).as_posix(),
                 "appendix": appendix_path.relative_to(root_path).as_posix(),
             },
-            design_hashes=current_hashes,
+            design_hashes=hashes,
         )
         lines = [
             f"paper update complete — {spec.dataset_id} ({spec.slug})",
@@ -1022,7 +1030,7 @@ def run_paper(
             status="failed",
             summary="paper update failed",
             error=f"{type(exc).__name__}: {exc}",
-            design_hashes=current_hashes,
+            design_hashes=hashes,
         )
         if isinstance(exc, (CommandError, FileNotFoundError, KeyError)):
             raise

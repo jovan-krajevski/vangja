@@ -12,7 +12,7 @@
 
 ## 1. Common-sense mechanism and expected sign/phase
 
-Solar PV output is governed by solar geometry and irradiance: both irradiance and PV energy peak in summer and share the same annual phase, with strong positive day-to-day response to sunlight/clouds. This is the benchmark's **positive control**: the relationship is known **positive and in-phase**, not anti-phase. There is **no expected secular trend** (fixed installed capacity; negligible degradation over target window) and **no weekly/behavioral cycle** in daily solar generation (weekends do not change sunlight). Use a **positive-bounded `UniformConstant(0,2)`** on annual Fourier only to adapt amplitude between normalized irradiance and normalized PV energy; no sign flip, no weekly term, no trend.
+Solar PV output is governed by solar geometry and irradiance: both irradiance and PV energy peak in summer and share the same annual phase, with strong positive day-to-day response to sunlight/clouds. This is the benchmark's **positive control**: the relationship is known **positive and in-phase**, not anti-phase. There is **no expected secular trend** (fixed installed capacity; negligible degradation over target window) and **no weekly/behavioral cycle** in daily solar generation (weekends do not change sunlight). Use an **identity-centered positive-bounded `UniformConstant(0.5,1.5)`** on annual Fourier only to adapt amplitude between normalized irradiance and normalized PV energy; no sign flip, no weekly term, no trend.
 
 ## 2. Long context vs short target models
 
@@ -30,7 +30,7 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete")
 
 ```python
 FlatTrend(intercept_mean=0.5, intercept_sd=0.25, pool_type="partial", shrinkage_strength=100)
-+ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=100)
++ UniformConstant(lower=0.5, upper=1.5, pool_type="partial", shrinkage_strength=100)
   * FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.25,
                        pool_type="partial", tune_method="prior_from_idata",
                        loss_factor_for_tune=1.0, shrinkage_strength=100, shift_for_tune=False)
@@ -46,7 +46,7 @@ No weekly Fourier, no linear trend: neither is physically expected; adding them 
 | Annual seasonality | Context & target order 3, transferred | Smooth solar-geometry annual cycle; 44-year context identifies shape; 6 coefficients avoid high-frequency weather overfit. |
 | Weekly seasonality | **None** | Daily solar generation has no behavioral weekday/weekend seasonal physics; weekend/weekday difference is noise. |
 | Additive/multiplicative | **Additive** normalized energy | PV energy responds approximately linearly to irradiance; additive seasonal curve on maxabs scale natural; no log transform. |
-| Sign/scale | Positive **`UniformConstant(0,2)`** on annual | Irradiance and PV output are physically in-phase; preserve positive sign while adapting normalized amplitude between context and target. |
+| Sign/scale | Identity-centered positive **`UniformConstant(0.5,1.5)`** on annual | Irradiance and PV output are physically in-phase; preserve positive sign while adapting normalized amplitude between context and target; with `shrinkage_strength=100` this partial `UniformConstant` is effectively a strongly pooled near-shared amplitude multiplier across units. |
 | Pooling | Context complete; **joint target panel with partial pooling across all stations/short series** (`shrinkage_strength=100`) + shared-context transfer | One irradiance context is shared by all stations; partial pooling across short series borrows strength while allowing station heterogeneity; TimeSeers-like is this panel without transfer, Vangja + partial pooling + transfer adds transfer. |
 | Priors | `DESIGN_COMMON.md` defaults: context intercept `N(.5,.3)`, beta `N(0,.3)`; target intercept `N(.5,.25)`, beta_sd .25, noise `HalfNormal(.5)` | Weakly informative scaled priors; validated context-only; no target tuning. |
 
@@ -55,4 +55,4 @@ No weekly Fourier, no linear trend: neither is physically expected; adding them 
 - Transfer leaf order: `FlatTrend` idx0 + annual Fourier idx1 on both sides (same component classes); verify `fs_1 - beta` shape (6) and `t_scale_params` equality before full fit.
 - One year of target data limits T1 origins to 2 and T2 sensitivity; report origin/unit counts; no expansion with post-2019 data in this design.
 - Risks: clouds/aerosols cause high residual variance; additive Gaussian noise may be heteroskedastic near low irradiance; stations are spatially correlated in Alabama—treat blocks honestly, no independent-unit overclaim. If fit-free screening finds zeros/constant stations, record/exclude per pre-registered rules.
-- **Questions for approval:** (1) approve FlatTrend (no trend), annual order 3, **no weekly term**, positive `UniformConstant(0,2)` for solar? (2) approve additive `maxabs` daily energy on 10-minute→daily aggregated output? (3) keep single irradiance context (not T2M second component) for headline?
+- **Questions for approval:** (1) approve FlatTrend (no trend), annual order 3, **no weekly term**, identity-centered positive `UniformConstant(0.5,1.5)` for solar? (2) approve additive `maxabs` daily energy on 10-minute→daily aggregated output? (3) keep single irradiance context (not T2M second component) for headline?

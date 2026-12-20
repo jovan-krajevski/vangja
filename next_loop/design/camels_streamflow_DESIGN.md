@@ -14,7 +14,7 @@
 
 ## 1. Common-sense mechanism and expected sign/phase
 
-Streamflow has a seasonal hydrological cycle driven by precipitation, snow accumulation/melt, evapotranspiration and catchment storage. Snow-dominated basins have a strong spring/summer snowmelt peak; rainfall-dominated basins have wet-season peaks; neighboring basins in the same hydro-climatic region share similar timing and response, so peer and target streamflow profiles are expected **in-phase** (positive annual similarity) — same variable, same season. No weekly behavioral seasonality is expected (river flow does not know weekends; dam operations may create steps; flag/record regulated basins). Long-term trends are generally weak/stationary over 1980–2014; regulated/trending basins are a heterogeneity risk. Use a positive `UniformConstant(0,2)` only to adjust amplitude, no sign flip.
+Streamflow has a seasonal hydrological cycle driven by precipitation, snow accumulation/melt, evapotranspiration and catchment storage. Snow-dominated basins have a strong spring/summer snowmelt peak; rainfall-dominated basins have wet-season peaks; neighboring basins in the same hydro-climatic region share similar timing and response, so peer and target streamflow profiles are expected **in-phase** (positive annual similarity) — same variable, same season. No weekly behavioral seasonality is expected (river flow does not know weekends; dam operations may create steps; flag/record regulated basins). Long-term trends are generally weak/stationary over 1980–2014; regulated/trending basins are a heterogeneity risk. Use an identity-centered positive `UniformConstant(0.5,1.5)` only to adjust amplitude, no sign flip.
 
 ## 2. Long context vs short target models
 
@@ -32,7 +32,7 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete")
 
 ```python
 FlatTrend(intercept_mean=0.5, intercept_sd=0.25, pool_type="partial", shrinkage_strength=100)
-+ UniformConstant(lower=0.0, upper=2.0, pool_type="partial", shrinkage_strength=100)
++ UniformConstant(lower=0.5, upper=1.5, pool_type="partial", shrinkage_strength=100)
   * FourierSeasonality(period=365.25, series_order=3, beta_mean=0.0, beta_sd=0.25,
                        pool_type="partial", tune_method="prior_from_idata",
                        loss_factor_for_tune=1.0, shrinkage_strength=100, shift_for_tune=False)
@@ -48,7 +48,7 @@ No weekly component (no behavioral weekly cycle; dam operations not a regular we
 | Annual seasonality | Context & target order 3, transferred | Snowmelt/rainfall hydrograph can be asymmetric/sharp; order 3 captures smooth annual cycle; context 35y identifies; target 91d needs transfer. |
 | Weekly seasonality | **None** | No behavioral weekly cycle in river discharge; regulated dam operations are not modeled by a regular weekly Fourier term. |
 | Additive/multiplicative | **Proposed `log1p` + additive** (raw additive alternative flagged) | Discharge positive/right-skewed; `log1p` + additive on normalized scale is standard hydrology and gives proportional effects after back-transform; same transform for all arms/baselines to keep comparison fair. |
-| Sign/scale | Positive **`UniformConstant(0,2)`** on annual | Peer and target are the same variable/region; same seasonal timing expected; scale adapts amplitude, no sign flip. |
+| Sign/scale | Identity-centered positive **`UniformConstant(0.5,1.5)`** on annual | Peer and target are the same variable/region; same seasonal timing expected; scale adapts amplitude, no sign flip; with `shrinkage_strength=100` this partial `UniformConstant` is effectively a strongly pooled near-shared amplitude multiplier across units. |
 | Pooling | Context complete (single paired-peer series per target pair); **local long–short pair partial pooling only**; **no cross-basin pooling** | Each target basin has its paired peer-basin context, so cross-basin partial pooling is not applicable; partial pooling operates only between the local long series and local short series (TimeSeers-like local model; Vangja + partial pooling + transfer adds transfer); pairing rule pre-registered. Exact pairing/local-pair semantics to confirm after `/explain`. |
 | Priors | `DESIGN_COMMON.md` defaults: context intercept `N(.5,.3)`, beta `N(0,.3)`; target intercept `N(.5,.25)`, beta_sd .25, noise `HalfNormal(.5)` | Weakly informative scaled priors; validated context-only; no target tuning. |
 
@@ -58,4 +58,4 @@ No weekly component (no behavioral weekly cycle; dam operations not a regular we
 - **Peer pairing:** deterministic HUC2 + nearest centroid/elevation/snow-fraction rule; never target itself; record pairing/source hashes and units; if no peer qualifies for a basin, drop/count or reject dataset per pre-registered thresholds. Regulated basins/ice-affected/missing records flagged; ≥80% coverage rule; min-flow/zero handling recorded.
 - **Heavy fetch:** ~15 GB archive; derive compact streamflow-only CSV, hash, discard raw archive after deriving (or keep cache with hash); if impractical within local budget, reject/defer with exact reason and continue.
 - Transfer leaf order: `FlatTrend` idx0 + annual Fourier idx1 both sides; verify `fs_1 - beta` shape (6), `t_scale_params` equality before full fit.
-- **Questions for approval:** (1) approve `log1p` transform for context/target/all baselines with back-transformed raw-scale scoring, or keep raw flow? (2) approve FlatTrend target (stationary 91d) + annual order 3 + positive `UniformConstant(0,2)`, no weekly term? (3) approve peer-basin pairing rule and heavy-download budget policy before any download/fit.
+- **Questions for approval:** (1) approve `log1p` transform for context/target/all baselines with back-transformed raw-scale scoring, or keep raw flow? (2) approve FlatTrend target (stationary 91d) + annual order 3 + identity-centered positive `UniformConstant(0.5,1.5)`, no weekly term? (3) approve peer-basin pairing rule and heavy-download budget policy before any download/fit.

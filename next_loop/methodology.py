@@ -246,12 +246,22 @@ def run_methodology(
             f"/loop/dataset/{spec.dataset_id}/run first."
         )
     summary = json.loads(run_summary_path.read_text(encoding="utf-8"))
-    current_hashes = design_hashes(root_path, spec)
-    if summary.get("design_hashes") != current_hashes:
+    approved_hashes = (
+        approval_payload.get("design_hashes")
+        if isinstance(approval_payload, dict)
+        and isinstance(approval_payload.get("design_hashes"), dict)
+        else None
+    )
+    if not isinstance(approved_hashes, dict):
+        raise CommandError("recorded design approval has no design hash snapshot")
+    run_hashes = summary.get("design_hashes")
+    if run_hashes != approved_hashes:
         raise CommandError(
-            "the saved /run artifacts were produced under different design hashes; "
-            "re-approve and re-run before /methodology (methodology performs no refits)"
+            "the saved /run artifacts were produced under different design hashes than "
+            "the recorded approval; re-approve and re-run before /methodology "
+            "(methodology performs no refits)"
         )
+    hashes = dict(run_hashes)
     metrics = _read_csv_safe(metrics_path)
     failures = _read_csv_safe(run_dir / "failures.csv")
     availability = _read_csv_safe(run_dir / "availability.csv")
@@ -270,7 +280,7 @@ def run_methodology(
         "methodology",
         status="running",
         summary="non-pause methodology analysis over saved run/workflow/audit artifacts (no refits)",
-        design_hashes=current_hashes,
+        design_hashes=hashes,
     )
     try:
         gaps: list[dict[str, Any]] = []
@@ -747,7 +757,7 @@ def run_methodology(
 
         # ---- 15 reproducibility/provenance QA ----
         qa_rows = [
-            {"check": "design_hashes_match_run", "ok": True, "evidence": "summary.json:design_hashes == current"},
+            {"check": "design_hashes_match_run", "ok": True, "evidence": "summary.json:design_hashes matches persisted approval and /run hashes"},
             {"check": "no_refits_in_methodology", "ok": True, "evidence": "methodology only reads saved CSV/JSON/NPZ"},
             {"check": "audit_manifest_present", "ok": bool(audit["manifest"] is not None), "evidence": "run/audit/manifest.json"},
             {"check": "failure_accounting", "ok": bool(failures is not None), "evidence": "run/failures.csv + run/audit/failures.csv"},
@@ -1088,7 +1098,7 @@ def run_methodology(
             "schema": "vangja-next-methodology-summary/1",
             "dataset_id": spec.dataset_id,
             "slug": spec.slug,
-            "design_hashes": current_hashes,
+            "design_hashes": hashes,
             "run_summary": run_summary_path.relative_to(root_path).as_posix(),
             "horizons": horizons_present,
             "comparison_table": comparison_df.to_dict(orient="records"),
@@ -1141,7 +1151,7 @@ def run_methodology(
             "created_at": utc_now(),
             "dataset_id": spec.dataset_id,
             "slug": spec.slug,
-            "design_hashes": current_hashes,
+            "design_hashes": hashes,
             "input_run_manifest": (run_dir / "manifest.json").relative_to(root_path).as_posix()
             if (run_dir / "manifest.json").is_file()
             else None,
@@ -1167,7 +1177,7 @@ def run_methodology(
                 "manifest": (out_dir / "manifest.json").relative_to(root_path).as_posix(),
                 "report": (out_dir / "REPORT.md").relative_to(root_path).as_posix(),
             },
-            design_hashes=current_hashes,
+            design_hashes=hashes,
         )
         console = [
             f"methodology complete — {spec.dataset_id} ({spec.slug})",
@@ -1185,7 +1195,7 @@ def run_methodology(
             status="failed",
             summary="methodology failed",
             error=f"{type(exc).__name__}: {exc}",
-            design_hashes=current_hashes,
+            design_hashes=hashes,
         )
         if isinstance(exc, (CommandError, FileNotFoundError, KeyError)):
             raise

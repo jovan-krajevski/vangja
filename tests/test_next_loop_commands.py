@@ -169,6 +169,43 @@ def test_cli_approve_list_explain_and_unimplemented_dataset(tmp_path: Path, caps
     assert not (tmp_path / "next_loop" / "work" / "A7_pedestrian" / "run").exists()
 
 
+def test_locked_completed_run_keeps_historical_approval(tmp_path: Path):
+    from next_loop.workflow_state import approval_path, sha256_file, state_with_approval
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    approve_design(tmp_path, spec, note="approved before run")
+    hashes = design_hashes(tmp_path, spec)
+    run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
+    run_dir.mkdir(parents=True)
+    (run_dir / "summary.json").write_text(json.dumps({
+        "schema": "vangja-next-run-summary/1", "dataset_id": "A2_opsd",
+        "slug": "opsd_load", "design_hashes": hashes,
+    }))
+    (run_dir / "manifest.json").write_text(json.dumps({
+        "schema": "vangja-next-run-manifest/1", "dataset_id": "A2_opsd",
+        "slug": "opsd_load", "design_hashes": hashes,
+        "approval_hash": sha256_file(approval_path(tmp_path, spec)),
+    }))
+    record_stage(tmp_path, spec, "run", status="done", design_hashes=hashes,
+                 artifacts={"summary": "next_loop/work/A2_opsd/run/summary.json",
+                            "manifest": "next_loop/work/A2_opsd/run/manifest.json"})
+
+    # Later shared-design edits for future datasets must not invalidate a locked run.
+    with (tmp_path / "next_loop" / "design" / "DESIGN_COMMON.md").open("a", encoding="utf-8") as handle:
+        handle.write("\n<!-- future-dataset convention update -->\n")
+    ok, reason, payload = approval_status(tmp_path, spec)
+    assert ok and "locked completed run" in reason
+    assert payload and payload["design_hashes"] == hashes
+    # Starting a new/continued run still requires fresh current-hash approval.
+    with pytest.raises(PermissionError):
+        require_approval(tmp_path, spec)
+    state = state_with_approval(tmp_path, spec)
+    assert state["approval"]["approved"] is True
+    assert state["approval"]["stale"] is False
+    assert state["approval"]["locked"] is True
+
+
 def test_design_model_parser_uses_current_markdown_and_rejects_unsafe_code(tmp_path: Path):
     _copy_design(tmp_path)
     spec = get_dataset("A2_opsd")
@@ -583,7 +620,19 @@ def test_methodology_runs_nonpause_without_refits_and_records_gaps(tmp_path: Pat
             }
         )
     )
-    (run_dir / "manifest.json").write_text(json.dumps({"schema": "vangja-next-run-manifest/1"}))
+    from next_loop.workflow_state import approval_path, sha256_file
+    (run_dir / "manifest.json").write_text(json.dumps({
+        "schema": "vangja-next-run-manifest/1",
+        "dataset_id": "A2_opsd",
+        "slug": "opsd_load",
+        "design_hashes": hashes,
+        "approval_hash": sha256_file(approval_path(tmp_path, spec)),
+    }))
+    record_stage(tmp_path, spec, "run", status="done", design_hashes=hashes,
+                 artifacts={"summary": "next_loop/work/A2_opsd/run/summary.json",
+                            "manifest": "next_loop/work/A2_opsd/run/manifest.json"})
+    with (tmp_path / "next_loop" / "design" / "DESIGN_COMMON.md").open("a", encoding="utf-8") as handle:
+        handle.write("\n<!-- future-dataset convention update -->\n")
     message, summary = run_methodology(tmp_path, spec, n_bootstrap=20)
     assert "non-pause" in message and "no model refits" in message
     assert summary["no_refits"] is True
@@ -868,6 +917,23 @@ def test_run_paper_integration_applies_story_layout_and_claims(tmp_path: Path):
     }
     (meth / "summary.json").write_text(json.dumps(summary))
     (meth / "manifest.json").write_text(json.dumps({"schema": "vangja-next-methodology-manifest/1"}))
+    from next_loop.workflow_state import approval_path, sha256_file
+    run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
+    run_dir.mkdir(parents=True)
+    (run_dir / "summary.json").write_text(json.dumps({
+        "schema": "vangja-next-run-summary/1", "dataset_id": "A2_opsd",
+        "slug": "opsd_load", "design_hashes": hashes,
+    }))
+    (run_dir / "manifest.json").write_text(json.dumps({
+        "schema": "vangja-next-run-manifest/1", "dataset_id": "A2_opsd",
+        "slug": "opsd_load", "design_hashes": hashes,
+        "approval_hash": sha256_file(approval_path(tmp_path, spec)),
+    }))
+    record_stage(tmp_path, spec, "run", status="done", design_hashes=hashes,
+                 artifacts={"summary": "next_loop/work/A2_opsd/run/summary.json",
+                            "manifest": "next_loop/work/A2_opsd/run/manifest.json"})
+    with (tmp_path / "next_loop" / "design" / "DESIGN_COMMON.md").open("a", encoding="utf-8") as handle:
+        handle.write("\n<!-- future-dataset convention update -->\n")
     (tmp_path / "paper" / "main").mkdir(parents=True)
     (tmp_path / "paper" / "jss").mkdir(parents=True)
     (tmp_path / "paper" / "main" / "paper.tex").write_text(

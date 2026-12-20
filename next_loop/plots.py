@@ -281,16 +281,30 @@ def plot_no_truth_forecast(
     horizon_label: str,
     output: Path,
     target_unit: str,
+    annual_secondary: bool = False,
+    annual_label: str = "annual seasonal component",
 ) -> str:
     _ensure_parent(output)
     fig, ax = plt.subplots(figsize=(14, 4.8))
-    ax.plot(forecast["ds"], forecast["yhat_total"], color="#f6ad55", lw=0.7, alpha=0.5,
+    handles = []
+    h = ax.plot(forecast["ds"], forecast["yhat_total"], color="#f6ad55", lw=0.7, alpha=0.5,
             label="daily prediction")
+    handles.extend(h)
     if summary.get("freq") == "D":
-        ax.plot(forecast["ds"], forecast["yhat_total_7d_mean"], color="#c05621", lw=2.0,
+        h = ax.plot(forecast["ds"], forecast["yhat_total_7d_mean"], color="#c05621", lw=2.0,
                 label="7-day mean of predicted total")
-    ax.plot(forecast["ds"], forecast["annual_component"], color="#2b6cb0", lw=1.6, ls="--",
-            label="annual seasonal component")
+        handles.extend(h)
+    if annual_secondary:
+        ax2 = ax.twinx()
+        h = ax2.plot(forecast["ds"], forecast["annual_component"], color="#2b6cb0", lw=1.6, ls="--",
+                label=annual_label)
+        handles.extend(h)
+        ax2.set_ylabel(annual_label, color="#2b6cb0")
+        ax2.tick_params(axis="y", colors="#2b6cb0")
+    else:
+        h = ax.plot(forecast["ds"], forecast["annual_component"], color="#2b6cb0", lw=1.6, ls="--",
+                label=annual_label)
+        handles.extend(h)
     ax.axhline(0, color="grey", lw=0.7, ls=":")
     uc = summary.get("annual_component", {}).get("uniform_constant")
     ax.set_title(
@@ -302,7 +316,7 @@ def plot_no_truth_forecast(
     ax.set_ylabel(target_unit)
     ax.set_xlabel("Forecast date (prediction grid only; actual test values never loaded)")
     ax.grid(True, alpha=0.23)
-    ax.legend(loc="upper left", fontsize=8.5)
+    ax.legend(handles=handles, loc="upper left", fontsize=8.5)
     ax.xaxis.set_major_locator(mdates.AutoDateLocator())
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
     ax.text(

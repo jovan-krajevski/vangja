@@ -200,3 +200,84 @@ def test_visual_qa_one_png_per_subagent(tmp_path: Path, monkeypatch):
     assert all("ONE rendered PDF page PNG" in c[2] for c in calls)
     assert visual_qa.parse_verdict("FAIL: clipped") == "FAIL"
     assert visual_qa.parse_verdict("PASS: okay") == "PASS"
+
+
+def test_melbourne_gaussian_comfort_context_transform(tmp_path: Path):
+    from vangja.datasets.melbourne_pedestrian import comfort_index
+
+    vals = comfort_index(np.array([10.0, 15.0, 20.0, 25.0, 30.0]))
+    np.testing.assert_allclose(vals, np.exp(-0.5 * ((np.array([10.0, 15.0, 20.0, 25.0, 30.0]) - 20.0) / 5.0) ** 2))
+    assert vals[2] == 1.0 and vals[0] == vals[4] and vals[1] == vals[3]
+
+    cache = tmp_path / "next_loop" / "cache" / "melbourne_pedestrian"
+    cache.mkdir(parents=True)
+    dates = pd.date_range("2015-01-01", periods=5, freq="D")
+    pd.DataFrame({"ds": dates.strftime("%Y-%m-%d"), "y": [10.0, 15.0, 20.0, 25.0, 30.0]}).to_csv(cache / "context.csv", index=False)
+    (cache / "metadata.json").write_text(json.dumps({
+        "shared_context": True,
+        "context_transform": {"name": "comfort_gaussian", "center_c": 20.0, "width_c": 5.0},
+    }))
+    ad = get_adapter(tmp_path, get_dataset("A7_pedestrian"))
+    ctx = ad.load_context("S1", "2015-01-06")
+    assert len(ctx) == 5
+    np.testing.assert_allclose(ctx["y"].to_numpy(), vals)
+    snap = ad.provenance_snapshot()
+    assert snap["context_transform"]["name"] == "comfort_gaussian"
+    assert "next_loop/cache/melbourne_pedestrian/metadata.json" in snap["files"]
+
+
+def test_target_transform_log1p_roundtrip_and_forecast_inverse():
+    from next_loop.target_transform import (
+        inverse_fit_frame,
+        inverse_forecast_frame,
+        inverse_target_series,
+        transform_target_frame,
+        transform_target_series,
+        update_forecast_summary_after_inverse,
+    )
+
+    raw = np.array([0.0, 1.0, 10.0, 250.0])
+    transformed = transform_target_series(raw, "log1p")
+    np.testing.assert_allclose(transformed, np.log1p(raw))
+    np.testing.assert_allclose(inverse_target_series(transformed, "log1p"), raw)
+    assert np.all(inverse_target_series(np.array([-5.0, -0.1, 0.0]), "log1p") >= 0)
+
+    frame = pd.DataFrame({"ds": pd.date_range("2018-01-01", periods=3, freq="D"), "y": [0.0, 10.0, 100.0]})
+    tf = transform_target_frame(frame, "log1p")
+    np.testing.assert_allclose(tf["y"].to_numpy(), np.log1p(frame["y"].to_numpy()))
+    fit = pd.DataFrame({
+        "series": ["A"] * 3,
+        "ds": frame["ds"],
+        "y_actual": np.log1p([0.0, 10.0, 100.0]),
+        "y_fit": np.log1p([1.0, 12.0, 95.0]),
+        "residual": np.log1p([1.0, 12.0, 95.0]) - np.log1p([0.0, 10.0, 100.0]),
+    })
+    inv = inverse_fit_frame(fit, "log1p")
+    np.testing.assert_allclose(inv["y_actual"].to_numpy(), [0.0, 10.0, 100.0])
+    np.testing.assert_allclose(inv["y_fit"].to_numpy(), [1.0, 12.0, 95.0])
+    np.testing.assert_allclose(inv["residual"].to_numpy(), inv["y_fit"].to_numpy() - inv["y_actual"].to_numpy())
+
+    fc = pd.DataFrame({
+        "ds": pd.date_range("2018-01-01", periods=8, freq="D"),
+        "t": np.linspace(0, 1, 8),
+        "yhat_total": np.log1p(np.arange(1, 9, dtype=float)),
+        "yhat_total_7d_mean": np.log1p(np.arange(1, 9, dtype=float)),
+        "annual_component": np.linspace(-0.2, 0.2, 8),
+    })
+    inv_fc = inverse_forecast_frame(fc, "log1p")
+    np.testing.assert_allclose(inv_fc["yhat_total"].to_numpy(), np.arange(1, 9, dtype=float))
+    assert np.all(inv_fc["yhat_total_7d_mean"].to_numpy() >= 0)
+    summ = update_forecast_summary_after_inverse({"predicted_total_min": 0, "predicted_total_max": 0}, inv_fc, "log1p")
+    assert summ["target_transform"] == "log1p"
+    assert np.isclose(summ["predicted_total_min"], 1.0) and np.isclose(summ["predicted_total_max"], 8.0)
+
+
+def test_cached_adapter_reports_target_transform(tmp_path: Path):
+    cache = tmp_path / "next_loop" / "cache" / "melbourne_pedestrian"
+    cache.mkdir(parents=True)
+    (cache / "metadata.json").write_text(json.dumps({"shared_context": True, "target_transform": "log1p"}))
+    pd.DataFrame({"series": ["S1"], "ds": ["2017-01-01"], "y": [10.0]}).to_csv(cache / "targets.csv", index=False)
+    pd.DataFrame({"ds": ["2017-01-01"], "y": [20.0]}).to_csv(cache / "context.csv", index=False)
+    ad = get_adapter(tmp_path, get_dataset("A7_pedestrian"))
+    assert ad.target_transform == "log1p"
+    assert ad.provenance_snapshot()["target_transform"] == "log1p"
