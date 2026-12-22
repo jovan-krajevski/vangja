@@ -328,6 +328,17 @@ def _build_appendix(
     lines.append("")
     lines.append("\\subsection*{Data scaling and justification}")
     lines.append(_latex_rich_text(format_scaling_statement(spec)))
+    transform = str(methodology_summary.get("target_transform", "none") or "none").lower()
+    if transform in {"log1p", "log"}:
+        lines.append(
+            "Target transform: log1p applied to each training-window target before fitting; "
+            "forecasts are inverse-transformed with expm1 and clipped at zero, and all metrics, "
+            "tables and baselines are reported on raw target counts."
+        )
+    elif transform in {"none", "identity", ""}:
+        lines.append("Target transform: none (models are fitted directly on the raw target scale).")
+    else:
+        lines.append(f"Target transform: {_escape_latex_text(transform)}.")
     lines.append("")
     lines.append("\\subsection*{Model rationale and transfer regularisation}")
     lines.append(
@@ -956,6 +967,7 @@ def run_paper(
             "dataset_id": spec.dataset_id,
             "slug": spec.slug,
             "design_hashes": hashes,
+            "target_transform": methodology_summary.get("target_transform", "none"),
             "appendix": appendix_path.relative_to(root_path).as_posix(),
             "claims_count": len(claims),
             "backup": backup_rel,
@@ -984,6 +996,7 @@ def run_paper(
             "dataset_id": spec.dataset_id,
             "slug": spec.slug,
             "design_hashes": hashes,
+            "target_transform": methodology_summary.get("target_transform", "none"),
             "files": files,
         }
         save_json(out_dir / "manifest.json", manifest)

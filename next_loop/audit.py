@@ -37,6 +37,11 @@ from .common import utc_now
 from .metrics import aggregate_rel_mae, compute_unit_metrics
 from .model_spec import clone_model, force_individual_pooling, strip_transfer
 from .registry import DatasetSpec, min_context_obs, train_days as spec_train_days
+from .target_transform import (
+    inverse_target_series,
+    normalize_target_transform,
+    transform_target_frame,
+)
 from .runtime import (
     CommandError,
     annual_component_raw,
@@ -179,6 +184,7 @@ def _reconstruct_target_map_model(
     *,
     payload: dict[str, Any] | None = None,
     spec: DatasetSpec | None = None,
+    target_transform: str = "none",
 ):
     model = clone_model(template)
     payload = payload or {}
@@ -193,7 +199,8 @@ def _reconstruct_target_map_model(
         elif isinstance(ysp, dict) and "scaler" in ysp:
             model.y_scale_params = ysp
         else:
-            model.y_scale_params = {int(k): _scale_from_frame(train_frame) for k in groups}
+            fit_train = transform_target_frame(train_frame, target_transform)
+            model.y_scale_params = {int(k): _scale_from_frame(fit_train) for k in groups}
         tsp = payload.get("t_scale_params")
         if isinstance(tsp, dict) and "ds_min" in tsp:
             model.t_scale_params = {k: pd.Timestamp(v) for k, v in tsp.items()}
@@ -201,12 +208,13 @@ def _reconstruct_target_map_model(
             model.t_scale_params = _context_t_scale(origin, None, spec)
     else:
         _assign_single_group(model, code)
-        model.y_scale_params = {0: _scale_from_frame(train_frame)}
+        fit_train = transform_target_frame(train_frame, target_transform)
+        model.y_scale_params = {0: _scale_from_frame(fit_train)}
         model.t_scale_params = _context_t_scale(origin, None, spec)
     model.map_approx = {str(k): np.asarray(v, dtype=float) for k, v in map_approx.items()}
     model.trace = None
     model.method = "mapx"
-    model.data = train_frame.copy()
+    model.data = transform_target_frame(train_frame, target_transform).copy()
     return model
 
 
@@ -221,6 +229,7 @@ def _evaluate_model(
     freq: str,
     metric_rows: list[dict[str, Any]],
     failure_rows: list[dict[str, Any]],
+    target_transform: str = "none",
 ) -> None:
     origin_label = origin.strftime("%Y-%m-%d")
     train_y = train_frame["y"].to_numpy(dtype=float)
@@ -234,6 +243,7 @@ def _evaluate_model(
             group_code = _group_code_for_series(model, code)
             pred_scaled = predict_scaled(model, future)[group_code]
             raw = unscale_values(model, group_code, pred_scaled)
+            raw = inverse_target_series(raw, target_transform)
             forecast = pd.Series(np.asarray(raw, dtype=float), index=pd.DatetimeIndex(future["ds"]))
             obs_dates = pd.DatetimeIndex(pd.to_datetime(obs["ds"]))
             yhat = forecast.reindex(obs_dates).to_numpy(dtype=float)
@@ -296,9 +306,10 @@ def _fit_extra_target(
     scaler: str = "maxabs",
     scale_mode: str = "individual",
     map_starts: int = 1,
+    target_transform: str = "none",
 ):
     template = _variant_template(target_template, variant) if variant else clone_model(target_template)
-    train_for_fit = train_frame.copy()
+    train_for_fit = transform_target_frame(train_frame, target_transform)
     train_for_fit["series"] = code
     return fit_target_map(
         template,
@@ -496,6 +507,7 @@ def _predictive_calibration(
     seed: int,
     max_draws: int = 200,
     group_code: int = 0,
+    target_transform: str = "none",
 ) -> tuple[dict[str, float], dict[str, Any]]:
     posterior = model.trace.posterior
     n_chains = int(posterior.sizes["chain"])
@@ -531,6 +543,8 @@ def _predictive_calibration(
             samples[j] = mu_raw + sig_g * scale * noise_rng.standard_normal(len(frame))
         else:
             samples[j] = mu_raw
+    if target_transform != "none":
+        samples = inverse_target_series(samples, target_transform)
     q025 = np.percentile(samples, 2.5, axis=0)
     q975 = np.percentile(samples, 97.5, axis=0)
     q50 = np.median(samples, axis=0)
@@ -595,6 +609,7 @@ def _synthetic_mechanism_probe(
     seed: int,
     out_dir: Path,
     failure_rows: list[dict[str, Any]],
+    target_transform: str = "none",
 ) -> list[dict[str, Any]]:
     """Small known-mechanism probe: aligned vs phase-shifted context."""
     rows: list[dict[str, Any]] = []
@@ -625,7 +640,8 @@ def _synthetic_mechanism_probe(
             target_y = 100.0 + 12.0 * t_full + rng.normal(0, 0.5, len(full_target_dates))
             ctx_frame = pd.DataFrame({"ds": ctx_dates, "y": ctx_y})
             full_target = pd.DataFrame({"ds": full_target_dates, "y": target_y})
-            train_frame = full_target.iloc[: len(train_dates)].copy()
+            train_frame_raw = full_target.iloc[: len(train_dates)].copy()
+            train_frame = transform_target_frame(train_frame_raw, target_transform)
             train_frame["series"] = "SYN"
             test_actual = full_target.iloc[len(train_dates) :]["y"].to_numpy(dtype=float)
             ctx_fit = fit_context_model(context_template, ctx_frame, seed=seed, samples=1000, tune=1000, allow_convergence_retry=False)
@@ -635,7 +651,8 @@ def _synthetic_mechanism_probe(
             fut = _future_frame_for_model(trans, origin, 91, "D")
             def forecast(model):
                 pred = predict_scaled(model, fut)[_group_code_for_series(model, "SYN")]
-                return unscale_values(model, _group_code_for_series(model, "SYN"), pred)
+                raw = unscale_values(model, _group_code_for_series(model, "SYN"), pred)
+                return inverse_target_series(raw, target_transform)
             yhat_t = forecast(trans)
             yhat_n = forecast(no_tr)
             mae_t = float(np.mean(np.abs(test_actual - yhat_t)))
@@ -691,6 +708,7 @@ def run_audit_suite(
     for d in (audit_dir, tables_dir, cells_dir):
         d.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
+    target_transform = normalize_target_transform(getattr(adapter, "target_transform", "none"))
     all_cells = _core_cells(out_dir, origin_plan, spec)
     rep_cells = _representative_cells(all_cells, spec)
     plan = {
@@ -699,6 +717,7 @@ def run_audit_suite(
         "dataset_id": spec.dataset_id,
         "slug": spec.slug,
         "design_hashes": design_hashes,
+        "target_transform": target_transform,
         "seed": int(seed),
         "repeated_seeds": list(REPEATED_SEEDS),
         "multistart_starts": int(MULTISTART_STARTS),
@@ -749,7 +768,7 @@ def run_audit_suite(
                 ft = all_targets[c["code"]].copy()
                 ft["ds"] = pd.to_datetime(ft["ds"])
                 tr = _train_frame(ft, c["origin"], train_days=spec_train_days(spec))
-                parts.append(tr.assign(series=c["code"]))
+                parts.append(transform_target_frame(tr, target_transform).assign(series=c["code"]))
             if parts:
                 origin_panel_train[ol] = pd.concat(parts, ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
     panel_target_cache: dict[tuple[Any, ...], Any] = {}
@@ -759,6 +778,7 @@ def run_audit_suite(
             "arm": arm,
             "origin": origin_label,
             "unit": code,
+            "target_transform": target_transform,
             "map_approx": map_approx_json(model),
             "map_summary": map_params_summary(model),
             "fit_info": model.fit_info,
@@ -802,7 +822,7 @@ def run_audit_suite(
             trace = load_trace_npz(cell["cell_dir"] / "context_trace_posterior.npz")
             ctx_model = _reconstruct_context_model(context_template, code, ctx_frame, trace, spec)
             core_payload = _json_load(cell["cell_dir"] / "target_vangja_transfer.json")
-            target_model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, core_payload.get("map_approx", {}), payload=core_payload, spec=spec)
+            target_model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, core_payload.get("map_approx", {}), payload=core_payload, spec=spec, target_transform=target_transform)
             grid_dates = pd.date_range("2017-01-01", "2017-12-31", freq=spec.freq_alias)
             c_curve, c_meta = annual_component_raw(ctx_model, grid_dates, group_code=0, is_context=True)
             t_curve, t_meta = annual_component_raw(target_model, grid_dates, group_code=0, is_context=False)
@@ -856,8 +876,8 @@ def run_audit_suite(
             param_path = audit_dir / "cells" / cell["origin_label"] / code / "target_vangja_transfer_parametric.json"
             if resume and param_path.is_file():
                 param_payload = _json_load(param_path)
-                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, param_payload.get("map_approx", {}), payload=param_payload, spec=spec)
-                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_parametric", train_frame, spec.freq_alias, metric_rows, failure_rows)
+                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, param_payload.get("map_approx", {}), payload=param_payload, spec=spec, target_transform=target_transform)
+                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_parametric", train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
             else:
                 if is_shared:
                     key = ("parametric", cell["origin_label"], int(seed))
@@ -865,16 +885,16 @@ def run_audit_suite(
                         panel_target_cache[key] = fit_target_map(_variant_template(target_template, "parametric"), origin_panel_train[cell["origin_label"]], context_model=ctx_fake, use_transfer=True, seed=seed)
                     model = panel_target_cache[key]
                 else:
-                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, variant="parametric", seed=seed)
+                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, variant="parametric", seed=seed, target_transform=target_transform)
                 param_path.parent.mkdir(parents=True, exist_ok=True)
                 save_json(param_path, _panel_payload(model, "vangja_transfer_parametric", cell["origin_label"], code))
-                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_parametric", train_frame, spec.freq_alias, metric_rows, failure_rows)
+                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_parametric", train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
             # Cap-off ablation
             cap_path = audit_dir / "cells" / cell["origin_label"] / code / "target_vangja_transfer_cap_off.json"
             if resume and cap_path.is_file():
                 cap_payload = _json_load(cap_path)
-                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, cap_payload.get("map_approx", {}), payload=cap_payload, spec=spec)
-                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_cap_off", train_frame, spec.freq_alias, metric_rows, failure_rows)
+                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, cap_payload.get("map_approx", {}), payload=cap_payload, spec=spec, target_transform=target_transform)
+                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_cap_off", train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
             else:
                 if is_shared:
                     key = ("cap_off", cell["origin_label"], int(seed))
@@ -882,10 +902,10 @@ def run_audit_suite(
                         panel_target_cache[key] = fit_target_map(_variant_template(target_template, "cap_off"), origin_panel_train[cell["origin_label"]], context_model=ctx_fake, use_transfer=True, seed=seed)
                     model = panel_target_cache[key]
                 else:
-                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, variant="cap_off", seed=seed)
+                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, variant="cap_off", seed=seed, target_transform=target_transform)
                 cap_path.parent.mkdir(parents=True, exist_ok=True)
                 save_json(cap_path, _panel_payload(model, "vangja_transfer_cap_off", cell["origin_label"], code))
-                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_cap_off", train_frame, spec.freq_alias, metric_rows, failure_rows)
+                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "vangja_transfer_cap_off", train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
             # Repeated seeds (extra seeds; seed 42 is the core headline arm)
             for alt_seed in REPEATED_SEEDS:
                 if alt_seed == int(seed):
@@ -893,7 +913,7 @@ def run_audit_suite(
                 seed_path = audit_dir / "cells" / cell["origin_label"] / code / f"target_vangja_transfer_seed{alt_seed}.json"
                 if resume and seed_path.is_file():
                     payload = _json_load(seed_path)
-                    model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, payload.get("map_approx", {}), payload=payload, spec=spec)
+                    model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, payload.get("map_approx", {}), payload=payload, spec=spec, target_transform=target_transform)
                 else:
                     if is_shared:
                         key = ("seed", cell["origin_label"], int(alt_seed))
@@ -901,12 +921,12 @@ def run_audit_suite(
                             panel_target_cache[key] = fit_target_map(target_template, origin_panel_train[cell["origin_label"]], context_model=ctx_fake, use_transfer=True, seed=int(alt_seed))
                         model = panel_target_cache[key]
                     else:
-                        model = _fit_extra_target(target_template, train_frame, ctx_fake, code, seed=int(alt_seed))
+                        model = _fit_extra_target(target_template, train_frame, ctx_fake, code, seed=int(alt_seed), target_transform=target_transform)
                     seed_path.parent.mkdir(parents=True, exist_ok=True)
                     payload = _panel_payload(model, "vangja_transfer", cell["origin_label"], code)
                     payload["seed"] = int(alt_seed)
                     save_json(seed_path, payload)
-                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, f"vangja_transfer_seed{alt_seed}", train_frame, spec.freq_alias, metric_rows, failure_rows)
+                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, f"vangja_transfer_seed{alt_seed}", train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
         except Exception as exc:  # noqa: BLE001
             failure_rows.append({"origin": cell["origin_label"], "series": code, "stage": "audit_target_arm", "method": "parametric/cap/repeated_seed", "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
         if idx % 25 == 0:
@@ -989,7 +1009,7 @@ def run_audit_suite(
                     save_trace_npz(alt_model, cell_out / "context_scaling_minmax_trace.npz")
                     alt_target = fit_target_map(
                         target_template,
-                        train_frame.assign(series=code),
+                        transform_target_frame(train_frame, target_transform).assign(series=code),
                         context_model=alt_model,
                         use_transfer=True,
                         seed=seed,
@@ -997,7 +1017,7 @@ def run_audit_suite(
                         scale_mode="individual",
                     )
                 before = len(metric_rows)
-                _evaluate_model(alt_target, full_target, origin_ts, cell["horizon_cases"], code, "scaling_minmax", train_frame, spec.freq_alias, metric_rows, failure_rows)
+                _evaluate_model(alt_target, full_target, origin_ts, cell["horizon_cases"], code, "scaling_minmax", train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
                 saved_rows = metric_rows[before:]
                 save_json(scaling_path, {"metrics": saved_rows, "context_diagnostics_ok": alt_ctx.diagnostics_ok, "context_diagnostics_reason": alt_ctx.diagnostics_reason})
                 for r in saved_rows:
@@ -1029,13 +1049,13 @@ def run_audit_suite(
                 save_trace_npz(arm_ctx_model, cell_out / f"{arm}_context_trace.npz")
                 arm_target = fit_target_map(
                     target_template,
-                    train_frame.assign(series=code),
+                    transform_target_frame(train_frame, target_transform).assign(series=code),
                     context_model=arm_ctx_model,
                     use_transfer=True,
                     seed=seed,
                 )
                 before = len(metric_rows)
-                _evaluate_model(arm_target, full_target, origin_ts, cell["horizon_cases"], code, arm, train_frame, spec.freq_alias, metric_rows, failure_rows)
+                _evaluate_model(arm_target, full_target, origin_ts, cell["horizon_cases"], code, arm, train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
                 saved_rows = metric_rows[before:]
                 save_json(arm_path, {"arm": arm, "metrics": saved_rows, "context_diagnostics_ok": arm_ctx_result.diagnostics_ok, "context_diagnostics_reason": arm_ctx_result.diagnostics_reason})
                 context_arm_rows.append({"origin": origin_label, "series": code, "arm": arm, "status": "done", "context_n": int(len(arm_ctx)), "context_diagnostics_ok": arm_ctx_result.diagnostics_ok})
@@ -1048,8 +1068,8 @@ def run_audit_suite(
             ms_path = cell_out / "map_multistart.json"
             if resume and ms_path.is_file():
                 payload = _json_load(ms_path)
-                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, payload.get("map_approx", {}), payload=payload, spec=spec)
-                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "map_multistart", train_frame, spec.freq_alias, metric_rows, failure_rows)
+                model = _reconstruct_target_map_model(target_template, code, train_frame, origin_ts, payload.get("map_approx", {}), payload=payload, spec=spec, target_transform=target_transform)
+                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "map_multistart", train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
                 ms_payload = payload
             else:
                 if is_shared:
@@ -1058,7 +1078,7 @@ def run_audit_suite(
                         panel_target_cache[key] = fit_target_map(target_template, origin_panel_train[origin_label], context_model=ctx_fake, use_transfer=True, seed=seed, map_starts=MULTISTART_STARTS)
                     model = panel_target_cache[key]
                 else:
-                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, seed=seed, map_starts=MULTISTART_STARTS)
+                    model = _fit_extra_target(target_template, train_frame, ctx_fake, code, seed=seed, map_starts=MULTISTART_STARTS, target_transform=target_transform)
                 ms_info = model.fit_info.get("map_multistart") if isinstance(model.fit_info, dict) else None
                 ms_payload = {
                     "origin": origin_label,
@@ -1068,7 +1088,7 @@ def run_audit_suite(
                     **_panel_payload(model, "map_multistart", origin_label, code),
                 }
                 save_json(ms_path, ms_payload)
-                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "map_multistart", train_frame, spec.freq_alias, metric_rows, failure_rows)
+                _evaluate_model(model, full_target, origin_ts, cell["horizon_cases"], code, "map_multistart", train_frame, spec.freq_alias, metric_rows, failure_rows, target_transform=target_transform)
             ms_info = ms_payload.get("map_multistart") or []
             if isinstance(ms_info, list):
                 success = [r for r in ms_info if isinstance(r, dict) and (r.get("success") or r.get("status") == 0)]
@@ -1121,7 +1141,7 @@ def run_audit_suite(
                     nuts_model.method = "nuts"
                     gcode = _group_code_for_series(nuts_model, code)
                 else:
-                    nuts_fit = fit_target_nuts(target_template, train_frame.assign(series=code), context_model=ctx_fake, seed=seed)
+                    nuts_fit = fit_target_nuts(target_template, transform_target_frame(train_frame, target_transform).assign(series=code), context_model=ctx_fake, seed=seed)
                     nuts_model = nuts_fit.model
                     save_trace_npz(nuts_model, cell_out / "target_nuts_trace.npz")
                     gcode = 0
@@ -1132,7 +1152,7 @@ def run_audit_suite(
                         continue
                     future = _future_frame_for_model(nuts_model, origin_ts, steps, spec.freq_alias)
                     actual = obs["y"].to_numpy(dtype=float)
-                    metrics, arrays = _predictive_calibration(nuts_model, future, actual, seed=seed, group_code=gcode)
+                    metrics, arrays = _predictive_calibration(nuts_model, future, actual, seed=seed, group_code=gcode, target_transform=target_transform)
                     np.savez_compressed(cell_out / f"target_nuts_ppc_{hkey}.npz", **arrays)
                     row = {
                         "origin": origin_label,
@@ -1169,7 +1189,8 @@ def run_audit_suite(
 
     # synthetic mechanism probe
     mechanism_rows = _synthetic_mechanism_probe(
-        context_template, target_template, seed=seed, out_dir=audit_dir, failure_rows=failure_rows
+        context_template, target_template, seed=seed, out_dir=audit_dir, failure_rows=failure_rows,
+        target_transform=target_transform,
     )
 
     # ---- write audit tables ----
@@ -1235,6 +1256,7 @@ def run_audit_suite(
         "dataset_id": spec.dataset_id,
         "slug": spec.slug,
         "design_hashes": design_hashes,
+        "target_transform": target_transform,
         "plan_version": AUDIT_PLAN_VERSION,
         "n_core_cells": len(all_cells),
         "n_representative_cells": len(rep_cells),
@@ -1260,6 +1282,7 @@ def run_audit_suite(
             "created_at": utc_now(),
             "dataset_id": spec.dataset_id,
             "design_hashes": design_hashes,
+            "target_transform": target_transform,
             "files": files,
         },
     )

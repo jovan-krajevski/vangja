@@ -170,7 +170,7 @@ def _legacy_append(text: str, marker_name: str, heading: str, content: str) -> s
 def _placeholder_dataset_paragraphs(completed_slugs: set[str] | None = None) -> str:
     completed_slugs = completed_slugs or set()
     items = [
-        ("Dataset 2: Melbourne pedestrian counts", "daily frequency; one shared Melbourne daily temperature context from 1981 onward truncated at origin minus one day; 66 pedestrian sensors before eligibility screening; 91-day short target history; horizons 91 and 365 days; four quarterly origins where each sensor supports them; shared-context partial pooling across sensors"),
+        ("Dataset 2: Melbourne pedestrian counts", "daily frequency; one shared Melbourne Gaussian comfort-index context derived from daily maximum temperature over a trailing 10-year window ending at origin minus one day; 66 pedestrian sensors before eligibility screening; 91-day short target history; horizons 91 and 365 days; four quarterly origins where each sensor supports them; shared-context partial pooling across sensors; target log1p transform with raw-count reporting"),
         ("Dataset 3: EPA AQS daily ozone (MDA8)", "daily frequency; site-coordinate daily temperature context from 1981 onward truncated at origin minus one day; monitoring-site short series; 91-day target history; horizons 91 and 365 days; four quarterly origins including seasonal heterogeneity; local site-context pairs with no cross-site pooling"),
         ("Dataset 4: Eurostat NUTS3 weekly mortality", "weekly frequency; peer-region weekly-death context in the same country truncated at origin; 13-week short target history; horizons 13 and 52 weeks; 13-week-spaced origins excluding the COVID period; local peer-region pairs with no cross-region pooling"),
         ("Dataset 5: Monash solar PV stations", "daily frequency; one shared NASA irradiance context from 1981 onward truncated at origin minus one day; 137 PV stations before eligibility; 91-day short target history; horizon 91 days with a 365-day sensitivity where the one-year record supports it; two non-overlapping origins per station; shared-context partial pooling across stations"),
@@ -309,9 +309,17 @@ def build_story_payload(
         "The context model is a complete-pooling flat trend plus annual Fourier seasonality of order 3, fitted with NUTS. The target model combines a partial-pooling linear trend with no changepoints and a weak local slope prior, a partial-pooling sign/scale uniform constant on $[-1,1]$ multiplying the annual Fourier order 3 transferred from the context posterior with the one-sided seasonal amplitude-cap potential active, and a target-only weekly Fourier term of order 2. Partial hierarchies use strong shrinkage strength 100. Target scaling is maxabs/individual on the training window only; context scaling is maxabs/individual on the context window only; time scaling is shared and inherited from the context fit. The trend-transfer potential is inactive because the context has a flat trend and the target slope is a local prior. Targets use single-start MAP in the core grid; full detail is in Appendix~\\ref{app:dataset-opsd-load}.\n\n"
         + "\n\n".join(
             (
-                f"\\paragraph{{Dataset {i}: {name}.}} The approved design is \\texttt{{{spec.design_relpath}}}; the fitted configuration and results are reported in Appendix~\\ref{{app:dataset-{spec.slug.replace('_', '-')}}}."
-                if spec.slug in completed_slugs
-                else f"\\paragraph{{Dataset {i}: {name}.}} \\emph{{Model specification placeholder: the approved configuration for this dataset will be reported here after its run and approval; see the dataset appendix to be generated after the run.}}"
+                (
+                    "\\paragraph{Dataset 2: Melbourne pedestrian.} "
+                    "The context model is a complete-pooling flat trend plus annual Fourier seasonality of order 3 fitted to the 10-year trailing Gaussian comfort index of daily maximum temperature, with NUTS. "
+                    "The target applies a log1p transform to counts (inverse expm1 clipped at zero; all metrics and baselines on raw counts) and combines a partial-pooling single-slope linear trend (no changepoints, weak local slope prior), a positive partial-pooling UniformConstant(0.01,0.4) on the annual Fourier order 3 transferred from the comfort context with the seasonal amplitude-cap potential active, and a target-only weekly Fourier order 3. "
+                    "Partial hierarchies use shrinkage strength 10; target and context scaling are maxabs/individual on their training windows only, and time scaling is shared and inherited from the context fit. "
+                    "Full detail is in Appendix~\\ref{app:dataset-melbourne-pedestrian}."
+                    if spec.slug == "melbourne_pedestrian" and spec.slug in completed_slugs
+                    else f"\\paragraph{{Dataset {i}: {name}.}} The approved design is \\texttt{{{spec.design_relpath}}}; the fitted configuration and results are reported in Appendix~\\ref{{app:dataset-{spec.slug.replace('_', '-')}}}."
+                    if spec.slug in completed_slugs
+                    else f"\\paragraph{{Dataset {i}: {name}.}} \\emph{{Model specification placeholder: the approved configuration for this dataset will be reported here after its run and approval; see the dataset appendix to be generated after the run.}}"
+                )
             )
             for i, name, spec in [
                 (2, "Melbourne pedestrian", next(s for s in all_datasets() if s.slug == "melbourne_pedestrian")),

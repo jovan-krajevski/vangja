@@ -281,3 +281,51 @@ def test_cached_adapter_reports_target_transform(tmp_path: Path):
     ad = get_adapter(tmp_path, get_dataset("A7_pedestrian"))
     assert ad.target_transform == "log1p"
     assert ad.provenance_snapshot()["target_transform"] == "log1p"
+
+
+def test_run_experiment_model_forecast_inverts_log1p(monkeypatch):
+    from next_loop import run_experiment as R
+
+    class FakeModel:
+        groups_ = {0: "X"}
+        t_scale_params = {"ds_min": pd.Timestamp("2017-01-01"), "ds_max": pd.Timestamp("2017-12-31")}
+
+    monkeypatch.setattr(R, "predict_scaled", lambda model, future: np.array([[np.log1p(10.0)] * len(future)]))
+    monkeypatch.setattr(R, "unscale_values", lambda model, group_code, vals: np.asarray(vals, dtype=float))
+    forecast, group_code = R._model_forecast_raw(
+        FakeModel(), origin=pd.Timestamp("2018-01-01"), horizon=3, freq="D", series_name="X", target_transform="log1p"
+    )
+    assert group_code == 0
+    np.testing.assert_allclose(forecast.to_numpy(), 10.0)
+
+
+def test_audit_evaluate_model_inverts_log1p_before_metrics(monkeypatch):
+    from next_loop import audit as A
+
+    class FakeModel:
+        groups_ = {0: "X"}
+
+    full_target = pd.DataFrame({"ds": pd.date_range("2018-01-01", periods=3, freq="D"), "y": [9.0, 10.0, 11.0]})
+    train_frame = pd.DataFrame({"ds": pd.date_range("2017-12-29", periods=3, freq="D"), "y": [8.0, 9.0, 10.0]})
+    monkeypatch.setattr(A, "_future_frame_for_model", lambda model, origin, steps, freq: pd.DataFrame({"ds": pd.date_range(origin, periods=steps, freq=freq)}))
+    monkeypatch.setattr(A, "_group_code_for_series", lambda model, code: 0)
+    monkeypatch.setattr(A, "predict_scaled", lambda model, future: np.array([[np.log1p(10.0)] * len(future)]))
+    monkeypatch.setattr(A, "unscale_values", lambda model, group_code, vals: np.asarray(vals, dtype=float))
+    rows, failures = [], []
+    A._evaluate_model(
+        FakeModel(), full_target, pd.Timestamp("2018-01-01"), [("T1", 3)], "X", "arm", train_frame,
+        "D", rows, failures, target_transform="log1p",
+    )
+    assert not failures and len(rows) == 1
+    # raw-scale forecast is 10, raw actual 9,10,11 => MAE 0.666..., not log-scale MAE
+    assert np.isclose(rows[0]["mae"], 2.0 / 3.0)
+
+
+def test_paper_completed_transform_statement_is_log1p_aware():
+    from next_loop.paper_appendices import _completed_transform_statement
+    from next_loop.registry import get_dataset
+
+    spec = get_dataset("A7_pedestrian")
+    text = _completed_transform_statement(spec, {"target_transform": "log1p"})
+    assert "Target transform: log1p" in text and "raw target counts" in text
+    assert "Target transform: none" in _completed_transform_statement(spec, {})

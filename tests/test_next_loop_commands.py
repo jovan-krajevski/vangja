@@ -1036,3 +1036,42 @@ def test_run_paper_fills_previous_placeholder_and_revises_story_after_new_datase
     assert any(c["id"].startswith("NS-A2_opsd-") for c in story_claims)
     assert any(c["id"].startswith("NS-A7_pedestrian-") for c in story_claims)
     assert set(info["story"]["datasets"]) == {"A2_opsd", "A7_pedestrian"}
+
+
+def test_run_records_target_transform_and_resumes_matching_checkpoints(tmp_path: Path, monkeypatch):
+    from next_loop import run_experiment as R
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A2_opsd")
+    approve_design(tmp_path, spec, note="approved")
+    hashes = design_hashes(tmp_path, spec)
+    run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
+    for sub in ("cells", "metrics", "checkpoints", "forecasts"):
+        (run_dir / sub).mkdir(parents=True, exist_ok=True)
+    origins = ["2018-01-01", "2018-04-02", "2018-07-02", "2018-10-01"]
+    for origin in origins:
+        (run_dir / "checkpoints" / f"{origin}.json").write_text(json.dumps({
+            "design_hashes": hashes, "target_transform": "log1p",
+            "summary": {"n_metric_rows": 1, "n_failures": 0},
+        }))
+        pd.DataFrame([{"series": "DE", "origin": origin, "horizon": "T1", "config": "vangja_transfer", "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": 1.0, "persistence_mae_scaled": 1.0, "rel_mae": 1.0, "excluded": False, "target_scale": 100.0, "fallback": False, "fallback_reason": ""}]).to_csv(run_dir / "metrics" / f"metrics_{origin}.csv", index=False)
+        pd.DataFrame(columns=["origin", "series", "stage", "method", "horizon", "reason"]).to_csv(run_dir / "metrics" / f"failures_{origin}.csv", index=False)
+    pd.DataFrame(columns=["dataset_id", "origin", "series", "horizon", "decision", "reason"]).to_csv(run_dir / "availability.csv", index=False)
+
+    class FakeAdapter:
+        implemented = True
+        target_transform = "log1p"
+
+        def load_full_daily_targets(self):
+            dates = pd.date_range("2015-01-01", "2019-04-30", freq="D")
+            return {"DE": pd.DataFrame({"ds": dates, "y": np.ones(len(dates)) * 100.0})}, {"DE": "cache"}
+
+    def fake_audit(**kwargs):
+        return {"n_audit_metric_rows": 0, "n_failures": 0, "n_calibration_rows": 0}
+
+    monkeypatch.setattr(R, "get_adapter", lambda root, spec: FakeAdapter())
+    monkeypatch.setattr(R, "run_audit_suite", fake_audit)
+    _, summary = R.run_experiment(tmp_path, spec, resume=True)
+    assert summary["target_transform"] == "log1p"
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert manifest["target_transform"] == "log1p"

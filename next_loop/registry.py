@@ -119,7 +119,7 @@ _DATASETS: dict[str, DatasetSpec] = {
             "too hot), with an additional weekday/weekend commuting cycle; the old "
             "raw-T2M design is archived as melbourne_pedestrian_DESIGN_old.md. "
             "Training-only iterations selected a log1p target transform, weekly "
-            "Fourier order 3, target partial shrinkage_strength=1, and positive "
+            "Fourier order 3, target partial shrinkage_strength=10, and positive "
             "UniformConstant(0.01,0.4) on annual Fourier to align log-scale amplitude."
         ),
         adapter="melbourne_pedestrian",

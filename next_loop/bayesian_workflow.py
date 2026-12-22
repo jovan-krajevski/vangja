@@ -40,6 +40,7 @@ from .runtime import (
     training_metrics,
 )
 from .train_eval import UNITS_BY_SLUG
+from .target_transform import normalize_target_transform
 from .workflow_state import (
     design_hashes,
     record_stage,
@@ -277,6 +278,7 @@ def run_bayesian_workflow(
     root_path = Path(root) if root is not None else REPO_ROOT
     spec = get_dataset(dataset) if isinstance(dataset, str) else dataset
     adapter = get_adapter(root_path, spec)
+    target_transform = normalize_target_transform(getattr(adapter, "target_transform", "none"))
     if not getattr(adapter, "implemented", False):
         raise NotImplementedError(
             f"the data/fitting adapter for {spec.dataset_id} ({spec.slug}) is not implemented in this checkout yet"
@@ -339,6 +341,7 @@ def run_bayesian_workflow(
             "origin": origin_ts.strftime("%Y-%m-%d"),
             "target_truth_used": False,
             "test_truth_used": False,
+            "target_transform": target_transform,
             "selected_units": selected,
             "excluded_units": excluded,
             "context_unit": context_unit,
@@ -633,6 +636,7 @@ def run_bayesian_workflow(
             "design_hashes": hashes,
             "target_truth_used": False,
             "test_truth_used": False,
+            "target_transform": target_transform,
             "replot_function": "next_loop.bayesian_workflow.regenerate_workflow_plots",
             "files": files,
         }

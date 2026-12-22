@@ -260,6 +260,20 @@ def _append_table(lines: list[str], caption: str, label: str, headers: list[str]
     lines += [r"\hline", r"\end{tabular}", r"\end{table}"]
 
 
+def _completed_transform_statement(spec, methodology_summary: dict[str, Any]) -> str:
+    """Human-readable target transform statement for completed appendices."""
+    transform = str(methodology_summary.get("target_transform", "none") or "none").lower()
+    if transform in {"log1p", "log"}:
+        return (
+            "Target transform: log1p applied to each training-window target before fitting; "
+            "forecasts are inverse-transformed with expm1 and clipped at zero, and all "
+            "metrics, tables and baselines are reported on raw target counts."
+        )
+    if transform in {"none", "identity", ""}:
+        return "Target transform: none (models are fitted directly on the raw target scale)."
+    return f"Target transform: {_esc(transform)}."
+
+
 def build_completed_appendix(
     *,
     spec,
@@ -293,6 +307,8 @@ def build_completed_appendix(
         "",
         "\\subsection*{Data scaling and justification}",
         _esc(spec.scaling),
+        "",
+        _completed_transform_statement(spec, methodology_summary),
         "",
         "\\subsection*{Model rationale and transfer regularisation}",
         f"The approved design is \\texttt{{{_esc(spec.design_relpath)}}}. The annual Fourier transfer uses the one-sided seasonal amplitude-cap potential where active; the trend-slope potential is inactive where the context has no transferred slope and the target trend is local. All choices were fixed before test outcomes and approved by the human reviewer.",

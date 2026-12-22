@@ -59,6 +59,11 @@ from .runtime import (
     trace_summary,
     unscale_values,
 )
+from .target_transform import (
+    inverse_target_series,
+    normalize_target_transform,
+    transform_target_frame,
+)
 from .train_eval import UNITS_BY_SLUG, horizon_steps
 from .workflow_state import (
     approval_status,
@@ -123,11 +128,13 @@ def _model_forecast_raw(
     horizon: int,
     freq: str,
     series_name: str,
+    target_transform: str = "none",
 ) -> tuple[pd.Series, int]:
     future = _future_frame_for_model(model, origin, horizon, freq)
     group_code = _group_code_for_series(model, series_name)
     pred_scaled = predict_scaled(model, future)[group_code]
     raw = unscale_values(model, group_code, pred_scaled)
+    raw = inverse_target_series(raw, target_transform)
     return pd.Series(np.asarray(raw, dtype=float), index=pd.DatetimeIndex(future["ds"])), group_code
 
 
@@ -235,6 +242,7 @@ def _save_target_cell(
     code: str,
     origin: str,
     design_hashes_value: dict[str, str],
+    target_transform: str = "none",
 ) -> None:
     cell_dir.mkdir(parents=True, exist_ok=True)
     save_json(
@@ -244,6 +252,7 @@ def _save_target_cell(
             "unit": code,
             "origin": origin,
             "design_hashes": design_hashes_value,
+            "target_transform": target_transform,
             "fit_info": model.fit_info,
             "map_approx": map_approx_json(model),
             "map_summary": map_params_summary(model),
@@ -279,6 +288,7 @@ def _run_shared_origin(
     forecasts_dir: Path,
     seed: int,
     hashes: dict[str, str],
+    target_transform: str = "none",
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[pd.DataFrame], dict[str, Any], list[dict[str, Any]]]:
     origin_label = origin_ts.strftime("%Y-%m-%d")
     cutoff = origin_ts - pd.Timedelta(days=1)
@@ -367,7 +377,10 @@ def _run_shared_origin(
             "n_attempts": len(ctx_result.attempts),
             "shared_context": True,
         }
-    panel_train = pd.concat([train.assign(series=code) for code, (_f, train, _h) in unit_data.items()], ignore_index=True)
+    panel_train = pd.concat(
+        [transform_target_frame(train, target_transform).assign(series=code) for code, (_f, train, _h) in unit_data.items()],
+        ignore_index=True,
+    )
     panel_train = panel_train.sort_values(["series", "ds"]).reset_index(drop=True)
     arm_models: dict[str, Any] = {}
 
@@ -388,12 +401,15 @@ def _run_shared_origin(
     fit_arm("vangja_target_only", lambda: fit_target_map(force_individual_pooling(strip_transfer(target_template)), panel_train, context_model=ctx_model, use_transfer=False, seed=seed))
     if arms_by_name.get("vangja_oracle", {}).get("status") == "available":
         oracle_panel = pd.concat(
-            [full[full["ds"] <= cutoff].assign(series=code) for code, (full, _t, _h) in unit_data.items()],
+            [
+                transform_target_frame(full[full["ds"] <= cutoff].copy(), target_transform).assign(series=code)
+                for code, (full, _t, _h) in unit_data.items()
+            ],
             ignore_index=True,
         ).sort_values(["series", "ds"]).reset_index(drop=True)
         fit_arm("vangja_oracle", lambda: fit_target_map(strip_transfer(target_template), oracle_panel, context_model=ctx_model, use_transfer=False, seed=seed))
     if arms_by_name.get("vangja_context_group", {}).get("status") == "available":
-        ctx_series = context_frame[["ds", "y"]].copy()
+        ctx_series = transform_target_frame(context_frame[["ds", "y"]].copy(), target_transform)
         ctx_series["series"] = "__context__"
         panel_plus = pd.concat([panel_train, ctx_series], ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
         fit_arm("vangja_context_group", lambda: fit_target_map(strip_transfer(target_template), panel_plus, context_model=ctx_model, use_transfer=False, seed=seed))
@@ -401,7 +417,7 @@ def _run_shared_origin(
         for code in unit_data:
             cell_dir = cells_dir / origin_label / code
             try:
-                _save_target_cell(cell_dir, model, arm=arm_name, code=code, origin=origin_label, design_hashes_value=hashes)
+                _save_target_cell(cell_dir, model, arm=arm_name, code=code, origin=origin_label, design_hashes_value=hashes, target_transform=target_transform)
             except Exception as exc:  # noqa: BLE001
                 failure_rows.append({"origin": origin_label, "series": code, "stage": "save_target", "method": arm_name, "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
 
@@ -417,6 +433,7 @@ def _run_shared_origin(
                     group_code = _group_code_for_series(model, code)
                     pred_scaled = predict_scaled(model, future)[group_code]
                     raw = unscale_values(model, group_code, pred_scaled)
+                    raw = inverse_target_series(raw, target_transform)
                     forecast = pd.Series(np.asarray(raw, dtype=float), index=pd.DatetimeIndex(future["ds"]))
                     yhat = forecast.reindex(obs_dates).to_numpy(dtype=float)
                     if not np.all(np.isfinite(yhat)):
@@ -485,6 +502,7 @@ def run_experiment(
     spec = get_dataset(dataset) if isinstance(dataset, str) else dataset
     approval = require_approval(root_path, spec)
     adapter = get_adapter(root_path, spec)
+    target_transform = normalize_target_transform(getattr(adapter, "target_transform", "none"))
     if not getattr(adapter, "implemented", False):
         raise NotImplementedError(
             f"the data/fitting adapter for {spec.dataset_id} ({spec.slug}) is not implemented in this checkout yet"
@@ -549,6 +567,7 @@ def run_experiment(
                 and metrics_path.is_file()
                 and isinstance(json.loads(checkpoint_path.read_text()), dict)
                 and json.loads(checkpoint_path.read_text()).get("design_hashes") == hashes
+                and json.loads(checkpoint_path.read_text()).get("target_transform", "none") == target_transform
             ):
                 print(f"[run] {spec.dataset_id}: resuming from existing origin checkpoint {origin_label}", flush=True)
                 origin_df = pd.read_csv(metrics_path)
@@ -606,6 +625,7 @@ def run_experiment(
                     forecasts_dir=forecasts_dir,
                     seed=seed,
                     hashes=hashes,
+                    target_transform=target_transform,
                 )
                 origin_metric_rows.extend(s_metrics)
                 origin_failure_rows.extend(s_failures)
@@ -710,7 +730,7 @@ def run_experiment(
                     origin_summary.setdefault("context_fit_failures", {})[code] = reason
                     continue
 
-                train_for_fit = train_frame.copy()
+                train_for_fit = transform_target_frame(train_frame, target_transform)
                 train_for_fit["series"] = code
                 target_arm_models: dict[str, Any] = {}
 
@@ -721,7 +741,7 @@ def run_experiment(
                         arm_start = time.perf_counter()
                         model = builder()
                         target_arm_models[arm_name] = model
-                        _save_target_cell(cell_dir, model, arm=arm_name, code=code, origin=origin_label, design_hashes_value=hashes)
+                        _save_target_cell(cell_dir, model, arm=arm_name, code=code, origin=origin_label, design_hashes_value=hashes, target_transform=target_transform)
                         origin_summary["arm_fits"].setdefault(code, {})[arm_name] = {
                             "status": "ok",
                             "seconds": time.perf_counter() - arm_start,
@@ -755,7 +775,7 @@ def run_experiment(
                     ),
                 )
                 if arms_by_name.get("vangja_oracle", {}).get("status") == "available":
-                    oracle_frame = full_target[full_target["ds"] <= cutoff].copy()
+                    oracle_frame = transform_target_frame(full_target[full_target["ds"] <= cutoff].copy(), target_transform)
                     oracle_frame["series"] = code
                     _try_fit_arm(
                         "vangja_oracle",
@@ -773,7 +793,7 @@ def run_experiment(
                         lambda: _fit_context_group_map(
                             target_template,
                             train_for_fit,
-                            context_frame,
+                            transform_target_frame(context_frame, target_transform),
                             series_name=code,
                             context_model=ctx_model,
                             seed=seed,
@@ -793,6 +813,7 @@ def run_experiment(
                                 horizon=steps,
                                 freq=spec.freq_alias,
                                 series_name=code,
+                                target_transform=target_transform,
                             )
                             yhat = forecast_series.reindex(obs_dates).to_numpy(dtype=float)
                             if not np.all(np.isfinite(yhat)):
@@ -981,6 +1002,7 @@ def run_experiment(
                 "schema": "vangja-next-run-origin-checkpoint/1",
                 "origin": origin_label,
                 "design_hashes": hashes,
+                "target_transform": target_transform,
                 "completed_at": utc_now(),
                 "summary": origin_summary["summary"],
                 "metrics_file": metrics_path.name,
@@ -1107,6 +1129,7 @@ def run_experiment(
             "dataset_id": spec.dataset_id,
             "slug": spec.slug,
             "design_hashes": hashes,
+            "target_transform": target_transform,
             "origin_plan": [
                 {"origin": o.strftime("%Y-%m-%d"), "horizons": [{"key": k, "steps": s} for k, s in cases]}
                 for o, cases in origin_plan
@@ -1142,6 +1165,7 @@ def run_experiment(
             "dataset_id": spec.dataset_id,
             "slug": spec.slug,
             "design_hashes": hashes,
+            "target_transform": target_transform,
             "approval_hash": sha256_file(root_path / "next_loop" / "work" / spec.dataset_id / "approval.json"),
             "files": files,
         }
