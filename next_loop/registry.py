@@ -120,7 +120,7 @@ _DATASETS: dict[str, DatasetSpec] = {
             "raw-T2M design is archived as melbourne_pedestrian_DESIGN_old.md. "
             "Training-only iterations selected a log1p target transform, weekly "
             "Fourier order 3, target partial shrinkage_strength=1, and positive "
-            "UniformConstant(0.02,0.3) on annual Fourier to align log-scale amplitude."
+            "UniformConstant(0.01,0.4) on annual Fourier to align log-scale amplitude."
         ),
         adapter="melbourne_pedestrian",
         default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
