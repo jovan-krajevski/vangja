@@ -104,7 +104,7 @@ _DATASETS: dict[str, DatasetSpec] = {
         horizons={"T1": "91 days", "T2": "365 days"},
         units="66 sensors before eligibility (sensors with shorter records are eligible only through the same coverage/origin gate)",
         origins="4 quarterly origins where each sensor's span supports them (report actual per-unit counts)",
-        context="NASA POWER daily maximum T2M_MAX at Melbourne transformed to a pre-registered Gaussian comfort index exp(-0.5*((T2M_MAX-20)/5)^2), 1981 onward cut at origin-1; ONE shared long context for all sensors in the proposed design (raw T2M/T2M_MAX archived; old raw-T2M design archived as melbourne_pedestrian_DESIGN_old.md)",
+        context="NASA POWER daily maximum T2M_MAX at Melbourne transformed to a pre-registered Gaussian comfort index exp(-0.5*((T2M_MAX-20)/5)^2), trailing 10-year window ending at origin-1 (e.g. 2008-01-01..2017-12-31, n=3,653, at origin 2018-01-01); ONE shared long context for all sensors in the proposed design (raw T2M/T2M_MAX archived; old raw-T2M design archived as melbourne_pedestrian_DESIGN_old.md)",
         target="City of Melbourne pedestrian counts per sensor, hourly aggregated to local calendar-day totals (>=18 valid hours/day), primary analysis truncated at 2019-12-31 to avoid the 2020 COVID collapse; target transformed with log1p for fitting and inverse expm1/clip>=0 for raw-count metrics",
         pooling_regime="shared",
         scaling="Sensor daily-count target log1p then maxabs/individual on each training window only; shared Melbourne Gaussian comfort-index context maxabs/individual over the historical context window; shared t_scale_params; forecasts inverse-scaled and inverse-expm1 clipped >=0 to raw counts",
@@ -128,7 +128,9 @@ _DATASETS: dict[str, DatasetSpec] = {
         default_representative_units=(),
         notes=(
             "Shared long context: per human clarification partial pooling must be used across all short series (sensors) in addition to transfer from the shared comfort-index posterior.",
+            "Context window changed to trailing 10 years ending at origin-1 (human request; 10-year window at origin 2018-01-01 = 2008-01-01..2017-12-31, n=3,653 daily observations).",
         ),
+        extra={"context_years": 10},
     ),
     "A5_ozone": DatasetSpec(
         dataset_id="A5_ozone",

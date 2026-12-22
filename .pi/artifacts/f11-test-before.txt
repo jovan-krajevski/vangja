@@ -1,0 +1,25 @@
+✖ a resumed job gets a fresh no-progress grace period, not the previous progress file's age (1202.239999ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1357.690299
+
+✖ failing tests:
+
+test at .pi/tests/local/test_local_runner.test.ts:113:1
+✖ a resumed job gets a fresh no-progress grace period, not the previous progress file's age (1202.239999ms)
+  AssertionError [ERR_ASSERTION]: no progress for 10.0 min and no CPU use by the process group; sampler is stuck
+      at TestContext.<anonymous> (file:///home/jovan/repos/vangja/.pi/tests/local/test_local_runner.test.ts:136:9)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'stalled',
+    expected: 'stalled',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }

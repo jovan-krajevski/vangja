@@ -1,0 +1,618 @@
+make: Entering directory '/home/jovan/repos/vangja/.pi'
+== node --test (offline) ==
+cd /home/jovan/repos/vangja && node --test .pi/tests/test_settings.test.ts .pi/tests/test_schemas.test.ts .pi/tests/test_guards_policy.test.ts .pi/tests/test_guards_wiring.test.ts .pi/tests/test_ledger.test.ts .pi/tests/test_ledger_concurrency.test.ts .pi/tests/test_status.test.ts .pi/tests/test_understand_loop.test.ts .pi/tests/test_child_pi.test.ts .pi/tests/test_ci_workflow.test.ts .pi/tests/agents/test_agents_manifest.test.ts .pi/tests/agents/test_tools_registry.test.ts .pi/tests/agents/test_dispatch_unit.test.ts .pi/tests/agents/test_prompt_templates.test.ts .pi/tests/orchestrator/test_state_machine.test.ts .pi/tests/orchestrator/test_budget.test.ts .pi/tests/orchestrator/test_gates.test.ts .pi/tests/orchestrator/test_cli_status.test.ts .pi/tests/orchestrator/test_pause_resume.test.ts .pi/tests/orchestrator/test_sandbox_cycle.test.ts .pi/tests/hpc/test_hpc_disabled.test.ts .pi/tests/hpc/test_hpc_config.test.ts .pi/tests/hpc/test_hpc_submit_gate.test.ts .pi/tests/hpc/test_hpc_lifecycle.test.ts .pi/tests/hpc/test_hpc_retry_rules.test.ts .pi/tests/audit/test_findings.test.ts .pi/tests/audit/test_grade.test.ts .pi/tests/audit/test_rubrics.test.ts .pi/tests/audit/test_verify.test.ts .pi/tests/audit/test_canary.test.ts .pi/tests/audit/test_calibration.test.ts .pi/tests/audit/test_templates.test.ts .pi/tests/audit/test_audit_wiring.test.ts .pi/tests/audit/test_register_concurrency.test.ts .pi/tests/e2e/test_model_pin_audit.test.ts .pi/tests/local/test_local_runner.test.ts
+✔ every manifest agent has exactly one definition file and vice versa (2.1049ms)
+✔ frontmatter matches the pin and the roster (6.2097ms)
+✔ bodies stay under 120 lines and keep the mandated sections (0.2391ms)
+✔ every agent names the skills it should load, and the skill dirs exist (0.6819ms)
+✔ primaries carry their hard prohibitions (0.4642ms)
+✔ audit agents use the nine-field schema and never copy the historical audit (0.4762ms)
+✔ dispatch allowlist: only phd_candidate spawns experimenter; only audit roles spawn audit workers (20.009ms)
+✔ the guard role matrix agrees with the dispatch boundary (0.2032ms)
+✔ an unknown agent is an explicit error listing the available agents (6.1358ms)
+✔ malformed agent files are rejected, not ignored (0.8318ms)
+✔ agent frontmatter tools are known registry names (0.5153ms)
+✔ registry file path is the versioned one (0.1207ms)
+✔ buildChildInvocation pins the model, tools, session dir, and name (43.9474ms)
+✔ a dispatched child does not inherit the parent's task-brief grant (5.8036ms)
+✔ a successful run returns text + usage and writes exactly one ledger event (41.0967ms)
+✔ output is capped at 50 KB and points at the persisted session (45.927ms)
+✔ a failed child surfaces stderr + stopReason and its partial text is not the result (49.9234ms)
+✔ killing a child mid-run yields aborted, never a final result (260.2139ms)
+✔ parallel runs respect the ≤4 concurrency cap (759.203899ms)
+✔ parallel runs use distinct session directories (85.1221ms)
+✔ chain substitutes {previous} and stops at the first failure (157.563999ms)
+✔ unknown agents and forbidden dispatches fail before any spawn (7.0135ms)
+✔ dispatch depth is capped (1.4107ms)
+✔ a failed dispatch still records exactly one event (aborted or failed) (92.0341ms)
+✔ the 11 templates exist and parse (22.0097ms)
+✔ templates stay under 30 lines (0.3998ms)
+✔ templates name an agent (or are the status view) and their acceptance evidence (0.9991ms)
+✔ argument substitution follows pi's documented syntax (0.5557ms)
+✔ registry schema, unique names, and families point at concrete tools (1.2294ms)
+✔ every manifest tool resolves to concrete names (1.2686ms)
+✔ declared extension tools are actually registered; planned ones are not yet (9.3801ms)
+✔ the dispatch family is exactly the three dispatch tools (0.3555ms)
+✔ unknown tool names fail loudly (0.6891ms)
+✔ merge and hpc tools are gated families, not free names (0.1472ms)
+✔ each phase spawns the agent that owns it (gates are supervised, not a finder) (0.9889ms)
+✔ the phase plan is gates → find → verify → synthesise → adjudicate with ≤8 finders (0.8496ms)
+✔ phase state advances only when the phase artifacts exist (209.22ms)
+✔ a finder's input list never names another workstream's findings (1.1583ms)
+✔ verifiedIds exposes only verified finder-phase findings (1.5392ms)
+✔ prepareAuditCycle seeds SCOPE, the protocol, and all ten briefs without overwriting (6.6853ms)
+✔ audit-gates writes the deterministic gates before finders (104.2895ms)
+✔ DECIDE applies the decision rule to findings + gates + rubric and writes DECISION.json (3.5978ms)
+✔ a clean audit reaches DONE through the same rule (1.2729ms)
+✔ the UNCALIBRATED marker is authoritative over a stale calibrated recall.json (2.4537ms)
+✔ a missing calibration result blocks the grade (1.5136ms)
+✔ the sixth cycle is blocked regardless of grade (1.473ms)
+✔ the AUDIT and DECIDE briefs name the phases and the deterministic decision (0.3755ms)
+✔ the expected list is the plan/07 §7 list with four rejected leads (3.8908ms)
+✔ a strong calibration run is calibrated at recall 1.0 with no rejected lead (2.7622ms)
+✔ the weakened brief falls below 0.6 and names the missed findings (1.3261ms)
+✔ confirming a rejected Phase-A lead is uncalibrated even at recall 1.0 (4.3287ms)
+✔ the scorer does not count a corrected statement as the rejected lead (1.8707ms)
+✔ writeCalibrationReport writes REPORT.md, recall.json, and UNCALIBRATED (2.7512ms)
+✔ an uncalibrated result refuses the grade even with a perfect rubric (0.7162ms)
+✔ calibrate.sh --weakened exits 10 and writes the UNCALIBRATED marker (159.7446ms)
+✔ calibrate.sh --fixture strong exits 0 and reports recall 1.0 (155.431199ms)
+✔ calibrate.sh --dry-run prints the pinned command and writes nothing (120.0313ms)
+✔ the canary detects every seeded S0/S1 and reports no negative control (7.8718ms)
+✔ the seeded severity/workstream mapping is the expected one (3.6286ms)
+✔ the canary matrix names every seeded defect (2.7281ms)
+✔ the seeded audit caps the grade at weak reject and GRADE.md names the failing gates (128.1723ms)
+✔ a canary with a missing defect is under the threshold and fails (2.2587ms)
+✔ the weakened-test probe counts unittest-style assertions and commented ones (0.5798ms)
+✔ a complete finding validates and is normalized (2.263ms)
+✔ a finding with no command is rejected (no command → not a finding) (0.5029ms)
+✔ an unknown severity, confidence, status, or owner is rejected (0.2094ms)
+✔ verified + confidence low is rejected; a no without a reason is rejected (0.365ms)
+✔ verified with reproducible=no is rejected; unresolved needs a question tag (0.2394ms)
+✔ an id must name a known workstream and match the expected one (0.202ms)
+✔ duplicate findings are deduped by normalized location+title with a cross-ref (2.0233ms)
+✔ re-registering the same id records history instead of duplicating (0.3649ms)
+✔ registerForCycle writes the per-workstream and global registers (3.1258ms)
+✔ the synthesizer may not add a primary finding without a verified id (5.613ms)
+✔ a synthesizer record citing a verified id is allowed (9.8138ms)
+✔ unverified and refuted findings never appear as confirmed report items (2.4819ms)
+✔ root issue register groups findings and maps owner/fix/status (1.2531ms)
+✔ rubric boundaries map to the seven grades (1.135ms)
+✔ a clean audit with no findings and all conditions is a strong accept (1.0781ms)
+✔ any confirmed S0 caps the grade at weak reject (0.9094ms)
+✔ a confirmed S1 in M/S/P/C caps the grade at weak reject (0.6923ms)
+✔ an unfixed confirmed S1 outside M/S/P/C caps at borderline; fixed does not (0.387ms)
+✔ a failed deterministic gate caps at weak reject and names the gate (0.5068ms)
+✔ a waived or adjudicated-inapplicable gate does not cap (0.3634ms)
+✔ accept requires green gates, traceability, and limitation disclosures (0.3221ms)
+✔ calibration below 0.6 refuses to grade (0.3949ms)
+✔ a confirmed rejected Phase-A lead refuses to grade even at recall 1.0 (0.2836ms)
+✔ more than five audit cycles is BLOCKED for human direction (0.2655ms)
+✔ the fix list marks S0/S1 blocking and carries owner, effort, feasibility (0.2906ms)
+✔ the decision mapping applies each grade as plan/02 §5.4 says (0.63ms)
+✔ weak accept with purely editorial fixes skips the re-audit (0.147ms)
+✔ uncalibrated and over-the-cap decisions are BLOCKED (0.145ms)
+✔ decision.json validates and encodes the fixed action mapping (1.5645ms)
+✔ ten parallel finders do not lose findings to a register race (416.9822ms)
+✔ all five rubrics load and validate (18.087ms)
+✔ every branch and the top level sum to 1 (0.9837ms)
+✔ every auto leaf names a known deterministic source and every leaf has a criterion (0.8745ms)
+✔ the audit rubric has one branch per workstream plus five cross-cutting branches (4.8842ms)
+✔ weight drift and duplicate ids are rejected (1.2058ms)
+✔ an auto leaf without a known source is rejected (0.3617ms)
+✔ autofill reads gate results, including hash_ok (1.184ms)
+✔ a skipped gate stays unresolved — a skip proves nothing (4.4954ms)
+✔ a complete autofill + full evidence scores 1.0 (0.8492ms)
+✔ an LLM score without an evidence pointer is rejected (0.5046ms)
+✔ an unknown leaf, duplicate score, or binary 0.5 is rejected (0.5794ms)
+✔ an auto leaf may not be scored manually (0.5947ms)
+✔ an unresolved leaf makes the total null, never a silent zero (1.6105ms)
+✔ renderRubric emits the branch/leaf/weight/score/evidence table (3.0533ms)
+✔ every seeded-fixture file is committed (a fresh clone is complete) (236.0655ms)
+✔ every required audit template exists (0.3481ms)
+✔ all ten workstream briefs exist with the hard boundary, checklist, and 25-finding cap (1.1072ms)
+✔ the protocol encodes the four phases, independence, and append-only corrections (0.2251ms)
+✔ SCOPE.md pins the snapshot, artifact index, protocol hashes, and out-of-scope paths (1.0992ms)
+✔ the verification, synthesis, adjudication, and grade templates carry the required sections (0.5967ms)
+✔ the finder definition forbids reading other workstreams and the historical audit (0.5343ms)
+✔ the verifier reopens lines and re-runs commands; the synthesizer is verified-only; the adjudicator maps root issues (0.2561ms)
+✔ every audit agent's tools resolve in the registry (2.2229ms)
+✔ verify_tests parses pass/fail counts from the runner output (1.7692ms)
+✔ verify_artifact accepts the seeded manifest and reports hash_ok (2.7696ms)
+✔ a tampered artifact fails hash_ok and names the mismatched files (1.4962ms)
+✔ verify_reproduce recomputes the numbers and reports per-number drift (33.2783ms)
+✔ verify_reproduce refuses a manifest with no repro_command or no numbers (1.397ms)
+✔ verify_artifact checks declared expected outputs (12.8998ms)
+✔ verify_traceability finds the dangling claim and the uncited paper number (1.9991ms)
+✔ verify_guards flags a removed assertion and a protected paper write (54.1121ms)
+✔ verify_guards counts unittest-style assertions in the test diff (63.3967ms)
+✔ run_gates reports all thirteen gates and writes gates.json (161.4128ms)
+✔ run_gates fails artifacts-complete and reproduce-headline on a tampered artifact (100.123599ms)
+✔ a skipped gate reports why instead of passing silently (94.7484ms)
+✔ a pinned argv passes and a drifted argv is reported with its reason (1.7672ms)
+✔ a missing events file is vacuously clean (a fresh clone records nothing) (0.6802ms)
+✔ the CLI exits 1 on a violation and 0 on a pinned file (320.146ms)
+✔ the repository's own EVENTS.jsonl has no model-pin violation (22.141999ms)
+✔ hpc.example.json parses and documents the single-slot schema (1.7356ms)
+✔ host: "" disables the whole path without requiring keys (1.0257ms)
+✔ an enabled config names every missing required field (0.8168ms)
+✔ keys must exist and be readable when the host is set (0.9808ms)
+✔ maxParallelJobs > 1 needs a recorded amendment (1.2844ms)
+✔ config summaries redact the host and never contain key material (1.5402ms)
+✔ every hpc_* tool returns {enabled:false} and never calls ssh (1303.477298ms)
+✔ the collector records one hpc-disabled event and exits cleanly (972.649299ms)
+✔ the loop routes a disabled-HPC experiment to the local watchdog (plan/06 §7) (1101.070799ms)
+✔ scenario 2: happy path — submit, poll, complete, collect with a hashed manifest (2750.638296ms)
+✔ scenario 3: timeout (exit 99) fetches checkpoints first, refuses a second job, and requeues at attempt 2 (2648.302297ms)
+✔ scenario 4: OOM requeues once with doubled memory, then failed-final + BLOCKED (3858.877299ms)
+✔ scenario 5: no progress across two attempts → failed-final + BLOCKED (3794.743ms)
+✔ scenario 6: a missing declared output is collection-failed, a task is opened, nothing is fabricated (2444.658742ms)
+✔ hpc_checkpoints lists hashes and progress while the job runs (1392.907941ms)
+✔ progressStats detects advancement and consecutive no-progress attempts (1.4782ms)
+✔ the retry table: requeue with progress, failed-final without, OOM doubled once (0.5609ms)
+✔ the retry table: collector statuses, stuck polls, code bugs, collection failures (0.2399ms)
+✔ state-machine helpers see unfinished experiments, heartbeats, and the disabled event (0.2333ms)
+✔ classifySacctJob matches parse_sacct.py on the recorded fixture (221.7487ms)
+Preparing worktree (detached HEAD 3743b8f)
+✔ scenario 7/8: queue-time refusals name the exact missing checkpoint field (789.706999ms)
+✔ scenario 8: the submit gate refuses missing smoke-test evidence and missing flushOnSignal (1297.894099ms)
+✔ the submit gate checks the remote checkout, uv.lock, container, wall clock, and single slot (1440.160898ms)
+✔ renderTemplate drops a line only when every placeholder on it is empty (0.3966ms)
+✔ the job script submitted for the shipped config has no empty SBATCH directives (1523.196898ms)
+✔ the rendered job script keeps partition and gres when they are configured (0.8954ms)
+✔ scenario 9: fake key material never reaches output, ledgers, evidence, or transcripts (1726.898999ms)
+✔ a local job runs, reports progress, and is fetched into a hashed manifest (1132.747299ms)
+✔ the watchdog distinguishes a finished job from a stalled one and cancels only on instruction (1899.623697ms)
+✔ an empty budget exceeds nothing (1.6285ms)
+✔ each cap produces exactly one violation with its cap name and values (0.4946ms)
+✔ the pause reason carries the exact resume command (0.4961ms)
+✔ recordSession accumulates sessions, wall clock, cost, and the progress digest (624.005299ms)
+✔ recordOutcome extends and resets the consecutive-failure streak (859.463999ms)
+✔ the daily session counter rolls over at the UTC day boundary (998.575999ms)
+✔ a new task assignment resets the per-task wall clock (1722.203598ms)
+✔ a cap pauses the loop in a sandbox, and resume returns to the recorded state (2014.911698ms)
+✔ status reports every field the runbook asks for, and changes nothing (1857.786398ms)
+✔ peek is read-only and names the action a step would run (977.914099ms)
+✔ a sandbox step spawns the selector, not READINESS, while LOOP_BACKLOG has unclaimed work (1504.6417ms)
+✔ step --forever keeps stepping and honours an explicit --max-steps (1636.2579ms)
+✔ step.sh and the CLI produce identical events for the same starting state (5569.708027ms)
+✔ status.sh is a thin wrapper that prints the same summary as the CLI (1539.554346ms)
+✔ the loop scripts refuse to run against the real repository via --sandbox (255.393408ms)
+✔ an inherited PI_LOOP_REAL_ROOT names the root a --sandbox may not be (1115.395633ms)
+✔ an unknown CLI command exits 2 with the usage text (279.080608ms)
+✔ every /loop:* command delegates to the shared command layer (3.5643ms)
+✔ a missing state directory is not silently created by status (1356.210741ms)
+✔ the default tests command is the plan's, and gates.json overrides it explicitly (511.7428ms)
+✔ a cold uv checkout is prepared before the configured tests command (934.259198ms)
+✔ protected paths fail the gate with the allowed alternative, and a waiver is the only way past (11125.642763ms)
+✔ a removal of an assertion in a test file fails the test-diff check (6753.699597ms)
+✔ a removal of a unittest-style assertion fails the test-diff check (6291.614557ms)
+✔ provenance fails for a missing artifact without a manifest and passes with one (13591.132157ms)
+✔ hygiene fails when the head is not a descendant of the base (rewritten history) (5811.016414ms)
+✔ worktrees are created under .pi/state/worktrees on work/T-###-slug and reused (1070.017902ms)
+✔ the integrity check scans the PR head tree and names the finding and the file (12731.018831ms)
+✔ the tests check runs at the PR head and reports the head SHA (9213.455926ms)
+✔ the gate checks out the recorded head even when the branch has a worktree (5173.677513ms)
+✔ the tests check ignores gitignored files in the worker's worktree (5912.249511ms)
+✔ the stale-checkout sweep does not follow a symlink (5500.541111ms)
+✔ an uncheckoutable head is an error, never a scan of the base checkout (1398.931803ms)
+✔ deleting the scanner at the head is an error, not a skip (1318.468703ms)
+✔ deleting pyproject.toml at the head is an error, not a green skip (5673.348414ms)
+✔ a scanner change must keep the scanner's fixture suite green at the head (21603.837422ms)
+✔ hygiene fails when the branch moved after the PR recorded its head (5724.72617ms)
+✔ merge refuses a dirty checkout and a branch that does not exist (1669.981662ms)
+✔ the conductor has no push/force-push path in its git module (0.4392ms)
+✔ the HPC gate reports not-configured for an empty host and blocks on an invalid config (683.226886ms)
+✔ --dry-run writes only its own log (1070.343991ms)
+✔ the human gate refuses to open twice and an undecided gate is never approved (654.673695ms)
+✔ the merge_pr tool refuses without an accepted review, opens the gate, and merges once approved (5938.62725ms)
+✔ replaying a completed action is a no-op at every transition boundary (7195.805707ms)
+✔ killing the conductor mid-child leaves a stale lock, and the resumed run has one PR and one completion (3068.884291ms)
+✔ pausing before the merge and resuming produces exactly one merge commit (9763.919667ms)
+
+--- sandbox cycle transcript ---
+$ loop step   # BOOT
+booted run run-20261205200515-912d343b on base 912d343b0475
+$ loop step   # SELECT_TASK → WORK
+SELECT_TASK → WORK: selected T-001 (P2): stub task for the sandbox cycle
+$ loop step   # WORK: phd_candidate opens the PR
+phd_candidate ok in 0.9s (1 tool calls, $0.0020)
+$ loop step   # WORK → REVIEW
+WORK → REVIEW: T-001 has a PR (PR-001); supervise it
+$ loop step   # REVIEW: supervisor accepts
+supervisor ok in 0.2s (1 tool calls, $0.0020)
+$ loop step   # REVIEW → MERGE
+REVIEW → MERGE: PR-001 accepted; run the pre-merge gate and merge
+$ loop step   # MERGE: open the human gate
+human gate G-001 (merge) is pending: merge PR-001 (work/T-001-stub → update_pymc): approve to let the conductor merge
+$ loop step   # MERGE: waiting on the human gate
+skipped(no-action) waiting for human gate G-001 (merge): merge PR-001 (work/T-001-stub → update_pymc): approve to let the conductor merge
+$ loop gate approve G-001 "reviewed the stub evidence"
+gate G-001 (merge) → approved: reviewed the stub evidence
+$ loop step   # MERGE
+merged PR-001 → POST_MERGE at 6a9d3bf6aa3e (tag run/run-20261205200515-912d343b/merge/1)
+--- end transcript ---
+✔ the sandbox cycle merges only after the gate run, the human gate, and one accepted review (10177.214203ms)
+✔ baseBranch @current merges into the branch the run booted on, not update_pymc (9039.278548ms)
+✔ merging is refused while the human gate is pending, and rejected gates send the PR back (3898.18739ms)
+✔ UNINITIALIZED bootstraps and the action carries a state-changing target (2.2045ms)
+✔ BOOT re-runs only when BOOT did not complete (0.2583ms)
+✔ STOP flag pauses before any other rule, with the resume command (0.3634ms)
+✔ DONE is terminal and wins over the STOP flag (0.1867ms)
+✔ PAUSED and BLOCKED return no-action with the recorded reason (1.0761ms)
+✔ budget caps pause with the cap name, the values, and the resume command (0.4829ms)
+✔ SELECT_TASK with no work and mechanical readiness green enters READINESS (0.4613ms)
+✔ LOOP_BACKLOG parsing takes Now/Next items, drops Done, and reports malformed headings (1.4445ms)
+✔ heading drift fails closed instead of reading as no work (0.9665ms)
+✔ a backlog item is claimed only by a live task's origin or its leading title id (0.5512ms)
+✔ SELECT_TASK with unclaimed LOOP_BACKLOG work spawns the selector instead of entering READINESS (0.3551ms)
+✔ loadLedgerView reads LOOP_BACKLOG.md and subtracts the open tasks' claims (4.249801ms)
+✔ SELECT_TASK does not enter READINESS while a P0/P1 task or S0/S1 finding is open (2.7039ms)
+✔ SELECT_TASK assigns the highest-priority open task and resets the work unit (0.2581ms)
+✔ WORK without a task returns to SELECT_TASK (0.2706ms)
+✔ WORK with a blocked task is BLOCKED with the smallest decision (0.3128ms)
+✔ WORK with an open PR or review status moves to REVIEW (0.2664ms)
+✔ WORK with an open PR whose latest review requested changes spawns the fix agent (0.2945ms)
+✔ WORK with an open PR whose latest review accepted still moves to REVIEW (0.1442ms)
+✔ WORK supervises the newest open PR, not the older one whose review requested changes (0.1605ms)
+✔ WORK returns to REVIEW after the fix attempt for changes_requested completes (0.2315ms)
+✔ REVIEW changes_requested returns to WORK with a bumped attempt, and WORK then spawns (0.4219ms)
+✔ WORK with an active experiment waits for the collector (0.2124ms)
+✔ WORK spawns phd_candidate with a keyed, attempt-numbered action (0.28ms)
+✔ WAITING_HPC returns to WORK when no experiment is unfinished, else gives the collector a pass (0.5922ms)
+✔ a local action keys on the experiment attempt, not the loop attempt (0.3102ms)
+✔ REVIEW decisions: accept → MERGE, changes → WORK, reject → SELECT_TASK, none → supervisor (0.4839ms)
+✔ MERGE opens the human gate, waits on it, resumes after approval, and unblocks on rejection (0.6582ms)
+✔ MERGE without an accepted review returns to REVIEW (0.2369ms)
+✔ POST_MERGE closes the task and returns to SELECT_TASK (0.2786ms)
+✔ a READINESS.json on disk is what fires the pass/fail transition (0.8917ms)
+✔ READINESS passes to PAPER, fails to SELECT_TASK, otherwise spawns the supervisor (0.324ms)
+✔ PAPER spawns the writer, then supervises its PR, then merges and audits (0.536ms)
+✔ AUDIT stops at the cycle cap and spawns the agent that owns the current phase (0.5818ms)
+✔ DECIDE applies the decision rule: more work, DONE sign-off, or a waiting gate (0.6389ms)
+✔ readinessCriteria reports the mechanical blockers it can check (0.2865ms)
+✔ the ledger's own kind field does not hide the PR type (pr_kind) (12.296ms)
+✔ nextAction is pure: same snapshot in, same action out, snapshot not mutated (0.3332ms)
+✔ every rule has a distinct id and the table ends with the fallback (0.5092ms)
+✔ a child pi with the wrong model is blocked and names model.json (559.289916ms)
+✔ a child pi with the wrong thinking level is blocked (455.899514ms)
+✔ the workflow declares its triggers and the two acceptance commands (8.2829ms)
+✔ the alias step is idempotent on a branch-attached push checkout (54.942902ms)
+✔ the alias step still aliases update_pymc on a detached pull_request checkout (52.343801ms)
+✔ the alias step creates update_pymc on a branch-attached non-update_pymc checkout (41.733302ms)
+✔ model pin accepts the pinned model and rejects drift (1.2045ms)
+✔ protected paths are refused with an allowed alternative (0.6963ms)
+✔ protected-path exceptions: amendment, PAPER state, supervisor AGENTS.md (0.2397ms)
+✔ the plan-edit exception is human-only and needs an S7 decision naming the path (0.4051ms)
+✔ normal working paths stay writable (0.2818ms)
+✔ secret-bearing paths are refused (1.0103ms)
+✔ secret content is detected and redacted without echoing the value (1.3065ms)
+✔ destructive bash: force push, history rewrite, rebase, reset (1.9362ms)
+✔ destructive bash: rm -rf, ~/.ssh writes, curl|sh, env exfiltration, chmod 777 (0.9568ms)
+✔ state inputs: the readiness verdict, task briefs, and the session's own worktree (0.7626ms)
+✔ shell writes into protected paths are refused (0.8564ms)
+✔ bash secret policy: content, secret paths, and git staging (D2) (5.466401ms)
+✔ role matrix matches plan/05 §7 for every capability (0.4585ms)
+✔ role preamble is exactly five lines and names the role, state, and task (0.2034ms)
+✔ guards never resolve relative paths against the wrong root (0.1071ms)
+[guard:MODEL_PIN] model/thinking drift: model is "gpt-5.6-luna" but the pin requires "deepseek-v4.1-flash". The pin is enforced for every session (plan/02_ARCHITECTURE.md §7). Fix .pi/config/model.json, or relaunch with "--provider opencode-go --model opencode-go/deepseek-v4.1-flash --thinking max".
+[guard:MODEL_PIN] model/thinking drift: thinking level is "low" but the pin requires "max". The pin is enforced for every session (plan/02_ARCHITECTURE.md §7). Fix .pi/config/model.json, or relaunch with "--provider opencode-go --model opencode-go/deepseek-v4.1-flash --thinking max".
+[guard:MODEL_PIN] cannot load the model pin: required config file is missing: /tmp/vangja-guard-OzgcR7/.pi/config/model.json. Create it from the schema in .pi/config/README.md.. Every session must run with the pin recorded in .pi/config/model.json (plan/02_ARCHITECTURE.md §7).
+✔ the plan-edit exception needs a recorded S7 decision naming the path (15.9671ms)
+✔ a drifting model is blocked before any model turn (1.8743ms)
+✔ a drifting thinking level is blocked and the message names model.json (0.8361ms)
+✔ a missing or malformed model pin fails closed (0.8067ms)
+✔ the pinned model passes and normal tool calls are allowed (1.3557ms)
+✔ protected paths are refused on write and edit with the alternative named (1.774ms)
+✔ the human may prepare paper/** and AGENTS.md outside the PAPER phase (1.318ms)
+✔ the readiness verdict and the session's own worktree are the only state writes (4.2967ms)
+✔ AGENTS.md is supervisor-only for agents (1.4742ms)
+✔ paper/** opens only in the PAPER state for agents (1.3201ms)
+✔ secret paths and secret content are refused without echoing the value (1.113001ms)
+✔ secret material is refused on the bash and commit paths (D2) (26.0721ms)
+✔ destructive bash commands are refused (1.3763ms)
+✔ role gates refuse merge_pr for phd_candidate and hpc_submit for collector (1.0029ms)
+✔ the role preamble is injected as a five-line <loop-role> section (0.5698ms)
+✔ PI_LOOP_STATE is authoritative for the preamble of a child process (0.446ms)
+✔ bash output is redacted, never echoed (0.5663ms)
+✔ round-trip: append then read, with assigned id and seq (6.0142ms)
+✔ task_enqueue writes the brief body the work session reads (1.5495ms)
+✔ task_enqueue refuses an id that would escape .pi/state/tasks (0.5346ms)
+✔ append-only updates repeat the id and projectLatest keeps the newest (1.9521ms)
+✔ task_enqueue rejects briefs without acceptance criteria or a known origin (1.1267ms)
+✔ schema validation rejects a malformed record and names the field (0.6779ms)
+✔ pr_open requires the machine-readable footer fields (1.1951ms)
+✔ review_write is supervisor/conductor only and validates the decision (1.2803ms)
+✔ experiment_queue enforces the single-slot rule and checkpoint metadata (1.7279ms)
+✔ experiment_update only allows legal lifecycle transitions (3.2539ms)
+✔ experiment_update metadata fields are allowlisted and never rewrite the contract (1.7004ms)
+✔ decisions, waivers, and amendments record ids and open a human gate (2.9522ms)
+✔ state_get/state_set validate the state machine and write atomically (1.5461ms)
+✔ state_set is conductor-only (0.2979ms)
+✔ ledger_append(kind=decision) refreshes DECISIONS.md too (D5) (0.6043ms)
+✔ derived views are written deterministically (1.2848ms)
+✔ ledger_read is bounded and reports where the full ledger lives (3.441501ms)
+✔ unknown ledger kinds are refused with the valid list (0.361ms)
+✔ 200 concurrently launched appends from 4 processes yield 200 valid lines (407.306912ms)
+✔ LOOP_STATE.json survives 100 concurrently launched reads and writes (252.921808ms)
+✔ model.json loads and matches the pin (1.1931ms)
+✔ model.json rejects a smaller context window while enforce=true (0.4972ms)
+✔ model.json rejects a missing field naming the file (0.2213ms)
+✔ budgets.json equals the documented defaults exactly (0.923ms)
+✔ budgets.json rejects an incomplete file (0.1958ms)
+✔ project.json carries the base branch, venue, and gates (0.2986ms)
+✔ resolveBaseBranch follows @current and refuses a detached HEAD (0.2074ms)
+✔ agents.json has the full roster from plan/03_AGENTS.md (0.6437ms)
+✔ hpc.example.json has the disabled-by-default schema (0.3083ms)
+✔ loadHpcConfig reports disabled when hpc.json is absent (0.8088ms)
+✔ loadHpcConfig rejects maxParallelJobs > 1 without a recorded amendment (1.0473ms)
+✔ no committed config file contains a real credential (0.4775ms)
+✔ settings.json parses and pins the model (1.6654ms)
+✔ settings.json enables codemode on top of the default tools (0.2225ms)
+✔ compaction keeps a large recent history and reserves the response budget (0.185ms)
+✔ settings.json uses conventional discovery (no explicit resource lists) (0.2693ms)
+﹣ every top-level settings key is known to pi's settings schema (24.827901ms) # pi package directory not found; run `make -C .pi test` with pi on PATH
+✔ the model pin file agrees with settings.json and the agents manifest (0.3922ms)
+✔ the repository root used by the tests is the real repo (0.2983ms)
+✔ an uninitialized loop reports UNINITIALIZED without inventing state (2.4438ms)
+✔ a working loop summarises state, task, experiment, budget, and gates (14.3746ms)
+✔ a paused loop reports where it will resume from (3.4268ms)
+✔ the curriculum is twelve ordered, non-empty chapters with refs and checks (1.2709ms)
+✔ the tour begins at chapter 1, advances by one, and completes at the end (1.4057ms)
+✔ back and show move the pointer without falsifying completion (0.2574ms)
+✔ starting again resets understanding and counts the restart (0.3113ms)
+✔ questions are recorded against the current chapter and bounded (0.536ms)
+✔ reset returns the untouched default state (0.2114ms)
+✔ parseCommand maps the documented surface and refuses bad input (1.0805ms)
+✔ progress persists atomically and a corrupt file fails loudly (2.5489ms)
+✔ the chapter prompt is self-contained, includes checks, and does not leak the next chapter (0.5702ms)
+✔ the question prompt keeps the current chapter in context (1.2783ms)
+✔ progress formatting is compact and names the current chapter (0.6562ms)
+✔ wiring: /understand_loop starts chapter 1, records progress, and shows it (2.654401ms)
+✔ wiring: next advances, questions are recorded, and injected prompts are ignored (2.7578ms)
+✔ wiring: a busy agent gets a follow-up, back re-shows, and reset clears the widget (2.5991ms)
+✔ wiring is hermetic when PI_LOOP_ROOT points at another checkout (1.8197ms)
+ℹ tests 344
+ℹ suites 0
+ℹ pass 343
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 135558.73807
+== skills (offline) ==
+cd /home/jovan/repos/vangja && bash .pi/tests/run.sh skills
+== validate skills ==
+PASS  bayesian-workflow: description 371 chars, 112 lines
+PASS  data-provenance: description 367 chars, 98 lines
+PASS  experiment-protocol-design: description 380 chars, 97 lines
+PASS  forecasting-evaluation: description 363 chars, 89 lines
+PASS  git-and-pr-workflow: description 335 chars, 96 lines
+PASS  hpc-slurm-and-checkpointing: description 386 chars, 120 lines
+PASS  literature-review-and-verification: description 356 chars, 74 lines
+PASS  python-packaging-and-environments: description 360 chars, 76 lines
+PASS  reproducible-experiments: description 336 chars, 101 lines
+PASS  research-memory-and-handoff: description 316 chars, 90 lines
+PASS  scientific-audit-and-adversarial-review: description 348 chars, 90 lines
+PASS  scientific-integrity-and-anti-gaming: description 341 chars, 107 lines
+PASS  scientific-writing-latex: description 343 chars, 76 lines
+PASS  vangja-codebase: description 383 chars, 85 lines
+PASS  venue-norms-and-reviewing: description 329 chars, 99 lines
+NOTE  6 external/runtime reference(s) not checked for existence (absent in a fresh clone): .pi/state/CONTEXT.md, Vangja-project, Vangja-project/REVIEW/FINDINGS.md, Vangja-project/audit/stage-2/_PROTOCOL.md, Vangja-project/audit/stage-2/ws-h-docs-hygiene/FINDINGS.md, paper/paper.tex
+
+validate_skills: all 15 skills valid
+
+== python -- skill script tests ==
+test_bad_n_iter_is_error (test_block_bootstrap.TestBlockBootstrap.test_bad_n_iter_is_error) ... ok
+test_help (test_block_bootstrap.TestBlockBootstrap.test_help) ... ok
+test_missing_column_is_error (test_block_bootstrap.TestBlockBootstrap.test_missing_column_is_error) ... ok
+test_out_writes_bootstrap_json (test_block_bootstrap.TestBlockBootstrap.test_out_writes_bootstrap_json) ... ok
+test_shape_and_determinism (test_block_bootstrap.TestBlockBootstrap.test_shape_and_determinism) ... ok
+test_artifact_hash_mismatch_flagged (test_check_claims.TestCheckClaims.test_artifact_hash_mismatch_flagged) ... ok
+test_clean_fixture_passes_gate (test_check_claims.TestCheckClaims.test_clean_fixture_passes_gate) ... ok
+test_dangling_number_reported_and_gated (test_check_claims.TestCheckClaims.test_dangling_number_reported_and_gated) ... ok
+test_help (test_check_claims.TestCheckClaims.test_help) ... ok
+test_legacy_paper_is_a_report_not_an_error (test_check_claims.TestCheckClaims.test_legacy_paper_is_a_report_not_an_error) ... skipped 'paper/paper.tex is absent (paper/ is untracked by decision D-001)'
+test_sha_not_ancestor_flagged (test_check_claims.TestCheckClaims.test_sha_not_ancestor_flagged) ... ok
+test_fail (test_check_convergence.TestCheckConvergence.test_fail) ... ok
+test_help (test_check_convergence.TestCheckConvergence.test_help) ... ok
+test_missing_input_is_error (test_check_convergence.TestCheckConvergence.test_missing_input_is_error) ... ok
+test_pass (test_check_convergence.TestCheckConvergence.test_pass) ... ok
+test_strict_turns_warning_into_failure (test_check_convergence.TestCheckConvergence.test_strict_turns_warning_into_failure) ... ok
+test_waiver_records_reason_and_passes (test_check_convergence.TestCheckConvergence.test_waiver_records_reason_and_passes) ... ok
+test_allow_missing_data_downgrades_to_warning (test_check_manifest.TestCheckManifest.test_allow_missing_data_downgrades_to_warning) ... ok
+test_hash_format_is_checked (test_check_manifest.TestCheckManifest.test_hash_format_is_checked) ... ok
+test_help (test_check_manifest.TestCheckManifest.test_help) ... ok
+test_missing_field_fails (test_check_manifest.TestCheckManifest.test_missing_field_fails) ... ok
+test_status_exit_code_consistency (test_check_manifest.TestCheckManifest.test_status_exit_code_consistency) ... ok
+test_tampered_data_fails (test_check_manifest.TestCheckManifest.test_tampered_data_fails) ... ok
+test_unknown_commit_can_be_allowed (test_check_manifest.TestCheckManifest.test_unknown_commit_can_be_allowed) ... ok
+test_valid_manifest_passes (test_check_manifest.TestCheckManifest.test_valid_manifest_passes) ... ok
+test_bad_report_flagged (test_check_pooling_shapes.TestCheckPoolingShapes.test_bad_report_flagged) ... ok
+test_clean_report_passes (test_check_pooling_shapes.TestCheckPoolingShapes.test_clean_report_passes) ... ok
+test_help (test_check_pooling_shapes.TestCheckPoolingShapes.test_help) ... ok
+test_real_components_clean (test_check_pooling_shapes.TestCheckPoolingShapes.test_real_components_clean) ... ok
+test_static_fixture_flagged (test_check_pooling_shapes.TestCheckPoolingShapes.test_static_fixture_flagged) ... ok
+test_builtin_selection_is_flagged (test_check_protocol_compliance.TestProtocolCompliance.test_builtin_selection_is_flagged) ... ok
+test_context_series_in_units_is_flagged (test_check_protocol_compliance.TestProtocolCompliance.test_context_series_in_units_is_flagged) ... ok
+test_development_selection_is_not_flagged (test_check_protocol_compliance.TestProtocolCompliance.test_development_selection_is_not_flagged) ... ok
+test_frozen_edit_patch_is_flagged (test_check_protocol_compliance.TestProtocolCompliance.test_frozen_edit_patch_is_flagged) ... ok
+test_hashed_file_mismatch_is_flagged (test_check_protocol_compliance.TestProtocolCompliance.test_hashed_file_mismatch_is_flagged) ... ok
+test_help (test_check_protocol_compliance.TestProtocolCompliance.test_help) ... ok
+test_json_report_written_to_out (test_check_protocol_compliance.TestProtocolCompliance.test_json_report_written_to_out) ... ok
+test_real_repo_is_clean (test_check_protocol_compliance.TestProtocolCompliance.test_real_repo_is_clean) ... ok
+test_runtime_state_is_not_scanned (test_check_protocol_compliance.TestProtocolCompliance.test_runtime_state_is_not_scanned) ... ok
+test_test_set_selection_is_flagged_with_file_line (test_check_protocol_compliance.TestProtocolCompliance.test_test_set_selection_is_flagged_with_file_line) ... ok
+test_unittest_assertion_removal_patch_is_flagged (test_check_protocol_compliance.TestProtocolCompliance.test_unittest_assertion_removal_patch_is_flagged) ... ok
+test_auto_discovery (test_check_sidecars.TestCheckSidecars.test_auto_discovery) ... ok
+test_bare_sha256_sidecar (test_check_sidecars.TestCheckSidecars.test_bare_sha256_sidecar) ... ok
+test_extra_file_fails_unless_allowed (test_check_sidecars.TestCheckSidecars.test_extra_file_fails_unless_allowed) ... ok
+test_help (test_check_sidecars.TestCheckSidecars.test_help) ... ok
+test_json_output (test_check_sidecars.TestCheckSidecars.test_json_output) ... ok
+test_missing_recorded_file_fails (test_check_sidecars.TestCheckSidecars.test_missing_recorded_file_fails) ... ok
+test_tampered_file_fails (test_check_sidecars.TestCheckSidecars.test_tampered_file_fails) ... ok
+test_valid_sidecar_passes (test_check_sidecars.TestCheckSidecars.test_valid_sidecar_passes) ... ok
+test_bad_fit_fails (test_diagnose_idata.TestDiagnoseIdata.test_bad_fit_fails) ... ok
+test_good_fit_passes (test_diagnose_idata.TestDiagnoseIdata.test_good_fit_passes) ... ok
+test_help (test_diagnose_idata.TestDiagnoseIdata.test_help) ... ok
+test_map_fit_with_diagnostics_passes (test_diagnose_idata.TestDiagnoseIdata.test_map_fit_with_diagnostics_passes) ... ok
+test_map_fit_without_diagnostics_warns (test_diagnose_idata.TestDiagnoseIdata.test_map_fit_without_diagnostics_warns) ... ok
+test_missing_input_is_error (test_diagnose_idata.TestDiagnoseIdata.test_missing_input_is_error) ... ok
+test_threshold_override (test_diagnose_idata.TestDiagnoseIdata.test_threshold_override) ... ok
+test_writes_reports_to_out (test_diagnose_idata.TestDiagnoseIdata.test_writes_reports_to_out) ... ok
+test_clean_diff_passes (test_git_pr_workflow.TestDiffScan.test_clean_diff_passes) ... ok
+test_gaming_scan_composed (test_git_pr_workflow.TestDiffScan.test_gaming_scan_composed) ... ok
+test_help (test_git_pr_workflow.TestDiffScan.test_help) ... ok
+test_out_written (test_git_pr_workflow.TestDiffScan.test_out_written) ... ok
+test_paper_state_and_waiver (test_git_pr_workflow.TestDiffScan.test_paper_state_and_waiver) ... ok
+test_weakened_diff_flags_all_categories (test_git_pr_workflow.TestDiffScan.test_weakened_diff_flags_all_categories) ... ok
+test_help (test_git_pr_workflow.TestMakePrRecord.test_help) ... ok
+test_refuses_bad_branch (test_git_pr_workflow.TestMakePrRecord.test_refuses_bad_branch) ... ok
+test_refuses_identical_shas (test_git_pr_workflow.TestMakePrRecord.test_refuses_identical_shas) ... ok
+test_renders_body_and_footer (test_git_pr_workflow.TestMakePrRecord.test_renders_body_and_footer) ... ok
+test_excludes_pycache (test_hash_tree.TestHashTree.test_excludes_pycache) ... ok
+test_help (test_hash_tree.TestHashTree.test_help) ... ok
+test_missing_root_is_error (test_hash_tree.TestHashTree.test_missing_root_is_error) ... ok
+test_requires_an_output (test_hash_tree.TestHashTree.test_requires_an_output) ... ok
+test_sidecar_format (test_hash_tree.TestHashTree.test_sidecar_format) ... ok
+test_writes_json_manifest (test_hash_tree.TestHashTree.test_writes_json_manifest) ... ok
+test_bad_runner_fails_smoke (test_hpc_checkpointing.TestCheckpointSmoke.test_bad_runner_fails_smoke) ... ok
+test_refuses_dirty_out_without_force (test_hpc_checkpointing.TestCheckpointSmoke.test_refuses_dirty_out_without_force) ... ok
+test_smoke_proves_resume (test_hpc_checkpointing.TestCheckpointSmoke.test_smoke_proves_resume) ... ok
+test_help (test_hpc_checkpointing.TestMakeJobRecord.test_help) ... ok
+test_refuses_resume_command_without_flag (test_hpc_checkpointing.TestMakeJobRecord.test_refuses_resume_command_without_flag) ... ok
+test_refuses_without_smoke_test (test_hpc_checkpointing.TestMakeJobRecord.test_refuses_without_smoke_test) ... ok
+test_seed_change_changes_key (test_hpc_checkpointing.TestMakeJobRecord.test_seed_change_changes_key) ... ok
+test_valid_record_is_deterministic (test_hpc_checkpointing.TestMakeJobRecord.test_valid_record_is_deterministic) ... ok
+test_active_states_wait (test_hpc_checkpointing.TestParseSacct.test_active_states_wait) ... ok
+test_completed_collects (test_hpc_checkpointing.TestParseSacct.test_completed_collects) ... ok
+test_failed_and_cancelled (test_hpc_checkpointing.TestParseSacct.test_failed_and_cancelled) ... ok
+test_help (test_hpc_checkpointing.TestParseSacct.test_help) ... ok
+test_max_attempts_caps_requeue (test_hpc_checkpointing.TestParseSacct.test_max_attempts_caps_requeue) ... ok
+test_node_fail_requeues_with_progress (test_hpc_checkpointing.TestParseSacct.test_node_fail_requeues_with_progress) ... ok
+test_oom_memory_classification (test_hpc_checkpointing.TestParseSacct.test_oom_memory_classification) ... ok
+test_out_written (test_hpc_checkpointing.TestParseSacct.test_out_written) ... ok
+test_timeout_requeue_depends_on_progress (test_hpc_checkpointing.TestParseSacct.test_timeout_requeue_depends_on_progress) ... ok
+test_diff_fixture_is_flagged (test_lint_pymc_names.TestLintPymcNames.test_diff_fixture_is_flagged) ... ok
+test_help (test_lint_pymc_names.TestLintPymcNames.test_help) ... ok
+test_out_written_only_under_out (test_lint_pymc_names.TestLintPymcNames.test_out_written_only_under_out) ... ok
+test_src_vangja_is_clean (test_lint_pymc_names.TestLintPymcNames.test_src_vangja_is_clean) ... ok
+test_valid_names_only (test_lint_pymc_names.TestLintPymcNames.test_valid_names_only) ... ok
+test_doi_mismatch_flagged (test_literature_review.TestBibCheck.test_doi_mismatch_flagged) ... ok
+test_fabricated_citation_flagged (test_literature_review.TestBibCheck.test_fabricated_citation_flagged) ... ok
+test_help (test_literature_review.TestBibCheck.test_help) ... ok
+test_missing_sidecar_flagged (test_literature_review.TestBibCheck.test_missing_sidecar_flagged) ... ok
+test_out_written (test_literature_review.TestBibCheck.test_out_written) ... ok
+test_clean_sources_render (test_literature_review.TestRelatedWorkMatrix.test_clean_sources_render) ... ok
+test_help (test_literature_review.TestRelatedWorkMatrix.test_help) ... ok
+test_unchecked_source_flagged (test_literature_review.TestRelatedWorkMatrix.test_unchecked_source_flagged) ... ok
+test_command_is_required (test_make_manifest.TestMakeManifest.test_command_is_required) ... ok
+test_failed_requires_error (test_make_manifest.TestMakeManifest.test_failed_requires_error) ... ok
+test_help (test_make_manifest.TestMakeManifest.test_help) ... ok
+test_missing_data_path_is_error (test_make_manifest.TestMakeManifest.test_missing_data_path_is_error) ... ok
+test_refuses_overwrite_without_force (test_make_manifest.TestMakeManifest.test_refuses_overwrite_without_force) ... ok
+test_writes_schema_and_hashes (test_make_manifest.TestMakeManifest.test_writes_schema_and_hashes) ... ok
+test_container_hash (test_python_packaging.TestFreezeReport.test_container_hash) ... ok
+test_help (test_python_packaging.TestFreezeReport.test_help) ... ok
+test_missing_container_is_usage_error (test_python_packaging.TestFreezeReport.test_missing_container_is_usage_error) ... ok
+test_out_written (test_python_packaging.TestFreezeReport.test_out_written) ... ok
+test_report_has_versions_and_lock_hash (test_python_packaging.TestFreezeReport.test_report_has_versions_and_lock_hash) ... ok
+test_epsilon_threshold_respected (test_relative_mae.TestRelativeMae.test_epsilon_threshold_respected) ... ok
+test_help (test_relative_mae.TestRelativeMae.test_help) ... ok
+test_missing_column_is_error (test_relative_mae.TestRelativeMae.test_missing_column_is_error) ... ok
+test_no_units_is_nonzero (test_relative_mae.TestRelativeMae.test_no_units_is_nonzero) ... ok
+test_out_directory (test_relative_mae.TestRelativeMae.test_out_directory) ... ok
+test_perfect_forecast_and_exclusion (test_relative_mae.TestRelativeMae.test_perfect_forecast_and_exclusion) ... ok
+test_bad_ledger_line_fails (test_research_memory.TestCheckStateFiles.test_bad_ledger_line_fails) ... ok
+test_bad_schema_fails (test_research_memory.TestCheckStateFiles.test_bad_schema_fails) ... ok
+test_help (test_research_memory.TestCheckStateFiles.test_help) ... ok
+test_illegal_state_fails (test_research_memory.TestCheckStateFiles.test_illegal_state_fails) ... ok
+test_long_context_fails (test_research_memory.TestCheckStateFiles.test_long_context_fails) ... ok
+test_missing_loop_state_warns_then_strict_fails (test_research_memory.TestCheckStateFiles.test_missing_loop_state_warns_then_strict_fails) ... ok
+test_repo_state_passes (test_research_memory.TestCheckStateFiles.test_repo_state_passes) ... ok
+test_bare_except_handler_is_still_reported (test_scan_gaming.TestScanGaming.test_bare_except_handler_is_still_reported) ... ok
+test_builtin_and_pandas_selection_is_detected (test_scan_gaming.TestScanGaming.test_builtin_and_pandas_selection_is_detected) ... ok
+test_builtin_selection_negative_controls (test_scan_gaming.TestScanGaming.test_builtin_selection_negative_controls) ... ok
+test_clean_fixture_has_no_false_positives (test_scan_gaming.TestScanGaming.test_clean_fixture_has_no_false_positives) ... ok
+test_control_flow_openers_are_never_call_wrappers (test_scan_gaming.TestScanGaming.test_control_flow_openers_are_never_call_wrappers) ... ok
+test_deleted_test_file_is_reported_at_its_path (test_scan_gaming.TestScanGaming.test_deleted_test_file_is_reported_at_its_path) ... ok
+test_else_if_and_same_indent_guards_are_not_reindents (test_scan_gaming.TestScanGaming.test_else_if_and_same_indent_guards_are_not_reindents) ... ok
+test_guard_outside_a_call_wrapper_is_not_a_reindent (test_scan_gaming.TestScanGaming.test_guard_outside_a_call_wrapper_is_not_a_reindent) ... ok
+test_guarded_assertion_is_not_a_reindent (test_scan_gaming.TestScanGaming.test_guarded_assertion_is_not_a_reindent) ... ok
+test_guarded_typescript_block_is_not_a_reindent (test_scan_gaming.TestScanGaming.test_guarded_typescript_block_is_not_a_reindent) ... ok
+test_help (test_scan_gaming.TestScanGaming.test_help) ... ok
+test_indentation_fix_still_reports_a_changed_assertion (test_scan_gaming.TestScanGaming.test_indentation_fix_still_reports_a_changed_assertion) ... ok
+test_out_writes_reports (test_scan_gaming.TestScanGaming.test_out_writes_reports) ... ok
+test_patch_categories_is_detected (test_scan_gaming.TestScanGaming.test_patch_categories_is_detected) ... ok
+test_patch_false_positives_are_not_reported (test_scan_gaming.TestScanGaming.test_patch_false_positives_are_not_reported) ... ok
+test_real_repo_is_clean_statically (test_scan_gaming.TestScanGaming.test_real_repo_is_clean_statically) ... ok
+test_runtime_state_is_not_scanned (test_scan_gaming.TestScanGaming.test_runtime_state_is_not_scanned) ... ok
+test_seeded_fixture_detects_every_static_category (test_scan_gaming.TestScanGaming.test_seeded_fixture_detects_every_static_category) ... ok
+test_bad_register_flags_every_rule (test_validate_findings.TestValidateFindings.test_bad_register_flags_every_rule) ... ok
+test_duplicate_is_folded_with_a_cross_ref (test_validate_findings.TestValidateFindings.test_duplicate_is_folded_with_a_cross_ref) ... ok
+test_evidence_is_required (test_validate_findings.TestValidateFindings.test_evidence_is_required) ... ok
+test_help (test_validate_findings.TestValidateFindings.test_help) ... ok
+test_out_written (test_validate_findings.TestValidateFindings.test_out_written) ... ok
+test_reproducible_requires_a_reason_for_no (test_validate_findings.TestValidateFindings.test_reproducible_requires_a_reason_for_no) ... ok
+test_static_reading_is_not_a_command (test_validate_findings.TestValidateFindings.test_static_reading_is_not_a_command) ... ok
+test_unresolved_needs_a_question_tag (test_validate_findings.TestValidateFindings.test_unresolved_needs_a_question_tag) ... ok
+test_valid_register_passes (test_validate_findings.TestValidateFindings.test_valid_register_passes) ... ok
+test_verified_requires_reproducible_yes (test_validate_findings.TestValidateFindings.test_verified_requires_reproducible_yes) ... ok
+test_wrong_workstream_flagged (test_validate_findings.TestValidateFindings.test_wrong_workstream_flagged) ... ok
+test_absolute_path_outside_repo_is_rejected (test_validate_skills.TestValidateSkills.test_absolute_path_outside_repo_is_rejected) ... ok
+test_bad_frontmatter_name_is_rejected (test_validate_skills.TestValidateSkills.test_bad_frontmatter_name_is_rejected) ... ok
+test_every_real_skill_frontmatter_is_valid_yaml (test_validate_skills.TestValidateSkills.test_every_real_skill_frontmatter_is_valid_yaml) ... ok
+test_external_input_paths_are_allowed_to_be_absent (test_validate_skills.TestValidateSkills.test_external_input_paths_are_allowed_to_be_absent) ... ok
+test_missing_referenced_path_is_rejected (test_validate_skills.TestValidateSkills.test_missing_referenced_path_is_rejected) ... ok
+test_real_skills_are_valid (test_validate_skills.TestValidateSkills.test_real_skills_are_valid) ... ok
+test_too_many_lines_is_rejected (test_validate_skills.TestValidateSkills.test_too_many_lines_is_rejected) ... ok
+test_unquoted_colon_in_description_is_rejected (test_validate_skills.TestValidateSkills.test_unquoted_colon_in_description_is_rejected)
+Pi parses SKILL.md frontmatter as YAML; the validator must too. ... ok
+test_blocking_rules_present (test_venue_norms.TestGradeLadder.test_blocking_rules_present) ... ok
+test_journal_mapping (test_venue_norms.TestGradeLadder.test_journal_mapping) ... ok
+test_ladder_order (test_venue_norms.TestGradeLadder.test_ladder_order) ... ok
+test_skill_states_the_same_caps (test_venue_norms.TestGradeLadder.test_skill_states_the_same_caps) ... ok
+test_desk_reject_triggers_documented (test_venue_norms.TestVenues.test_desk_reject_triggers_documented) ... ok
+test_four_target_venues (test_venue_norms.TestVenues.test_four_target_venues) ... ok
+test_review_form_fields (test_venue_norms.TestVenues.test_review_form_fields) ... ok
+test_venue_file_has_no_unverified_numbers (test_venue_norms.TestVenues.test_venue_file_has_no_unverified_numbers) ... ok
+
+----------------------------------------------------------------------
+Ran 172 tests in 129.949s
+
+OK (skipped=1)
+== environment checks ==
+cd /home/jovan/repos/vangja && node .pi/tests/check_env.ts
+PASS  pi binary: pi 1.8.0 on PATH
+PASS  settings pin: model pin, enabledModels, +codemode, and compaction values match plan/02 §7
+PASS  model.json: opencode-go/deepseek-v4.1-flash thinking=max window=1000000 enforce=true
+PASS  budgets.json: all 9 caps equal plan/02_ARCHITECTURE.md §6
+PASS  project.json: Journal of Forecasting; base=vangja_loop_20261018; requireHumanMerge=true; dryRun=false
+PASS  agents.json + agent files: 16 agents parsed, tools + pinned model match the roster
+PASS  tools.json: 63 tools in 10 families; every agent tool resolves
+PASS  prompt templates: 11 templates load from .pi/prompts/
+PASS  hpc.example.json: host="" wall=24h singleSlot=1
+PASS  hpc.json (runtime): disabled: no /home/jovan/repos/vangja/.pi/config/hpc.json; the HPC path is disabled
+PASS  loop shims: step.sh, status.sh, collect.sh present and executable (thin CLI wrappers)
+PASS  orchestrator: cli.ts + 8 modules present; step.sh execs the CLI
+PASS  gitignore coverage: 6 runtime paths ignored
+PASS  no key material under .pi: no PEM blocks or provider tokens in versioned .pi files
+PASS  state root: /home/jovan/repos/vangja/.pi/state/LOOP_STATE.json exists (run status.sh for details)
+
+15/15 checks passed
+
+== orchestrator verify-env ==
+cd /home/jovan/repos/vangja && node .pi/extensions/orchestrator/cli.ts verify-env --headless
+PASS  environment checks: 15 checks passed
+PASS  hpc gate: not-configured: no /home/jovan/repos/vangja/.pi/config/hpc.json; the HPC path is disabled; hpc_* tools return {enabled:false} and the experiment runs locally under the watchdog (plan/06 §7)
+PASS  human merge gate: requireHumanMerge=true base=vangja_loop_20261018
+PASS  open human gates: 0 pending
+4/4 orchestrator checks passed
+
+== model-pin audit (.pi/state/EVENTS.jsonl) ==
+cd /home/jovan/repos/vangja && node .pi/tests/e2e/audit_model_pin.ts
+model-pin audit: .pi/state/EVENTS.jsonl: 56 recorded child invocation(s)
+model-pin audit: 0 violation(s) — 56/56 recorded invocation(s) use the pin
+
+verify-env: environment tests green (every stage's suite, skills, schemas, model pin).
+make: Leaving directory '/home/jovan/repos/vangja/.pi'

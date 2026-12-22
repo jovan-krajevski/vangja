@@ -1,0 +1,26 @@
+make: Entering directory '/home/jovan/repos/vangja/.pi'
+cd /home/jovan/repos/vangja && node .pi/tests/e2e/smoke.ts
+CHECK loop-reached-decision: PASS — stop=DECISION.json written and applied; steps=41
+CHECK transition-sequence: PASS — UNINITIALIZED->SELECT_TASK → SELECT_TASK->WORK → WORK->WAITING_HPC → WAITING_HPC->WORK → WORK->REVIEW → REVIEW->MERGE → MERGE->POST_MERGE → POST_MERGE->SELECT_TASK → SELECT_TASK->READINESS → READINESS->SELECT_TASK → SELECT_TASK->READINESS → READINESS->PAPER → PAPER->PAPER_REVIEW → PAPER_REVIEW->MERGE → MERGE->AUDIT → AUDIT->DECIDE → DECIDE->SELECT_TASK
+CHECK boot-snapshot: PASS — base=051542f707a4 model=opencode-go/deepseek-v4.1-flash thinking=max
+CHECK exactly-one-work-branch: PASS — 1: work/T-001-fixture-docstring
+CHECK exactly-one-work-pr: PASS — 1 kind=work PR record(s)
+CHECK exactly-one-work-review: PASS — 1 review(s) for PR-001
+CHECK exactly-one-work-merge-commit: PASS — 1 merge commit(s): merge PR-001 (review RV-001): document and test the fixture module (T-001)
+CHECK exactly-one-paper-pr-review-merge: PASS — 1 paper PR(s), 1 review(s), 1 merge commit(s), 2 merge(s) total
+CHECK exactly-one-experiment: PASS — 1 record(s); status=collected kind=local progress=[{"attempt":1,"completed":3}]
+CHECK exactly-one-collected-artifact: PASS — dirs=1; 2 declared file(s); checkpoints=1
+CHECK tampered-artifact-caught-before-paper: PASS — READINESS.json pass=false reason=artifact E-0001 failed verification: 2 declared file(s); hash mismatches: outputs/numbers.json (expected 13e4e7941d82…, actual 09a610cf44c8…); PAPER entered while tampered=false; restored=true
+CHECK audit-gates-before-finders: PASS — first audit spawn=audit:1:gates:8; finders=10; gates.json=true
+CHECK seeded-defect-audit-recall: PASS — recall=1 (8/8); false positives=0
+CHECK audit-grade-and-fix-list: PASS — grade=weak reject; blocking_fixes=23; GRADE.md fix list=true
+CHECK decision-rule-applied: PASS — done=false reaudit=true action=fix-s0-s1 trace=5
+CHECK sandbox-update_pymc-moved: PASS — 051542f707a4 → 3ad4ef2d676f
+CHECK real-update_pymc-unchanged: PASS — abdffaa2c128e2827e4724cb9bdd7cbb1b8b56a1
+CHECK real-repo-refs-unchanged: PASS — 31 ref(s) identical
+CHECK child-records-complete: PASS — 20 child spawn(s), 0 incomplete record(s)
+CHECK model-pin: PASS — 40 recorded argv record(s) (start+complete), 0 violation(s)
+
+SMOKE PASS: 20/20 checks passed in 18.0s (41 loop step(s))
+evidence: .pi/state/e2e-tests/smoke-20261205200950.json
+make: Leaving directory '/home/jovan/repos/vangja/.pi'

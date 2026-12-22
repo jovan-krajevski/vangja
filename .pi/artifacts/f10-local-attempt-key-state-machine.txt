@@ -1,0 +1,47 @@
+✔ UNINITIALIZED bootstraps and the action carries a state-changing target (2.0191ms)
+✔ BOOT re-runs only when BOOT did not complete (0.1942ms)
+✔ STOP flag pauses before any other rule, with the resume command (0.3031ms)
+✔ DONE is terminal and wins over the STOP flag (0.2437ms)
+✔ PAUSED and BLOCKED return no-action with the recorded reason (0.3286ms)
+✔ budget caps pause with the cap name, the values, and the resume command (0.29ms)
+✔ SELECT_TASK with no work and mechanical readiness green enters READINESS (0.3402ms)
+✔ LOOP_BACKLOG parsing takes Now/Next items, drops Done, and reports malformed headings (1.2244ms)
+✔ heading drift fails closed instead of reading as no work (0.7619ms)
+✔ a backlog item is claimed only by a live task's origin or its leading title id (0.3967ms)
+✔ SELECT_TASK with unclaimed LOOP_BACKLOG work spawns the selector instead of entering READINESS (0.2743ms)
+✔ loadLedgerView reads LOOP_BACKLOG.md and subtracts the open tasks' claims (3.1313ms)
+✔ SELECT_TASK does not enter READINESS while a P0/P1 task or S0/S1 finding is open (0.2467ms)
+✔ SELECT_TASK assigns the highest-priority open task and resets the work unit (0.2598ms)
+✔ WORK without a task returns to SELECT_TASK (0.2394ms)
+✔ WORK with a blocked task is BLOCKED with the smallest decision (0.1958ms)
+✔ WORK with an open PR or review status moves to REVIEW (0.308ms)
+✔ WORK with an open PR whose latest review requested changes spawns the fix agent (0.2408ms)
+✔ WORK with an open PR whose latest review accepted still moves to REVIEW (0.1161ms)
+✔ WORK supervises the newest open PR, not the older one whose review requested changes (0.127ms)
+✔ WORK returns to REVIEW after the fix attempt for changes_requested completes (0.2038ms)
+✔ REVIEW changes_requested returns to WORK with a bumped attempt, and WORK then spawns (0.327ms)
+✔ WORK with an active experiment waits for the collector (0.1803ms)
+✔ WORK spawns phd_candidate with a keyed, attempt-numbered action (0.2465ms)
+✔ WAITING_HPC returns to WORK when no experiment is unfinished, else gives the collector a pass (0.5176ms)
+✔ a local action keys on the experiment attempt, not the loop attempt (0.2526ms)
+✔ REVIEW decisions: accept → MERGE, changes → WORK, reject → SELECT_TASK, none → supervisor (0.4159ms)
+✔ MERGE opens the human gate, waits on it, resumes after approval, and unblocks on rejection (0.6339ms)
+✔ MERGE without an accepted review returns to REVIEW (0.1276ms)
+✔ POST_MERGE closes the task and returns to SELECT_TASK (0.2105ms)
+✔ a READINESS.json on disk is what fires the pass/fail transition (0.8178ms)
+✔ READINESS passes to PAPER, fails to SELECT_TASK, otherwise spawns the supervisor (0.2787ms)
+✔ PAPER spawns the writer, then supervises its PR, then merges and audits (0.7302ms)
+✔ AUDIT stops at the cycle cap and spawns the agent that owns the current phase (0.5342ms)
+✔ DECIDE applies the decision rule: more work, DONE sign-off, or a waiting gate (0.4964ms)
+✔ readinessCriteria reports the mechanical blockers it can check (0.3151ms)
+✔ the ledger's own kind field does not hide the PR type (pr_kind) (8.7878ms)
+✔ nextAction is pure: same snapshot in, same action out, snapshot not mutated (0.2412ms)
+✔ every rule has a distinct id and the table ends with the fallback (0.3481ms)
+ℹ tests 39
+ℹ suites 0
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 196.794199
