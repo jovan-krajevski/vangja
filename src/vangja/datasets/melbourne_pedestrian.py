@@ -126,9 +126,15 @@ def build_normalized_cache(
     end: str | pd.Timestamp = PRIMARY_END,
     context_variable: str = "T2M",
     context_label: str | None = None,
+    context_transform: str = "none",
     target_transform: str = "none",
 ) -> dict[str, Any]:
-    """Write normalized targets.csv, context.csv and provenance.json."""
+    """Write normalized targets.csv, context.csv and provenance.json.
+
+    The canonical A7 design uses raw daily T2M and raw counts with no transform.
+    The Gaussian comfort-index context transform remains available when
+    ``context_transform="comfort_gaussian"`` is requested explicitly.
+    """
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
     parsed = parse_tsf_series(raw_zip)
@@ -147,13 +153,19 @@ def build_normalized_cache(
     targets.to_csv(cache_dir / "targets.csv", index=False)
     context = _parse_nasa_t2m(raw_nasa_json, variable=context_variable)
     context.to_csv(cache_dir / "context.csv", index=False)
-    metadata = {
-        "shared_context": True,
-        "context_transform": {
+    if context_transform in {"none", ""}:
+        context_transform_cfg: dict[str, Any] = {"name": "none"}
+    elif context_transform in {"comfort_gaussian", "gaussian_comfort"}:
+        context_transform_cfg = {
             "name": "comfort_gaussian",
             "center_c": COMFORT_CENTER_C,
             "width_c": COMFORT_WIDTH_C,
-        },
+        }
+    else:
+        raise ValueError(f"unsupported context_transform {context_transform!r}")
+    metadata = {
+        "shared_context": True,
+        "context_transform": context_transform_cfg,
         "target_transform": target_transform,
         "all_units": [f"T{i}" for i in range(1, len(parsed) + 1)],
         "empty_units": [

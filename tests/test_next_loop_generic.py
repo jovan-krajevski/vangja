@@ -202,6 +202,32 @@ def test_visual_qa_one_png_per_subagent(tmp_path: Path, monkeypatch):
     assert visual_qa.parse_verdict("PASS: okay") == "PASS"
 
 
+def test_melbourne_build_normalized_cache_canonical_raw_defaults(tmp_path: Path):
+    import zipfile
+    from vangja.datasets.melbourne_pedestrian import build_normalized_cache
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    zip_path = raw / "pedestrian.zip"
+    vals = ",".join(str(float(i % 5 + 1)) for i in range(48))
+    line = f"T1:2009-05-01 00-00-00:{vals}\n"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("pedestrian_counts_dataset.tsf", line)
+    nasa = raw / "T2M.json"
+    nasa.write_text(json.dumps({
+        "properties": {"parameter": {"T2M": {"20090501": 10.0, "20090502": 12.0}}}
+    }))
+    cache = tmp_path / "cache"
+    prov = build_normalized_cache(zip_path, nasa, cache, context_variable="T2M", target_transform="none")
+    meta = json.loads((cache / "metadata.json").read_text())
+    assert meta["context_transform"] == {"name": "none"}
+    assert meta["target_transform"] == "none"
+    assert prov["context_variable"] == "T2M"
+    assert prov["context_transform"] == {"name": "none"}
+    ctx = pd.read_csv(cache / "context.csv")
+    assert ctx["y"].tolist() == [10.0, 12.0]
+
+
 def test_melbourne_gaussian_comfort_context_transform(tmp_path: Path):
     from vangja.datasets.melbourne_pedestrian import comfort_index
 

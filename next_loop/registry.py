@@ -104,33 +104,32 @@ _DATASETS: dict[str, DatasetSpec] = {
         horizons={"T1": "91 days", "T2": "365 days"},
         units="66 sensors before eligibility (sensors with shorter records are eligible only through the same coverage/origin gate)",
         origins="4 quarterly origins where each sensor's span supports them (report actual per-unit counts)",
-        context="NASA POWER daily maximum T2M_MAX at Melbourne transformed to a pre-registered Gaussian comfort index exp(-0.5*((T2M_MAX-20)/5)^2), trailing 10-year window ending at origin-1 (e.g. 2008-01-01..2017-12-31, n=3,653, at origin 2018-01-01); ONE shared long context for all sensors in the proposed design (raw T2M/T2M_MAX archived; old raw-T2M design archived as melbourne_pedestrian_DESIGN_old.md)",
-        target="City of Melbourne pedestrian counts per sensor, hourly aggregated to local calendar-day totals (>=18 valid hours/day), primary analysis truncated at 2019-12-31 to avoid the 2020 COVID collapse; target transformed with log1p for fitting and inverse expm1/clip>=0 for raw-count metrics",
+        context="NASA POWER daily mean T2M at Melbourne from 1981-01-01 onward, truncated at origin-1; ONE shared long context for all sensors in the proposed design (raw temperature context, no comfort-index transform)",
+        target="City of Melbourne pedestrian counts per sensor, hourly aggregated to local calendar-day totals (>=18 valid hours/day), primary analysis truncated at 2019-12-31 to avoid the 2020 COVID collapse; raw target counts with no log transform (additive model on maxabs-scaled counts)",
         pooling_regime="shared",
-        scaling="Sensor daily-count target log1p then maxabs/individual on each training window only; shared Melbourne Gaussian comfort-index context maxabs/individual over the historical context window; shared t_scale_params; forecasts inverse-scaled and inverse-expm1 clipped >=0 to raw counts",
-        transform="log1p target counts; additive on log1p scale (= multiplicative raw counts); raw-count reporting",
+        scaling="Sensor daily-count target maxabs/individual on each training window only (raw counts, no transform); shared Melbourne daily T2M context maxabs/individual over the historical context window only; shared t_scale_params; forecasts inverse-scaled back to raw counts",
+        transform="none (additive raw counts on maxabs-scaled target; raw-count reporting)",
         description=(
             "City of Melbourne pedestrian-counting sensor panel distributed "
             "through the Monash Time Series Forecasting Archive (CC BY 4). "
             "The panel includes sensors with natural long and short histories. "
-            "The current proposal uses a pre-registered nonlinear comfort index "
-            "derived from temperature so the transferred annual seasonality can "
-            "represent a mild-temperature optimum (low activity when too cold or "
-            "too hot), with an additional weekday/weekend commuting cycle; the old "
-            "raw-T2M design is archived as melbourne_pedestrian_DESIGN_old.md. "
-            "Training-only iterations selected a log1p target transform, weekly "
-            "Fourier order 3, target partial shrinkage_strength=10, and positive "
-            "UniformConstant(0.01,0.4) on annual Fourier to align log-scale amplitude."
+            "The canonical proposal uses one shared raw daily mean temperature (T2M) "
+            "context from 1981 onward truncated at origin minus one day, additive "
+            "maxabs-scaled counts with no log transform, annual Fourier order 3 "
+            "transferred from the temperature posterior multiplied by an "
+            "identity-centered positive UniformConstant, and a target-only weekly "
+            "Fourier order 2; partial pooling across sensors uses shrinkage_strength=100. "
+            "No target-horizon outcomes were used."
         ),
         adapter="melbourne_pedestrian",
         default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
         default_t2_origins=("2018-01-01", "2018-04-01"),
         default_representative_units=(),
         notes=(
-            "Shared long context: per human clarification partial pooling must be used across all short series (sensors) in addition to transfer from the shared comfort-index posterior.",
-            "Context window changed to trailing 10 years ending at origin-1 (human request; 10-year window at origin 2018-01-01 = 2008-01-01..2017-12-31, n=3,653 daily observations).",
+            "Shared long context: per human clarification partial pooling must be used across all short series (sensors) in addition to transfer from the shared temperature posterior.",
+            "Context uses the full NASA POWER daily T2M history from 1981 onward truncated at origin-1; target/context transforms are none (raw-T2M/maxabs design kept per human decision).",
         ),
-        extra={"context_years": 10},
+        extra={},
     ),
     "A5_ozone": DatasetSpec(
         dataset_id="A5_ozone",

@@ -62,7 +62,7 @@ from .workflow_state import (
 
 UNITS_BY_SLUG: dict[str, tuple[str, str]] = {
     "opsd_load": ("°C", "MW"),
-    "melbourne_pedestrian": ("comfort index", "pedestrian count"),
+    "melbourne_pedestrian": ("°C", "pedestrian count"),
     "epa_ozone": ("°C", "ppm MDA8"),
     "eurostat_mortality": ("weekly deaths", "weekly deaths"),
     "monash_solar": ("kWh/m²/day", "kWh/day"),

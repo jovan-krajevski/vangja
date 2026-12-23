@@ -123,7 +123,7 @@ def _pending_facts(slug: str) -> tuple[str, str, str, str, str, str]:
         "melbourne_pedestrian": (
             "Melbourne pedestrian counts",
             "daily",
-            "one shared Melbourne Gaussian comfort-index context (derived from daily maximum T2M_MAX, center 20°C, width 5°C) over the trailing 10-year window ending at origin minus one day",
+            "one shared Melbourne daily mean temperature (T2M) context from 1981 onward, truncated at origin minus one day",
             "66 pedestrian sensors before eligibility; 91-day target history",
             "horizons 91 days and 365 days",
             "four quarterly origins where each sensor supports them; shared-context partial pooling across sensors",
