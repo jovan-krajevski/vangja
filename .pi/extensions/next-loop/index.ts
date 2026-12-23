@@ -11,6 +11,7 @@
  *   /loop/dataset/<ID>/run
  *   /loop/dataset/<ID>/methodology
  *   /loop/dataset/<ID>/paper
+ *   /loop/paper
  *
  * Pi dispatches a slash command using the full token before the first space,
  * so names containing `/` (e.g. `loop/dataset/A2_opsd/explain`) work as
@@ -44,6 +45,7 @@ export const DATASET_COMMANDS = [
 ] as const;
 
 export const LIST_COMMAND = "loop/dataset/list";
+export const PAPER_COMMAND = "loop/paper";
 
 export interface RegisteredCommandSpec {
 	command: string;
@@ -61,6 +63,13 @@ export function buildCommandSpecs(datasetIds: readonly string[] = DATASET_IDS): 
 			dataset_id: null,
 			subcommand: "list",
 			description: "List datasets and current four-model metrics on both horizons",
+		},
+		{
+			command: PAPER_COMMAND,
+			backendArgs: ["paper_checks"],
+			dataset_id: null,
+			subcommand: "paper_checks",
+			description: "Run LLM paper checks (abstract, methodology, results, appendices, terminology) and improve the paper",
 		},
 	];
 	for (const id of datasetIds) {
@@ -141,6 +150,9 @@ export default function nextLoopExtension(pi: ExtensionAPI) {
 				if (spec.subcommand === "approve_design") {
 					const note = args.trim();
 					if (note) argv.push("--note", note);
+				} else if (spec.subcommand === "paper_checks") {
+					const extra = args.trim();
+					if (extra) argv.push(...extra.split(/\s+/).filter(Boolean));
 				}
 				const result = await pi.exec("uv", argv, { cwd: root });
 				const text = [result.stdout?.trim(), result.stderr?.trim()].filter(Boolean).join("\n");

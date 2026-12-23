@@ -24,6 +24,7 @@ from .common import resolve_root, utc_now
 from .explain import render_explain
 from .listing import render_list
 from .methodology import run_methodology
+from .paper_checks import list_checks, run_paper_checks
 from .paper_update import run_paper
 from .registry import get_dataset
 from .run_experiment import run_experiment
@@ -100,6 +101,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_paper = sub.add_parser("paper", help="update manuscripts/appendix/claims/AI-use statement for dataset")
     p_paper.add_argument("dataset")
     p_paper.add_argument("--no-rebuild", action="store_true")
+
+    p_pchecks = sub.add_parser("paper_checks", help="LLM checks + improvements for the whole paper (/loop/paper)")
+    p_pchecks.add_argument("--only", default=None, help="comma-separated check keys (default: all)")
+    p_pchecks.add_argument("--check-only", action="store_true", help="run check LLM calls only; do not edit paper")
+    p_pchecks.add_argument("--no-verify", action="store_true", help="skip post-improvement paper verification")
+    p_pchecks.add_argument("--no-compile", action="store_true", help="skip LaTeX compilation in verification")
+    p_pchecks.add_argument("--list-checks", action="store_true", help="list registered checks and exit")
+    p_pchecks.add_argument("--provider", default=None, help="LLM provider override for pi -p")
+    p_pchecks.add_argument("--model", default=None, help="LLM model override for pi -p")
+    p_pchecks.add_argument("--visual-workers", type=int, default=6, help="parallel page subagents for the visual check (default: 6)")
 
     p_state = sub.add_parser("state", help="show workflow state for a dataset")
     p_state.add_argument("dataset")
@@ -187,6 +198,24 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "paper":
             message, _ = run_paper(root, args.dataset, rebuild=not args.no_rebuild)
+            print(message, end="")
+            return 0
+        if args.command == "paper_checks":
+            if args.list_checks:
+                for item in list_checks():
+                    print(f"{item['key']}: {item['title']} — {item['description']}")
+                return 0
+            keys = [s.strip() for s in args.only.split(",") if s.strip()] if args.only else None
+            message, _ = run_paper_checks(
+                root,
+                checks=keys,
+                check_only=args.check_only,
+                compile_paper=not args.no_compile,
+                provider=args.provider,
+                model=args.model,
+                visual_workers=args.visual_workers,
+                verify_fn=(lambda r: {}) if args.no_verify else None,
+            )
             print(message, end="")
             return 0
     except Exception as exc:  # noqa: BLE001 - CLI boundary

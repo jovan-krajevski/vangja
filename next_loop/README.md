@@ -26,6 +26,7 @@ nested slash form (the command name is the complete token after `/`):
 /loop/dataset/{ID}/run
 /loop/dataset/{ID}/methodology
 /loop/dataset/{ID}/paper
+/loop/paper
 ```
 
 Dataset IDs:
@@ -52,6 +53,8 @@ uv run python -m next_loop.cli approve_design A2_opsd --note "..."
 uv run python -m next_loop.cli run A2_opsd
 uv run python -m next_loop.cli methodology A2_opsd
 uv run python -m next_loop.cli paper A2_opsd
+uv run python -m next_loop.cli paper_checks
+uv run python -m next_loop.cli paper_checks --only abstract --check-only
 ```
 
 ## What each command does
@@ -119,6 +122,26 @@ uv run python -m next_loop.cli paper A2_opsd
   shrinking is removed, wide tables move to landscape `sidewaystable` with
   readable fonts, and representative workflow diagnostic plots are copied into
   the dataset appendix.
+
+- **`/loop/paper`** — whole-paper LLM review and improvement. It runs the
+  registered checks in `next_loop/paper_checks.py` (`abstract`,
+  `methodology`, `results`, `appendices`, `terminology`, `visual`); each text
+  check makes one read-only LLM review call and then one LLM improvement call.
+  The `visual` check compiles/finds the manuscript PDFs (main and JSS), renders
+  every page separately to one PNG, and launches parallel one-page-per-subagent
+  visual inspections for table/figure overflow, clipped or overflowing
+  paragraphs and long `\texttt{}` paths, missing/garbled glyphs and
+  sub/superscripts, awkward float placement/page breaks, and journal layout
+  norms; its findings feed a final LLM improvement call. Improvements are
+  applied deterministically to `paper/main/paper.tex` and
+  `paper/main/dataset_appendix_*.tex` (exact unique edits or full replacement
+  of the abstract/methodology/results block); the command verifies the result
+  with paper-build/claims checks and LaTeX compilation, rolls back on failure,
+  writes missing-analysis items to `paper/MISSING_ANALYSES.md`, and saves the
+  full report under `next_loop/work/paper_checks/report.json`. Adding a check
+  later is a one-place addition to `PAPER_CHECKS` in
+  `next_loop/paper_checks.py`; `--only`, `--check-only`, `--list-checks`,
+  `--no-verify` and `--no-compile` are available for targeted runs.
 
 ## State, approval and artifacts
 
