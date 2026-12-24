@@ -35,6 +35,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # The re-audit/historical tests read local git snapshots (8028c51,
+          # 74962f7, ...); a depth-1 checkout lacks those objects and fails.
+          fetch-depth: 0
 
       # The loop's sandbox cycle makes merge commits (production git.ts and the
       # orchestrator fixtures); a fresh runner has no identity and git refuses
@@ -69,7 +73,7 @@ jobs:
           node-version: "24.x"
 
       - name: Install the pinned pi CLI
-        run: npm install --global @earendil-works/pi-coding-agent@1.8.0
+        run: npm install --global @earendil-works/pi-coding-agent@1.10.0
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5

@@ -384,6 +384,29 @@ def _default_frozen_results_dir() -> Path:
     return DEFAULT_FROZEN_RESULTS_DIR
 
 
+def _normalise_source_cache_path(value):
+    """Compare machine-local cache paths relative to this checkout root.
+
+    The sealed manifest was collected in a worktree, so a cache kept in the
+    main checkout can be recorded as an absolute path while a fresh run in the
+    main checkout reports it relative to REPO_ROOT.  Normalise both sides to a
+    path relative to the main worktree without weakening any file/digest checks.
+    """
+    if not isinstance(value, dict):
+        return value
+    out = dict(value)
+    raw = out.get("path")
+    if isinstance(raw, str):
+        try:
+            path = Path(raw)
+            if not path.is_absolute():
+                path = MAIN_WORKTREE / path
+            out["path"] = path.resolve().relative_to(MAIN_WORKTREE.resolve()).as_posix()
+        except (OSError, ValueError):
+            pass
+    return out
+
+
 def _default_source_cache_dir() -> Path:
     return DEFAULT_SOURCE_CACHE_DIR
 
@@ -3832,7 +3855,12 @@ def check(
         if k not in unavailable and k != "machine_local_inputs_present"
     ]
     for key in keys_to_compare:
-        if inputs.get(key) != recorded_inputs.get(key):
+        left = inputs.get(key)
+        right = recorded_inputs.get(key)
+        if key == "source_cache":
+            left = _normalise_source_cache_path(left)
+            right = _normalise_source_cache_path(right)
+        if left != right:
             raise SystemExit(
                 f"check failed: MANIFEST.json input digest mismatch for {key}"
             )

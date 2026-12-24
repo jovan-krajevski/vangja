@@ -1,7 +1,7 @@
 # fix_claim: F-4
 # claim: negative quadratic -phi*(w-w_transferred)^2 in all three pooling modes
 # verdict: supported
-# audited_sha: 6de6b2e9f211d77156f25c76a8c77f2b07882c99
+# audited_sha: 703ecf13cd3cc1e7d453bdd0186ad46209c42cfa
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestTrendRegularization -q
 # exit_code: 0
@@ -12,17 +12,17 @@
 500-                )
 501-
 --
-689:                    f"{slope_key} - loss",
-690-                    -self.loss_factor_for_tune
-691-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
-692-                )
-693-
+693:                    f"{slope_key} - loss",
+694-                    -self.loss_factor_for_tune
+695-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+696-                )
+697-
 --
-820:                    f"{slope_key} - loss",
-821-                    -self.loss_factor_for_tune
-822-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
-823-                )
-824-
+828:                    f"{slope_key} - loss",
+829-                    -self.loss_factor_for_tune
+830-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+831-                )
+832-
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
@@ -33,7 +33,7 @@ collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.27s ==============================
+============================== 10 passed in 2.31s ==============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'sqr(slope - slope_mean)' --oneline -- src/vangja/components/linear_trend.py

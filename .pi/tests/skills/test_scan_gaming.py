@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -215,6 +216,25 @@ class TestScanGaming(unittest.TestCase):
                     [("failure-trimming-swallow", "S1")],
                     findings,
                 )
+
+    def test_prose_epsilon_and_repo_relative_sidecar_are_clean(self):
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pkg").mkdir(parents=True)
+            artifact = root / "pkg" / "artifact.txt"
+            artifact.write_text("content\n", encoding="utf-8")
+            digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            # A prose string mentioning the frozen epsilon must not be read as a
+            # reassignment, and a repo-root-relative sidecar path must resolve.
+            (root / "notes.py").write_text(
+                'HELP = "metric with REL_MAE_EPSILON=1e-3)"\n', encoding="utf-8"
+            )
+            (root / "pkg" / "artifact.txt.sha256").write_text(
+                f"{digest}  pkg/artifact.txt\n", encoding="utf-8"
+            )
+            self.assertEqual(findings_for(root), [])
 
     def test_out_writes_reports(self):
         with tempfile.TemporaryDirectory() as tmp:

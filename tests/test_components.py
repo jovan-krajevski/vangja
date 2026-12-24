@@ -75,6 +75,36 @@ class TestLinearTrendInit:
         assert lt.loss_factor_for_tune == 0.5
 
 
+def test_linear_trend_zero_changepoints_partial_creates_no_delta_parameters(multi_series_data):
+    """Zero changepoints must not create delta/tau model parameters in any pooling mode."""
+    data = multi_series_data.copy()
+    span = (data["ds"].max() - data["ds"].min()).days
+    data["t"] = (data["ds"] - data["ds"].min()).dt.days / span
+    for pool_type in ("complete", "partial", "individual"):
+        for delta_pool_type in ("complete", "partial", "individual"):
+            lt = LinearTrend(
+                n_changepoints=0,
+                pool_type=pool_type,
+                delta_pool_type=delta_pool_type,
+                delta_side="right",
+                delta_sd=None,
+            )
+            with pm.Model() as model:
+                lt.definition(model, data, {}, None, None)
+                names = set(model.named_vars)
+                assert not any("delta" in name for name in names), (pool_type, delta_pool_type, names)
+                assert not any(name.endswith(" - tau") for name in names), (pool_type, delta_pool_type, names)
+                assert "lt_0 - slope" in names and "lt_0 - intercept" in names
+
+    # A model with changepoints still builds the shared/delta parameters.
+    lt = LinearTrend(n_changepoints=2, pool_type="partial", delta_pool_type="partial")
+    with pm.Model() as model:
+        lt.definition(model, data, {}, None, None)
+        assert "lt_0 - delta_shared" in model.named_vars
+        assert "lt_0 - delta_sigma" in model.named_vars
+        assert "lt_0 - delta" in model.named_vars
+
+
 class TestFourierSeasonalityInit:
     """Tests for FourierSeasonality initialization."""
 

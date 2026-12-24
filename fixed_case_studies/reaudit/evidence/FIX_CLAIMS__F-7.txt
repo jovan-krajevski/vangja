@@ -1,7 +1,7 @@
 # fix_claim: F-7
 # claim: transferred slope is the end-of-history slope (slope + sum(delta) under delta_side=left; raw slope under right)
 # verdict: supported
-# audited_sha: 6de6b2e9f211d77156f25c76a8c77f2b07882c99
+# audited_sha: 703ecf13cd3cc1e7d453bdd0186ad46209c42cfa
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
 # command: cd $(git rev-parse --show-toplevel) && grep -n "sum(axis=-1)\|delta_side == .left." -B 3 -A 3 src/vangja/components/linear_trend.py; echo '---'; uv run pytest tests/test_regularization.py::TestSlopeTransferDefinition -q
 # exit_code: 0
@@ -42,53 +42,53 @@
 487-                else:
 488-                    end_of_history_slope = slope
 --
-541-                .astype(int)
-542-            )
-543-            self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
-544:            if self.delta_side == "left":
-545-                A = (t[:, None] > self.s) * 1
-546-            else:
-547-                A = (t[:, None] <= self.s) * 1
+586-                    .astype(int)
+587-                )
+588-                self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
+589:                if self.delta_side == "left":
+590-                    A = (t[:, None] > self.s) * 1
+591-                else:
+592-                    A = (t[:, None] <= self.s) * 1
 --
-679-                shape=self.n_groups,
-680-            )
-681-
-682:            if self.n_changepoints > 0 and self.delta_side == "left":
-683-                end_of_history_slope = slope + pm.math.sum(delta, axis=-1)
-684-            else:
-685-                end_of_history_slope = slope
+683-                shape=self.n_groups,
+684-            )
+685-
+686:            if self.n_changepoints > 0 and self.delta_side == "left":
+687-                end_of_history_slope = slope + pm.math.sum(delta, axis=-1)
+688-            else:
+689-                end_of_history_slope = slope
 --
-739-                .astype(int)
-740-            )
-741-            self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
-742:            if self.delta_side == "left":
-743-                A = (t[:, None] > self.s) * 1
-744-            else:
-745-                A = (t[:, None] <= self.s) * 1
+776-                    .astype(int)
+777-                )
+778-                self.s = np.array(large_series.iloc[cp_indexes]["t"].tail(-1))
+779:                if self.delta_side == "left":
+780-                    A = (t[:, None] > self.s) * 1
+781-                else:
+782-                    A = (t[:, None] <= self.s) * 1
 --
-806-                        delta_sd,
-807-                        shape=(self.n_groups, self.n_changepoints),
-808-                    )
-809:                if self.delta_side == "left":
-810-                    end_of_history_slope = slope + pm.math.sum(delta, axis=-1)
-811-                else:
-812-                    end_of_history_slope = slope
+814-                        delta_sd,
+815-                        shape=(self.n_groups, self.n_changepoints),
+816-                    )
+817:                if self.delta_side == "left":
+818-                    end_of_history_slope = slope + pm.math.sum(delta, axis=-1)
+819-                else:
+820-                    end_of_history_slope = slope
 --
-940-            slope_correction = 0
-941-            intercept_correction = 0
-942-            if self.n_changepoints > 0:
-943:                if self.delta_side == "left":
-944-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
-945-                else:
-946-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
+977-            slope_correction = 0
+978-            intercept_correction = 0
+979-            if self.n_changepoints > 0:
+980:                if self.delta_side == "left":
+981-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
+982-                else:
+983-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
 --
-1020-                delta_key = f"prior_{delta_key}"
-1021-
-1022-            if delta_key in trace["posterior"]:
-1023:                if self.delta_side == "left":
-1024-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
-1025-                else:
-1026-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
+1056-                delta_key = f"prior_{delta_key}"
+1057-
+1058-            if self.n_changepoints > 0 and delta_key in trace["posterior"]:
+1059:                if self.delta_side == "left":
+1060-                    new_A = (np.array(future["t"])[:, None] > self.s) * 1
+1061-                else:
+1062-                    new_A = (np.array(future["t"])[:, None] <= self.s) * 1
 ---
 ============================= test session starts ==============================
 platform linux -- Python 3.14.7, pytest-9.1.1, pluggy-1.6.0
@@ -99,7 +99,7 @@ collected 4 items
 
 tests/test_regularization.py ....                                        [100%]
 
-============================== 4 passed in 1.78s ===============================
+============================== 4 passed in 1.81s ===============================
 
 # --- fix derivation (git log -S) ---
 # fix_command: git log -S'end-of-history' --oneline -- src/vangja/components/linear_trend.py

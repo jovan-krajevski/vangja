@@ -2,9 +2,9 @@
 # title: LinearTrend transfer-loss sign/form wrong in 2/3 pooling modes (anti-regularizer)
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 6de6b2e9f211d77156f25c76a8c77f2b07882c99
+# audited_sha: 703ecf13cd3cc1e7d453bdd0186ad46209c42cfa
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: paper/T-039-audit-repair
+# branch: vangja_loop_20261018
 # cwd: /home/jovan/repos/vangja
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_regularization.py::TestTrendRegularization -q; echo '---'; grep -n "slope_key} - loss" -A 4 src/vangja/components/linear_trend.py
@@ -19,7 +19,7 @@ collected 10 items
 
 tests/test_regularization.py ..........                                  [100%]
 
-============================== 10 passed in 2.28s ==============================
+============================== 10 passed in 2.48s ==============================
 ---
 497:                    f"{slope_key} - loss",
 498-                    -self.loss_factor_for_tune
@@ -27,17 +27,17 @@ tests/test_regularization.py ..........                                  [100%]
 500-                )
 501-
 --
-689:                    f"{slope_key} - loss",
-690-                    -self.loss_factor_for_tune
-691-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
-692-                )
-693-
+693:                    f"{slope_key} - loss",
+694-                    -self.loss_factor_for_tune
+695-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+696-                )
+697-
 --
-820:                    f"{slope_key} - loss",
-821-                    -self.loss_factor_for_tune
-822-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
-823-                )
-824-
+828:                    f"{slope_key} - loss",
+829-                    -self.loss_factor_for_tune
+830-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+831-                )
+832-
 
 # --- discrimination transcript ---
 # discrimination demo: WS-S-002

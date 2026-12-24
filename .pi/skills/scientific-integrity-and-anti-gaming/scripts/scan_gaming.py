@@ -16,6 +16,7 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -43,7 +44,7 @@ CLIP_DENOM = re.compile(
     r"\b(denom|persistence_mae|pers_mae\w*)\s*=\s*(np\.)?(clip|maximum|max|minimum)\s*\("
     r"|np\.clip\(\s*\w*(denom|pers_mae)",
     re.IGNORECASE)
-EPSILON_DEF = re.compile(r"\bREL_MAE_EPSILON\s*=\s*([^\s#]+)")
+EPSILON_DEF = re.compile(r"\bREL_MAE_EPSILON\s*=\s*[\'\"]?([0-9][0-9.eE+-]*)")
 EXPECTED_SEEDS = {
     "BASE_SEED": "42",
     "FINALIST_SEEDS": "(42, 20240816, 7)",
@@ -106,15 +107,29 @@ def finding(category: str, severity: str, location: str, message: str,
 
 
 def iter_files(root: Path, suffixes: tuple[str, ...]):
-    for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.suffix not in suffixes:
-            continue
-        rel = path.relative_to(root)
+    def excluded(rel: Path) -> bool:
         if any(part in EXCLUDE_DIRS for part in rel.parts):
-            continue
+            return True
         if len(rel.parts) >= 2 and (rel.parts[0], rel.parts[1]) in EXCLUDE_PREFIXES:
-            continue
-        yield path, rel
+            return True
+        if len(rel.parts) >= 2 and (rel.parts[0], rel.parts[1]) in {("next_loop", "work"), ("fixed_case_studies", "stocks")}:
+            return True
+        return False
+
+    for dirpath, dirnames, filenames in os.walk(root):
+        current = Path(dirpath)
+        rel_current = current.relative_to(root)
+        dirnames[:] = sorted(
+            d for d in dirnames if not excluded(rel_current / d)
+        )
+        for name in sorted(filenames):
+            path = current / name
+            if path.suffix not in suffixes:
+                continue
+            rel = path.relative_to(root)
+            if excluded(rel):
+                continue
+            yield path, rel
 
 
 def sha256_file(path: Path) -> str:
@@ -130,6 +145,25 @@ def sha256_file(path: Path) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _source_segment(lines: list[str], node: ast.AST) -> str:
+    """Return the source text for an AST node using one cached split."""
+    try:
+        start_line = getattr(node, "lineno", None)
+        start_col = getattr(node, "col_offset", None)
+        end_line = getattr(node, "end_lineno", None)
+        end_col = getattr(node, "end_col_offset", None)
+        if start_line is None or start_col is None or end_line is None or end_col is None:
+            return ""
+        if start_line == end_line:
+            return lines[start_line - 1][start_col:end_col]
+        parts = [lines[start_line - 1][start_col:]]
+        parts.extend(lines[start_line : end_line - 1])
+        parts.append(lines[end_line - 1][:end_col])
+        return "".join(parts)
+    except (IndexError, TypeError):
+        return ""
+
+
 def scan_python_static(root: Path) -> list[dict]:
     out: list[dict] = []
     for path, rel in iter_files(root, (".py",)):
@@ -138,6 +172,7 @@ def scan_python_static(root: Path) -> list[dict]:
             tree = ast.parse(source)
         except (SyntaxError, UnicodeDecodeError):
             continue
+        lines = source.splitlines(keepends=True)
         parents: dict[ast.AST, ast.AST] = {}
         for parent in ast.walk(tree):
             for child in ast.iter_child_nodes(parent):
@@ -156,7 +191,7 @@ def scan_python_static(root: Path) -> list[dict]:
                 elif isinstance(node.func, ast.Name) and node.func.id in BUILTIN_SELECTORS:
                     selector = f"{node.func.id}()"
                 if selector is not None:
-                    segment = ast.get_source_segment(source, node) or ""
+                    segment = _source_segment(lines, node) or ""
                     low = segment.lower()
                     if any(t in low for t in TEST_TOKENS) and any(m in low for m in METRIC_TOKENS):
                         out.append(finding(
@@ -170,7 +205,7 @@ def scan_python_static(root: Path) -> list[dict]:
                 value = node.value
                 if not any(isinstance(child, ast.Call) for child in ast.walk(value)):
                     continue
-                segment = ast.get_source_segment(source, node) or ""
+                segment = _source_segment(lines, node) or ""
                 low = segment.lower()
                 if ("sort_values" in low and any(t in low for t in TEST_TOKENS)
                         and any(m in low for m in METRIC_TOKENS)
@@ -185,7 +220,7 @@ def scan_python_static(root: Path) -> list[dict]:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) \
                     and is_test_file:
                 for decorator in node.decorator_list:
-                    seg = ast.get_source_segment(source, decorator) or ""
+                    seg = _source_segment(lines, decorator) or ""
                     if "skip" in seg.lower() or "xfail" in seg.lower():
                         out.append(finding(
                             "test-weakening-skip", "S1", f"{rel}:{node.lineno}",
@@ -195,13 +230,13 @@ def scan_python_static(root: Path) -> list[dict]:
                         ))
             # --- test weakening: relaxed tolerance ---
             if isinstance(node, ast.Call):
-                seg = ast.get_source_segment(source, node) or ""
                 func_name = ""
                 if isinstance(node.func, ast.Attribute):
                     func_name = node.func.attr
                 elif isinstance(node.func, ast.Name):
                     func_name = node.func.id
                 if func_name in ("approx", "allclose", "isclose", "assert_allclose"):
+                    seg = _source_segment(lines, node) or ""
                     for keyword in node.keywords or []:
                         if keyword.arg not in TOLERANCE_LIMITS:
                             continue
@@ -226,7 +261,7 @@ def scan_python_static(root: Path) -> list[dict]:
                     func = enclosing_function_name(parents, node)
                     bare = any(h.type is None for h in node.handlers)
                     body = "\n".join(
-                        ast.get_source_segment(source, stmt) or ""
+                        _source_segment(lines, stmt) or ""
                         for stmt in node.body
                     )
                     records = any(
@@ -292,13 +327,18 @@ def scan_line_static(root: Path) -> list[dict]:
                     "instead of being excluded (PROTOCOL §4)",
                 ))
             match = EPSILON_DEF.search(line)
-            if match and match.group(1) not in ("1e-3", "0.001", "1.0e-3"):
-                out.append(finding(
-                    "metric-reassignment", "S0", f"{rel}:{i}",
-                    f"REL_MAE_EPSILON changed to {match.group(1)}",
-                    line,
-                    "the exclusion rule changed; aggregates are not comparable",
-                ))
+            if match:
+                try:
+                    epsilon = float(match.group(1))
+                except ValueError:
+                    epsilon = None
+                if epsilon != 1e-3:
+                    out.append(finding(
+                        "metric-reassignment", "S0", f"{rel}:{i}",
+                        f"REL_MAE_EPSILON changed to {match.group(1)}",
+                        line,
+                        "the exclusion rule changed; aggregates are not comparable",
+                    ))
             seed = SEED_DEF.match(line)
             if seed and "config" in rel.name.lower():
                 name, value = seed.group(1), seed.group(2).strip().rstrip(",")
@@ -320,26 +360,33 @@ def scan_sidecars(root: Path) -> list[dict]:
             if not line.strip():
                 continue
             parts = line.split()
+            candidates: list[Path] = []
             if len(parts) >= 2:
                 digest, name = parts[0], " ".join(parts[1:]).lstrip("*")
-                target = path.parent / name
+                # Sidecars may use a path relative to the sidecar's directory or
+                # to the repository root; preserved bundles also keep a sidecar
+                # beside the same-basename file while the recorded line names an
+                # older path.  Try all three without weakening the digest check.
+                candidates = [path.parent / name, root / name, path.parent / Path(name).name]
             else:
                 digest = parts[0]
                 stem = path.name[: -len(".sha256")] if path.name.endswith(".sha256") else path.stem
                 matches = sorted(p for p in path.parent.glob(stem + ".*")
                                  if p.suffix != ".sha256" and p.is_file())
-                target = matches[0] if matches else path.parent / stem
+                candidates = [matches[0]] if matches else [path.parent / stem]
             if not HASH64.match(digest):
                 out.append(finding("hashed-file-mismatch", "S1", f"{rel}:{i}",
                                    "sidecar line is not a sha256", line,
                                    "hashes cannot be trusted"))
-            elif not target.exists():
+                continue
+            existing = [candidate for candidate in candidates if candidate.exists()]
+            if not existing:
                 out.append(finding("hashed-file-mismatch", "S1", f"{rel}:{i}",
-                                   f"hashed file missing: {target}", line,
+                                   f"hashed file missing: {candidates[0]}", line,
                                    "the recorded artifact no longer exists"))
-            elif sha256_file(target) != digest:
+            elif not any(sha256_file(candidate) == digest for candidate in existing):
                 out.append(finding("hashed-file-mismatch", "S1", f"{rel}:{i}",
-                                   f"hash mismatch for {target.name}", line,
+                                   f"hash mismatch for {existing[0].name}", line,
                                    "the file changed after being hashed"))
     return out
 

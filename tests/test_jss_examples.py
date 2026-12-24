@@ -157,7 +157,7 @@ def test_registry_shape_and_coverage():
     # Pinned to the current local manuscript hash; regenerate with
     # examples/jss/verify_examples.py --paper paper/jss/paper.tex --write-registry
     # whenever the manuscript changes (audit R-002).
-    assert registry["paper_sha256"] == "59a6e7219639b0304693fc63700a8aa0618ba7315ea7c3fbcdb094121a5384ff"
+    assert registry["paper_sha256"] == "a0f4417519277b1ce90c27df7f4d432c713aa13ffa6f67d1ce7f2e3133dc677e"
     assert re.fullmatch(r"[0-9a-f]{64}", registry["paper_sha256"])
     assert verifier.validate_registry(registry) == []
     ordinals = [block["ordinal"] for block in registry["blocks"]]

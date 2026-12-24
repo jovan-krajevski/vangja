@@ -1,5 +1,5 @@
 {
-  "audited_sha": "6de6b2e9f211d77156f25c76a8c77f2b07882c99",
+  "audited_sha": "703ecf13cd3cc1e7d453bdd0186ad46209c42cfa",
   "citations": {
     "F-11": {
       "src/vangja/time_series.py": "82db4f8ac20d1ba51822736f778e8a96989ab2a14486467e7f302354f1519bd3",
@@ -7,22 +7,22 @@
       "tests/test_time_series.py": "60186a43d0a3fd12e97bcf3d71aeb026a084762c066db3beff01947e591df91b"
     },
     "F-4": {
-      "src/vangja/components/linear_trend.py": "c45f6e83bb691f8c7d381fbc413f0360a22560ff0e6ce70e6d33c8da251f96f7",
+      "src/vangja/components/linear_trend.py": "0ac5da040ed95f9d65686149d043196f2e0368ee7a08ea53dc4139a711ad0a25",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
       "tests/test_regularization.py": "5c4d14dac6158e45e30bb3bf195cead107458711bc1c05a8346e2430d13f0a0d"
     },
     "F-5": {
-      "src/vangja/components/fourier_seasonality.py": "eb4a0750afa1d1f5dbc5ca60e00ea068f93908d56cd45a0d2ce12d5f1232c85f",
+      "src/vangja/components/fourier_seasonality.py": "7a696e6daf3a4896b5450a50168bd2c6250001f2133bf3037d58b159bc098cec",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
       "tests/test_regularization.py": "5c4d14dac6158e45e30bb3bf195cead107458711bc1c05a8346e2430d13f0a0d"
     },
     "F-6": {
-      "src/vangja/components/linear_trend.py": "c45f6e83bb691f8c7d381fbc413f0360a22560ff0e6ce70e6d33c8da251f96f7",
+      "src/vangja/components/linear_trend.py": "0ac5da040ed95f9d65686149d043196f2e0368ee7a08ea53dc4139a711ad0a25",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
       "tests/test_regularization.py": "5c4d14dac6158e45e30bb3bf195cead107458711bc1c05a8346e2430d13f0a0d"
     },
     "F-7": {
-      "src/vangja/components/linear_trend.py": "c45f6e83bb691f8c7d381fbc413f0360a22560ff0e6ce70e6d33c8da251f96f7",
+      "src/vangja/components/linear_trend.py": "0ac5da040ed95f9d65686149d043196f2e0368ee7a08ea53dc4139a711ad0a25",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
       "tests/test_regularization.py": "5c4d14dac6158e45e30bb3bf195cead107458711bc1c05a8346e2430d13f0a0d"
     },
@@ -137,7 +137,7 @@
       "fixed_case_studies/stocks/14_seasonal_diagnostics.py": "be7bd8eb17f51544d84282c05b1fef51d38702ac615eaa28c23d88c2950a7dab",
       "fixed_case_studies/stocks/15_parametric_sensitivity.py": "c153b0966d21894a49771f1545f32a8a4a09700f698ea3eab795791d57847755",
       "fixed_case_studies/stocks/16_calibration.py": "ebda142a7929a81db883d5fc39bc372aed76af36e7f4981d9b3e8a8492ad2288",
-      "fixed_case_studies/stocks/17_scaling_sensitivity.py": "89e65072298282f974e2fd40fc6ee5b3234f643382023ce75d6f2a8f87769b1a",
+      "fixed_case_studies/stocks/17_scaling_sensitivity.py": "4d851b54bb67aa14a9a0b346b5afca75af2df7580282395b3bb30c112120d237",
       "fixed_case_studies/stocks/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "fixed_case_studies/stocks/config.py": "c7b13167a94ea50128c119158e4a013f4f17575e21ce2d3eaa93c17e9a270c52",
       "fixed_case_studies/stocks/runner.py": "51409042ed478b899e07797942e5e7845ccef906605865b84cfefaad28d7cce1"
@@ -237,28 +237,28 @@
       "src/vangja/time_series.py": "82db4f8ac20d1ba51822736f778e8a96989ab2a14486467e7f302354f1519bd3"
     },
     "WS-R-014": {
-      ".gitignore": "c6d171333e6a3ed9f9647c30c22104259884fa51a91ac2f32c197b20a8ab7b75",
+      ".gitignore": "2d3ac6da5c4da7fbe39e1e36a62fa579ddb2d9e33f0ad33f0de9b328437486bd",
       "fixed_case_studies/run_pipeline.py": "0028969f814def699d2b11a8357d2b96fbcb3ad82c13abe7e96d64986a6f483e"
     },
     "WS-R-015": {
-      ".gitignore": "c6d171333e6a3ed9f9647c30c22104259884fa51a91ac2f32c197b20a8ab7b75",
+      ".gitignore": "2d3ac6da5c4da7fbe39e1e36a62fa579ddb2d9e33f0ad33f0de9b328437486bd",
       "src/vangja/datasets/stocks.py": "c7bdd634440ce3b51e15e345ecfc0436d247ad6e3515357a8068463b2e76e832",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
       "tests/test_reaudit_findings.py": "7e225e5fcd79a6621bbad5829b15fde8982ae33e99cd15a37ba3d639398d15f1"
     },
     "WS-S-001": {
       "fixed_case_studies/README.md": "0a3d438991afd9f2ca69a9ebe17b85dc51ffa52934bd05bcb1e1fffaefe93c49",
-      "src/vangja/components/flat_trend.py": "d2c14a3e478b242c172687de8ffeacdf98513d8f585fde74bee1a2b1e746d840",
-      "src/vangja/components/fourier_seasonality.py": "eb4a0750afa1d1f5dbc5ca60e00ea068f93908d56cd45a0d2ce12d5f1232c85f",
-      "src/vangja/components/linear_trend.py": "c45f6e83bb691f8c7d381fbc413f0360a22560ff0e6ce70e6d33c8da251f96f7"
+      "src/vangja/components/flat_trend.py": "505b016de70778aba3ad67283834b0eb7afcdc149dd7defcd0867c1bfe225f72",
+      "src/vangja/components/fourier_seasonality.py": "7a696e6daf3a4896b5450a50168bd2c6250001f2133bf3037d58b159bc098cec",
+      "src/vangja/components/linear_trend.py": "0ac5da040ed95f9d65686149d043196f2e0368ee7a08ea53dc4139a711ad0a25"
     },
     "WS-S-002": {
-      "src/vangja/components/linear_trend.py": "c45f6e83bb691f8c7d381fbc413f0360a22560ff0e6ce70e6d33c8da251f96f7",
+      "src/vangja/components/linear_trend.py": "0ac5da040ed95f9d65686149d043196f2e0368ee7a08ea53dc4139a711ad0a25",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
       "tests/test_regularization.py": "5c4d14dac6158e45e30bb3bf195cead107458711bc1c05a8346e2430d13f0a0d"
     },
     "WS-S-003": {
-      "src/vangja/components/fourier_seasonality.py": "eb4a0750afa1d1f5dbc5ca60e00ea068f93908d56cd45a0d2ce12d5f1232c85f",
+      "src/vangja/components/fourier_seasonality.py": "7a696e6daf3a4896b5450a50168bd2c6250001f2133bf3037d58b159bc098cec",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
       "tests/test_regularization.py": "5c4d14dac6158e45e30bb3bf195cead107458711bc1c05a8346e2430d13f0a0d"
     },
@@ -293,7 +293,7 @@
       "src/vangja/time_series.py": "82db4f8ac20d1ba51822736f778e8a96989ab2a14486467e7f302354f1519bd3"
     },
     "WS-S-012": {
-      "src/vangja/components/linear_trend.py": "c45f6e83bb691f8c7d381fbc413f0360a22560ff0e6ce70e6d33c8da251f96f7",
+      "src/vangja/components/linear_trend.py": "0ac5da040ed95f9d65686149d043196f2e0368ee7a08ea53dc4139a711ad0a25",
       "tests/conftest.py": "49fdcceefd0df0df4b618c0e639de394417a59648ecafa4a47256abc4b45f492",
       "tests/test_regularization.py": "5c4d14dac6158e45e30bb3bf195cead107458711bc1c05a8346e2430d13f0a0d"
     }

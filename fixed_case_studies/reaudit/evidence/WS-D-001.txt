@@ -2,9 +2,9 @@
 # title: MAPE has no zero/near-zero safeguard; Furnace MAPEs drive headline + selection
 # status: fixed
 # disposition: closed:T-010
-# audited_sha: 6de6b2e9f211d77156f25c76a8c77f2b07882c99
+# audited_sha: 703ecf13cd3cc1e7d453bdd0186ad46209c42cfa
 # base_sha: f95310f609e9431e6ba17487bedd250be6f5e5e1
-# branch: paper/T-039-audit-repair
+# branch: vangja_loop_20261018
 # cwd: /home/jovan/repos/vangja
 # audited_code_note: the diff from base to the next commits is listed in evidence/SHARED__code_diff_vs_base.txt; the per-row content pin (tests/test_reaudit_findings.py::test_cited_paths_are_unchanged_since_generation) proves every cited path is unchanged, and run_audit.py --check replays every row command at the head
 # command: cd $(git rev-parse --show-toplevel) && uv run pytest tests/test_utils.py::TestRelativeMAE::test_epsilon_excludes_near_zero_denominator -q; echo '---'; grep -n "mean_absolute_percentage_error" src/vangja/utils.py; grep -n "def relative_mae" -A 10 src/vangja/utils.py | head -14
@@ -19,7 +19,7 @@ collected 1 item
 
 tests/test_utils.py .                                                    [100%]
 
-============================== 1 passed in 1.79s ===============================
+============================== 1 passed in 1.82s ===============================
 ---
 39:    mean_absolute_percentage_error,
 320:        metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)

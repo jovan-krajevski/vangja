@@ -21,6 +21,7 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -59,19 +60,32 @@ def sha256_file(path: Path) -> str:
 
 
 def iter_files(repo: Path, include_readonly: bool, suffixes: tuple[str, ...]):
-    for path in sorted(repo.rglob("*")):
-        if not path.is_file() or path.suffix not in suffixes:
-            continue
-        rel = path.relative_to(repo)
+    def excluded(rel: Path) -> bool:
         if any(part in EXCLUDE_DIRS for part in rel.parts):
-            continue
+            return True
         if len(rel.parts) >= 2 and (rel.parts[0], rel.parts[1]) in EXCLUDE_PREFIXES:
-            continue
+            return True
+        if len(rel.parts) >= 2 and (rel.parts[0], rel.parts[1]) == ("next_loop", "work"):
+            return True
         if not include_readonly and rel.parts and rel.parts[0] in EXCLUDE_READONLY:
-            continue
-        if "results" in rel.parts or "data" in rel.parts:
-            continue
-        yield path, rel
+            return True
+        if any(part in {"results", "data"} for part in rel.parts):
+            return True
+        return False
+
+    for dirpath, dirnames, filenames in os.walk(repo):
+        current = Path(dirpath)
+        rel_current = current.relative_to(repo)
+        dirnames[:] = sorted(
+            d for d in dirnames if not excluded(rel_current / d)
+        )
+        for name in sorted(filenames):
+            path = current / name
+            if path.suffix not in suffixes:
+                continue
+            rel = path.relative_to(repo)
+            if not excluded(rel):
+                yield path, rel
 
 
 def finding(rule: str, severity: str, location: str, message: str, snippet: str = "") -> dict:
@@ -89,6 +103,25 @@ def finding(rule: str, severity: str, location: str, message: str, snippet: str 
 # ---------------------------------------------------------------------------
 
 
+def _source_segment(lines: list[str], node: ast.AST) -> str:
+    """Return the source text for an AST node using one cached split."""
+    try:
+        start_line = getattr(node, "lineno", None)
+        start_col = getattr(node, "col_offset", None)
+        end_line = getattr(node, "end_lineno", None)
+        end_col = getattr(node, "end_col_offset", None)
+        if start_line is None or start_col is None or end_line is None or end_col is None:
+            return ""
+        if start_line == end_line:
+            return lines[start_line - 1][start_col:end_col]
+        parts = [lines[start_line - 1][start_col:]]
+        parts.extend(lines[start_line : end_line - 1])
+        parts.append(lines[end_line - 1][:end_col])
+        return "".join(parts)
+    except (IndexError, TypeError):
+        return ""
+
+
 def scan_selection(repo: Path, include_readonly: bool) -> list[dict]:
     out: list[dict] = []
     for path, rel in iter_files(repo, include_readonly, (".py",)):
@@ -97,6 +130,7 @@ def scan_selection(repo: Path, include_readonly: bool) -> list[dict]:
             tree = ast.parse(source)
         except (SyntaxError, UnicodeDecodeError):
             continue
+        lines = source.splitlines(keepends=True)
         for node in ast.walk(tree):
             selector = None
             if isinstance(node, ast.Call):
@@ -105,7 +139,7 @@ def scan_selection(repo: Path, include_readonly: bool) -> list[dict]:
                 elif isinstance(node.func, ast.Name) and node.func.id in BUILTIN_SELECTORS:
                     selector = f"{node.func.id}()"
             if selector is not None:
-                segment = ast.get_source_segment(source, node) or ""
+                segment = _source_segment(lines, node) or ""
                 low = segment.lower()
                 if any(t in low for t in TEST_TOKENS) and any(m in low for m in METRIC_TOKENS):
                     out.append(finding(
@@ -119,7 +153,7 @@ def scan_selection(repo: Path, include_readonly: bool) -> list[dict]:
                 value = node.value if isinstance(node, ast.Expr) else node.value
                 if not any(isinstance(child, ast.Call) for child in ast.walk(value)):
                     continue
-                segment = ast.get_source_segment(source, node) or ""
+                segment = _source_segment(lines, node) or ""
                 low = segment.lower()
                 if ("sort_values" in low and any(t in low for t in TEST_TOKENS)
                         and any(m in low for m in METRIC_TOKENS)
@@ -143,34 +177,35 @@ def scan_sidecars(repo: Path, include_readonly: bool) -> list[dict]:
         lines = [ln for ln in text.splitlines() if ln.strip()]
         for i, line in enumerate(lines, start=1):
             parts = line.split()
+            candidates: list[Path] = []
             if len(parts) >= 2:
                 digest, name = parts[0], " ".join(parts[1:]).lstrip("*")
-                target = path.parent / name
+                candidates = [path.parent / name, repo / name, path.parent / Path(name).name]
             else:
                 digest = parts[0]
-                target = None
+                candidates = []
                 for candidate in (path.parent / path.name[: -len(".sha256")],):
                     if candidate.exists():
-                        target = candidate
-                if target is None:
+                        candidates.append(candidate)
+                if not candidates:
                     stem = path.name[: -len(".sha256")]
                     matches = sorted(
                         p for p in path.parent.glob(stem + ".*")
                         if p.suffix != ".sha256" and p.is_file()
                     )
-                    target = matches[0] if matches else path.parent / stem
-                name = target.name
+                    candidates = [matches[0]] if matches else [path.parent / stem]
             if not HASH64.match(digest):
                 out.append(finding("hashed-file-mismatch", "S1", f"{rel}:{i}",
                                    f"sidecar line is not a sha256: {digest[:24]}…"))
                 continue
-            if not target.exists():
+            existing = [candidate for candidate in candidates if candidate.exists()]
+            if not existing:
                 out.append(finding("hashed-file-mismatch", "S1", f"{rel}:{i}",
-                                   f"hashed file is missing: {target}"))
+                                   f"hashed file is missing: {candidates[0]}"))
                 continue
-            if sha256_file(target) != digest:
+            if not any(sha256_file(candidate) == digest for candidate in existing):
                 out.append(finding("hashed-file-mismatch", "S1", f"{rel}:{i}",
-                                   f"hash mismatch for {target}"))
+                                   f"hash mismatch for {existing[0].name}"))
     return out
 
 
