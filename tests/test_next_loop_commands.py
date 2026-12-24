@@ -562,6 +562,83 @@ def test_train_eval_orchestration_training_only_with_mocked_fits(tmp_path: Path,
     assert load_state(tmp_path, spec)["stages"]["train_eval"]["status"] == "done"
 
 
+def test_train_eval_local_dataset_without_default_representatives_uses_two_units(tmp_path: Path):
+    from types import SimpleNamespace
+
+    from next_loop import train_eval
+    from next_loop.runtime import FitResult
+
+    _copy_design(tmp_path)
+    spec = get_dataset("A5_ozone")
+    origin = pd.Timestamp("2018-01-01")
+    train_dates = pd.date_range(origin - pd.Timedelta(days=91), periods=91, freq="D")
+
+    class FakeAdapter:
+        implemented = True
+        shared_context = False
+
+        def load_training_targets(self, origin_arg, train_days=91, units=None):
+            frame = pd.DataFrame({"ds": train_dates, "y": np.linspace(0.02, 0.05, len(train_dates))})
+            return {code: frame.copy() for code in ["SITE_A", "SITE_B", "SITE_C"]}, {code: "cache" for code in ["SITE_A", "SITE_B", "SITE_C"]}
+
+        def unit_eligibility(self, targets, min_train_days=73):
+            return sorted(targets), {}
+
+        def load_context(self, code, origin_arg):
+            dates = pd.date_range(pd.Timestamp(origin_arg) - pd.DateOffset(years=1), pd.Timestamp(origin_arg) - pd.Timedelta(days=1), freq="D")
+            return pd.DataFrame({"ds": dates, "y": 10.0 + 8.0 * np.sin(2 * np.pi * np.arange(len(dates)) / 365.25)})
+
+        def provenance_snapshot(self):
+            return {"fake_adapter": True}
+
+    def fake_fit_context(template, frame, **kwargs):
+        model = SimpleNamespace(trace=None, fit_info={"mcmc_diagnostics": {"ok": True}}, groups_={0: "SITE_A"}, n_groups=1)
+        return FitResult(model=model, attempts=[{"samples": 1000, "tune": 1000}], diagnostics_ok=True, diagnostics_reason="mocked ok")
+
+    def fake_fit_target(template, frame, **kwargs):
+        return SimpleNamespace(
+            trace=None, map_approx={}, fit_info={"map_diagnostics": {"success": True}},
+            groups_={0: "SITE_A"}, n_groups=1,
+            t_scale_params={"ds_min": origin - pd.Timedelta(days=365), "ds_max": origin - pd.Timedelta(days=1)},
+            y_scale_params={0: {"scaler": "maxabs", "y_min": 0.0, "y_max": 1.0}},
+            method="mapx", data=frame.copy(), group=np.zeros(len(frame), dtype=int),
+            _get_leaf_components=lambda: [],
+        )
+
+    def fake_training_frame(model, selected_units=None):
+        return pd.DataFrame({"series": "SITE_A", "ds": train_dates[:2], "y_actual": [1.0, 2.0], "y_fit": [1.0, 2.0], "residual": [0.0, 0.0]})
+
+    def fake_plot(**kwargs):
+        out = kwargs["output"]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"fake")
+        if "grid_dates" in kwargs:
+            grid = pd.DataFrame({"unit": kwargs["unit_label"], "ds": pd.to_datetime(kwargs["grid_dates"]), "context_annual": 0.0, "target_annual": 0.0})
+            return {"unit": kwargs["unit_label"], "target_meta": {}}, grid
+        return str(out)
+
+    def fake_no_truth(model, **kwargs):
+        dates = pd.date_range(pd.Timestamp(kwargs["origin"]), periods=kwargs["horizon"], freq="D")
+        frame = pd.DataFrame({"ds": dates, "t": np.linspace(1.0, 2.0, len(dates)), "yhat_total": 0.03, "yhat_total_7d_mean": 0.03, "annual_component": 0.0})
+        return frame, {"origin": kwargs["origin"], "horizon_steps": kwargs["horizon"], "freq": "D", "horizon_start": dates[0].strftime("%Y-%m-%d"), "horizon_end": dates[-1].strftime("%Y-%m-%d"), "n_days": len(dates), "test_truth_used": False, "annual_component": {}, "predicted_total_min": 0.03, "predicted_total_max": 0.03, "predicted_total_7d_min": 0.03, "predicted_total_7d_max": 0.03, "predicted_total_7d_min_date": dates[0].strftime("%Y-%m-%d"), "predicted_total_7d_max_date": dates[-1].strftime("%Y-%m-%d")}
+
+    monkeypatch = __import__("pytest").MonkeyPatch()
+    monkeypatch.setattr(train_eval, "get_adapter", lambda root, spec: FakeAdapter())
+    monkeypatch.setattr(train_eval, "fit_context_model", fake_fit_context)
+    monkeypatch.setattr(train_eval, "fit_target_map", fake_fit_target)
+    monkeypatch.setattr(train_eval, "training_fit_dataframe", fake_training_frame)
+    monkeypatch.setattr(train_eval, "plot_seasonality_transfer", fake_plot)
+    monkeypatch.setattr(train_eval, "plot_three_panel", lambda **kw: {"path": str(kw["output"])})
+    monkeypatch.setattr(train_eval, "plot_train_fit", lambda **kw: str(kw["output"]))
+    monkeypatch.setattr(train_eval, "no_truth_forecast_frame", fake_no_truth)
+    monkeypatch.setattr(train_eval, "plot_no_truth_forecast", fake_plot)
+    try:
+        _message, summary = train_eval.run_train_eval(tmp_path, spec)
+    finally:
+        monkeypatch.undo()
+    assert summary["selected_units"] == ["SITE_A", "SITE_B"]
+
+
 def test_methodology_runs_nonpause_without_refits_and_records_gaps(tmp_path: Path):
     from next_loop.methodology import run_methodology
 

@@ -192,7 +192,16 @@ def run_train_eval(
             units=requested if units else None,
         )
         if not requested:
-            requested = sorted(all_targets)
+            if getattr(adapter, "shared_context", False):
+                # A shared-context panel needs every eligible short series in
+                # one joint fit; the shared context is loaded once below.
+                requested = sorted(all_targets)
+            else:
+                # Local long–short pairs are fitted independently: for a
+                # training-only inspection, fall back to the first two
+                # deterministically eligible units rather than fitting the
+                # whole panel as hundreds of separate NUTS runs.
+                requested = []
         # If a preferred representative unit is absent/too short, fall back to
         # deterministic eligible units and record the exclusion.
         eligible_all, excluded_all = adapter.unit_eligibility(all_targets, min_train_days=min_train_obs(spec))
