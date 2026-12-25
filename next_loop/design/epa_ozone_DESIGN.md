@@ -1,13 +1,13 @@
 # Model & prior design — EPA AQS daily ozone MDA8 (`epa_ozone`, `A5_ozone`, `T03_epa_ozone`)
 
-**Status: DRAFT PROPOSAL FOR HUMAN APPROVAL — NO EXPERIMENTS RUN.** No target-horizon outcome inspected; discarded partial T03 run not used. Common rules are in `next_loop/design/DESIGN_COMMON.md`. Target = daily maximum 8-hour ozone (MDA8, ppm) per monitoring site from public annual ZIP files (aggregate site-day rows to daily max); model frequency **daily**. Context = NASA POWER daily `T2M` at site coordinates, 1981 onward, cut at `origin − 1d`. Target history **91 days**; T1 horizon **91 days**, T2 **365 days**; fit-free screening requires ≥30 eligible sites and ≥2 origins/unit. `maxabs`/individual training-window scaling; additive concentration model (ppm).
+**Status: DRAFT PROPOSAL FOR HUMAN APPROVAL — NO EXPERIMENTS RUN.** No target-horizon outcome inspected; discarded partial T03 run not used. Common rules are in `next_loop/design/DESIGN_COMMON.md`. Target = daily maximum 8-hour ozone (MDA8, ppm) per monitoring site from public annual ZIP files (aggregate site-day rows to daily max); model frequency **daily**. Context = NASA POWER daily `T2M` at site coordinates over a trailing 10-year window ending at `origin − 1d` (e.g. 2008-01-01..2017-12-31, n=3,653 daily values, at origin 2018-01-01). Target history **91 days**; T1 horizon **91 days**, T2 **365 days**; fit-free screening requires ≥30 eligible sites and ≥2 origins/unit. `maxabs`/individual training-window scaling; additive concentration model (ppm).
 
 **Pooling regime (human clarification): local long-context pair.** Each monitoring site has its **own site-coordinate temperature context**, so partial pooling across sites is not applicable. **Partial pooling is used only between the local long time series (site temperature) and the local short time series (site ozone)**; this local relation is the TimeSeers-like model (no transfer), and Vangja + partial pooling + transfer with transfer. Do not apply or claim cross-site partial pooling. Exact local-pair implementation/semantics will be discussed again after `/explain`.
 
 ## Data scaling and justification
 
 - **Target y:** daily MDA8 ozone concentration (ppm, nonnegative) is scaled **individually with `maxabs` using each site's 91-day training window only**, preserving zero/reference semantics and mapping sites roughly to `[0,1]`. Individual scaling keeps sites with different concentration ranges comparable for priors and `UniformConstant` amplitude adaptation; `minmax` would shift each site by its training minimum, z-scoring would center at the mean and break the normalized intercept/amplitude prior semantics, and global scaling would let high-concentration sites dominate. Fit-free screening checks for zeros/skew/extreme sites; no log transform is in the primary design.
-- **Context y:** site-coordinate daily `T2M` (°C, signed) is scaled **individually with `maxabs` over the site's long context window only**, preserving sign and 0°C reference. `t_scale_params` normalize time to the context window `[context_start, origin−1]` and are inherited by the target fit.
+- **Context y:** site-coordinate daily `T2M` (°C, signed) is scaled **individually with `maxabs` over the site's trailing 10-year context window ending at `origin−1` only**, preserving sign and 0°C reference. `t_scale_params` normalize time to the context window `[context_start, origin−1]` and are inherited by the target fit.
 - **No leakage/back-transform:** all scaling statistics come only from historical windows ending `origin−1`; no test horizon values enter scaling. Forecasts are inverse-scaled back to ppm for plots/metrics; baselines/metrics use raw original ppm units. Scaling is fixed pre-approval and tested later in scaling-sensitivity methodology.
 
 ## 1. Common-sense mechanism and expected sign/phase
@@ -24,7 +24,7 @@ FlatTrend(intercept_mean=0.5, intercept_sd=0.3, pool_type="complete")
                      pool_type="complete", tune_method=None, loss_factor_for_tune=0.0)
 ```
 
-45+ years of daily temperature identify a smooth annual cycle; no weekly term; no trend.
+10 years of daily temperature (trailing window ending at `origin−1`) identify a smooth annual cycle; no weekly term; no trend.
 
 **Short target (per site × origin; local long-context pair; transfer from site temperature posterior; MAP grid):**
 

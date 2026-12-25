@@ -84,6 +84,9 @@ def test_list_explain_all_datasets_without_experiments(tmp_path: Path):
     assert "5-year" in opsd
     assert "UniformConstant" in opsd
     assert "test" in opsd.lower() and "never" in opsd.lower()
+    ozone = render_explain(tmp_path, "A5_ozone")
+    assert "trailing 10-year window" in ozone
+    assert get_dataset("A5_ozone").extra.get("context_years") == 10
 
 
 def test_list_shows_four_models_once_run_summary_exists(tmp_path: Path):
@@ -936,9 +939,13 @@ def test_run_resume_preserves_failures_and_calls_audit(tmp_path: Path, monkeypat
     (run_dir / "metrics").mkdir(parents=True)
     (run_dir / "checkpoints").mkdir(parents=True)
     (run_dir / "forecasts").mkdir(parents=True)
-    origins = ["2018-01-01", "2018-04-02", "2018-07-02", "2018-10-01"]
-    for origin in origins:
-        (run_dir / "checkpoints" / f"{origin}.json").write_text(json.dumps({"design_hashes": hashes, "summary": {"n_metric_rows": 1, "n_failures": 1}}))
+    from next_loop.run_checkpoints import SCHEMA_ORIGIN
+    for origin_ts, horizon_cases in R._origin_plan(spec):
+        origin = origin_ts.strftime("%Y-%m-%d")
+        fingerprint = R._origin_fingerprint(spec, hashes, "none", 42, origin, horizon_cases)
+        (run_dir / "checkpoints" / f"{origin}.json").write_text(
+            json.dumps({"schema": SCHEMA_ORIGIN, "fingerprint": fingerprint, "source_files": {}, "summary": {"n_metric_rows": 1, "n_failures": 1}})
+        )
         pd.DataFrame([{"series": "DE", "origin": origin, "horizon": "T1", "config": "vangja_transfer", "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": 1.0, "persistence_mae_scaled": 1.0, "rel_mae": 1.0, "excluded": False, "target_scale": 100.0, "fallback": False, "fallback_reason": ""}]).to_csv(run_dir / "metrics" / f"metrics_{origin}.csv", index=False)
         pd.DataFrame([{"origin": origin, "series": "CS", "stage": "eligibility_train", "method": "", "horizon": "", "reason": "n_train=0 (<73)"}]).to_csv(run_dir / "metrics" / f"failures_{origin}.csv", index=False)
     pd.DataFrame([{"dataset_id": "A2_opsd", "origin": "2018-01-01", "series": "CS", "horizon": "", "decision": "excluded", "reason": "n_train=0 (<73)"}]).to_csv(run_dir / "availability.csv", index=False)
@@ -1125,10 +1132,12 @@ def test_run_records_target_transform_and_resumes_matching_checkpoints(tmp_path:
     run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
     for sub in ("cells", "metrics", "checkpoints", "forecasts"):
         (run_dir / sub).mkdir(parents=True, exist_ok=True)
-    origins = ["2018-01-01", "2018-04-02", "2018-07-02", "2018-10-01"]
-    for origin in origins:
+    from next_loop.run_checkpoints import SCHEMA_ORIGIN
+    for origin_ts, horizon_cases in R._origin_plan(spec):
+        origin = origin_ts.strftime("%Y-%m-%d")
+        fingerprint = R._origin_fingerprint(spec, hashes, "log1p", 42, origin, horizon_cases)
         (run_dir / "checkpoints" / f"{origin}.json").write_text(json.dumps({
-            "design_hashes": hashes, "target_transform": "log1p",
+            "schema": SCHEMA_ORIGIN, "fingerprint": fingerprint, "source_files": {},
             "summary": {"n_metric_rows": 1, "n_failures": 0},
         }))
         pd.DataFrame([{"series": "DE", "origin": origin, "horizon": "T1", "config": "vangja_transfer", "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": 1.0, "persistence_mae_scaled": 1.0, "rel_mae": 1.0, "excluded": False, "target_scale": 100.0, "fallback": False, "fallback_reason": ""}]).to_csv(run_dir / "metrics" / f"metrics_{origin}.csv", index=False)

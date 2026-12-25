@@ -524,7 +524,12 @@ def peak_month(date_str: str) -> str:
 
 
 def save_trace_npz(model: TimeSeriesModel, path: Path) -> dict[str, Any]:
-    """Persist posterior draws (and sample stats if present) without pickling."""
+    """Persist posterior draws (and sample stats if present) without pickling.
+
+    The archive is written to a sibling temporary file and atomically renamed,
+    so an interrupted fit cannot leave a valid-looking partial checkpoint.
+    """
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     arrays: dict[str, np.ndarray] = {}
     if model.trace is not None:
@@ -533,7 +538,23 @@ def save_trace_npz(model: TimeSeriesModel, path: Path) -> dict[str, Any]:
         if "sample_stats" in model.trace:
             for var in model.trace.sample_stats.data_vars:
                 arrays[f"sample_stats__{var}"] = np.asarray(model.trace.sample_stats[var].values)
-    np.savez_compressed(path, **arrays)
+    import os
+    import tempfile
+
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            np.savez_compressed(handle, **arrays)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
     return {
         "path": str(path),
         "variables": sorted(arrays),

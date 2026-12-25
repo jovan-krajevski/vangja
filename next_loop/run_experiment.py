@@ -48,16 +48,30 @@ from .runtime import (
     annual_component_raw,
     fit_context_model,
     fit_target_map,
+    load_trace_npz,
     make_future_frame,
     json_safe,
-    map_approx_json,
-    map_params_summary,
     mcmc_diagnostics_ok,
     predict_scaled,
     save_json,
     save_trace_npz,
     trace_summary,
     unscale_values,
+)
+from .run_checkpoints import (
+    SCHEMA_CONTEXT,
+    SCHEMA_ORIGIN,
+    SCHEMA_TARGET,
+    SCHEMA_UNIT,
+    copy_file_atomic,
+    frame_digest,
+    read_json,
+    restore_context_model,
+    restore_target_model,
+    source_file_hashes,
+    target_model_payload,
+    verify_source_files,
+    write_csv_atomic,
 )
 from .target_transform import (
     inverse_target_series,
@@ -243,26 +257,159 @@ def _save_target_cell(
     origin: str,
     design_hashes_value: dict[str, str],
     target_transform: str = "none",
-) -> None:
+) -> dict[str, Any]:
     cell_dir.mkdir(parents=True, exist_ok=True)
-    save_json(
-        cell_dir / f"target_{arm}.json",
-        {
-            "arm": arm,
-            "unit": code,
-            "origin": origin,
-            "design_hashes": design_hashes_value,
-            "target_transform": target_transform,
-            "fit_info": model.fit_info,
-            "map_approx": map_approx_json(model),
-            "map_summary": map_params_summary(model),
-            "model_str": str(model),
-            "groups": {str(k): str(v) for k, v in getattr(model, "groups_", {}).items()},
-            "n_groups": int(getattr(model, "n_groups", 1)),
-            "y_scale_params": json_safe(getattr(model, "y_scale_params", {})),
-            "t_scale_params": json_safe(getattr(model, "t_scale_params", {})),
-        },
+    payload = target_model_payload(
+        model,
+        arm=arm,
+        code=code,
+        origin=origin,
+        design_hashes_value=design_hashes_value,
+        target_transform=target_transform,
     )
+    save_json(cell_dir / f"target_{arm}.json", payload)
+    return payload
+
+
+def _origin_fingerprint(
+    spec: DatasetSpec,
+    hashes: dict[str, str],
+    target_transform: str,
+    seed: int,
+    origin_label: str,
+    horizon_cases: list[tuple[str, int]],
+) -> dict[str, Any]:
+    return {
+        "dataset_id": spec.dataset_id,
+        "slug": spec.slug,
+        "origin": origin_label,
+        "design_hashes": dict(hashes),
+        "target_transform": target_transform,
+        "seed": int(seed),
+        "context_years": spec.extra.get("context_years"),
+        "train_days": spec_train_days(spec),
+        "horizons": [{"key": str(k), "steps": int(s)} for k, s in horizon_cases],
+    }
+
+
+def _unit_fingerprint(
+    spec: DatasetSpec,
+    hashes: dict[str, str],
+    target_transform: str,
+    seed: int,
+    origin_label: str,
+    unit: str,
+    train_frame: pd.DataFrame,
+    horizon_cases: list[tuple[str, int]],
+) -> dict[str, Any]:
+    return {
+        "dataset_id": spec.dataset_id,
+        "slug": spec.slug,
+        "origin": origin_label,
+        "unit": unit,
+        "design_hashes": dict(hashes),
+        "target_transform": target_transform,
+        "seed": int(seed),
+        "context_years": spec.extra.get("context_years"),
+        "target_train_sha256": frame_digest(train_frame),
+        "horizons": [{"key": str(k), "steps": int(s)} for k, s in horizon_cases],
+    }
+
+
+def _context_fingerprint(
+    spec: DatasetSpec,
+    hashes: dict[str, str],
+    seed: int,
+    origin_label: str,
+    unit: str,
+    context_frame: pd.DataFrame,
+) -> dict[str, Any]:
+    return {
+        "dataset_id": spec.dataset_id,
+        "slug": spec.slug,
+        "origin": origin_label,
+        "unit": unit,
+        "design_hashes": dict(hashes),
+        "seed": int(seed),
+        "context_years": spec.extra.get("context_years"),
+        "context_sha256": frame_digest(context_frame),
+        "context_n": int(len(context_frame)),
+    }
+
+
+def _target_arm_fingerprint(
+    unit_fp: dict[str, Any],
+    *,
+    arm: str,
+    context_fp: dict[str, Any],
+    context_trace_sha: str,
+) -> dict[str, Any]:
+    return {
+        **unit_fp,
+        "arm": arm,
+        "context_sha256": context_fp.get("context_sha256"),
+        "context_trace_sha256": context_trace_sha,
+    }
+
+
+def _shared_target_arm_fingerprint(
+    spec: DatasetSpec,
+    hashes: dict[str, str],
+    target_transform: str,
+    seed: int,
+    origin_label: str,
+    context_fp: dict[str, Any],
+    context_trace_sha: str,
+    panel_train: pd.DataFrame,
+    arm: str,
+) -> dict[str, Any]:
+    return {
+        "dataset_id": spec.dataset_id,
+        "slug": spec.slug,
+        "origin": origin_label,
+        "design_hashes": dict(hashes),
+        "target_transform": target_transform,
+        "seed": int(seed),
+        "context_years": spec.extra.get("context_years"),
+        "arm": arm,
+        "context_sha256": context_fp.get("context_sha256"),
+        "context_trace_sha256": context_trace_sha,
+        "panel_train_sha256": frame_digest(panel_train),
+    }
+
+
+def _output_path(out_dir: Path, value: str | Path) -> tuple[str, Path]:
+    path = Path(value)
+    try:
+        rel = path.resolve().relative_to(out_dir.resolve()).as_posix()
+    except ValueError:
+        rel = str(path)
+        return rel, path
+    return rel, out_dir / rel
+
+
+def _resolve_output_path(out_dir: Path, value: str | Path) -> Path:
+    path = Path(value)
+    return path if path.is_absolute() else out_dir / path
+
+
+def _arm_template(target_template, arm_name: str):
+    if arm_name == "vangja_transfer":
+        return clone_model(target_template)
+    if arm_name in {"vangja_notransfer", "vangja_oracle", "vangja_context_group"}:
+        return strip_transfer(target_template)
+    if arm_name == "vangja_target_only":
+        return force_individual_pooling(strip_transfer(target_template))
+    raise ValueError(f"unknown target arm template {arm_name!r}")
+
+
+def _model_context_metadata(model) -> dict[str, Any]:
+    return {
+        "groups": {str(k): str(v) for k, v in getattr(model, "groups_", {}).items()},
+        "n_groups": int(getattr(model, "n_groups", 1)),
+        "y_scale_params": json_safe(getattr(model, "y_scale_params", {})),
+        "t_scale_params": json_safe(getattr(model, "t_scale_params", {})),
+    }
 
 
 def _obs_for_horizon(full_target: pd.DataFrame, origin: pd.Timestamp, steps: int, freq: str) -> pd.DataFrame:
@@ -271,6 +418,306 @@ def _obs_for_horizon(full_target: pd.DataFrame, origin: pd.Timestamp, steps: int
         return full_target.iloc[0:0].copy()
     end = dates[-1]
     return full_target[(full_target["ds"] >= origin) & (full_target["ds"] <= end)].copy().sort_values("ds").reset_index(drop=True)
+
+
+FORECAST_COLUMNS = ["origin", "horizon", "series", "method", "ds", "y_actual", "yhat", "fallback"]
+
+
+def _context_checkpoint_payload(
+    *,
+    out_dir: Path,
+    origin_label: str,
+    unit: str,
+    fingerprint: dict[str, Any],
+    status: str,
+    cell_dir: Path,
+    context_frame: pd.DataFrame | None = None,
+    model=None,
+    ctx_result=None,
+    params_summary: dict[str, Any] | None = None,
+    trace_info: dict[str, Any] | None = None,
+    shared_context: bool = False,
+    reason: str = "",
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "schema": SCHEMA_CONTEXT,
+        "status": status,
+        "fingerprint": fingerprint,
+        "origin": origin_label,
+        "unit": unit,
+        "shared_context": bool(shared_context),
+    }
+    if status != "ok":
+        payload["reason"] = reason
+        return payload
+    assert model is not None and ctx_result is not None and context_frame is not None and trace_info is not None
+    trace_path = Path(trace_info["path"])
+    try:
+        trace_rel = trace_path.resolve().relative_to(out_dir.resolve()).as_posix()
+    except ValueError:
+        trace_rel = str(trace_path)
+    if params_summary is None:
+        params_summary = trace_summary(model)
+    payload.update(
+        {
+            "context_n": int(len(context_frame)),
+            "attempts": ctx_result.attempts,
+            "diagnostics_ok": ctx_result.diagnostics_ok,
+            "diagnostics_reason": ctx_result.diagnostics_reason,
+            "trace_file": trace_rel,
+            "trace": trace_info,
+            "params_summary": params_summary,
+            "fit_info": model.fit_info,
+            **_model_context_metadata(model),
+        }
+    )
+    return payload
+
+
+def _context_cell_payload(context_payload: dict[str, Any], unit: str) -> dict[str, Any]:
+    out = {
+        "origin": context_payload.get("origin"),
+        "unit": unit,
+        "context_n": context_payload.get("context_n"),
+        "attempts": context_payload.get("attempts"),
+        "diagnostics_ok": context_payload.get("diagnostics_ok"),
+        "diagnostics_reason": context_payload.get("diagnostics_reason"),
+        "trace": context_payload.get("trace"),
+        "params_summary": context_payload.get("params_summary"),
+        "fit_info": context_payload.get("fit_info"),
+    }
+    if context_payload.get("shared_context"):
+        out["shared_context"] = True
+    return out
+
+
+def _load_context_checkpoint(
+    path: Path,
+    expected_fp: dict[str, Any],
+    out_dir: Path,
+    context_frame: pd.DataFrame,
+    template,
+    code: str,
+) -> dict[str, Any] | None:
+    payload = read_json(path)
+    if not payload or payload.get("schema") != SCHEMA_CONTEXT:
+        return None
+    if payload.get("fingerprint") != expected_fp:
+        return None
+    status = payload.get("status")
+    if status == "failed":
+        return {"status": "failed", "reason": str(payload.get("reason", ""))}
+    if status != "ok":
+        return None
+    trace_info = payload.get("trace") if isinstance(payload.get("trace"), dict) else {}
+    trace_value = payload.get("trace_file")
+    if not trace_value:
+        return None
+    trace_path = _resolve_output_path(out_dir, trace_value)
+    if not trace_path.is_file():
+        return None
+    if trace_info.get("sha256") and sha256_file(trace_path) != str(trace_info["sha256"]):
+        return None
+    try:
+        trace = load_trace_npz(trace_path)
+        model = restore_context_model(template, code, context_frame, trace, payload)
+    except Exception:
+        return None
+    return {
+        "status": "ok",
+        "model": model,
+        "payload": payload,
+        "params_summary": payload.get("params_summary", {}),
+        "trace_info": trace_info,
+    }
+
+
+def _target_checkpoint_payload(
+    *,
+    fingerprint: dict[str, Any],
+    status: str,
+    model_payload: dict[str, Any] | None = None,
+    fit_seconds: float | None = None,
+    reason: str = "",
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "schema": SCHEMA_TARGET,
+        "status": status,
+        "fingerprint": fingerprint,
+        "fit_seconds": fit_seconds,
+    }
+    if status == "ok":
+        payload["model"] = model_payload
+    else:
+        payload["reason"] = reason
+    return payload
+
+
+def _load_target_checkpoint(
+    path: Path,
+    expected_fp: dict[str, Any],
+    template,
+    *,
+    code: str,
+    train_frame: pd.DataFrame,
+    origin: pd.Timestamp,
+    target_transform: str,
+) -> dict[str, Any] | None:
+    payload = read_json(path)
+    if not payload or payload.get("schema") != SCHEMA_TARGET:
+        return None
+    if payload.get("fingerprint") != expected_fp:
+        return None
+    status = payload.get("status")
+    if status == "failed":
+        return {
+            "status": "failed",
+            "reason": str(payload.get("reason", "")),
+            "fit_seconds": payload.get("fit_seconds"),
+        }
+    if status != "ok":
+        return None
+    model_payload = payload.get("model")
+    if not isinstance(model_payload, dict):
+        return None
+    try:
+        model = restore_target_model(template, code, train_frame, origin, model_payload, target_transform)
+    except Exception:
+        return None
+    return {
+        "status": "ok",
+        "model": model,
+        "model_payload": model_payload,
+        "fit_seconds": payload.get("fit_seconds"),
+    }
+
+
+def _cell_file_hashes(out_dir: Path, cell_dir: Path) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not cell_dir.is_dir():
+        return out
+    for path in sorted(cell_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        try:
+            rel = path.resolve().relative_to(out_dir.resolve()).as_posix()
+        except ValueError:
+            rel = str(path)
+        out[rel] = sha256_file(path)
+    return out
+
+
+def _save_unit_checkpoint(
+    *,
+    out_dir: Path,
+    unit_ckpt_dir: Path,
+    unit_fp: dict[str, Any],
+    status: str,
+    origin_label: str,
+    unit: str,
+    metric_rows: list[dict[str, Any]],
+    failure_rows: list[dict[str, Any]],
+    forecast_frames: list[pd.DataFrame],
+    summary_fragment: dict[str, Any],
+    cell_dir: Path,
+    reason: str = "",
+) -> dict[str, Any]:
+    unit_ckpt_dir.mkdir(parents=True, exist_ok=True)
+    forecast_file = unit_ckpt_dir / "forecasts.csv.gz"
+    if forecast_frames:
+        fc_df = pd.concat(forecast_frames, ignore_index=True)
+    else:
+        fc_df = pd.DataFrame(columns=FORECAST_COLUMNS)
+    write_csv_atomic(fc_df, forecast_file, compression="gzip")
+    try:
+        forecast_rel = forecast_file.resolve().relative_to(out_dir.resolve()).as_posix()
+    except ValueError:
+        forecast_rel = str(forecast_file)
+    payload = {
+        "schema": SCHEMA_UNIT,
+        "status": status,
+        "fingerprint": unit_fp,
+        "origin": origin_label,
+        "unit": unit,
+        "metric_rows": json_safe(metric_rows),
+        "failure_rows": json_safe(failure_rows),
+        "summary": json_safe(summary_fragment),
+        "forecast_file": forecast_rel,
+        "forecast_sha256": sha256_file(forecast_file),
+        "cell_files": _cell_file_hashes(out_dir, cell_dir),
+        "completed_at": utc_now(),
+    }
+    if reason:
+        payload["reason"] = reason
+    save_json(unit_ckpt_dir / "unit.json", payload)
+    return payload
+
+
+def _load_unit_checkpoint(
+    path: Path,
+    expected_fp: dict[str, Any],
+    out_dir: Path,
+) -> dict[str, Any] | None:
+    payload = read_json(path)
+    if not payload or payload.get("schema") != SCHEMA_UNIT:
+        return None
+    if payload.get("fingerprint") != expected_fp:
+        return None
+    if payload.get("status") not in {"done", "failed"}:
+        return None
+    forecast_value = payload.get("forecast_file")
+    if forecast_value:
+        forecast_path = _resolve_output_path(out_dir, forecast_value)
+        if not forecast_path.is_file():
+            return None
+        if payload.get("forecast_sha256") and sha256_file(forecast_path) != str(payload["forecast_sha256"]):
+            return None
+    for rel, expected in (payload.get("cell_files") or {}).items():
+        cell_path = _resolve_output_path(out_dir, rel)
+        if not cell_path.is_file() or sha256_file(cell_path) != str(expected):
+            return None
+    return payload
+
+
+def _read_unit_forecasts(payload: dict[str, Any], out_dir: Path) -> pd.DataFrame | None:
+    value = payload.get("forecast_file")
+    if not value:
+        return None
+    path = _resolve_output_path(out_dir, value)
+    if not path.is_file() or path.stat().st_size == 0:
+        return None
+    try:
+        return pd.read_csv(path)
+    except Exception:
+        return None
+
+
+def _valid_origin_checkpoint(
+    path: Path,
+    expected_fp: dict[str, Any],
+    *,
+    root_path: Path,
+    metrics_path: Path,
+    failures_path: Path,
+) -> dict[str, Any] | None:
+    payload = read_json(path)
+    if not payload or payload.get("schema") != SCHEMA_ORIGIN:
+        return None
+    if payload.get("fingerprint") != expected_fp:
+        return None
+    if not metrics_path.is_file() or not failures_path.is_file():
+        return None
+    if not verify_source_files(root_path, payload.get("source_files", {})):
+        return None
+    return payload
+
+
+def _merge_unit_summary(origin_summary: dict[str, Any], payload: dict[str, Any]) -> None:
+    summary = payload.get("summary") or {}
+    for key in ("context_fits", "arm_fits", "context_fit_failures"):
+        block = summary.get(key)
+        if isinstance(block, dict) and block:
+            origin_summary.setdefault(key, {}).update(block)
 
 
 def _run_shared_origin(
@@ -286,9 +733,11 @@ def _run_shared_origin(
     horizon_cases: list[tuple[str, int]],
     cells_dir: Path,
     forecasts_dir: Path,
+    checkpoint_dir: Path,
     seed: int,
     hashes: dict[str, str],
     target_transform: str = "none",
+    resume: bool = True,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[pd.DataFrame], dict[str, Any], list[dict[str, Any]]]:
     origin_label = origin_ts.strftime("%Y-%m-%d")
     cutoff = origin_ts - pd.Timedelta(days=1)
@@ -336,45 +785,128 @@ def _run_shared_origin(
         return metric_rows, failure_rows, forecast_frames, origin_summary, availability_rows
     origin_summary["units_attempted"] = len(unit_data)
     first_code = sorted(unit_data)[0]
+    out_dir = cells_dir.parent
+    shared_ckpt_dir = checkpoint_dir / origin_label / "_shared"
+    shared_ckpt_dir.mkdir(parents=True, exist_ok=True)
+    shared_context_path = shared_ckpt_dir / "context.json"
+    first_cell = cells_dir / origin_label / first_code
+    first_cell.mkdir(parents=True, exist_ok=True)
     try:
         context_frame = adapter.load_context(first_code, origin_ts)
         if len(context_frame) < min_ctx:
             raise CommandError(f"context_n={len(context_frame)} (<{min_ctx})")
-        ctx_result = fit_context_model(context_template, context_frame, seed=seed)
-        ctx_model = ctx_result.model
     except Exception as exc:  # noqa: BLE001
-        reason = f"context_fit_error: {type(exc).__name__}: {exc}"
+        reason = f"context_load_error: {type(exc).__name__}: {exc}"
+        save_json(
+            shared_context_path,
+            _context_checkpoint_payload(
+                out_dir=out_dir,
+                origin_label=origin_label,
+                unit=first_code,
+                fingerprint={"shared_context": True, "origin": origin_label},
+                status="failed",
+                cell_dir=first_cell,
+                shared_context=True,
+                reason=reason,
+            ),
+        )
         for code in unit_data:
             failure_rows.append({"origin": origin_label, "series": code, "stage": "context_fit", "method": "", "horizon": "", "reason": reason})
             origin_summary.setdefault("context_fit_failures", {})[code] = reason
         return metric_rows, failure_rows, forecast_frames, origin_summary, availability_rows
-    # Save the shared context trace once and copy it into every cell so the
-    # audit/methodology artifact layout stays identical to local-context datasets.
-    first_cell = cells_dir / origin_label / first_code
-    first_cell.mkdir(parents=True, exist_ok=True)
-    trace_info = save_trace_npz(ctx_model, first_cell / "context_trace_posterior.npz")
-    ctx_fit_payload = {
-        "origin": origin_label,
-        "context_n": int(len(context_frame)),
-        "attempts": ctx_result.attempts,
-        "diagnostics_ok": ctx_result.diagnostics_ok,
-        "diagnostics_reason": ctx_result.diagnostics_reason,
-        "trace": trace_info,
-        "params_summary": trace_summary(ctx_model),
-        "fit_info": ctx_model.fit_info,
+
+    ctx_fp = {
+        **_context_fingerprint(spec, hashes, seed, origin_label, first_code, context_frame),
         "shared_context": True,
     }
+    loaded_ctx = _load_context_checkpoint(
+        shared_context_path, ctx_fp, out_dir, context_frame, context_template, first_code
+    ) if resume else None
+    ctx_payload: dict[str, Any] | None = None
+    ctx_model = None
+    ctx_params_summary: dict[str, Any] | None = None
+    ctx_trace_info: dict[str, Any] | None = None
+    ctx_attempts: list[dict[str, Any]] = []
+    ctx_diag_ok = False
+    ctx_diag_reason = ""
+    if loaded_ctx is not None and loaded_ctx.get("status") == "failed":
+        reason = str(loaded_ctx.get("reason", "shared context fit failed"))
+        for code in unit_data:
+            failure_rows.append({"origin": origin_label, "series": code, "stage": "context_fit", "method": "", "horizon": "", "reason": reason})
+            origin_summary.setdefault("context_fit_failures", {})[code] = reason
+        return metric_rows, failure_rows, forecast_frames, origin_summary, availability_rows
+    if loaded_ctx is not None and loaded_ctx.get("status") == "ok":
+        ctx_model = loaded_ctx["model"]
+        ctx_payload = loaded_ctx["payload"]
+        ctx_params_summary = loaded_ctx.get("params_summary", {})
+        ctx_trace_info = loaded_ctx.get("trace_info", {})
+        ctx_attempts = list(ctx_payload.get("attempts") or [])
+        ctx_diag_ok = bool(ctx_payload.get("diagnostics_ok"))
+        ctx_diag_reason = str(ctx_payload.get("diagnostics_reason", ""))
+        print(f"[run] {spec.dataset_id}: resuming shared context checkpoint for {origin_label}", flush=True)
+    else:
+        try:
+            ctx_result = fit_context_model(context_template, context_frame, seed=seed)
+            ctx_model = ctx_result.model
+            ctx_params_summary = trace_summary(ctx_model)
+            ctx_trace_info = save_trace_npz(ctx_model, first_cell / "context_trace_posterior.npz")
+            ctx_attempts = list(ctx_result.attempts)
+            ctx_diag_ok = bool(ctx_result.diagnostics_ok)
+            ctx_diag_reason = str(ctx_result.diagnostics_reason)
+            ctx_payload = _context_checkpoint_payload(
+                out_dir=out_dir,
+                origin_label=origin_label,
+                unit=first_code,
+                fingerprint=ctx_fp,
+                status="ok",
+                cell_dir=first_cell,
+                context_frame=context_frame,
+                model=ctx_model,
+                ctx_result=ctx_result,
+                params_summary=ctx_params_summary,
+                trace_info=ctx_trace_info,
+                shared_context=True,
+            )
+            save_json(shared_context_path, ctx_payload)
+        except Exception as exc:  # noqa: BLE001
+            reason = f"context_fit_error: {type(exc).__name__}: {exc}"
+            save_json(
+                shared_context_path,
+                _context_checkpoint_payload(
+                    out_dir=out_dir,
+                    origin_label=origin_label,
+                    unit=first_code,
+                    fingerprint=ctx_fp,
+                    status="failed",
+                    cell_dir=first_cell,
+                    shared_context=True,
+                    reason=reason,
+                ),
+            )
+            for code in unit_data:
+                failure_rows.append({"origin": origin_label, "series": code, "stage": "context_fit", "method": "", "horizon": "", "reason": reason})
+                origin_summary.setdefault("context_fit_failures", {})[code] = reason
+            return metric_rows, failure_rows, forecast_frames, origin_summary, availability_rows
+    assert ctx_model is not None and ctx_payload is not None and ctx_trace_info is not None
+    # Save the shared context trace once and copy it into every cell so the
+    # audit/methodology artifact layout stays identical to local-context datasets.
+    first_trace = first_cell / "context_trace_posterior.npz"
+    if not first_trace.is_file():
+        # A resumed checkpoint's trace path should be the first cell; fail closed
+        # by falling back to a fresh fit is handled by validation above.
+        raise CommandError(f"shared context trace checkpoint missing: {first_trace}")
     for code in unit_data:
         cell_dir = cells_dir / origin_label / code
         cell_dir.mkdir(parents=True, exist_ok=True)
-        if code != first_code:
-            (cell_dir / "context_trace_posterior.npz").write_bytes((first_cell / "context_trace_posterior.npz").read_bytes())
-        save_json(cell_dir / "context_fit.json", {**ctx_fit_payload, "unit": code})
+        target_trace = cell_dir / "context_trace_posterior.npz"
+        if not target_trace.is_file() or sha256_file(target_trace) != sha256_file(first_trace):
+            copy_file_atomic(first_trace, target_trace)
+        save_json(cell_dir / "context_fit.json", _context_cell_payload(ctx_payload, code))
         origin_summary["context_fits"][code] = {
-            "diagnostics_ok": ctx_result.diagnostics_ok,
-            "diagnostics_reason": ctx_result.diagnostics_reason,
+            "diagnostics_ok": ctx_diag_ok,
+            "diagnostics_reason": ctx_diag_reason,
             "n_context": int(len(context_frame)),
-            "n_attempts": len(ctx_result.attempts),
+            "n_attempts": len(ctx_attempts),
             "shared_context": True,
         }
     panel_train = pd.concat(
@@ -383,15 +915,106 @@ def _run_shared_origin(
     )
     panel_train = panel_train.sort_values(["series", "ds"]).reset_index(drop=True)
     arm_models: dict[str, Any] = {}
+    shared_context_trace_sha = sha256_file(first_trace)
 
-    def fit_arm(name: str, builder) -> None:
+    def fit_arm(name: str, builder, *, arm_data: pd.DataFrame | None = None) -> None:
         if arms_by_name.get(name, {}).get("status") != "available":
             return
+        arm_data = panel_train if arm_data is None else arm_data
+        arm_fp = _shared_target_arm_fingerprint(
+            spec,
+            hashes,
+            target_transform,
+            seed,
+            origin_label,
+            ctx_fp,
+            shared_context_trace_sha,
+            arm_data,
+            name,
+        )
+        arm_ckpt_path = shared_ckpt_dir / f"target_{name}.json"
+        loaded_arm = None
+        if resume:
+            arm_template = _arm_template(target_template, name)
+            loaded_arm = _load_target_checkpoint(
+                arm_ckpt_path,
+                arm_fp,
+                arm_template,
+                code=first_code,
+                train_frame=arm_data,
+                origin=origin_ts,
+                target_transform=target_transform,
+            )
+        if loaded_arm is not None:
+            if loaded_arm.get("status") == "failed":
+                reason = str(loaded_arm.get("reason", "target arm failed"))
+                origin_summary["arm_fits"][name] = {"status": "failed", "reason": reason}
+                for code in unit_data:
+                    failure_rows.append({"origin": origin_label, "series": code, "stage": "target_fit", "method": name, "horizon": "", "reason": reason})
+                return
+            model = loaded_arm["model"]
+            arm_models[name] = model
+            model_payload = loaded_arm.get("model_payload") or target_model_payload(
+                model,
+                arm=name,
+                code=first_code,
+                origin=origin_label,
+                design_hashes_value=hashes,
+                target_transform=target_transform,
+            )
+            for code in unit_data:
+                cell_dir = cells_dir / origin_label / code
+                cell_dir.mkdir(parents=True, exist_ok=True)
+                save_json(cell_dir / f"target_{name}.json", {**model_payload, "unit": code})
+            origin_summary["arm_fits"][name] = {
+                "status": "ok",
+                "resumed": True,
+                "seconds": loaded_arm.get("fit_seconds"),
+            }
+            print(f"[run] {spec.dataset_id}: resuming shared target arm {name} for {origin_label}", flush=True)
+            return
+        arm_start = time.perf_counter()
         try:
-            arm_models[name] = builder()
-            origin_summary["arm_fits"][name] = {"status": "ok"}
+            model = builder()
+            arm_models[name] = model
+            first_payload = None
+            for code in unit_data:
+                cell_dir = cells_dir / origin_label / code
+                payload = _save_target_cell(
+                    cell_dir,
+                    model,
+                    arm=name,
+                    code=code,
+                    origin=origin_label,
+                    design_hashes_value=hashes,
+                    target_transform=target_transform,
+                )
+                if first_payload is None:
+                    first_payload = payload
+            save_json(
+                arm_ckpt_path,
+                _target_checkpoint_payload(
+                    fingerprint=arm_fp,
+                    status="ok",
+                    model_payload=first_payload,
+                    fit_seconds=time.perf_counter() - arm_start,
+                ),
+            )
+            origin_summary["arm_fits"][name] = {
+                "status": "ok",
+                "seconds": time.perf_counter() - arm_start,
+            }
         except Exception as exc:  # noqa: BLE001
             reason = f"{type(exc).__name__}: {exc}"
+            save_json(
+                arm_ckpt_path,
+                _target_checkpoint_payload(
+                    fingerprint=arm_fp,
+                    status="failed",
+                    fit_seconds=time.perf_counter() - arm_start,
+                    reason=reason,
+                ),
+            )
             origin_summary["arm_fits"][name] = {"status": "failed", "reason": reason}
             for code in unit_data:
                 failure_rows.append({"origin": origin_label, "series": code, "stage": "target_fit", "method": name, "horizon": "", "reason": reason})
@@ -407,19 +1030,12 @@ def _run_shared_origin(
             ],
             ignore_index=True,
         ).sort_values(["series", "ds"]).reset_index(drop=True)
-        fit_arm("vangja_oracle", lambda: fit_target_map(strip_transfer(target_template), oracle_panel, context_model=ctx_model, use_transfer=False, seed=seed))
+        fit_arm("vangja_oracle", lambda: fit_target_map(strip_transfer(target_template), oracle_panel, context_model=ctx_model, use_transfer=False, seed=seed), arm_data=oracle_panel)
     if arms_by_name.get("vangja_context_group", {}).get("status") == "available":
         ctx_series = transform_target_frame(context_frame[["ds", "y"]].copy(), target_transform)
         ctx_series["series"] = "__context__"
         panel_plus = pd.concat([panel_train, ctx_series], ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
-        fit_arm("vangja_context_group", lambda: fit_target_map(strip_transfer(target_template), panel_plus, context_model=ctx_model, use_transfer=False, seed=seed))
-    for arm_name, model in arm_models.items():
-        for code in unit_data:
-            cell_dir = cells_dir / origin_label / code
-            try:
-                _save_target_cell(cell_dir, model, arm=arm_name, code=code, origin=origin_label, design_hashes_value=hashes, target_transform=target_transform)
-            except Exception as exc:  # noqa: BLE001
-                failure_rows.append({"origin": origin_label, "series": code, "stage": "save_target", "method": arm_name, "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
+        fit_arm("vangja_context_group", lambda: fit_target_map(strip_transfer(target_template), panel_plus, context_model=ctx_model, use_transfer=False, seed=seed), arm_data=panel_plus)
 
     # Evaluate panel arms per unit and horizon.
     for code, (full_target, train_frame, horizons) in unit_data.items():
@@ -561,20 +1177,28 @@ def run_experiment(
             origin_label = origin_ts.strftime("%Y-%m-%d")
             checkpoint_path = checkpoint_dir / f"{origin_label}.json"
             metrics_path = metrics_dir / f"metrics_{origin_label}.csv"
-            if (
-                resume
-                and checkpoint_path.is_file()
-                and metrics_path.is_file()
-                and isinstance(json.loads(checkpoint_path.read_text()), dict)
-                and json.loads(checkpoint_path.read_text()).get("design_hashes") == hashes
-                and json.loads(checkpoint_path.read_text()).get("target_transform", "none") == target_transform
-            ):
+            failure_path = metrics_dir / f"failures_{origin_label}.csv"
+            forecasts_path = forecasts_dir / f"forecasts_{origin_label}.csv.gz"
+            origin_fp = _origin_fingerprint(
+                spec, hashes, target_transform, seed, origin_label, horizon_cases
+            )
+            origin_ckpt_payload = (
+                _valid_origin_checkpoint(
+                    checkpoint_path,
+                    origin_fp,
+                    root_path=root_path,
+                    metrics_path=metrics_path,
+                    failures_path=failure_path,
+                )
+                if resume
+                else None
+            )
+            if origin_ckpt_payload is not None:
                 print(f"[run] {spec.dataset_id}: resuming from existing origin checkpoint {origin_label}", flush=True)
                 origin_df = pd.read_csv(metrics_path)
                 all_metric_rows.extend(origin_df.to_dict(orient="records"))
                 # Preserve saved per-origin failures and availability on resume;
                 # do not overwrite them with empty rows.
-                failure_path = metrics_dir / f"failures_{origin_label}.csv"
                 if failure_path.is_file() and failure_path.stat().st_size > 0:
                     try:
                         fdf = pd.read_csv(failure_path)
@@ -588,7 +1212,7 @@ def run_experiment(
                 if detail_path.is_file():
                     origin_summaries[origin_label] = json.loads(detail_path.read_text())
                 else:
-                    origin_summaries[origin_label] = json.loads(checkpoint_path.read_text()).get("summary", {})
+                    origin_summaries[origin_label] = origin_ckpt_payload.get("summary", {})
                 continue
             print(
                 f"[run] {spec.dataset_id}: origin {origin_label} "
@@ -623,9 +1247,11 @@ def run_experiment(
                     horizon_cases=horizon_cases,
                     cells_dir=cells_dir,
                     forecasts_dir=forecasts_dir,
+                    checkpoint_dir=checkpoint_dir,
                     seed=seed,
                     hashes=hashes,
                     target_transform=target_transform,
+                    resume=resume,
                 )
                 origin_metric_rows.extend(s_metrics)
                 origin_failure_rows.extend(s_failures)
@@ -692,44 +1318,155 @@ def run_experiment(
                     origin_summary["units_skipped"][code] = "no horizon with sufficient observed test coverage"
                     continue
                 origin_summary["units_attempted"] += 1
+                unit_fp = _unit_fingerprint(
+                    spec,
+                    hashes,
+                    target_transform,
+                    seed,
+                    origin_label,
+                    code,
+                    train_frame,
+                    horizon_cases,
+                )
+                unit_ckpt_dir = checkpoint_dir / origin_label / code
+                unit_ckpt_dir.mkdir(parents=True, exist_ok=True)
+                cell_dir = cells_dir / origin_label / code
+                if resume:
+                    loaded_unit = _load_unit_checkpoint(unit_ckpt_dir / "unit.json", unit_fp, out_dir)
+                    if loaded_unit is not None:
+                        print(f"[run] {origin_label} [{u_idx}/{len(all_targets)}] {code}: resuming unit checkpoint", flush=True)
+                        _merge_unit_summary(origin_summary, loaded_unit)
+                        origin_failure_rows.extend(loaded_unit.get("failure_rows") or [])
+                        if loaded_unit.get("status") == "done":
+                            origin_metric_rows.extend(loaded_unit.get("metric_rows") or [])
+                            unit_fc = _read_unit_forecasts(loaded_unit, out_dir)
+                            if unit_fc is not None and len(unit_fc) > 0:
+                                origin_forecast_frames.append(unit_fc)
+                        continue
                 print(f"[run] {origin_label} [{u_idx}/{len(all_targets)}] {code} train_n={len(train_frame)}", flush=True)
+                unit_metric_rows: list[dict[str, Any]] = []
+                unit_failure_rows: list[dict[str, Any]] = []
+                unit_forecast_frames: list[pd.DataFrame] = []
+                context_frame = None
+                ctx_model = None
+                ctx_payload = None
+                ctx_fp = None
+                ctx_trace_sha = None
+                context_failed_reason: str | None = None
                 try:
                     context_frame = adapter.load_context(code, origin_ts)
                     if len(context_frame) < min_context_obs(spec):
                         raise CommandError(f"context_n={len(context_frame)} (<{min_context_obs(spec)})")
-                    ctx_result = fit_context_model(context_template, context_frame, seed=seed)
-                    ctx_model = ctx_result.model
-                    cell_dir = cells_dir / origin_label / code
-                    cell_dir.mkdir(parents=True, exist_ok=True)
-                    ctx_trace = save_trace_npz(ctx_model, cell_dir / "context_trace_posterior.npz")
-                    save_json(
-                        cell_dir / "context_fit.json",
-                        {
-                            "origin": origin_label,
-                            "unit": code,
-                            "context_n": int(len(context_frame)),
-                            "attempts": ctx_result.attempts,
-                            "diagnostics_ok": ctx_result.diagnostics_ok,
-                            "diagnostics_reason": ctx_result.diagnostics_reason,
-                            "trace": ctx_trace,
-                            "params_summary": trace_summary(ctx_model),
-                            "fit_info": ctx_model.fit_info,
-                        },
-                    )
-                    origin_summary["context_fits"][code] = {
-                        "diagnostics_ok": ctx_result.diagnostics_ok,
-                        "diagnostics_reason": ctx_result.diagnostics_reason,
-                        "n_context": int(len(context_frame)),
-                        "n_attempts": len(ctx_result.attempts),
-                    }
                 except Exception as exc:  # noqa: BLE001
-                    reason = f"context_fit_error: {type(exc).__name__}: {exc}"
-                    origin_failure_rows.append(
+                    context_failed_reason = f"context_fit_error: {type(exc).__name__}: {exc}"
+                if context_failed_reason is None and context_frame is not None:
+                    ctx_fp = _context_fingerprint(spec, hashes, seed, origin_label, code, context_frame)
+                    loaded_ctx = (
+                        _load_context_checkpoint(
+                            unit_ckpt_dir / "context.json",
+                            ctx_fp,
+                            out_dir,
+                            context_frame,
+                            context_template,
+                            code,
+                        )
+                        if resume
+                        else None
+                    )
+                    if loaded_ctx is not None and loaded_ctx.get("status") == "failed":
+                        context_failed_reason = str(loaded_ctx.get("reason", "context fit failed"))
+                    elif loaded_ctx is not None and loaded_ctx.get("status") == "ok":
+                        ctx_model = loaded_ctx["model"]
+                        ctx_payload = loaded_ctx["payload"]
+                        ctx_trace_sha = str((loaded_ctx.get("trace_info") or {}).get("sha256") or "")
+                        cell_dir.mkdir(parents=True, exist_ok=True)
+                        save_json(cell_dir / "context_fit.json", _context_cell_payload(ctx_payload, code))
+                        trace_path = _resolve_output_path(out_dir, ctx_payload.get("trace_file", ""))
+                        cell_trace_path = cell_dir / "context_trace_posterior.npz"
+                        if trace_path.resolve() != cell_trace_path.resolve():
+                            copy_file_atomic(trace_path, cell_trace_path)
+                        origin_summary["context_fits"][code] = {
+                            "diagnostics_ok": bool(ctx_payload.get("diagnostics_ok")),
+                            "diagnostics_reason": str(ctx_payload.get("diagnostics_reason", "")),
+                            "n_context": int(ctx_payload.get("context_n", len(context_frame))),
+                            "n_attempts": len(ctx_payload.get("attempts") or []),
+                            "resumed": True,
+                        }
+                        print(f"[run] {origin_label} {code}: resuming context checkpoint", flush=True)
+                    else:
+                        try:
+                            ctx_result = fit_context_model(context_template, context_frame, seed=seed)
+                            ctx_model = ctx_result.model
+                            cell_dir.mkdir(parents=True, exist_ok=True)
+                            params_summary = trace_summary(ctx_model)
+                            trace_info = save_trace_npz(ctx_model, cell_dir / "context_trace_posterior.npz")
+                            ctx_payload = _context_checkpoint_payload(
+                                out_dir=out_dir,
+                                origin_label=origin_label,
+                                unit=code,
+                                fingerprint=ctx_fp,
+                                status="ok",
+                                cell_dir=cell_dir,
+                                context_frame=context_frame,
+                                model=ctx_model,
+                                ctx_result=ctx_result,
+                                params_summary=params_summary,
+                                trace_info=trace_info,
+                            )
+                            save_json(cell_dir / "context_fit.json", _context_cell_payload(ctx_payload, code))
+                            save_json(unit_ckpt_dir / "context.json", ctx_payload)
+                            ctx_trace_sha = str(trace_info.get("sha256", ""))
+                            origin_summary["context_fits"][code] = {
+                                "diagnostics_ok": ctx_result.diagnostics_ok,
+                                "diagnostics_reason": ctx_result.diagnostics_reason,
+                                "n_context": int(len(context_frame)),
+                                "n_attempts": len(ctx_result.attempts),
+                            }
+                        except Exception as exc:  # noqa: BLE001
+                            context_failed_reason = f"context_fit_error: {type(exc).__name__}: {exc}"
+                if context_failed_reason is not None:
+                    reason = context_failed_reason
+                    unit_failure_rows.append(
                         {"origin": origin_label, "series": code, "stage": "context_fit", "method": "", "horizon": "", "reason": reason}
                     )
                     origin_summary.setdefault("context_fit_failures", {})[code] = reason
+                    if ctx_fp is not None and context_frame is not None:
+                        save_json(
+                            unit_ckpt_dir / "context.json",
+                            _context_checkpoint_payload(
+                                out_dir=out_dir,
+                                origin_label=origin_label,
+                                unit=code,
+                                fingerprint=ctx_fp,
+                                status="failed",
+                                cell_dir=cell_dir,
+                                reason=reason,
+                            ),
+                        )
+                    summary_fragment = {
+                        "context_fits": {},
+                        "context_fit_failures": {code: reason},
+                        "arm_fits": {},
+                    }
+                    if cell_dir.is_dir():
+                        cell_dir.mkdir(parents=True, exist_ok=True)
+                    _save_unit_checkpoint(
+                        out_dir=out_dir,
+                        unit_ckpt_dir=unit_ckpt_dir,
+                        unit_fp=unit_fp,
+                        status="failed",
+                        origin_label=origin_label,
+                        unit=code,
+                        metric_rows=[],
+                        failure_rows=unit_failure_rows,
+                        forecast_frames=[],
+                        summary_fragment=summary_fragment,
+                        cell_dir=cell_dir,
+                        reason=reason,
+                    )
+                    origin_failure_rows.extend(unit_failure_rows)
                     continue
-
+                assert context_frame is not None and ctx_model is not None and ctx_payload is not None and ctx_fp is not None
                 train_for_fit = transform_target_frame(train_frame, target_transform)
                 train_for_fit["series"] = code
                 target_arm_models: dict[str, Any] = {}
@@ -737,22 +1474,95 @@ def run_experiment(
                 def _try_fit_arm(arm_name: str, builder):
                     if arms_by_name.get(arm_name, {}).get("status") != "available":
                         return
+                    arm_fp = _target_arm_fingerprint(
+                        unit_fp,
+                        arm=arm_name,
+                        context_fp=ctx_fp,
+                        context_trace_sha=ctx_trace_sha or "",
+                    )
+                    arm_ckpt_path = unit_ckpt_dir / f"target_{arm_name}.json"
+                    if resume:
+                        loaded_arm = _load_target_checkpoint(
+                            arm_ckpt_path,
+                            arm_fp,
+                            _arm_template(target_template, arm_name),
+                            code=code,
+                            train_frame=train_frame,
+                            origin=origin_ts,
+                            target_transform=target_transform,
+                        )
+                        if loaded_arm is not None:
+                            if loaded_arm.get("status") == "failed":
+                                reason = str(loaded_arm.get("reason", "target fit failed"))
+                                origin_summary["arm_fits"].setdefault(code, {})[arm_name] = {
+                                    "status": "failed",
+                                    "reason": reason,
+                                    "resumed": True,
+                                }
+                                unit_failure_rows.append(
+                                    {"origin": origin_label, "series": code, "stage": "target_fit", "method": arm_name, "horizon": "", "reason": reason}
+                                )
+                                return
+                            model = loaded_arm["model"]
+                            target_arm_models[arm_name] = model
+                            model_payload = loaded_arm.get("model_payload") or target_model_payload(
+                                model,
+                                arm=arm_name,
+                                code=code,
+                                origin=origin_label,
+                                design_hashes_value=hashes,
+                                target_transform=target_transform,
+                            )
+                            save_json(cell_dir / f"target_{arm_name}.json", model_payload)
+                            origin_summary["arm_fits"].setdefault(code, {})[arm_name] = {
+                                "status": "ok",
+                                "resumed": True,
+                                "seconds": loaded_arm.get("fit_seconds"),
+                            }
+                            print(f"[run] {origin_label} {code}: resuming target arm {arm_name}", flush=True)
+                            return
+                    arm_start = time.perf_counter()
                     try:
-                        arm_start = time.perf_counter()
                         model = builder()
                         target_arm_models[arm_name] = model
-                        _save_target_cell(cell_dir, model, arm=arm_name, code=code, origin=origin_label, design_hashes_value=hashes, target_transform=target_transform)
+                        model_payload = _save_target_cell(
+                            cell_dir,
+                            model,
+                            arm=arm_name,
+                            code=code,
+                            origin=origin_label,
+                            design_hashes_value=hashes,
+                            target_transform=target_transform,
+                        )
+                        save_json(
+                            arm_ckpt_path,
+                            _target_checkpoint_payload(
+                                fingerprint=arm_fp,
+                                status="ok",
+                                model_payload=model_payload,
+                                fit_seconds=time.perf_counter() - arm_start,
+                            ),
+                        )
                         origin_summary["arm_fits"].setdefault(code, {})[arm_name] = {
                             "status": "ok",
                             "seconds": time.perf_counter() - arm_start,
                         }
                     except Exception as exc:  # noqa: BLE001
                         reason = f"{type(exc).__name__}: {exc}"
+                        save_json(
+                            arm_ckpt_path,
+                            _target_checkpoint_payload(
+                                fingerprint=arm_fp,
+                                status="failed",
+                                fit_seconds=time.perf_counter() - arm_start,
+                                reason=reason,
+                            ),
+                        )
                         origin_summary["arm_fits"].setdefault(code, {})[arm_name] = {
                             "status": "failed",
                             "reason": reason,
                         }
-                        origin_failure_rows.append(
+                        unit_failure_rows.append(
                             {"origin": origin_label, "series": code, "stage": "target_fit", "method": arm_name, "horizon": "", "reason": reason}
                         )
 
@@ -829,8 +1639,8 @@ def run_experiment(
                             )
                             row["fallback"] = False
                             row["fallback_reason"] = ""
-                            origin_metric_rows.append(row)
-                            origin_forecast_frames.append(
+                            unit_metric_rows.append(row)
+                            unit_forecast_frames.append(
                                 pd.DataFrame(
                                     {
                                         "origin": origin_label,
@@ -845,7 +1655,7 @@ def run_experiment(
                                 )
                             )
                         except Exception as exc:  # noqa: BLE001
-                            origin_failure_rows.append(
+                            unit_failure_rows.append(
                                 {
                                     "origin": origin_label,
                                     "series": code,
@@ -892,8 +1702,8 @@ def run_experiment(
                         )
                         row["fallback"] = bool(notes)
                         row["fallback_reason"] = "; ".join(notes)
-                        origin_metric_rows.append(row)
-                        origin_forecast_frames.append(
+                        unit_metric_rows.append(row)
+                        unit_forecast_frames.append(
                             pd.DataFrame(
                                 {
                                     "origin": origin_label,
@@ -908,7 +1718,7 @@ def run_experiment(
                             )
                         )
                         if notes:
-                            origin_failure_rows.append(
+                            unit_failure_rows.append(
                                 {
                                     "origin": origin_label,
                                     "series": code,
@@ -950,8 +1760,8 @@ def run_experiment(
                         )
                         row["fallback"] = bool(fb_notes)
                         row["fallback_reason"] = "; ".join(fb_notes)
-                        origin_metric_rows.append(row)
-                        origin_forecast_frames.append(
+                        unit_metric_rows.append(row)
+                        unit_forecast_frames.append(
                             pd.DataFrame(
                                 {
                                     "origin": origin_label,
@@ -966,7 +1776,7 @@ def run_experiment(
                             )
                         )
                     except Exception as exc:  # noqa: BLE001
-                        origin_failure_rows.append(
+                        unit_failure_rows.append(
                             {
                                 "origin": origin_label,
                                 "series": code,
@@ -977,35 +1787,71 @@ def run_experiment(
                             }
                         )
 
+                summary_fragment = {
+                    "context_fits": {code: origin_summary["context_fits"][code]}
+                    if code in origin_summary.get("context_fits", {})
+                    else {},
+                    "context_fit_failures": {code: origin_summary["context_fit_failures"][code]}
+                    if code in origin_summary.get("context_fit_failures", {})
+                    else {},
+                    "arm_fits": {code: origin_summary["arm_fits"][code]}
+                    if code in origin_summary.get("arm_fits", {})
+                    else {},
+                }
+                _save_unit_checkpoint(
+                    out_dir=out_dir,
+                    unit_ckpt_dir=unit_ckpt_dir,
+                    unit_fp=unit_fp,
+                    status="done",
+                    origin_label=origin_label,
+                    unit=code,
+                    metric_rows=unit_metric_rows,
+                    failure_rows=unit_failure_rows,
+                    forecast_frames=unit_forecast_frames,
+                    summary_fragment=summary_fragment,
+                    cell_dir=cell_dir,
+                )
+                origin_metric_rows.extend(unit_metric_rows)
+                origin_failure_rows.extend(unit_failure_rows)
+                origin_forecast_frames.extend(unit_forecast_frames)
+
                 # Free big objects before next unit.
                 target_arm_models.clear()
 
-            # Save per-origin metrics/forecasts and checkpoint.
+            # Save per-origin metrics/forecasts and checkpoint atomically.
             origin_metrics_df = pd.DataFrame(origin_metric_rows)
-            origin_metrics_df.to_csv(metrics_path, index=False)
+            write_csv_atomic(origin_metrics_df, metrics_path)
             if origin_forecast_frames:
                 fc_df = pd.concat(origin_forecast_frames, ignore_index=True)
-                fc_df.to_csv(forecasts_dir / f"forecasts_{origin_label}.csv.gz", index=False, compression="gzip")
             else:
-                (forecasts_dir / f"forecasts_{origin_label}.csv.gz").write_bytes(b"")
-            if origin_failure_rows:
-                pd.DataFrame(origin_failure_rows).to_csv(metrics_dir / f"failures_{origin_label}.csv", index=False)
-            else:
-                pd.DataFrame(columns=["origin", "series", "stage", "method", "horizon", "reason"]).to_csv(
-                    metrics_dir / f"failures_{origin_label}.csv", index=False
-                )
+                fc_df = pd.DataFrame(columns=FORECAST_COLUMNS)
+            write_csv_atomic(fc_df, forecasts_path, compression="gzip")
+            failures_df_origin = (
+                pd.DataFrame(origin_failure_rows)
+                if origin_failure_rows
+                else pd.DataFrame(columns=["origin", "series", "stage", "method", "horizon", "reason"])
+            )
+            write_csv_atomic(failures_df_origin, failure_path)
             origin_summary["summary"] = {
                 "n_metric_rows": int(len(origin_metrics_df)),
                 "n_failures": int(len(origin_failure_rows)),
             }
             checkpoint = {
-                "schema": "vangja-next-run-origin-checkpoint/1",
+                "schema": SCHEMA_ORIGIN,
+                "fingerprint": origin_fp,
                 "origin": origin_label,
+                "dataset_id": spec.dataset_id,
+                "slug": spec.slug,
                 "design_hashes": hashes,
                 "target_transform": target_transform,
+                "seed": int(seed),
+                "context_years": spec.extra.get("context_years"),
+                "source_files": source_file_hashes(adapter),
                 "completed_at": utc_now(),
                 "summary": origin_summary["summary"],
                 "metrics_file": metrics_path.name,
+                "failures_file": failure_path.name,
+                "forecasts_file": forecasts_path.name,
             }
             save_json(checkpoint_path, checkpoint)
             save_json(checkpoint_dir / f"{origin_label}_detail.json", origin_summary)
@@ -1027,19 +1873,19 @@ def run_experiment(
                     "target_scale", "fallback", "fallback_reason",
                 ]
             )
-        metrics_df.to_csv(out_dir / "metrics.csv", index=False)
+        write_csv_atomic(metrics_df, out_dir / "metrics.csv")
         failures_df = pd.DataFrame(all_failure_rows)
         if failures_df.empty:
             failures_df = pd.DataFrame(
                 columns=["origin", "series", "stage", "method", "horizon", "reason"]
             )
-        failures_df.to_csv(out_dir / "failures.csv", index=False)
+        write_csv_atomic(failures_df, out_dir / "failures.csv")
         availability_df = pd.DataFrame(availability_rows)
         if availability_df.empty:
             availability_df = pd.DataFrame(
                 columns=["dataset_id", "origin", "series", "horizon", "decision", "reason"]
             )
-        availability_df.to_csv(out_dir / "availability.csv", index=False)
+        write_csv_atomic(availability_df, out_dir / "availability.csv")
 
         # Supplemental pre-registered audit suite (reuses saved core context
         # traces/cells; resumes independently; never overwrites core results).

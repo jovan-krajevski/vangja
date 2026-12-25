@@ -141,7 +141,7 @@ _DATASETS: dict[str, DatasetSpec] = {
         horizons={"T1": "91 days", "T2": "365 days"},
         units="~1,228 monitoring sites in 2023; 300-800 expected after >=10-year history and coverage screening",
         origins="4 quarterly T1 origins including summer/winter heterogeneity; T2 where supported",
-        context="NASA POWER daily T2M at each monitoring site's coordinates, 1981 onward cut at origin-1; local context per site",
+        context="NASA POWER daily T2M at each monitoring site's coordinates over a trailing 10-year window ending at origin-1 (e.g. 2008-01-01..2017-12-31, n=3,653 at origin 2018-01-01); local context per site",
         target="Daily maximum 8-hour ozone (MDA8, ppm) per monitoring site from public annual ZIP files, aggregated to site-day daily max",
         pooling_regime="local",
         scaling="Site ozone target maxabs/individual on each training window only; local site T2M maxabs context; shared t_scale_params; forecasts inverse-scaled to ppm",
@@ -158,8 +158,9 @@ _DATASETS: dict[str, DatasetSpec] = {
         default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
         default_t2_origins=("2018-01-01", "2018-04-01"),
         default_representative_units=(),
+        extra={"context_years": 10},
         notes=(
-            "Local site-coordinate temperature context: partial pooling only between the local long and local short series, no cross-site pooling.",
+            "Local site-coordinate temperature context over a trailing 10-year window ending at origin-1: partial pooling only between the local long and local short series, no cross-site pooling.",
         ),
     ),
     "A4_mortality": DatasetSpec(

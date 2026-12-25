@@ -93,7 +93,13 @@ uv run python -m next_loop.cli paper_checks --only abstract --check-only
   control where wired; unavailable arms are recorded explicitly) and mandatory
   baseline suite on identical eligible unit×origin cells.  Persists per-origin
   checkpoints, context traces, target MAP/fit metadata, metrics, failures,
-  availability, forecasts and a manifest.  It then runs the resumable
+  availability, forecasts and a manifest.  Checkpoints are fingerprinted
+  (design hashes, seed, origin/unit, context window, input-data hashes):
+  completion is recorded after each origin, after each unit's context fit,
+  after each target arm fit, and after each unit's evaluation (`run/checkpoints/`).
+  A rerun resumes completed stages, retries only missing/invalid entries, and
+  ignores corrupt or stale checkpoints; trace and CSV artifacts are written
+  atomically.  It then runs the resumable
   **supplemental audit suite** under `run/audit/`: descriptors, parametric
   transfer, covariance summaries, seasonal cap-off and diagnostics, repeated
   MAP seeds, MAP multi-start, scaling sensitivity, context arms X/P/A/N/S,
