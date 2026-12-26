@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -159,6 +160,8 @@ def fake_run_env(tmp_path: Path, monkeypatch):
         "_origin_plan",
         lambda spec: [(pd.Timestamp("2018-01-01"), [("T1", 91)])],
     )
+    monkeypatch.setattr(R, "release_fit_memory", lambda: None)
+    monkeypatch.setattr(R, "maybe_restart_for_memory", lambda: None)
     return tmp_path, spec, state
 
 
@@ -270,6 +273,8 @@ def test_failed_target_arm_checkpoint_is_preserved_and_not_retried(tmp_path, mon
     monkeypatch.setattr(R, "_model_forecast_raw", fake_forecast)
     monkeypatch.setattr(R, "annual_component_raw", lambda model, dates, **kw: (np.zeros(len(dates)), {}))
     monkeypatch.setattr(R, "_origin_plan", lambda spec_: [(pd.Timestamp("2018-01-01"), [("T1", 91)])])
+    monkeypatch.setattr(R, "release_fit_memory", lambda: None)
+    monkeypatch.setattr(R, "maybe_restart_for_memory", lambda: None)
 
     state["fail_second"] = True
     _, first = R.run_experiment(tmp_path, spec, seed=42, resume=True)
@@ -392,6 +397,8 @@ def test_shared_context_run_resumes_context_and_panel_arms(tmp_path, monkeypatch
     monkeypatch.setattr(R, "_model_forecast_raw", fake_forecast)
     monkeypatch.setattr(R, "annual_component_raw", lambda model, dates, **kw: (np.zeros(len(dates)), {}))
     monkeypatch.setattr(R, "_origin_plan", lambda spec_: [(pd.Timestamp("2018-01-01"), [("T1", 91)])])
+    monkeypatch.setattr(R, "release_fit_memory", lambda: None)
+    monkeypatch.setattr(R, "maybe_restart_for_memory", lambda: None)
 
     with pytest.raises(SystemExit, match="shared crash"):
         R.run_experiment(tmp_path, spec, seed=42, resume=True)
@@ -419,3 +426,78 @@ def test_save_trace_npz_is_atomic_on_failure(tmp_path, monkeypatch):
         runtime.save_trace_npz(SimpleNamespace(trace=None), target)
     assert target.read_bytes() == b"old-good-trace"
     assert not list(tmp_path.glob(".trace.npz.*.tmp"))
+
+
+def test_release_fit_memory_clears_jax_cache(monkeypatch):
+    import sys
+    import types
+
+    from next_loop import runtime
+
+    calls = []
+    fake_jax = types.SimpleNamespace(clear_caches=lambda: calls.append("cleared"))
+    monkeypatch.setitem(sys.modules, "jax", fake_jax)
+    runtime.release_fit_memory()
+    assert calls == ["cleared"]
+
+
+def test_memory_restart_guard_threshold_and_disable(monkeypatch):
+    from next_loop import runtime
+
+    monkeypatch.setattr(runtime, "current_rss_mb", lambda: 6500.0)
+    monkeypatch.setenv("NEXT_LOOP_MEMORY_RESTART_MB", "6000")
+    with pytest.raises(runtime.MemoryRestartRequired, match="restart mark"):
+        runtime.maybe_restart_for_memory()
+    monkeypatch.setenv("NEXT_LOOP_MEMORY_RESTART_MB", "0")
+    runtime.maybe_restart_for_memory()
+
+
+def test_local_run_memory_restart_preserves_unit_checkpoint_and_resumes(fake_run_env, monkeypatch):
+    from next_loop.runtime import MemoryRestartRequired
+
+    tmp_path, spec, state = fake_run_env
+    guard = {"calls": 0}
+
+    def raise_after_first_unit():
+        guard["calls"] += 1
+        if guard["calls"] == 1:
+            raise MemoryRestartRequired("simulated memory mark")
+
+    monkeypatch.setattr(R, "maybe_restart_for_memory", raise_after_first_unit)
+    with pytest.raises(MemoryRestartRequired, match="simulated memory mark"):
+        R.run_experiment(tmp_path, spec, seed=42, resume=True)
+
+    run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
+    assert (run_dir / "checkpoints" / "2018-01-01" / "DE" / "unit.json").is_file()
+    assert not (run_dir / "checkpoints" / "2018-01-01" / "FR" / "unit.json").exists()
+    assert not (run_dir / "checkpoints" / "2018-01-01.json").exists()
+    assert state["context_calls"] == 1
+    assert state["target_calls"] == {"DE": 4}
+
+    monkeypatch.setattr(R, "maybe_restart_for_memory", lambda: None)
+    _, summary = R.run_experiment(tmp_path, spec, seed=42, resume=True)
+    assert state["context_calls"] == 2
+    assert state["target_calls"]["DE"] == 4
+    assert state["target_calls"]["FR"] == 4
+    assert summary["total_metric_rows"] > 0
+    assert (run_dir / "checkpoints" / "2018-01-01.json").is_file()
+
+
+def test_cli_memory_restart_reexecs_same_command(monkeypatch):
+    from next_loop import cli
+
+    def fake_run(*args, **kwargs):
+        raise cli.MemoryRestartRequired("simulated")
+
+    monkeypatch.setattr(cli, "run_experiment", fake_run)
+    monkeypatch.setenv("NEXT_LOOP_RESTART_COUNT", "0")
+    calls = {}
+    monkeypatch.setattr(
+        cli.os,
+        "execv",
+        lambda exe, argv: calls.update({"exe": exe, "argv": list(argv)}),
+    )
+    rc = cli.main(["run", "A5_ozone"])
+    assert rc == 2
+    assert calls["argv"][1:] == ["-m", "next_loop.cli", "run", "A5_ozone"]
+    assert os.environ["NEXT_LOOP_RESTART_COUNT"] == "1"

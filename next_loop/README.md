@@ -99,7 +99,9 @@ uv run python -m next_loop.cli paper_checks --only abstract --check-only
   after each target arm fit, and after each unit's evaluation (`run/checkpoints/`).
   A rerun resumes completed stages, retries only missing/invalid entries, and
   ignores corrupt or stale checkpoints; trace and CSV artifacts are written
-  atomically.  It then runs the resumable
+  atomically.  JAX/glibc caches are released after target fits, and the CLI
+  re-execs from checkpoints when RSS reaches `NEXT_LOOP_MEMORY_RESTART_MB`
+  (default 6000; set `0` to disable).  It then runs the resumable
   **supplemental audit suite** under `run/audit/`: descriptors, parametric
   transfer, covariance summaries, seasonal cap-off and diagnostics, repeated
   MAP seeds, MAP multi-start, scaling sensitivity, context arms X/P/A/N/S,

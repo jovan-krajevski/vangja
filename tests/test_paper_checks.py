@@ -387,3 +387,37 @@ def test_appendix_inventory_and_gaps_helpers(tmp_path: Path):
     assert by_slug["melbourne_pedestrian"]["dataset_id"] == "A7_pedestrian"
     gaps = collect_appendix_gaps(tmp_path)
     assert gaps == []
+
+
+def test_unbalanced_latex_environment_edit_is_skipped(tmp_path: Path):
+    paper = _write_toy_paper(tmp_path)
+    # Insert a complete table then propose an unmatched \end{adjustbox} edit.
+    paper.write_text(
+        paper.read_text()
+        + "\n\\begin{table}\n\\begin{tabular}{l}\nx \\\\\n\\end{tabular}\n\\end{table}\n",
+        encoding="utf-8",
+    )
+    old = paper.read_text()
+    paper.write_text(
+        old.replace(
+            "\\end{tabular}\n\\end{table}\n",
+            "\\end{tabular}\n\\end{table}\n",
+        ),
+        encoding="utf-8",
+    )
+    from next_loop.paper_checks import _apply_edits
+
+    applied, skipped = _apply_edits(
+        tmp_path,
+        [
+            {
+                "file": "paper/main/paper.tex",
+                "old_text": "\\end{tabular}\n\\end{table}\n",
+                "new_text": "\\end{tabular}\n\\end{adjustbox}\n\\end{table}\n",
+            }
+        ],
+        allowed_decimals=set(),
+    )
+    assert applied == []
+    assert skipped and "unbalanced LaTeX environment" in skipped[0]["reason"]
+    assert "\\end{adjustbox}" not in paper.read_text()

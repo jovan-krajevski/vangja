@@ -7,6 +7,7 @@ them.  Importing this module performs no fit, fetch or prediction.
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +30,85 @@ BFMI_LIMIT = 0.3
 
 class CommandError(RuntimeError):
     """A user-facing command failure with a clear explanation."""
+
+
+class MemoryRestartRequired(RuntimeError):
+    """Raised after a completed checkpoint when resident memory reaches the guard mark.
+
+    JAX executable caches are cleared by ``release_fit_memory``, but PyTensor's
+    native Numba compilation cache cannot be unloaded from a running
+    interpreter.  The CLI re-execs the identical command; atomic run/unit
+    checkpoints make the restart a no-op for completed work.
+    """
+
+
+DEFAULT_MEMORY_RESTART_MB = 6000
+
+
+def current_rss_mb() -> float | None:
+    """Current resident set size in MiB from /proc/self/status (Linux)."""
+    try:
+        with open("/proc/self/status", encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024.0
+    except OSError:
+        pass
+    return None
+
+
+def release_fit_memory() -> None:
+    """Release Python/JAX/glibc memory retained after a completed fit.
+
+    Every target MAP arm uses pymc-extras' JAX backend.  JAX's executable cache
+    and glibc arenas otherwise grow with the number of fitted graph instances
+    until a long sweep is OOM-killed.  Clearing the caches changes no result;
+    the next distinct graph is compiled again on demand.
+    """
+    import ctypes
+    import gc
+    import sys
+
+    gc.collect()
+    jax = sys.modules.get("jax")
+    if jax is not None:
+        try:
+            jax.clear_caches()
+        except Exception:
+            pass
+    try:
+        ctypes.CDLL(None).malloc_trim(0)
+    except Exception:
+        pass
+
+
+def memory_restart_limit_mb() -> int | None:
+    """RSS restart mark from NEXT_LOOP_MEMORY_RESTART_MB (0 disables)."""
+    raw = (
+        os.environ.get("NEXT_LOOP_MEMORY_RESTART_MB")
+        or os.environ.get("VANGJA_MEMORY_RESTART_MB")
+        or ""
+    ).strip()
+    if not raw:
+        return DEFAULT_MEMORY_RESTART_MB
+    try:
+        value = int(raw)
+    except ValueError:
+        return DEFAULT_MEMORY_RESTART_MB
+    return value if value > 0 else None
+
+
+def maybe_restart_for_memory(limit_mb: int | None = None) -> None:
+    """Raise MemoryRestartRequired once RSS reaches the configured mark."""
+    limit = memory_restart_limit_mb() if limit_mb is None else int(limit_mb)
+    if limit is None or limit <= 0:
+        return
+    rss = current_rss_mb()
+    if rss is not None and rss >= limit:
+        raise MemoryRestartRequired(
+            f"resident memory {rss:.0f} MB >= restart mark {limit} MB; "
+            "restarting from saved checkpoints"
+        )
 
 
 @dataclass

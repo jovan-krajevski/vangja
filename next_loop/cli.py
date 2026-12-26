@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from .paper_checks import list_checks, run_paper_checks
 from .paper_update import run_paper
 from .registry import get_dataset
 from .run_experiment import run_experiment
+from .runtime import MemoryRestartRequired
 from .train_eval import run_train_eval
 from .workflow_state import (
     approval_status,
@@ -121,6 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    invocation = list(argv) if argv is not None else list(sys.argv[1:])
     root = resolve_root(args.root)
     try:
         if args.command == "list":
@@ -218,6 +221,23 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(message, end="")
             return 0
+    except MemoryRestartRequired as exc:
+        count = int(os.environ.get("NEXT_LOOP_RESTART_COUNT", "0")) + 1
+        if count > 200:
+            print(
+                f"error: MemoryRestartRequired: {exc} (restart cap exceeded)",
+                file=sys.stderr,
+            )
+            return 2
+        os.environ["NEXT_LOOP_RESTART_COUNT"] = str(count)
+        print(f"[loop] memory restart {count}: {exc}", flush=True)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.execv(
+            sys.executable,
+            [sys.executable, "-m", "next_loop.cli", *invocation],
+        )
+        return 2
     except Exception as exc:  # noqa: BLE001 - CLI boundary
         print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2

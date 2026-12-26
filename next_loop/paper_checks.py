@@ -894,6 +894,17 @@ def _allowed_edit_path(root: Path, rel: str) -> Path:
     return path
 
 
+_ENV_RE = re.compile(r"\\(begin|end)\{([^{}]+)\}")
+
+
+def _environment_imbalances(text: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for match in _ENV_RE.finditer(text):
+        env = match.group(2)
+        counts[env] = counts.get(env, 0) + (1 if match.group(1) == "begin" else -1)
+    return {env: value for env, value in counts.items() if value != 0}
+
+
 def _apply_edits(
     root: Path,
     edits: list[dict[str, Any]],
@@ -926,7 +937,15 @@ def _apply_edits(
         if count != 1:
             skipped.append({"file": edit.get("file"), "reason": f"old_text occurs {count} times (need exactly 1)"})
             continue
-        path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+        candidate = text.replace(old, new, 1)
+        imbalances = _environment_imbalances(candidate)
+        if imbalances:
+            skipped.append({
+                "file": edit.get("file"),
+                "reason": f"edit would leave unbalanced LaTeX environment(s): {imbalances}",
+            })
+            continue
+        path.write_text(candidate, encoding="utf-8", newline="\n")
         applied.append({"file": edit["file"], "old_chars": len(old), "new_chars": len(new)})
     return applied, skipped
 

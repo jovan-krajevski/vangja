@@ -45,6 +45,7 @@ from .registry import (
 )
 from .runtime import (
     CommandError,
+    MemoryRestartRequired,
     annual_component_raw,
     fit_context_model,
     fit_target_map,
@@ -52,7 +53,9 @@ from .runtime import (
     make_future_frame,
     json_safe,
     mcmc_diagnostics_ok,
+    maybe_restart_for_memory,
     predict_scaled,
+    release_fit_memory,
     save_json,
     save_trace_npz,
     trace_summary,
@@ -951,6 +954,7 @@ def _run_shared_origin(
                 origin_summary["arm_fits"][name] = {"status": "failed", "reason": reason}
                 for code in unit_data:
                     failure_rows.append({"origin": origin_label, "series": code, "stage": "target_fit", "method": name, "horizon": "", "reason": reason})
+                release_fit_memory()
                 return
             model = loaded_arm["model"]
             arm_models[name] = model
@@ -972,6 +976,7 @@ def _run_shared_origin(
                 "seconds": loaded_arm.get("fit_seconds"),
             }
             print(f"[run] {spec.dataset_id}: resuming shared target arm {name} for {origin_label}", flush=True)
+            release_fit_memory()
             return
         arm_start = time.perf_counter()
         try:
@@ -1018,6 +1023,7 @@ def _run_shared_origin(
             origin_summary["arm_fits"][name] = {"status": "failed", "reason": reason}
             for code in unit_data:
                 failure_rows.append({"origin": origin_label, "series": code, "stage": "target_fit", "method": name, "horizon": "", "reason": reason})
+        release_fit_memory()
 
     fit_arm("vangja_transfer", lambda: fit_target_map(target_template, panel_train, context_model=ctx_model, use_transfer=True, seed=seed))
     fit_arm("vangja_notransfer", lambda: fit_target_map(strip_transfer(target_template), panel_train, context_model=ctx_model, use_transfer=False, seed=seed))
@@ -1465,6 +1471,8 @@ def run_experiment(
                         reason=reason,
                     )
                     origin_failure_rows.extend(unit_failure_rows)
+                    release_fit_memory()
+                    maybe_restart_for_memory()
                     continue
                 assert context_frame is not None and ctx_model is not None and ctx_payload is not None and ctx_fp is not None
                 train_for_fit = transform_target_frame(train_frame, target_transform)
@@ -1565,6 +1573,8 @@ def run_experiment(
                         unit_failure_rows.append(
                             {"origin": origin_label, "series": code, "stage": "target_fit", "method": arm_name, "horizon": "", "reason": reason}
                         )
+                    finally:
+                        release_fit_memory()
 
                 _try_fit_arm(
                     "vangja_transfer",
@@ -1817,6 +1827,8 @@ def run_experiment(
 
                 # Free big objects before next unit.
                 target_arm_models.clear()
+                release_fit_memory()
+                maybe_restart_for_memory()
 
             # Save per-origin metrics/forecasts and checkpoint atomically.
             origin_metrics_df = pd.DataFrame(origin_metric_rows)
@@ -1863,6 +1875,8 @@ def run_experiment(
                 f"{len(origin_failure_rows)} failures",
                 flush=True,
             )
+            release_fit_memory()
+            maybe_restart_for_memory()
 
         metrics_df = pd.DataFrame(all_metric_rows)
         if metrics_df.empty:
@@ -2065,6 +2079,9 @@ def run_experiment(
         )
         lines.append(f"Artifacts: {out_dir.relative_to(root_path)} (summary.json, metrics.csv, forecasts/, cells/, checkpoints/, audit/)")
         return "\n".join(lines) + "\n", summary
+    except MemoryRestartRequired as exc:
+        print(f"[run] {spec.dataset_id}: memory restart required: {exc}", flush=True)
+        raise
     except Exception as exc:
         record_stage(
             root_path,

@@ -316,7 +316,7 @@ def build_story_payload(
                     "Partial hierarchies use strong shrinkage strength 100; target and context use maxabs/individual scaling on their training windows only with no target transform, and time scaling is shared and inherited from the context fit. "
                     "Full detail is in Appendix~\\ref{app:dataset-melbourne-pedestrian}."
                     if spec.slug == "melbourne_pedestrian" and spec.slug in completed_slugs
-                    else f"\\paragraph{{Dataset {i}: {name}.}} The approved design is \\texttt{{{spec.design_relpath}}}; the fitted configuration and results are reported in Appendix~\\ref{{app:dataset-{spec.slug.replace('_', '-')}}}."
+                    else f"\\paragraph{{Dataset {i}: {name}.}} The approved design is \\texttt{{{_escape_tex(spec.design_relpath)}}}; the fitted configuration and results are reported in Appendix~\\ref{{app:dataset-{spec.slug.replace('_', '-')}}}."
                     if spec.slug in completed_slugs
                     else f"\\paragraph{{Dataset {i}: {name}.}} \\emph{{Model specification placeholder: the approved configuration for this dataset will be reported here after its run and approval; see the dataset appendix to be generated after the run.}}"
                 )

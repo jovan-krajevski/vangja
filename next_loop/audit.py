@@ -52,7 +52,9 @@ from .runtime import (
     load_trace_npz,
     map_approx_json,
     map_params_summary,
+    maybe_restart_for_memory,
     predict_scaled,
+    release_fit_memory,
     save_json,
     save_trace_npz,
     sha256_file,
@@ -931,6 +933,8 @@ def run_audit_suite(
             failure_rows.append({"origin": cell["origin_label"], "series": code, "stage": "audit_target_arm", "method": "parametric/cap/repeated_seed", "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
         if idx % 25 == 0:
             print(f"[audit] {spec.dataset_id}: target audit arms {idx}/{len(all_cells)}", flush=True)
+        release_fit_memory()
+        maybe_restart_for_memory()
 
     # ---- representative-panel analyses: scaling, context arms, calibration, multistart, covariance eval ----
     eligible_codes = sorted(c for c in all_targets if len(all_targets[c]) > 0)
@@ -1170,6 +1174,8 @@ def run_audit_suite(
             failure_rows.append({"origin": origin_label, "series": code, "stage": "target_nuts_calibration", "method": "nuts", "horizon": "", "reason": f"{type(exc).__name__}: {exc}"})
         if idx % 2 == 0:
             print(f"[audit] {spec.dataset_id}: representative panel {idx}/{len(rep_cells)}", flush=True)
+        release_fit_memory()
+        maybe_restart_for_memory()
 
     # context_X alias from core headline transfer metrics on representative cells
     rep_keys = {(c["origin_label"], c["code"]) for c in rep_cells}
@@ -1192,6 +1198,7 @@ def run_audit_suite(
         context_template, target_template, seed=seed, out_dir=audit_dir, failure_rows=failure_rows,
         target_transform=target_transform,
     )
+    release_fit_memory()
 
     # ---- write audit tables ----
     metrics_df = pd.DataFrame(metric_rows)
