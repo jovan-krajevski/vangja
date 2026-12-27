@@ -423,12 +423,23 @@ class LinearTrend(TimeSeriesModel):
             t = np.array(data["t"])
             slope_key = f"lt_{self.model_idx} - slope"
 
-            if idata is not None and self.tune_method == "parametric":
+            transferred_slope_mean = None
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and slope_key in idata["posterior"]
+            ):
                 slope_mean, slope_sd = self._get_slope_params_from_idata(idata)
                 slope = pm.Normal(slope_key, slope_mean, slope_sd)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+                transferred_slope_mean = slope_mean
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{slope_key}" in priors
+            ):
                 slope_mean, slope_sd = self._get_slope_params_from_idata(idata)
                 slope = pm.Deterministic(slope_key, priors[f"prior_{slope_key}"])
+                transferred_slope_mean = slope_mean
             else:
                 slope = pm.Normal(slope_key, self.slope_mean, self.slope_sd)
 
@@ -440,13 +451,19 @@ class LinearTrend(TimeSeriesModel):
 
             if self.n_changepoints > 0:
                 delta_key = f"lt_{self.model_idx} - delta"
-                if idata is not None and self.delta_tune_method == "parametric":
+                if (
+                    idata is not None
+                    and self.delta_tune_method == "parametric"
+                    and delta_key in idata["posterior"]
+                ):
                     delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                     delta = pm.Laplace(
                         delta_key, delta_loc, delta_scale, shape=self.n_changepoints
                     )
                 elif (
-                    priors is not None and self.delta_tune_method == "prior_from_idata"
+                    priors is not None
+                    and self.delta_tune_method == "prior_from_idata"
+                    and f"prior_{delta_key}" in priors
                 ):
                     delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                     delta = pm.Deterministic(delta_key, priors[f"prior_{delta_key}"])
@@ -490,13 +507,13 @@ class LinearTrend(TimeSeriesModel):
                 trend = slope * t + intercept
                 end_of_history_slope = slope
 
-            if idata is not None and self.tune_method is not None:
+            if transferred_slope_mean is not None:
                 # Negative quadratic regularization toward the transferred
                 # end-of-history slope (manuscript: -phi * (w - w_transfer)^2).
                 pm.Potential(
                     f"{slope_key} - loss",
                     -self.loss_factor_for_tune
-                    * pm.math.sqr(end_of_history_slope - slope_mean),
+                    * pm.math.sqr(end_of_history_slope - transferred_slope_mean),
                 )
 
             return trend
@@ -533,7 +550,12 @@ class LinearTrend(TimeSeriesModel):
             t = np.array(data["t"])
 
             slope_shared = 0
-            if idata is not None and self.tune_method == "parametric":
+            transferred_slope_mu = None
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and slope_key in idata["posterior"]
+            ):
                 slope_mu, slope_sd = self._get_slope_params_from_idata(idata)
                 slope_shared = pm.Normal(
                     f"lt_{self.model_idx} - slope_shared", slope_mu, slope_sd
@@ -542,8 +564,12 @@ class LinearTrend(TimeSeriesModel):
                     f"lt_{self.model_idx} - slope_sigma",
                     beta=slope_sd / self.shrinkage_strength,
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
-                # TODO use delta somehow for slope shared?
+                transferred_slope_mu = slope_mu
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{slope_key}" in priors
+            ):
                 slope_mu, slope_sd = self._get_slope_params_from_idata(idata)
                 slope_shared = pm.Deterministic(
                     f"lt_{self.model_idx} - slope_shared", priors[f"prior_{slope_key}"]
@@ -552,6 +578,7 @@ class LinearTrend(TimeSeriesModel):
                     f"lt_{self.model_idx} - slope_sigma",
                     beta=slope_sd / self.shrinkage_strength,
                 )
+                transferred_slope_mu = slope_mu
             else:
                 slope_shared = pm.Normal(
                     f"lt_{self.model_idx} - slope_shared",
@@ -597,7 +624,11 @@ class LinearTrend(TimeSeriesModel):
 
                 if self.delta_pool_type == "partial":
                     delta_shared = 0
-                    if idata is not None and self.delta_tune_method == "parametric":
+                    if (
+                        idata is not None
+                        and self.delta_tune_method == "parametric"
+                        and delta_key in idata["posterior"]
+                    ):
                         delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                         delta_shared = pm.Normal(
                             f"lt_{self.model_idx} - delta_shared", delta_loc, delta_scale
@@ -607,7 +638,9 @@ class LinearTrend(TimeSeriesModel):
                             beta=delta_scale / self.shrinkage_strength,
                         )
                     elif (
-                        priors is not None and self.delta_tune_method == "prior_from_idata"
+                        priors is not None
+                        and self.delta_tune_method == "prior_from_idata"
+                        and f"prior_{delta_key}" in priors
                     ):
                         delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                         delta_shared = pm.Deterministic(
@@ -639,7 +672,11 @@ class LinearTrend(TimeSeriesModel):
                         delta_key, delta_shared + delta_z_offset * delta_sigma
                     )
                 elif self.delta_pool_type == "individual":
-                    if idata is not None and self.delta_tune_method == "parametric":
+                    if (
+                        idata is not None
+                        and self.delta_tune_method == "parametric"
+                        and delta_key in idata["posterior"]
+                    ):
                         delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                         delta = pm.Laplace(
                             delta_key,
@@ -648,7 +685,9 @@ class LinearTrend(TimeSeriesModel):
                             shape=(self.n_groups, self.n_changepoints),
                         )
                     elif (
-                        priors is not None and self.delta_tune_method == "prior_from_idata"
+                        priors is not None
+                        and self.delta_tune_method == "prior_from_idata"
+                        and f"prior_{delta_key}" in priors
                     ):
                         delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                         delta = pm.Deterministic(delta_key, priors[f"prior_{delta_key}"])
@@ -660,13 +699,19 @@ class LinearTrend(TimeSeriesModel):
                             shape=(self.n_groups, self.n_changepoints),
                         )
                 else:
-                    if idata is not None and self.delta_tune_method == "parametric":
+                    if (
+                        idata is not None
+                        and self.delta_tune_method == "parametric"
+                        and delta_key in idata["posterior"]
+                    ):
                         delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                         delta = pm.Laplace(
                             delta_key, delta_loc, delta_scale, shape=self.n_changepoints
                         )
                     elif (
-                        priors is not None and self.delta_tune_method == "prior_from_idata"
+                        priors is not None
+                        and self.delta_tune_method == "prior_from_idata"
+                        and f"prior_{delta_key}" in priors
                     ):
                         delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                         delta = pm.Deterministic(delta_key, priors[f"prior_{delta_key}"])
@@ -688,11 +733,11 @@ class LinearTrend(TimeSeriesModel):
             else:
                 end_of_history_slope = slope
 
-            if idata is not None and self.tune_method is not None:
+            if transferred_slope_mu is not None:
                 pm.Potential(
                     f"{slope_key} - loss",
                     -self.loss_factor_for_tune
-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+                    * pm.math.sum(pm.math.sqr(end_of_history_slope - transferred_slope_mu)),
                 )
 
             if self.n_changepoints > 0:
@@ -736,10 +781,21 @@ class LinearTrend(TimeSeriesModel):
             slope_key = f"lt_{self.model_idx} - slope"
             t = np.array(data["t"])
 
-            if idata is not None and self.tune_method == "parametric":
+            transferred_slope_mu = None
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and slope_key in idata["posterior"]
+            ):
                 slope_mu, slope_sd = self._get_slope_params_from_idata(idata)
                 slope = pm.Normal(slope_key, slope_mu, slope_sd, shape=self.n_groups)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+                transferred_slope_mu = slope_mu
+            elif (
+                idata is not None
+                and priors is not None
+                and self.tune_method == "prior_from_idata"
+                and slope_key in idata["posterior"]
+            ):
                 # Individual pooling gives each group an independent draw from
                 # the source marginal prior N(mu, sd).  Using the shared MVN
                 # deterministic draw as a location and adding a Normal(sigma=sd)
@@ -752,6 +808,7 @@ class LinearTrend(TimeSeriesModel):
                     sigma=slope_sd,
                     shape=self.n_groups,
                 )
+                transferred_slope_mu = slope_mu
             else:
                 slope = pm.Normal(
                     slope_key, self.slope_mean, self.slope_sd, shape=self.n_groups
@@ -782,7 +839,11 @@ class LinearTrend(TimeSeriesModel):
                     A = (t[:, None] <= self.s) * 1
 
                 delta_key = f"lt_{self.model_idx} - delta"
-                if idata is not None and self.delta_tune_method == "parametric":
+                if (
+                    idata is not None
+                    and self.delta_tune_method == "parametric"
+                    and delta_key in idata["posterior"]
+                ):
                     delta_loc, delta_scale = self._get_delta_params_from_idata(idata)
                     delta = pm.Laplace(
                         delta_key,
@@ -791,7 +852,10 @@ class LinearTrend(TimeSeriesModel):
                         shape=(self.n_groups, self.n_changepoints),
                     )
                 elif (
-                    priors is not None and self.delta_tune_method == "prior_from_idata"
+                    idata is not None
+                    and priors is not None
+                    and self.delta_tune_method == "prior_from_idata"
+                    and delta_key in idata["posterior"]
                 ):
                     # Same S-002 fix as the slope: independent marginal Laplace
                     # per group with the source posterior scale, not a shared
@@ -821,13 +885,13 @@ class LinearTrend(TimeSeriesModel):
             else:
                 end_of_history_slope = slope
 
-            if idata is not None and self.tune_method is not None:
+            if transferred_slope_mu is not None:
                 # Negative quadratic regularization toward the transferred
                 # end-of-history slope (manuscript: -phi * (w - w_transfer)^2).
                 pm.Potential(
                     f"{slope_key} - loss",
                     -self.loss_factor_for_tune
-                    * pm.math.sum(pm.math.sqr(end_of_history_slope - slope_mu)),
+                    * pm.math.sum(pm.math.sqr(end_of_history_slope - transferred_slope_mu)),
                 )
 
             if self.n_changepoints:
@@ -898,6 +962,30 @@ class LinearTrend(TimeSeriesModel):
         if self.n_changepoints > 0 and self.delta_tune_method == "prior_from_idata":
             names.append(f"lt_{self.model_idx} - delta")
         return names
+
+    def _prior_source_overrides(self, idata) -> dict[str, object]:
+        """Source draws entering the joint MVN for the declared slope variable.
+
+        With ``delta_side="left"`` the source ``slope`` posterior variable is
+        the initial slope, while the transferred end-of-history slope is
+        ``slope + sum(delta)`` (the same sum
+        :meth:`_get_slope_params_from_idata` applies). Substituting the summed
+        draws here keeps the joint MVN prior, the slope potential and the
+        reported ``transfer_prior`` moments/digest consistent. With
+        ``delta_side="right"`` the raw ``slope`` variable already is the
+        end-of-history slope and is used unchanged.
+        """
+        if self.tune_method != "prior_from_idata":
+            return {}
+        if self.n_changepoints <= 0 or self.delta_side != "left":
+            return {}
+        posterior = idata["posterior"]
+        slope_key = f"lt_{self.model_idx} - slope"
+        delta_key = f"lt_{self.model_idx} - delta"
+        if slope_key not in posterior or delta_key not in posterior:
+            return {}
+        delta = posterior[delta_key]
+        return {slope_key: posterior[slope_key] + delta.sum(dim=delta.dims[-1])}
 
     def _get_initval(self, initvals: dict[str, float], model: pm.Model) -> dict:
         """Get the initval of the slope and the intercept of the linear trend.

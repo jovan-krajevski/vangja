@@ -30,6 +30,7 @@ import numpy as np
 import pandas as pd
 import pymc as pm
 import pymc_extras as pmx
+import xarray as xr
 
 from vangja.types import (
     FreqStr,
@@ -1870,6 +1871,18 @@ class TimeSeriesModel:
         """
         return []
 
+    def _prior_source_overrides(self, idata) -> dict[str, object]:
+        """Source-posterior values used in place of raw draws for transfer.
+
+        The dictionary is keyed by the declared posterior variable name (so
+        the prior variable names and mapping stay unchanged).  Components
+        whose transferred quantity is a deterministic transform of source
+        posterior variables override this, e.g. ``LinearTrend`` with
+        ``delta_side="left"`` transfers the end-of-history slope
+        ``slope + sum(delta)`` rather than the raw ``slope`` variable.
+        """
+        return {}
+
     def _transfer_prior_vars(self, idata, report: dict | None = None) -> dict[str, str]:
         """Map source posterior variables to transferred-prior variable names.
 
@@ -1951,15 +1964,32 @@ class TimeSeriesModel:
                 "estimator": "np.cov(rowvar=False, ddof=1) over chain x draw",
             }
 
+        # Components may declare a transformed source quantity for a
+        # declared variable (e.g. left-sided LinearTrend slope is
+        # slope + sum(delta)).  Use the same source for both the MVN prior
+        # and its moment/digest summary so the reported artifact is exactly
+        # the prior the fit was built from.
+        source = idata
+        overrides = {
+            var: values
+            for var, values in self._prior_source_overrides(idata).items()
+            if var in prior_vars
+        }
+        if overrides:
+            posterior_dataset = idata["posterior"].to_dataset().copy(deep=False)
+            for var, values in overrides.items():
+                posterior_dataset[var] = values
+            source = xr.DataTree.from_dict({"posterior": posterior_dataset})
+
         context = pm.Model() if model is None else model
         with context:
             priors = pmx.utils.prior.prior_from_idata(
-                idata,
+                source,
                 name="priors",
                 **prior_vars,
             )
 
-        posterior = idata["posterior"]
+        posterior = source["posterior"]
         variables: dict[str, dict] = {}
         blocks: list[np.ndarray] = []
         for var, prior_name in prior_vars.items():
@@ -2270,6 +2300,14 @@ class CombinedTimeSeries(TimeSeriesModel):
         if not (type(self.right) is int or type(self.right) is float):
             names.extend(self.right._get_prior_var_names())
         return names
+
+    def _prior_source_overrides(self, idata) -> dict[str, object]:
+        overrides: dict[str, object] = {}
+        if not (type(self.left) is int or type(self.left) is float):
+            overrides.update(self.left._prior_source_overrides(idata))
+        if not (type(self.right) is int or type(self.right) is float):
+            overrides.update(self.right._prior_source_overrides(idata))
+        return overrides
 
     def _assign_model_idx(self, model_idxs: dict[str, int]) -> None:
         if not (type(self.left) is int or type(self.left) is float):

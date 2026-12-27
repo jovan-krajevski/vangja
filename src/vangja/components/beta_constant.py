@@ -184,10 +184,18 @@ class BetaConstant(TimeSeriesModel):
             c_key = f"bc_{self.model_idx} - c"
             beta_key = f"bc_{self.model_idx} - beta"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 alpha, beta = self._get_params_from_idata(idata)
                 beta_rv = pm.Beta(beta_key, alpha=alpha, beta=beta)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{c_key}" in priors
+            ):
                 # Convert from scaled back to beta space
                 beta_rv = pm.Deterministic(
                     beta_key,
@@ -233,12 +241,20 @@ class BetaConstant(TimeSeriesModel):
             c_key = f"bc_{self.model_idx} - c"
             beta_key = f"bc_{self.model_idx} - beta"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 alpha, beta = self._get_params_from_idata(idata)
                 mu_beta = pm.Beta(
                     f"bc_{self.model_idx} - mu_beta", alpha=alpha, beta=beta
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{c_key}" in priors
+            ):
                 mu_beta = pm.Deterministic(
                     f"bc_{self.model_idx} - mu_beta",
                     (priors[f"prior_{c_key}"] - self.lower) / (self.upper - self.lower),
@@ -300,10 +316,19 @@ class BetaConstant(TimeSeriesModel):
             c_key = f"bc_{self.model_idx} - c"
             beta_key = f"bc_{self.model_idx} - beta"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 alpha, beta = self._get_params_from_idata(idata)
                 beta_rv = pm.Beta(beta_key, alpha=alpha, beta=beta, shape=self.n_groups)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                idata is not None
+                and priors is not None
+                and self.tune_method == "prior_from_idata"
+                and c_key in idata["posterior"]
+            ):
                 alpha, beta = self._get_params_from_idata(idata)
                 beta_rv = pm.Beta(beta_key, alpha=alpha, beta=beta, shape=self.n_groups)
             else:

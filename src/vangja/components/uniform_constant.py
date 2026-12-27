@@ -151,13 +151,21 @@ class UniformConstant(TimeSeriesModel):
         with model:
             c_key = f"uc_{self.model_idx} - c"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 # Use truncated normal to stay within bounds
                 c = pm.TruncatedNormal(
                     c_key, mu=mu, sigma=sd, lower=self.lower, upper=self.upper
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{c_key}" in priors
+            ):
                 c = pm.Deterministic(c_key, priors[f"prior_{c_key}"])
             else:
                 c = pm.Uniform(c_key, lower=self.lower, upper=self.upper)
@@ -194,7 +202,11 @@ class UniformConstant(TimeSeriesModel):
         with model:
             c_key = f"uc_{self.model_idx} - c"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 c_shared = pm.TruncatedNormal(
                     f"uc_{self.model_idx} - c_shared",
@@ -203,7 +215,11 @@ class UniformConstant(TimeSeriesModel):
                     lower=self.lower,
                     upper=self.upper,
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{c_key}" in priors
+            ):
                 c_shared = pm.Deterministic(
                     f"uc_{self.model_idx} - c_shared", priors[f"prior_{c_key}"]
                 )
@@ -265,7 +281,11 @@ class UniformConstant(TimeSeriesModel):
         with model:
             c_key = f"uc_{self.model_idx} - c"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 c = pm.TruncatedNormal(
                     c_key,
@@ -275,7 +295,12 @@ class UniformConstant(TimeSeriesModel):
                     upper=self.upper,
                     shape=self.n_groups,
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                idata is not None
+                and priors is not None
+                and self.tune_method == "prior_from_idata"
+                and c_key in idata["posterior"]
+            ):
                 # Independent marginal Gaussian per group (audit S-002).
                 mu, sd = self._get_params_from_idata(idata)
                 c = pm.TruncatedNormal(

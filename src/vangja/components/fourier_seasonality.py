@@ -289,20 +289,31 @@ class FourierSeasonality(TimeSeriesModel):
             x = self._fourier_series(data)
             beta_key = f"fs_{self.model_idx} - beta"
 
-            if idata is not None and self.tune_method == "parametric":
+            transferred_beta_mean = None
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and beta_key in idata["posterior"]
+            ):
                 beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
                 beta = pm.Normal(
                     beta_key, beta_mean, beta_sd, shape=2 * self.series_order
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+                transferred_beta_mean = beta_mean
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{beta_key}" in priors
+            ):
                 beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
                 beta = pm.Deterministic(beta_key, priors[f"prior_{beta_key}"])
+                transferred_beta_mean = beta_mean
             else:
                 beta = pm.Normal(
                     beta_key, self.beta_mean, self.beta_sd, shape=2 * self.series_order
                 )
 
-            if idata is not None and self.tune_method is not None:
+            if transferred_beta_mean is not None:
                 reg_ds = pd.DataFrame(
                     {
                         "ds": pd.date_range(
@@ -311,7 +322,7 @@ class FourierSeasonality(TimeSeriesModel):
                     }
                 )
                 reg_x = self._fourier_series(reg_ds)
-                old = pm.math.sum(reg_x * beta_mean, axis=1)
+                old = pm.math.sum(reg_x * transferred_beta_mean, axis=1)
                 new = pm.math.sum(reg_x * beta, axis=1)
                 # Seasonal regularisation objective: cap the amplitude of the
                 # seasonal curve at the transferred amplitude.  The penalty is
@@ -363,7 +374,12 @@ class FourierSeasonality(TimeSeriesModel):
             beta_key = f"fs_{self.model_idx} - beta"
 
             beta_sd = self.beta_sd
-            if idata is not None and self.tune_method == "parametric":
+            transferred_beta_mean = None
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and beta_key in idata["posterior"]
+            ):
                 beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
                 beta_shared = pm.Normal(
                     f"fs_{self.model_idx} - beta_shared",
@@ -371,11 +387,17 @@ class FourierSeasonality(TimeSeriesModel):
                     beta_sd,
                     shape=2 * self.series_order,
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+                transferred_beta_mean = beta_mean
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{beta_key}" in priors
+            ):
                 beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
                 beta_shared = pm.Deterministic(
                     f"fs_{self.model_idx} - beta_shared", priors[f"prior_{beta_key}"]
                 )
+                transferred_beta_mean = beta_mean
             else:
                 beta_shared = pm.Normal(
                     f"fs_{self.model_idx} - beta_shared",
@@ -400,7 +422,7 @@ class FourierSeasonality(TimeSeriesModel):
                 beta_shared + beta_z_offset * beta_sigma,
             )
 
-            if idata is not None and self.tune_method is not None:
+            if transferred_beta_mean is not None:
                 reg_ds = pd.DataFrame(
                     {
                         "ds": pd.date_range(
@@ -409,7 +431,7 @@ class FourierSeasonality(TimeSeriesModel):
                     }
                 )
                 reg_x = self._fourier_series(reg_ds)
-                old = pm.math.sum(reg_x * beta_mean, axis=1)
+                old = pm.math.sum(reg_x * transferred_beta_mean, axis=1)
                 new = pm.math.dot(beta, reg_x.T)
                 # Same seasonal regularisation objective as in complete
                 # pooling: per-grid-point energy difference, gated per series
@@ -468,7 +490,12 @@ class FourierSeasonality(TimeSeriesModel):
             x = self._fourier_series(data)
             beta_key = f"fs_{self.model_idx} - beta"
 
-            if idata is not None and self.tune_method == "parametric":
+            transferred_beta_mean = None
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and beta_key in idata["posterior"]
+            ):
                 beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
                 beta = pm.Normal(
                     beta_key,
@@ -476,7 +503,13 @@ class FourierSeasonality(TimeSeriesModel):
                     beta_sd,
                     shape=(self.n_groups, 2 * self.series_order),
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+                transferred_beta_mean = beta_mean
+            elif (
+                idata is not None
+                and priors is not None
+                and self.tune_method == "prior_from_idata"
+                and beta_key in idata["posterior"]
+            ):
                 # Independent marginal Gaussian per group/coefficient with the
                 # source posterior scale (audit S-002: the shared MVN draw plus
                 # an extra Normal(sigma=beta_sd) would double the variance).
@@ -487,6 +520,7 @@ class FourierSeasonality(TimeSeriesModel):
                     sigma=beta_sd,
                     shape=(self.n_groups, 2 * self.series_order),
                 )
+                transferred_beta_mean = beta_mean
             else:
                 beta = pm.Normal(
                     beta_key,
@@ -495,7 +529,7 @@ class FourierSeasonality(TimeSeriesModel):
                     shape=(self.n_groups, 2 * self.series_order),
                 )
 
-            if idata is not None and self.tune_method is not None:
+            if transferred_beta_mean is not None:
                 reg_ds = pd.DataFrame(
                     {
                         "ds": pd.date_range(
@@ -504,7 +538,7 @@ class FourierSeasonality(TimeSeriesModel):
                     }
                 )
                 reg_x = self._fourier_series(reg_ds)
-                old = pm.math.sum(reg_x * beta_mean, axis=1)
+                old = pm.math.sum(reg_x * transferred_beta_mean, axis=1)
                 new = pm.math.dot(beta, reg_x.T)
                 # Same seasonal regularisation objective as in complete
                 # pooling: per-grid-point energy difference, gated per series

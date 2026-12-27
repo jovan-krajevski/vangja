@@ -172,10 +172,18 @@ class FlatTrend(TimeSeriesModel):
         with model:
             key = f"ft_{self.model_idx} - intercept"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 intercept = pm.Normal(key, mu=mu, sigma=sd)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{key}" in priors
+            ):
                 intercept = pm.Deterministic(key, priors[f"prior_{key}"])
             else:
                 intercept = pm.Normal(
@@ -215,12 +223,20 @@ class FlatTrend(TimeSeriesModel):
             key = f"ft_{self.model_idx} - intercept"
             sd = self.intercept_sd
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 intercept_shared = pm.Normal(
                     f"ft_{self.model_idx} - intercept_shared", mu=mu, sigma=sd
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{key}" in priors
+            ):
                 intercept_shared = pm.Deterministic(
                     f"ft_{self.model_idx} - intercept_shared",
                     priors[f"prior_{key}"],
@@ -278,10 +294,19 @@ class FlatTrend(TimeSeriesModel):
         with model:
             key = f"ft_{self.model_idx} - intercept"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 intercept = pm.Normal(key, mu=mu, sigma=sd, shape=self.n_groups)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                idata is not None
+                and priors is not None
+                and self.tune_method == "prior_from_idata"
+                and key in idata["posterior"]
+            ):
                 # Independent marginal Gaussian per group (audit S-002).
                 mu, sd = self._get_params_from_idata(idata)
                 intercept = pm.Normal(
