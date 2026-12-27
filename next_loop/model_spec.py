@@ -45,6 +45,7 @@ ALLOWED_AST_NODES = (
     ast.BinOp,
     ast.Add,
     ast.Mult,
+    ast.Pow,
     ast.UnaryOp,
     ast.USub,
     ast.UAdd,
@@ -288,6 +289,8 @@ def model_component_summary(model: TimeSeriesModel) -> list[dict[str, Any]]:
             "shrinkage_strength",
             "lower",
             "upper",
+            "shared_anchor",
+            "initial_value",
             "intercept_mean",
             "intercept_sd",
             "slope_mean",
@@ -348,11 +351,17 @@ def describe_model_components(model: TimeSeriesModel) -> str:
                 )
             lines.append("- " + ", ".join(bits))
         elif cls in {"UniformConstant", "NormalConstant", "BetaConstant"}:
-            lines.append(
-                f"- {cls}: lower={row.get('lower')}, upper={row.get('upper')}, "
-                f"pool={row.get('pool_type')}, tune={row.get('tune_method')}, "
-                f"shrinkage={row.get('shrinkage_strength')}"
-            )
+            bits = [
+                f"{cls}",
+                f"lower={row.get('lower')}",
+                f"upper={row.get('upper')}",
+                f"pool={row.get('pool_type')}",
+                f"tune={row.get('tune_method')}",
+                f"shrinkage={row.get('shrinkage_strength')}",
+            ]
+            if cls == "UniformConstant" and row.get("shared_anchor") is not None:
+                bits.append(f"shared_anchor={row.get('shared_anchor')}")
+            lines.append("- " + ", ".join(bits))
         else:
             lines.append(f"- {cls}: {row}")
     return "\n".join(lines)

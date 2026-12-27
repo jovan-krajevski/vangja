@@ -40,6 +40,36 @@ def all_appendix_filenames() -> list[str]:
     return [appendix_filename(slug) for slug in DATASET_APPENDIX_ORDER]
 
 
+MODEL_DISPLAY_NAMES = {
+    "vangja_transfer": "Vangja: transfer + hierarchical",
+    "vangja_transfer_only": "Vangja: transfer only",
+    "vangja_notransfer": "Hierarchical Vangja (no transfer)",
+    "vangja_target_only": "Target-only Vangja (no transfer)",
+    "vangja_oracle": "Full-history reference",
+    "vangja_transfer_parametric": "Transfer + hierarchical (marginal priors)",
+    "vangja_transfer_cap_off": "Transfer + hierarchical (no seasonal cap)",
+    "vangja_transfer_trend_off": "Transfer + hierarchical (no trend penalty)",
+    "scaling_minmax": "Min-max scaling sensitivity",
+    "context_X": "Primary context",
+    "context_P": "Peer context",
+    "context_A": "Aggregate context",
+    "context_N": "Phase-shifted null context",
+    "context_S": "Temporal-self upper-bound context",
+    "map_multistart": "Multi-start MAP diagnostic",
+}
+
+
+def display_model_name(name: Any) -> str:
+    return MODEL_DISPLAY_NAMES.get(str(name), str(name))
+
+
+def display_contrast(text: Any) -> str:
+    out = str(text)
+    for key, label in sorted(MODEL_DISPLAY_NAMES.items(), key=lambda item: -len(item[0])):
+        out = out.replace(key, label)
+    return out
+
+
 class ClaimBuilder:
     def __init__(self, dataset_id: str, artifact_path: str, manifest_sha: str, prefix: str = "NL"):
         self.dataset_id = dataset_id
@@ -189,7 +219,7 @@ def _placeholder_table() -> list[str]:
         r"\small",
         r"\begin{tabular}{llrrrr}",
         r"\hline",
-        r"Horizon & Status & Vangja+PP+transfer & Hierarchical no-transfer & Prophet-like & Best baseline \\",
+        r"Horizon & Status & Transfer + hierarchical & Hierarchical no transfer & Target only & Best baseline \\",
         r"\hline",
         r"T1 & pending & -- & -- & -- & -- \\",
         r"T2 & pending & -- & -- & -- & -- \\",
@@ -206,7 +236,7 @@ def build_pending_appendix(spec, number: int) -> str:
         "\\subsection*{Dataset and experimental setup}",
         f"{_esc(spec.description)}",
         "",
-        f"Target: {_esc(spec.target)}. Long context: {context}. Frequency: {frequency}. Short target history: {short}. Horizons: {horizons}. Origins: {origins}. Units: {_esc(spec.units)}.",
+        f"Target: {_breakable(spec.target)}. Long context: {context}. Frequency: {frequency}. Short target history: {short}. Horizons: {horizons}. Origins: {origins}. Units: {_breakable(spec.units)}.",
         "",
         "\\emph{Placeholder: this dataset has not yet been evaluated. The finalized sample size, unit counts, evaluated origins and dataset-specific results will be filled after the runs.}",
         "",
@@ -297,8 +327,21 @@ def build_completed_appendix(
         "\\subsection*{Dataset and experimental setup}",
         _esc(spec.description),
         "",
-        f"Target: {_esc(spec.target)}. Long context: {_esc(spec.context)}. Frequency: {_esc(spec.frequency)}. Short target history: {_esc(spec.short_length)}. Horizons: {_esc(spec.horizons.get('T1', 'T1'))} and {_esc(spec.horizons.get('T2', 'T2'))}. Origins: {_esc(spec.origins)}. Units: {_esc(spec.units)}.",
+        f"Target: {_breakable(spec.target)}. Long context: {_breakable(spec.context)}. Frequency: {_esc(spec.frequency)}. Short target history: {_breakable(spec.short_length)}. Horizons: {_esc(spec.horizons.get('T1', 'T1'))} and {_esc(spec.horizons.get('T2', 'T2'))}. Origins: {_breakable(spec.origins)}. Units: {_breakable(spec.units)}.",
         "",
+    ]
+    _role = spec.extra.get("paper_role")
+    if _role == "development_showcase":
+        lines += [
+            "\\emph{Development showcase only: Vangja was developed and heavily tested on this dataset; these results are retrospective and illustrative, are not confirmation evidence, and must not be counted among the benchmark test results.}",
+            "",
+        ]
+    elif _role == "negative_result":
+        lines += [
+            "\\emph{Intentional negative result / boundary case: this dataset is reported honestly to show where Vangja can fail and is not counted as positive confirmation evidence.}",
+            "",
+        ]
+    lines += [
         "Pooling design: " + _esc(
             "Shared long-context panel with partial pooling across short series and transfer."
             if spec.pooling_regime == "shared"
@@ -311,7 +354,13 @@ def build_completed_appendix(
         _completed_transform_statement(spec, methodology_summary),
         "",
         "\\subsection*{Model rationale and transfer regularisation}",
-        f"The approved design is \\texttt{{{_esc(spec.design_relpath)}}}. The annual Fourier transfer uses the one-sided seasonal amplitude-cap potential where active; the trend-slope potential is inactive where the context has no transferred slope and the target trend is local. All choices were fixed before test outcomes and approved by the human reviewer.",
+        f"The approved design is \\texttt{{{_breakable(spec.design_relpath)}}}. "
+        + (
+            "The selected target model uses an individual flat trend plus a raw-product anchored partial-pooling UniformConstant on $[-2,2]$ with a fixed nonzero shared anchor multiplying the annual Fourier order 5 transferred from the context posterior with annual shrinkage strength 10 and the seasonal amplitude cap off, plus a target-only partial-pooling weekly Fourier order 2 with shrinkage strength 1; maxabs/individual scaling and single-start MAP are used. "
+            if spec.slug == "smart_home"
+            else ""
+        )
+        + "The annual Fourier transfer uses the one-sided seasonal amplitude-cap potential where active; the trend-slope potential is inactive where the context has no transferred slope and the target trend is local. All choices were fixed before test outcomes and approved by the human reviewer.",
         "",
         "\\subsection*{Bayesian workflow and prior selection}",
     ]
@@ -388,7 +437,7 @@ def build_completed_appendix(
         table_rows = []
         for r in sorted(rows, key=lambda x: (x.get("median_rel_mae") is None, x.get("median_rel_mae") or 1e9)):
             val_tex, _ = cb.fmt(r.get("median_rel_mae"), 4, f"median Relative MAE for {r.get('model')} on horizon {hkey}")
-            table_rows.append([f"\\texttt{{{_esc(r.get('model', ''))}}}", val_tex, str(int(r.get("n_cells", 0)))])
+            table_rows.append([_esc(display_model_name(r.get("model", ""))), val_tex, str(int(r.get("n_cells", 0)))])
         _append_table(lines, f"Full model comparison for horizon {hkey}.", f"tab:dataset-{spec.slug.replace('_', '-')}-comparison-{hkey.lower()}", ["Model", "Median Relative MAE", "Cells"], table_rows)
         lines.append("")
     paired = methodology_summary.get("paired_contrasts") or []
@@ -429,14 +478,14 @@ def build_completed_appendix(
         rows = []
         for r in arm_ablation:
             val = cb.fmt(r.get("median_rel_mae"), 4, f"arm ablation median {r.get('arm')} {r.get('horizon')}")[0]
-            rows.append([_esc(r.get("horizon")), _esc(r.get("kind")), f"\\texttt{{{_esc(r.get('arm'))}}}", val, str(int(r.get("n_units", 0)))])
+            rows.append([_esc(r.get("horizon")), _esc(r.get("kind")), _esc(display_model_name(r.get("arm"))), val, str(int(r.get("n_units", 0)))])
         _append_table(lines, "Arm and negative-control summary by horizon.", f"tab:dataset-{spec.slug.replace('_', '-')}-arms", ["Horizon", "Kind", "Arm", "Median Relative MAE", "n units"], rows)
     ctx_contrasts = methodology_summary.get("context_arm_contrasts") or []
     if ctx_contrasts:
         lines.append("\\paragraph{Context-type arms.}")
         for r in ctx_contrasts:
             med = cb.fmt(r.get("median_diff_a_minus_b"), 4, f"context arm {r.get('contrast')} {r.get('horizon')}")[0]
-            lines.append(f"Horizon {_esc(r.get('horizon'))}, {_esc(r.get('contrast'))}: median paired difference {med} (n={int(r.get('n_paired_units', 0) or 0)}).")
+            lines.append(f"Horizon {_esc(r.get('horizon'))}, {_esc(display_contrast(r.get('contrast')))}: median paired difference {med} (n={int(r.get('n_paired_units', 0) or 0)}).")
     pp_categories = methodology_summary.get("posterior_predictive_categories") or []
     if pp_categories:
         rows = [[str(int(r.get("category", 0))), _breakable(r.get("requirement", "")), _breakable(r.get("status", "")), str(int(r.get("cells", 0) or 0)), str(int(r.get("cases", 0) or 0))] for r in pp_categories]
@@ -465,14 +514,14 @@ def build_completed_appendix(
         rows = []
         for r in parametric:
             d = cb.fmt(r.get("median_diff_second_minus_transfer"), 4, f"parametric median diff {r.get('horizon')}")[0]
-            rows.append([_esc(r.get("horizon")), _esc(r.get("contrast")), d, str(int(r.get("n_paired", 0) or 0))])
+            rows.append([_esc(r.get("horizon")), _esc(display_contrast(r.get("contrast"))), d, str(int(r.get("n_paired", 0) or 0))])
         _append_table(lines, "Parametric-transfer sensitivity.", f"tab:dataset-{spec.slug.replace('_', '-')}-parametric", ["Horizon", "Contrast", "Median difference", "n paired"], rows)
     scaling = methodology_summary.get("scaling_sensitivity_contrasts") or []
     if scaling:
         rows = []
         for r in scaling:
             d = cb.fmt(r.get("median_diff_second_minus_transfer"), 4, f"scaling median diff {r.get('horizon')}")[0]
-            rows.append([_esc(r.get("horizon")), _esc(r.get("contrast")), d, str(int(r.get("n_paired", 0) or 0))])
+            rows.append([_esc(r.get("horizon")), _esc(display_contrast(r.get("contrast"))), d, str(int(r.get("n_paired", 0) or 0))])
         _append_table(lines, "Scaling-transform sensitivity.", f"tab:dataset-{spec.slug.replace('_', '-')}-scaling", ["Horizon", "Contrast", "Median difference", "n paired"], rows)
     repeated = methodology_summary.get("repeated_seeds_summary") or {}
     if repeated:
@@ -490,6 +539,13 @@ def build_completed_appendix(
             d = cb.fmt(r.get("median_diff_second_minus_transfer"), 4, f"cap-off median diff {r.get('horizon')}")[0]
             rows.append([_esc(r.get("horizon")), d, str(int(r.get("n_paired", 0) or 0))])
         _append_table(lines, "Seasonal-cap-off ablation.", f"tab:dataset-{spec.slug.replace('_', '-')}-cap-off", ["Horizon", "Median difference", "n paired"], rows)
+    trend_off_ablation = methodology_summary.get("trend_off_ablation") or []
+    if trend_off_ablation:
+        rows = []
+        for r in trend_off_ablation:
+            d = cb.fmt(r.get("median_diff_second_minus_transfer"), 4, f"trend-off median diff {r.get('horizon')}")[0]
+            rows.append([_esc(r.get("horizon")), d, str(int(r.get("n_paired", 0) or 0))])
+        _append_table(lines, "Trend-transfer-regularisation-off ablation.", f"tab:dataset-{spec.slug.replace('_', '-')}-trend-off", ["Horizon", "Median difference", "n paired"], rows)
     multistart = methodology_summary.get("map_multistart") or []
     if multistart:
         distinct = [r.get("distinct_solutions") for r in multistart if r.get("distinct_solutions") is not None]
@@ -576,7 +632,7 @@ def build_smart_home_appendix(number: int) -> str:
         "The smart-home study uses four appliance-level daily-average series (Furnace 1, Furnace 2, Fridge, Wine cellar) derived from one-minute readings and daily-average Boston temperature as the long context series. The context is truncated at the end of each target training window. The primary split uses a 91-day training window (2016-01-01 to 2016-03-31) and a 260-day forecast horizon (2016-04-01 to 2016-12-16); rolling-origin entries are documented in the earlier methodology. Frequency: daily. The study was used to develop and heavily test Vangja, so its results are probably overfitted to development choices and are not claimed as confirmation evidence.",
         "",
         "\\subsection*{Data scaling and justification}",
-        "Target scaling is minmax/individual on each training window; the target combines a flat trend, yearly Fourier order 5 transferred from the temperature posterior, weekly Fourier order 2 target-only, and a sign-flipping uniform constant on [-1,1] multiplying the yearly component. Partial pooling uses shrinkage strength 1. Single-start MAP is used in the core retrospective grid. The seasonal amplitude cap is disabled in the primary configuration and enabled in the regularised ablation.",
+        "Target scaling is maxabs/individual on each training window; the target combines a flat trend, yearly Fourier order 5 transferred from the temperature posterior, weekly Fourier order 2 target-only, and an anchored raw-product partial-pooling uniform constant on [-2,2] with a fixed nonzero shared anchor multiplying the yearly component. Partial pooling uses shrinkage strength 1 for the uniform constant and weekly term and 10 for the annual Fourier term. Single-start MAP is used in the core retrospective grid. The seasonal amplitude cap is disabled in the primary configuration and enabled in the regularised ablation.",
         "",
         "\\subsection*{Model rationale and transfer regularisation}",
         "The smart-home design is the prior development configuration documented in the earlier methodology appendix. Its prior selection was context-only, using prior predictive calibration, PSIS-LOO on context training windows and NUTS verification; the prior-selection table is retained below for provenance. The seasonal amplitude cap is the transfer potential of interest in this design.",
@@ -620,7 +676,7 @@ def build_stocks_appendix(number: int) -> str:
         "\\label{app:dataset-stocks}",
         "",
         "\\subsection*{Dataset and experimental setup}",
-        "The stocks study uses the S\\&P 500 index as long context over a 1460-day window ending at the target training cutoff, with S\\&P 500 constituents as short series reconstructed from a frozen index-membership snapshot. Frequency: daily trading days. The frozen confirmation design uses 24 monthly origins from January 2023 to December 2024, a 91-day target training window (about 63 trading days), a 365-day forecast horizon (about 252 trading days), and a minimum of 50 training observations. The development reference uses 24 monthly origins from January 2013 to December 2014. This study was intentionally constructed as a negative result showing where Vangja can fail; it is not confirmation evidence.",
+        "The stocks study uses the S\\&P 500 index as long context over a 1460-day window ending at the target training cutoff, with S\\&P 500 constituents as short series reconstructed from a frozen index-membership snapshot. Frequency: daily trading days. The corrected new-loop confirmation origins are 24 monthly origins from January 2015 to December 2016; the legacy 2013--2014 development and 2023--2024 evaluation origins are archived exploratory only because those outcomes were already inspected. The target training window is 91 days (about 63 trading days), the forecast horizon is 365 days (about 252 trading days), and the minimum is 50 training observations. This study is an intentional negative result showing where Vangja can fail; legacy tables below are retained for archive provenance only and are not confirmation evidence.",
         "",
         "\\subsection*{Data scaling and justification}",
         "The context model is a multiplicative Vangja model with a piecewise-linear trend (25 changepoints, right-oriented slope, complete pooling), yearly Fourier order 6 and weekly Fourier order 3, fitted with NUTS using the nutpie backend. Target models use the same structure with partial or individual pooling by frozen arm and shrinkage strength 100 where partial pooling applies. Targets are rescaled into the context training range with a complete-pooling maxabs scaler and fitted with single-start MAP.",
@@ -633,7 +689,7 @@ def build_stocks_appendix(number: int) -> str:
         "",
         "\\subsection*{Results and model comparison}",
     ]
-    _prior_study_table(lines, "Stocks confirmation panel: median Relative MAE vs persistence over target-by-origin units (11,421 units per row). No configuration is selected on this evidence.", "tab:prior-study-stocks-confirmation", "table_stocks_confirmation.tex")
+    _prior_study_table(lines, "Legacy archived stocks evaluation panel (exploratory only): median Relative MAE vs persistence over target-by-origin units (11,421 units per row). No configuration is selected on this evidence.", "tab:prior-study-stocks-confirmation", "table_stocks_confirmation.tex")
     _prior_study_table(lines, "Stocks development reference from the frozen PROGRESS.md row set (8,925 units per row); reported for transparency only.", "tab:prior-study-stocks-development", "table_stocks_development.tex")
     lines += [
         "",
@@ -686,12 +742,12 @@ def build_all_appendices(
     specs_by_slug = {spec.slug: spec for spec in all_datasets()}
     result: dict[str, str] = {}
     for idx, slug in enumerate(DATASET_APPENDIX_ORDER, start=1):
-        if slug == "smart_home":
+        if slug in completed_builders:
+            text, _claims = completed_builders[slug]()
+        elif slug == "smart_home":
             text = build_smart_home_appendix(idx)
         elif slug == "stocks":
             text = build_stocks_appendix(idx)
-        elif slug in completed_builders:
-            text, _claims = completed_builders[slug]()
         else:
             spec = specs_by_slug[slug]
             text = build_pending_appendix(spec, idx)

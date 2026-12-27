@@ -63,8 +63,11 @@ test("next-loop registers exact /loop/dataset/... command family and no footer",
 	try {
 		const runtime = makeRuntime(root, 0, "explain output", "");
 		nextLoopExtension(runtime.api as never);
-		assert.equal(runtime.commands.size, 1 + DATASET_IDS.length * DATASET_COMMANDS.length);
+		assert.equal(runtime.commands.size, 2 + DATASET_IDS.length * DATASET_COMMANDS.length);
 		assert.ok(runtime.commands.has("loop/dataset/list"));
+		assert.ok(runtime.commands.has("loop/paper"));
+		assert.ok(runtime.commands.has("loop/dataset/dev/smart_home/explain"));
+		assert.ok(runtime.commands.has("loop/dataset/stocks/methodology"));
 		for (const id of DATASET_IDS) {
 			for (const action of DATASET_COMMANDS) {
 				assert.ok(runtime.commands.has(`loop/dataset/${id}/${action}`), `missing /loop/dataset/${id}/${action}`);
@@ -108,7 +111,7 @@ test("next-loop registers exact /loop/dataset/... command family and no footer",
 
 test("specs contain list plus every dataset/action pair with backend args", () => {
 	const specs = buildCommandSpecs(["A2_opsd"]);
-	assert.equal(specs.length, 1 + DATASET_COMMANDS.length);
+	assert.equal(specs.length, 2 + DATASET_COMMANDS.length);
 	assert.deepEqual(specs[0].backendArgs, ["list"]);
 	assert.deepEqual(specs.find((s) => s.command === "loop/dataset/A2_opsd/run")?.backendArgs, ["run", "A2_opsd"]);
 });

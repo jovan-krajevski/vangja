@@ -67,7 +67,7 @@ def fake_run_env(tmp_path: Path, monkeypatch):
     state = {
         "context_calls": 0,
         "target_calls": {},
-        "context_group_calls": {},
+        "arm_calls": [],
         "crash": None,
     }
 
@@ -127,13 +127,19 @@ def fake_run_env(tmp_path: Path, monkeypatch):
     def fake_fit_target(template, frame, **kwargs):
         code = str(frame["series"].iloc[0])
         state["target_calls"][code] = state["target_calls"].get(code, 0) + 1
+        state["arm_calls"].append({
+            "code": code,
+            "include_context_group": bool(kwargs.get("include_context_group", False)),
+            "context_frame": kwargs.get("context_frame") is not None,
+            "use_transfer": bool(kwargs.get("use_transfer", True)),
+            "pool_types": [
+                getattr(leaf, "pool_type", None)
+                for leaf in getattr(template, "_get_leaf_components", lambda: [])()
+            ],
+        })
         if state["crash"] == (code, state["target_calls"][code]):
             raise SystemExit(f"simulated crash for {code} call {state['target_calls'][code]}")
         return fake_target_model(frame, code, kwargs.get("context_model"))
-
-    def fake_context_group(template, train_frame, context_frame, *, series_name, context_model, seed):
-        state["context_group_calls"][series_name] = state["context_group_calls"].get(series_name, 0) + 1
-        return fake_target_model(train_frame, series_name, context_model)
 
     def fake_forecast(model, *, origin, horizon, freq, series_name, target_transform="none"):
         dates = pd.date_range(origin, periods=int(horizon), freq=freq)
@@ -149,7 +155,6 @@ def fake_run_env(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(R, "run_audit_suite", fake_audit)
     monkeypatch.setattr(R, "fit_context_model", fake_fit_context)
     monkeypatch.setattr(R, "fit_target_map", fake_fit_target)
-    monkeypatch.setattr(R, "_fit_context_group_map", fake_context_group)
     monkeypatch.setattr(R, "save_trace_npz", fake_save_trace)
     monkeypatch.setattr(R, "load_trace_npz", fake_load_trace)
     monkeypatch.setattr(R, "trace_summary", fake_trace_summary)
@@ -173,30 +178,36 @@ def test_local_run_resumes_origin_context_arm_and_unit_checkpoints(fake_run_env,
         R.run_experiment(tmp_path, spec, seed=42, resume=True)
 
     run_dir = tmp_path / "next_loop" / "work" / "A2_opsd" / "run"
-    # DE completed fully; FR has context + transfer arm, then failed notransfer arm,
-    # and no unit-completion marker yet.
+    # DE completed fully (five comparator models); FR has context + transfer arm,
+    # then crashed on the transfer-only arm, with no unit-completion marker yet.
     assert (run_dir / "checkpoints" / "2018-01-01" / "DE" / "unit.json").is_file()
     assert (run_dir / "checkpoints" / "2018-01-01" / "FR" / "context.json").is_file()
     assert (run_dir / "checkpoints" / "2018-01-01" / "FR" / "target_vangja_transfer.json").is_file()
-    assert not (run_dir / "checkpoints" / "2018-01-01" / "FR" / "target_vangja_notransfer.json").exists()
+    assert not (run_dir / "checkpoints" / "2018-01-01" / "FR" / "target_vangja_transfer_only.json").exists()
     assert not (run_dir / "checkpoints" / "2018-01-01" / "FR" / "unit.json").exists()
     assert not (run_dir / "checkpoints" / "2018-01-01.json").exists()
     counts_after_crash = json.loads(json.dumps(state))
     assert state["context_calls"] == 2
-    assert state["target_calls"] == {"DE": 4, "FR": 2}
-    assert state["context_group_calls"] == {"DE": 1}
+    assert state["target_calls"] == {"DE": 5, "FR": 2}
+    de_calls = [c for c in state["arm_calls"] if c["code"] == "DE"]
+    assert [(c["use_transfer"], c["include_context_group"]) for c in de_calls] == [
+        (True, True),
+        (True, False),
+        (False, True),
+        (False, False),
+        (False, False),
+    ]
+    assert de_calls[0]["context_frame"] and de_calls[2]["context_frame"]
+    assert not de_calls[1]["context_frame"] and not de_calls[3]["context_frame"]
 
     state["crash"] = None
     _, summary = R.run_experiment(tmp_path, spec, seed=42, resume=True)
 
     # No context refits, DE not refit at all, FR does not refit the saved
-    # transfer arm; the hard-killed notransfer arm is retried and the remaining
-    # arms run.
+    # transfer arm; the crashed transfer-only arm and remaining arms complete.
     assert state["context_calls"] == counts_after_crash["context_calls"]
-    assert state["target_calls"]["DE"] == 4
-    assert state["target_calls"]["FR"] == 5
-    assert state["context_group_calls"]["DE"] == 1
-    assert state["context_group_calls"]["FR"] == 1
+    assert state["target_calls"]["DE"] == 5
+    assert state["target_calls"]["FR"] == 6
     assert summary["total_metric_rows"] > 0
     assert summary["total_failures"] == 0
     assert (run_dir / "checkpoints" / "2018-01-01.json").is_file()
@@ -215,7 +226,7 @@ def test_failed_target_arm_checkpoint_is_preserved_and_not_retried(tmp_path, mon
     _copy_design(tmp_path)
     spec = get_dataset("A2_opsd")
     approve_design(tmp_path, spec, note="checkpoint failure test")
-    state = {"context_calls": 0, "target_calls": {}, "context_group_calls": {}}
+    state = {"context_calls": 0, "target_calls": {}}
 
     def fake_fit_context(template, frame, **kwargs):
         state["context_calls"] += 1
@@ -250,13 +261,9 @@ def test_failed_target_arm_checkpoint_is_preserved_and_not_retried(tmp_path, mon
     def fake_fit_target(template, frame, **kwargs):
         code = str(frame["series"].iloc[0])
         state["target_calls"][code] = state["target_calls"].get(code, 0) + 1
-        if state.get("fail_second") and code == "FR" and state["target_calls"][code] == 2:
+        if state.get("fail_second") and code == "FR" and state["target_calls"][code] == 3:
             raise ValueError("mocked target arm failure")
         return fake_target_model(frame, code, kwargs.get("context_model"))
-
-    def fake_context_group(template, train_frame, context_frame, *, series_name, context_model, seed):
-        state["context_group_calls"][series_name] = state["context_group_calls"].get(series_name, 0) + 1
-        return fake_target_model(train_frame, series_name, context_model)
 
     def fake_forecast(model, *, origin, horizon, freq, series_name, target_transform="none"):
         dates = pd.date_range(origin, periods=int(horizon), freq=freq)
@@ -266,7 +273,6 @@ def test_failed_target_arm_checkpoint_is_preserved_and_not_retried(tmp_path, mon
     monkeypatch.setattr(R, "run_audit_suite", lambda **kwargs: {"n_audit_metric_rows": 0, "n_failures": 0, "n_calibration_rows": 0})
     monkeypatch.setattr(R, "fit_context_model", fake_fit_context)
     monkeypatch.setattr(R, "fit_target_map", fake_fit_target)
-    monkeypatch.setattr(R, "_fit_context_group_map", fake_context_group)
     monkeypatch.setattr(R, "save_trace_npz", fake_save_trace)
     monkeypatch.setattr(R, "load_trace_npz", lambda path: SimpleNamespace(path=str(path)))
     monkeypatch.setattr(R, "trace_summary", lambda model: {"available": False})
@@ -290,7 +296,6 @@ def test_failed_target_arm_checkpoint_is_preserved_and_not_retried(tmp_path, mon
     _, second = R.run_experiment(tmp_path, spec, seed=42, resume=True)
     assert state["context_calls"] == counts_before["context_calls"]
     assert state["target_calls"] == counts_before["target_calls"]
-    assert state["context_group_calls"] == counts_before["context_group_calls"]
     assert second["total_failures"] == first["total_failures"]
 
 
@@ -306,7 +311,6 @@ def test_corrupt_context_file_invalidates_only_affected_stage(fake_run_env):
 
     before_context = state["context_calls"]
     before_target = dict(state["target_calls"])
-    before_cg = dict(state["context_group_calls"])
     _, summary2 = R.run_experiment(tmp_path, spec, seed=42, resume=True)
 
     # The corrupted trace invalidates DE's unit and context checkpoints, but the
@@ -314,7 +318,6 @@ def test_corrupt_context_file_invalidates_only_affected_stage(fake_run_env):
     # so only the context fit is redone.
     assert state["context_calls"] == before_context + 1
     assert state["target_calls"] == before_target
-    assert state["context_group_calls"] == before_cg
     assert summary2["total_metric_rows"] == summary["total_metric_rows"]
 
 
@@ -472,13 +475,13 @@ def test_local_run_memory_restart_preserves_unit_checkpoint_and_resumes(fake_run
     assert not (run_dir / "checkpoints" / "2018-01-01" / "FR" / "unit.json").exists()
     assert not (run_dir / "checkpoints" / "2018-01-01.json").exists()
     assert state["context_calls"] == 1
-    assert state["target_calls"] == {"DE": 4}
+    assert state["target_calls"] == {"DE": 5}
 
     monkeypatch.setattr(R, "maybe_restart_for_memory", lambda: None)
     _, summary = R.run_experiment(tmp_path, spec, seed=42, resume=True)
     assert state["context_calls"] == 2
-    assert state["target_calls"]["DE"] == 4
-    assert state["target_calls"]["FR"] == 4
+    assert state["target_calls"]["DE"] == 5
+    assert state["target_calls"]["FR"] == 5
     assert summary["total_metric_rows"] > 0
     assert (run_dir / "checkpoints" / "2018-01-01.json").is_file()
 
@@ -501,3 +504,74 @@ def test_cli_memory_restart_reexecs_same_command(monkeypatch):
     assert rc == 2
     assert calls["argv"][1:] == ["-m", "next_loop.cli", "run", "A5_ozone"]
     assert os.environ["NEXT_LOOP_RESTART_COUNT"] == "1"
+
+
+def test_core_arm_roster_marks_context_groups_and_pooling():
+    assert R.CORE_VANGJA_ARMS == (
+        "vangja_transfer",
+        "vangja_transfer_only",
+        "vangja_notransfer",
+        "vangja_target_only",
+        "vangja_oracle",
+    )
+    assert R._arm_includes_context_group("vangja_transfer")
+    assert R._arm_includes_context_group("vangja_notransfer")
+    assert not R._arm_includes_context_group("vangja_transfer_only")
+    assert not R._arm_includes_context_group("vangja_target_only")
+    assert not R._arm_includes_context_group("vangja_oracle")
+    assert R._arm_uses_transfer("vangja_transfer")
+    assert R._arm_uses_transfer("vangja_transfer_only")
+    assert not R._arm_uses_transfer("vangja_notransfer")
+    assert not R._arm_uses_transfer("vangja_target_only")
+
+
+def test_fit_target_map_context_group_adds_source_and_restores(tmp_path):
+    from types import SimpleNamespace
+
+    from vangja import LinearTrend
+    from next_loop.runtime import fit_target_map, json_safe, predict_scaled
+    from next_loop.run_checkpoints import restore_target_model, target_model_payload
+
+    origin = pd.Timestamp("2016-01-01")
+    ctx_dates = pd.date_range(origin - pd.DateOffset(years=2), origin - pd.Timedelta(days=1), freq="D")
+    tr_dates = pd.date_range(origin - pd.Timedelta(days=91), origin - pd.Timedelta(days=1), freq="D")
+    ctx = pd.DataFrame({"ds": ctx_dates, "y": 10.0 + np.sin(np.arange(len(ctx_dates)) / 30.0)})
+    tr = pd.DataFrame({"ds": tr_dates, "y": 100.0 + np.arange(len(tr_dates)), "series": "T1"})
+    template = LinearTrend(n_changepoints=0, pool_type="partial", tune_method=None, shrinkage_strength=100)
+    ctx_model = SimpleNamespace(
+        t_scale_params={"ds_min": ctx["ds"].min(), "ds_max": ctx["ds"].max()},
+        trace=None,
+    )
+    model = fit_target_map(
+        template,
+        tr,
+        context_model=ctx_model,
+        context_frame=ctx,
+        include_context_group=True,
+        use_transfer=False,
+        seed=42,
+    )
+    assert set(model.groups_.values()) == {"T1", "source"}
+    assert model.fit_info.get("include_source_in_target") is True
+    assert len(model.groups_) == 2
+
+    payload = json_safe(
+        target_model_payload(
+            model,
+            arm="vangja_transfer",
+            code="T1",
+            origin="2016-01-01",
+            design_hashes_value={},
+        )
+    )
+    restored = restore_target_model(template, "T1", tr, origin, payload)
+    future = pd.DataFrame({"ds": pd.date_range(origin, periods=5, freq="D")})
+    future["t"] = (future["ds"] - ctx["ds"].min()) / (ctx["ds"].max() - ctx["ds"].min())
+    group = R._group_code_for_series(model, "T1")
+    assert group == R._group_code_for_series(restored, "T1")
+    np.testing.assert_allclose(
+        predict_scaled(model, future)[group],
+        predict_scaled(restored, future)[group],
+        rtol=0,
+        atol=1e-10,
+    )

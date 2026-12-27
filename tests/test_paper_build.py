@@ -10,6 +10,7 @@ relationship so a stale claims registry fails loudly.
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -103,6 +104,129 @@ def test_structural_claims_are_attributed_to_each_paper_where_they_occur():
     for token in ("0.05", "2.4", "365.25"):
         assert by_id[f"structural/main/{token}"]["paper"] == "main"
         assert by_id[f"structural/jss/{token}"]["paper"] == "jss"
+    assert by_id["structural/main/3.2"]["paper"] == "main"
+    assert "structural/jss/3.2" not in by_id
     for claim in structural:
         assert claim["paper"] in ("main", "jss")
         assert claim["id"].startswith(f"structural/{claim['paper']}/")
+
+
+def test_next_loop_claims_merge_nested_dataset_ids_and_skip_backups(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "ROOT", tmp_path)
+    artifact = tmp_path / "next_loop" / "work" / "dev" / "example" / "methodology" / "summary.json"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("{}\n", encoding="utf-8")
+    manifest = artifact.parent / "manifest.json"
+    manifest.write_text('{"schema": "test"}\n', encoding="utf-8")
+    manifest_sha = build.sha256_file(manifest)
+
+    def _sidecar(path: Path, dataset_id: str, value: str):
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            json.dumps(
+                {
+                    "claims": [
+                        {
+                            "id": f"NL-{dataset_id}-001",
+                            "paper": "main",
+                            "value": value,
+                            "text": "synthetic claim",
+                            "artifact": artifact.relative_to(tmp_path).as_posix(),
+                            "manifest_sha": manifest_sha,
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    nested = tmp_path / "next_loop" / "work" / "dev" / "example" / "paper" / "claims.json"
+    top = tmp_path / "next_loop" / "work" / "top" / "paper" / "claims.json"
+    _sidecar(nested, "dev/example", "0.5000")
+    _sidecar(top, "top", "0.6000")
+    backup = tmp_path / "next_loop" / "work" / "dev" / "example" / "paper" / "backups" / "old" / "paper" / "claims.json"
+    backup.parent.mkdir(parents=True)
+    backup.write_text("not json", encoding="utf-8")
+
+    claims, sources = build.build_next_loop_claims("abc123")
+    assert sources == [
+        "next_loop/work/dev/example/paper/claims.json",
+        "next_loop/work/top/paper/claims.json",
+    ]
+    assert [claim["id"] for claim in claims] == ["NL-dev/example-001", "NL-top-001"]
+    assert all(claim["commit"] == "abc123" for claim in claims)
+    assert claims[0]["artifact"] == "next_loop/work/dev/example/methodology/manifest.json"
+
+
+def test_next_loop_claims_skip_archived_experiment_sidecars(tmp_path, monkeypatch):
+    """Archived experiment snapshots must never be merged as live claims.
+
+    ``paper_update`` archives prior paper snapshots under
+    ``next_loop/work/<dataset>/experiments/.../paper/claims.json``.  Those
+    sidecars pin old methodology manifests; merging them makes a live
+    ``paper_build`` fail on a stale manifest SHA (or duplicate the dataset's
+    claims).  Only active dataset sidecars (and the live paper_story sidecar)
+    participate in the registry.
+    """
+    monkeypatch.setattr(build, "ROOT", tmp_path)
+    artifact = tmp_path / "next_loop" / "work" / "dev" / "example" / "methodology" / "summary.json"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("{}\n", encoding="utf-8")
+    manifest = artifact.parent / "manifest.json"
+    manifest.write_text('{"schema": "live"}\n', encoding="utf-8")
+    manifest_sha = build.sha256_file(manifest)
+
+    active = tmp_path / "next_loop" / "work" / "dev" / "example" / "paper" / "claims.json"
+    active.parent.mkdir(parents=True)
+    active.write_text(
+        json.dumps(
+            {
+                "claims": [
+                    {
+                        "id": "NL-dev/example-001",
+                        "paper": "main",
+                        "value": "0.5000",
+                        "text": "synthetic claim",
+                        "artifact": artifact.relative_to(tmp_path).as_posix(),
+                        "manifest_sha": manifest_sha,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    archive = (
+        tmp_path
+        / "next_loop"
+        / "work"
+        / "dev"
+        / "example"
+        / "experiments"
+        / "phase1_flat_maxabs_cap_off"
+        / "paper"
+        / "claims.json"
+    )
+    archive.parent.mkdir(parents=True)
+    archive.write_text(
+        json.dumps(
+            {
+                "claims": [
+                    {
+                        "id": "NL-dev/example-001",
+                        "paper": "main",
+                        "value": "0.9999",
+                        "text": "stale archived claim",
+                        "artifact": artifact.relative_to(tmp_path).as_posix(),
+                        "manifest_sha": "0" * 64,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    claims, sources = build.build_next_loop_claims("abc123")
+    assert sources == ["next_loop/work/dev/example/paper/claims.json"]
+    assert [claim["id"] for claim in claims] == ["NL-dev/example-001"]
+    assert all(claim["value"] == "0.5000" for claim in claims)

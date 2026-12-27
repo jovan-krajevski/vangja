@@ -177,6 +177,39 @@ def _parse_t_scale_params(raw: Any) -> dict[str, Any] | None:
     return out
 
 
+def model_component_state(model) -> dict[str, Any]:
+    """Serializable component state needed for prediction after restore.
+
+    ``LinearTrend`` stores its normalized changepoint locations on the leaf
+    during fitting; prediction needs the same grid, so persist it alongside
+    map parameters and reattach it on restore.
+    """
+    out: dict[str, Any] = {}
+    leaves = getattr(model, "_get_leaf_components", None)
+    if not callable(leaves):
+        return out
+    for leaf in leaves():
+        s = getattr(leaf, "s", None)
+        if s is None:
+            continue
+        key = f"{type(leaf).__name__}_{getattr(leaf, 'model_idx', None)}"
+        out[key] = {"s": [float(v) for v in np.asarray(s, dtype=float).reshape(-1)]}
+    return out
+
+
+def apply_model_component_state(model, state: dict[str, Any] | None) -> None:
+    if not isinstance(state, dict):
+        return
+    leaves = getattr(model, "_get_leaf_components", None)
+    if not callable(leaves):
+        return
+    for leaf in leaves():
+        key = f"{type(leaf).__name__}_{getattr(leaf, 'model_idx', None)}"
+        entry = state.get(key)
+        if isinstance(entry, dict) and entry.get("s") is not None:
+            leaf.s = np.asarray(entry["s"], dtype=float)
+
+
 def restore_context_model(
     template,
     code: str,
@@ -208,6 +241,7 @@ def restore_context_model(
             "ds_max": pd.Timestamp(pd.to_datetime(context_frame["ds"]).max()),
         }
     model.t_scale_params = tsp
+    apply_model_component_state(model, payload.get("component_state"))
     model.trace = trace
     model.map_approx = None
     model.method = "nuts"
@@ -231,6 +265,7 @@ def restore_target_model(
         else {0: str(code)}
     )
     _assign_groups(model, groups)
+    apply_model_component_state(model, payload.get("component_state"))
     fit_train = transform_target_frame(train_frame, target_transform)
     ysp = _parse_y_scale_params(payload.get("y_scale_params"))
     if ysp is None:
@@ -284,6 +319,7 @@ def target_model_payload(
         "n_groups": int(getattr(model, "n_groups", 1)),
         "y_scale_params": json_safe(getattr(model, "y_scale_params", {})),
         "t_scale_params": json_safe(getattr(model, "t_scale_params", {})),
+        "component_state": model_component_state(model),
     }
 
 
@@ -301,4 +337,6 @@ __all__ = [
     "restore_context_model",
     "restore_target_model",
     "target_model_payload",
+    "model_component_state",
+    "apply_model_component_state",
 ]

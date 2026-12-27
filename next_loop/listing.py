@@ -12,9 +12,11 @@ from .workflow_state import approval_status, stage_dir, state_with_approval
 
 
 MODEL_LABELS = (
-    ("vangja_transfer", "Vangja+PP+transfer"),
-    ("vangja_notransfer", "TimeSeers-like (PP,no transfer)"),
-    ("vangja_target_only", "Prophet-like (target-only)"),
+    ("vangja_transfer", "Vangja with transfer and hierarchical pooling"),
+    ("vangja_transfer_only", "Vangja with transfer only"),
+    ("vangja_notransfer", "Hierarchical Vangja without transfer"),
+    ("vangja_target_only", "Target-only Vangja without transfer"),
+    ("vangja_oracle", "Full-history reference"),
 )
 
 
@@ -84,9 +86,12 @@ def format_dataset_block(
         f"- **{spec.dataset_id} / {spec.slug}** — {spec.title} "
         f"[design: {design_status}; run: {run_status}]",
     ]
-    for hkey, hlabel in (("T1", "T1 91d-equiv"), ("T2", "T2 365d-equiv")):
+    for hkey in ("T1", "T2"):
+        if hkey not in spec.horizons:
+            continue
+        hlabel = f"{hkey} — {spec.horizons.get(hkey)}"
         hdata = extract_horizon_metrics(summary, hkey)
-        # Use dataset-specific horizon labels if present in summary.
+        # Use dataset-specific horizon labels from saved run summary when available.
         if isinstance(summary, dict) and isinstance(summary.get("horizon_labels"), dict):
             hlabel = summary["horizon_labels"].get(hkey, hlabel)
         parts = []
@@ -107,7 +112,7 @@ def render_list(root: Path | str | None = None) -> str:
     lines = [
         "# Datasets — current status and metrics",
         "",
-        "Metrics shown when a dataset has completed `/run`: dataset-level median Relative MAE vs persistence (lower is better) on both planned horizons for Vangja + partial pooling + transfer, the TimeSeers-like model (Vangja + partial pooling, no transfer), the Prophet-like model (target-only), and the best mandatory baseline. Pending means no test results exist yet.",
+        "Metrics shown when a dataset has completed `/run`: dataset-level median Relative MAE vs persistence (lower is better) on both planned horizons for the five Vangja comparators (transfer with hierarchical pooling; transfer only; hierarchical without transfer; target-only without transfer; full-history reference) and the best mandatory baseline. Pending means no test results exist yet.",
         "",
     ]
     for spec in all_datasets():

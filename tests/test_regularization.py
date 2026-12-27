@@ -17,6 +17,7 @@ All model-graph tests compile the Potential expression directly with
 deterministic.
 """
 
+import hashlib
 import math
 
 import arviz as az
@@ -486,3 +487,295 @@ class TestSlopeTransferDefinition:
         lt.model_idx = 0
         slope_mean, _ = lt._get_slope_params_from_idata(self._make_idata_with_delta())
         assert slope_mean == pytest.approx(7.0)
+
+
+# ---------------------------------------------------------------------------
+# Left-side prior_from_idata joint-prior slope transfer
+# ---------------------------------------------------------------------------
+
+
+class TestPriorFromIdataLeftSlopeTransfer:
+    """The joint ``prior_from_idata`` path must transfer ``slope + sum(delta)``.
+
+    ``transfer_prior`` is the single derivation used by ``fit()`` and the
+    artifact writer, so its per-variable moments and draw digest must reflect
+    the transformed source draws (and stay raw ``slope`` on ``delta_side=
+    'right'``).
+    """
+
+    N_DRAWS = 40
+
+    @staticmethod
+    def _source():
+        rng = np.random.default_rng(1234)
+        slope = rng.normal(0.4, 0.1, (2, TestPriorFromIdataLeftSlopeTransfer.N_DRAWS))
+        delta = rng.normal(
+            0.05, 0.03, (2, TestPriorFromIdataLeftSlopeTransfer.N_DRAWS, 3)
+        )
+        idata = _make_idata({"lt_0 - slope": slope, "lt_0 - delta": delta})
+        return idata, slope, delta
+
+    @staticmethod
+    def _expected_digest(blocks):
+        flat = [
+            np.asarray(block, dtype=float).reshape(
+                block.shape[0] * block.shape[1], -1
+            )
+            for block in blocks
+        ]
+        joint = np.concatenate(flat, axis=1)
+        return hashlib.sha256(
+            np.ascontiguousarray(joint, dtype=np.float64).tobytes()
+        ).hexdigest()
+
+    @pytest.mark.parametrize("delta_tune_method", [None, "prior_from_idata"])
+    def test_left_side_uses_slope_plus_sum_delta(self, delta_tune_method):
+        idata, slope, delta = self._source()
+        lt = LinearTrend(
+            tune_method="prior_from_idata",
+            delta_tune_method=delta_tune_method,
+            n_changepoints=3,
+            delta_side="left",
+        )
+        _, summary = lt.transfer_prior(idata)
+        expected_slope = slope + delta.sum(axis=-1)
+        flat = expected_slope.reshape(-1)
+
+        slope_moments = summary["variables"]["lt_0 - slope"]
+        assert np.asarray(slope_moments["mean"])[0] == pytest.approx(flat.mean())
+        assert np.asarray(slope_moments["sd"])[0] == pytest.approx(
+            np.sqrt(np.var(flat, ddof=1))
+        )
+        # The transformed mean really differs from the raw source slope.
+        assert not np.isclose(flat.mean(), slope.mean())
+
+        expected_keys = ["lt_0 - slope"]
+        blocks = [expected_slope]
+        if delta_tune_method == "prior_from_idata":
+            expected_keys.append("lt_0 - delta")
+            blocks.append(delta)
+        assert summary["mapping"] == {
+            var: f"prior_{var}" for var in expected_keys
+        }
+        assert summary["source_draws_sha256"] == self._expected_digest(blocks)
+        # The caller's source posterior is not mutated.
+        assert np.array_equal(idata["posterior"]["lt_0 - slope"].to_numpy(), slope)
+        assert np.array_equal(idata["posterior"]["lt_0 - delta"].to_numpy(), delta)
+
+    @pytest.mark.parametrize("delta_tune_method", [None, "prior_from_idata"])
+    def test_right_side_keeps_raw_slope_draws(self, delta_tune_method):
+        idata, slope, delta = self._source()
+        lt = LinearTrend(
+            tune_method="prior_from_idata",
+            delta_tune_method=delta_tune_method,
+            n_changepoints=3,
+            delta_side="right",
+        )
+        _, summary = lt.transfer_prior(idata)
+        flat = slope.reshape(-1)
+        slope_moments = summary["variables"]["lt_0 - slope"]
+        assert np.asarray(slope_moments["mean"])[0] == pytest.approx(flat.mean())
+        assert np.asarray(slope_moments["sd"])[0] == pytest.approx(
+            np.sqrt(np.var(flat, ddof=1))
+        )
+        blocks = [slope]
+        if delta_tune_method == "prior_from_idata":
+            blocks.append(delta)
+        assert summary["source_draws_sha256"] == self._expected_digest(blocks)
+
+    def test_prior_node_draws_use_transformed_source(self):
+        """The built MVN prior itself (not just its summary) uses the sum."""
+        idata, slope, delta = self._source()
+        expected = (slope + delta.sum(axis=-1)).reshape(-1)
+        lt = LinearTrend(
+            tune_method="prior_from_idata",
+            n_changepoints=3,
+            delta_side="left",
+        )
+        with pm.Model() as model:
+            priors = lt.transfer_prior(idata, model=model)[0]
+            draws = pm.draw(
+                priors["prior_lt_0 - slope"],
+                draws=4000,
+                random_seed=7,
+            )
+        draws = np.asarray(draws, dtype=float).reshape(-1)
+        # 4000 normal draws: sampling error is well within these tolerances.
+        assert draws.mean() == pytest.approx(expected.mean(), abs=0.02)
+        assert draws.std() == pytest.approx(expected.std(ddof=1), abs=0.02)
+        assert not np.isclose(draws.mean(), slope.mean(), atol=0.02)
+
+    def test_fit_records_the_same_left_side_prior_summary(self):
+        idata, slope, delta = self._source()
+        n = 40
+        data = pd.DataFrame(
+            {
+                "ds": pd.date_range("2020-01-01", periods=n, freq="D"),
+                "y": 5.0 + 0.4 * np.arange(n) / n,
+                "series": "target",
+            }
+        )
+        target = LinearTrend(
+            tune_method="prior_from_idata",
+            delta_tune_method="prior_from_idata",
+            n_changepoints=3,
+            delta_side="left",
+        )
+        target.fit(
+            data,
+            method="map",
+            idata=idata,
+            random_seed=42,
+            progressbar=False,
+        )
+        recorded = target.transfer_prior_info
+        expected_slope = (slope + delta.sum(axis=-1)).reshape(-1)
+        rec_slope = recorded["variables"]["lt_0 - slope"]
+        assert np.asarray(rec_slope["mean"])[0] == pytest.approx(
+            expected_slope.mean()
+        )
+        assert np.asarray(rec_slope["sd"])[0] == pytest.approx(
+            np.sqrt(np.var(expected_slope, ddof=1))
+        )
+        assert recorded["source_draws_sha256"] == self._expected_digest(
+            [slope + delta.sum(axis=-1), delta]
+        )
+        # Re-deriving through the public helper matches the fit's record.
+        fresh = LinearTrend(
+            tune_method="prior_from_idata",
+            delta_tune_method="prior_from_idata",
+            n_changepoints=3,
+            delta_side="left",
+        )
+        _, rederived = fresh.transfer_prior(idata)
+        assert rederived["source_draws_sha256"] == recorded["source_draws_sha256"]
+        assert rederived["mapping"] == recorded["mapping"]
+        assert rederived["variables"]["lt_0 - slope"] == rec_slope
+
+
+# ---------------------------------------------------------------------------
+# Missing transfer source variables must not leave potential locals unbound
+# ---------------------------------------------------------------------------
+
+
+class TestMissingTransferSourceVariables:
+    """Dropped source variables must fall back cleanly, never raise UnboundLocal."""
+
+    @pytest.mark.parametrize("pool_type", ["complete", "partial", "individual"])
+    def test_missing_source_slope_with_prior_from_idata(self, pool_type):
+        data = _single_data() if pool_type == "complete" else _multi_data()
+        idata = _make_idata({"unrelated": np.zeros((1, 4))})
+        lt = LinearTrend(
+            tune_method="prior_from_idata",
+            loss_factor_for_tune=1.0,
+            n_changepoints=0,
+            pool_type=pool_type,
+        )
+        with pm.Model() as model:
+            lt.definition(model, data, {}, priors=None, idata=idata)
+            slope_name = (
+                "lt_0 - slope_shared" if pool_type == "partial" else "lt_0 - slope"
+            )
+            assert model.named_vars[slope_name] in model.free_RVs
+            assert "lt_0 - slope - loss" not in model.named_vars
+
+    @pytest.mark.parametrize("pool_type", ["complete", "partial", "individual"])
+    def test_missing_slope_key_with_nonempty_priors(self, pool_type):
+        data = _single_data() if pool_type == "complete" else _multi_data()
+        idata = _make_idata({"unrelated": np.zeros((1, 4))})
+        priors = {"prior_unrelated": pt.as_tensor(1.0)}
+        lt = LinearTrend(
+            tune_method="prior_from_idata",
+            loss_factor_for_tune=1.0,
+            n_changepoints=0,
+            pool_type=pool_type,
+        )
+        with pm.Model() as model:
+            lt.definition(model, data, {}, priors=priors, idata=idata)
+            slope_name = (
+                "lt_0 - slope_shared" if pool_type == "partial" else "lt_0 - slope"
+            )
+            assert model.named_vars[slope_name] in model.free_RVs
+            assert "lt_0 - slope - loss" not in model.named_vars
+
+    @pytest.mark.parametrize("pool_type", ["complete", "partial", "individual"])
+    def test_missing_delta_key_with_slope_prior(self, pool_type):
+        data = _single_data() if pool_type == "complete" else _multi_data()
+        idata = _make_idata({"lt_0 - slope": np.full((1, 6), 0.5)})
+        priors = {"prior_lt_0 - slope": pt.as_tensor(0.5)}
+        lt = LinearTrend(
+            tune_method="prior_from_idata",
+            delta_tune_method="prior_from_idata",
+            n_changepoints=2,
+            pool_type=pool_type,
+        )
+        with pm.Model() as model:
+            lt.definition(model, data, {}, priors=priors, idata=idata)
+            delta = model.named_vars["lt_0 - delta"]
+            assert delta in model.free_RVs
+
+    @pytest.mark.parametrize("pool_type", ["complete", "partial", "individual"])
+    def test_missing_source_slope_with_parametric(self, pool_type):
+        data = _single_data() if pool_type == "complete" else _multi_data()
+        idata = _make_idata({"unrelated": np.zeros((1, 4))})
+        lt = LinearTrend(
+            tune_method="parametric",
+            loss_factor_for_tune=1.0,
+            n_changepoints=0,
+            pool_type=pool_type,
+        )
+        with pm.Model() as model:
+            lt.definition(model, data, {}, priors=None, idata=idata)
+            slope_name = (
+                "lt_0 - slope_shared" if pool_type == "partial" else "lt_0 - slope"
+            )
+            assert model.named_vars[slope_name] in model.free_RVs
+            assert "lt_0 - slope - loss" not in model.named_vars
+
+
+class TestMissingTransferSourceVariablesOtherComponents:
+    """The same dropped-source guards hold for Fourier and constant leaves."""
+
+    @pytest.mark.parametrize("pool_type", ["complete", "partial", "individual"])
+    def test_fourier_missing_source_beta_skips_potential(self, pool_type):
+        data = _single_data() if pool_type == "complete" else _multi_data()
+        idata = _make_idata({"unrelated": np.zeros((1, 4))})
+        fs = FourierSeasonality(
+            period=7,
+            series_order=2,
+            tune_method="prior_from_idata",
+            loss_factor_for_tune=1.0,
+            pool_type=pool_type,
+        )
+        with pm.Model() as model:
+            fs.definition(model, data, {}, priors=None, idata=idata)
+            rv_name = (
+                "fs_0 - beta_shared" if pool_type == "partial" else "fs_0 - beta"
+            )
+            assert model.named_vars[rv_name] in model.free_RVs
+            assert "fs_0 - beta - loss" not in model.named_vars
+
+    def test_missing_prior_key_with_other_component_prior(self):
+        from vangja.components import (
+            BetaConstant,
+            FlatTrend,
+            NormalConstant,
+            UniformConstant,
+        )
+
+        components = [
+            FlatTrend(tune_method="prior_from_idata"),
+            NormalConstant(mu=0, sd=1, tune_method="prior_from_idata"),
+            UniformConstant(lower=0, upper=1, tune_method="prior_from_idata"),
+            BetaConstant(lower=0, upper=1, tune_method="prior_from_idata"),
+            FourierSeasonality(7, 2, tune_method="prior_from_idata"),
+            LinearTrend(tune_method="prior_from_idata", n_changepoints=0),
+        ]
+        idata = _make_idata({"unrelated": np.zeros((1, 4))})
+        priors = {"prior_something_else": pt.as_tensor(1.0)}
+        for component in components:
+            with pm.Model() as model:
+                component.definition(
+                    model, _single_data(), {}, priors=priors, idata=idata
+                )
+                assert model.named_vars

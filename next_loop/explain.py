@@ -166,6 +166,19 @@ def render_explain(root: Path | str | None, dataset: DatasetSpec | str) -> str:
             "- **Cross-series pooling:** required across all short series in the joint "
             "target panel; the shared context posterior is reused as transfer prior."
         )
+    lines.append(
+        "- **Stage-2 hierarchical models:** both the transfer+hierarchical headline and the "
+        "hierarchical-without-transfer comparator include the long context series as an "
+        "additional group in the partial-pooling model alongside the short target series. "
+        "The transfer-only and target-only comparators do not include the context group."
+    )
+    lines.append("")
+    lines.append("## Vangja comparators evaluated on the test data")
+    lines.append("1. **Transfer + hierarchical** — context series is a group in the partial-pooling model, with Stage-1 posterior transfer and regularisation.")
+    lines.append("2. **Transfer only** — transferred prior from Stage 1, but no context group and no hierarchical pooling; short target series have independent parameters.")
+    lines.append("3. **Hierarchical (TimeSeers-like)** — context and short target series in one partial-pooling model, with no transferred prior or regularisation.")
+    lines.append("4. **Target only (Prophet-like)** — short target series only, independent parameters, no context group and no transfer.")
+    lines.append("5. **Full history (reference)** — target-only model fitted to all available pre-origin target history instead of the short window; an upper-bound diagnostic, not a transfer method.")
     lines.append("")
     scaling_section = _section(text, "Data scaling and justification")
     lines.append("## Data scaling and justification")
@@ -188,14 +201,13 @@ def render_explain(root: Path | str | None, dataset: DatasetSpec | str) -> str:
         lines.append("**Target model components:**")
         lines.append(describe_model_components(target_model))
         lines.append("")
-        short_days = _short_length_days(spec)
-        if short_days is not None:
-            lines.append(
-                f"From the current design, the target history is {short_days} days; "
-                "the transfer-prior annual Fourier cap is active only where "
-                f"its period is greater than 2×{short_days} = {2 * short_days} days "
-                "and `loss_factor_for_tune > 0`."
-            )
+        lines.append(
+            f"Target history length: {spec.short_length}. The transfer-prior annual "
+            "Fourier cap is active only where the component period exceeds twice the "
+            "number of observations represented by the target history and "
+            "`loss_factor_for_tune > 0`; the exact gate comparison follows Vangja's "
+            "period-in-days convention recorded in the design notes."
+        )
     if blocks:
         lines.append("")
         lines.append("Working model code blocks in the proposal (editable before approval):")

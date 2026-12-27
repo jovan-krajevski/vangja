@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import read_json, utc_now, write_json_atomic
-from .registry import DatasetSpec, REPO_ROOT, get_dataset
+from .registry import DatasetSpec, REPO_ROOT, get_dataset, is_development_only
 
 STATE_SCHEMA = "vangja-next-dataset-state/1"
 APPROVAL_SCHEMA = "vangja-next-design-approval/1"
@@ -156,6 +156,27 @@ def design_hashes(root: Path, spec: DatasetSpec | str) -> dict[str, str]:
     return hashes
 
 
+def _development_waiver(root: Path, spec: DatasetSpec) -> dict[str, Any]:
+    """Live approval record for a development-only dataset.
+
+    The human explicitly waived design approval for development-only
+    datasets. The current design hashes are still recorded and propagated so
+    methodology/paper checks continue to match the exact design that was run.
+    """
+    hashes = design_hashes(root, spec)
+    return {
+        "schema": APPROVAL_SCHEMA,
+        "dataset_id": spec.dataset_id,
+        "slug": spec.slug,
+        "approved": True,
+        "approved_by": "development_only_waiver",
+        "approved_at": None,
+        "note": "Development-only dataset: human approval waived; current design hashes tracked live.",
+        "design_hashes": hashes,
+        "development_only": True,
+    }
+
+
 def _latest_stage_artifact(root: Path, spec: DatasetSpec, stage: str) -> dict[str, Any]:
     state = load_state(root, spec)
     stage_state = state.get("stages", {}).get(stage, {})
@@ -270,6 +291,16 @@ def approval_status(
 ) -> tuple[bool, str, dict[str, Any] | None]:
     if isinstance(spec, str):
         spec = get_dataset(spec)
+    if is_development_only(spec):
+        try:
+            payload = _development_waiver(root, spec)
+        except FileNotFoundError as exc:
+            return False, str(exc), None
+        return (
+            True,
+            "development-only dataset: human approval waived; current design hashes tracked live",
+            payload,
+        )
     path = approval_path(root, spec)
     payload = read_json(path)
     if not isinstance(payload, dict):
@@ -316,6 +347,29 @@ def approval_status(
 def refresh_approval_state(root: Path, spec: DatasetSpec, state: dict[str, Any]) -> None:
     """Update the cached approval flags in ``state`` without writing state."""
     path = approval_path(root, spec)
+    if is_development_only(spec):
+        approval = state.get("approval") if isinstance(state.get("approval"), dict) else {}
+        try:
+            payload = _development_waiver(root, spec)
+        except FileNotFoundError as exc:
+            approval.update({"approved": False, "stale": False, "note": str(exc)})
+            state["approval"] = approval
+            return
+        approval.update(
+            {
+                "approved": True,
+                "stale": False,
+                "locked": False,
+                "approved_at": None,
+                "note": payload["note"],
+                "approval_file": None,
+                "design_hashes": dict(payload["design_hashes"]),
+                "development_only": True,
+                "approved_by": "development_only_waiver",
+            }
+        )
+        state["approval"] = approval
+        return
     payload = read_json(path)
     approval = state.get("approval") if isinstance(state.get("approval"), dict) else {}
     if not isinstance(payload, dict):

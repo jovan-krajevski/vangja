@@ -45,6 +45,23 @@ class UniformConstant(TimeSeriesModel):
     shrinkage_strength : float, default=1
         Shrinkage between groups for the hierarchical modeling. Higher values
         result in stronger shrinkage toward the shared mean.
+    shared_anchor : float | None, default=None
+        Optional fixed shared multiplier for ``pool_type="partial"``. When
+        provided, the shared parameter is fixed to this nonzero reference
+        (``c_shared`` becomes deterministic) while group deviations remain
+        free to move, including across zero so different groups can learn
+        different signed amplitudes. This breaks the scale/sign gauge between
+        a free multiplier and a free Fourier shape in raw multiplicative
+        compositions such as ``UniformConstant * FourierSeasonality``. Cannot
+        be combined with ``pool_type != "partial"`` or ``tune_method``.
+    initial_value : float | None, default=None
+        Optional override for the deterministic nonzero interior initial
+        value of a free Uniform parameter. When omitted, the starting value is
+        half of the farther-from-zero bound for intervals containing zero
+        (e.g. ``0.5`` for ``[-1, 1]``), or the interval midpoint for intervals
+        not containing zero. This avoids the zero-product saddle in
+        multiplicative compositions. Ignored for transferred/deterministic
+        branches where no free Uniform variable exists.
 
     Attributes
     ----------
@@ -79,6 +96,8 @@ class UniformConstant(TimeSeriesModel):
         pool_type: PoolType = "complete",
         tune_method: TuneMethod | None = None,
         shrinkage_strength: float = 1,
+        shared_anchor: float | None = None,
+        initial_value: float | None = None,
     ):
         """Initialize the UniformConstant component.
 
@@ -94,7 +113,54 @@ class UniformConstant(TimeSeriesModel):
             How the transfer learning is to be performed.
         shrinkage_strength : float, default=1
             Shrinkage between groups for hierarchical modeling.
+        shared_anchor : float | None, default=None
+            Optional fixed shared multiplier for ``pool_type="partial"``.
+            Must be a finite nonzero value within ``[lower, upper]``. It fixes
+            the shared scale/orientation while leaving group deviations free
+            and signed. Cannot be combined with ``tune_method``.
+        initial_value : float | None, default=None
+            Optional deterministic nonzero interior starting value for free
+            ``Uniform`` variables. Must lie within ``[lower, upper]``.
         """
+        if not np.isfinite(lower) or not np.isfinite(upper) or float(lower) >= float(upper):
+            raise ValueError(
+                f"UniformConstant requires finite lower < upper; got lower={lower!r}, upper={upper!r}"
+            )
+        if shared_anchor is not None:
+            if pool_type != "partial":
+                raise ValueError(
+                    "shared_anchor is only supported with pool_type='partial'; "
+                    "it fixes the shared reference of a hierarchical multiplier"
+                )
+            if tune_method is not None:
+                raise ValueError(
+                    "shared_anchor fixes the shared multiplier as a deterministic "
+                    "reference and cannot be combined with tune_method; remove "
+                    "tune_method or leave shared_anchor=None"
+                )
+            anchor = float(shared_anchor)
+            if not np.isfinite(anchor) or abs(anchor) <= 1e-12:
+                raise ValueError(
+                    f"shared_anchor must be a finite nonzero reference; got {shared_anchor!r}"
+                )
+            if anchor < float(lower) or anchor > float(upper):
+                raise ValueError(
+                    f"shared_anchor={anchor!r} must lie within [lower, upper]="
+                    f"[{lower!r}, {upper!r}]"
+                )
+            self.shared_anchor: float | None = anchor
+        else:
+            self.shared_anchor = None
+        if initial_value is not None:
+            init = float(initial_value)
+            if not np.isfinite(init) or init < float(lower) or init > float(upper):
+                raise ValueError(
+                    f"initial_value={initial_value!r} must lie within [lower, upper]="
+                    f"[{lower!r}, {upper!r}]"
+                )
+            self.initial_value: float | None = init
+        else:
+            self.initial_value = None
         self.lower = lower
         self.upper = upper
         self.pool_type = pool_type
@@ -202,7 +268,15 @@ class UniformConstant(TimeSeriesModel):
         with model:
             c_key = f"uc_{self.model_idx} - c"
 
-            if (
+            if self.shared_anchor is not None:
+                # Anchored hierarchical multiplier: the shared reference is
+                # fixed (breaking the scale/sign gauge with a free Fourier
+                # shape), while group deviations remain free and signed.
+                c_shared = pm.Deterministic(
+                    f"uc_{self.model_idx} - c_shared",
+                    pt.as_tensor(float(self.shared_anchor)),
+                )
+            elif (
                 idata is not None
                 and self.tune_method == "parametric"
                 and c_key in idata["posterior"]
@@ -242,6 +316,13 @@ class UniformConstant(TimeSeriesModel):
                 sigma=1,
                 shape=self.n_groups,
             )
+            if self.shared_anchor is not None:
+                # Keep the shared reference genuinely fixed by centering group
+                # deviations: the mean group multiplier stays at the anchor
+                # while group deviations remain signed and can cross zero.
+                # Without centering, all offsets can drift together and
+                # approximately undo the anchor.
+                c_offset = c_offset - pm.math.mean(c_offset)
             # Clip to bounds
             c_raw = c_shared + c_offset * c_sigma
             c = pm.Deterministic(
@@ -368,22 +449,63 @@ class UniformConstant(TimeSeriesModel):
             elif self.pool_type == "individual":
                 return self._individual_definition(model, data, priors, idata)
 
-    def _get_initval(self, initvals: dict[str, float], model: pm.Model) -> dict:
-        """Get the initval of the constant parameter.
+    def _interior_initial_value(self) -> float:
+        """Deterministic nonzero interior start for a free Uniform parameter.
 
-        Parameters
-        ----------
-        initvals : dict[str, float]
-            Calculated initvals based on data.
-        model : pm.Model
-            The model for which the initvals will be set.
-
-        Returns
-        -------
-        dict
-            Empty dictionary as no special initialization is needed.
+        Rule:
+        - explicit ``initial_value`` if provided;
+        - intervals containing zero: half of the boundary farther from zero
+          (ties toward positive), e.g. ``[-1, 1] -> 0.5``, ``[-2, 1] -> -1``,
+          ``[0.5, 1.5] -> 1.0``;
+        - intervals not containing zero: the interval midpoint.
         """
-        return {}
+        if self.initial_value is not None:
+            return float(self.initial_value)
+        lower = float(self.lower)
+        upper = float(self.upper)
+        if lower == upper:
+            return lower
+        if lower <= 0.0 <= upper:
+            if upper > 0.0 and (lower == 0.0 or upper >= -lower):
+                return 0.5 * upper
+            if lower < 0.0:
+                return 0.5 * lower
+        return 0.5 * (lower + upper)
+
+    def _get_initval(self, initvals: dict[str, float], model: pm.Model) -> dict:
+        """Return deterministic nonzero starts for free Uniform parameters.
+
+        ``pmx.find_MAP`` freezes the model before optimizing, so name-keyed
+        entries are used instead of unfrozen RV objects. The zero default for
+        a symmetric Uniform such as ``[-1, 1]`` is a zero-gradient saddle when
+        this component multiplies a zero-initialised Fourier component.
+        """
+        if self.pool_type == "partial" and self.shared_anchor is not None:
+            # c_shared is deterministic; group offsets start at zero so each
+            # group multiplier starts at the nonzero anchor.
+            return {}
+        var_name = (
+            f"uc_{self.model_idx} - c_shared"
+            if self.pool_type == "partial"
+            else f"uc_{self.model_idx} - c"
+        )
+        var = model.named_vars.get(var_name)
+        if var is None or var not in model.free_RVs:
+            return {}
+        if not isinstance(var.owner.op, pm.Uniform):
+            # Transferred truncated-normal/deterministic branches keep their
+            # own prior locations.
+            return {}
+        value = float(self._interior_initial_value())
+        shape = tuple(
+            int(dim) if dim is not None else int(self.n_groups)
+            for dim in var.type.shape
+        )
+        if len(shape) == 0:
+            payload: float | np.ndarray = value
+        else:
+            payload = np.full(shape, value, dtype=float)
+        return {var_name: payload}
 
     def _predict_map(
         self, future: pd.DataFrame, map_approx: dict[str, np.ndarray]
@@ -540,7 +662,12 @@ class UniformConstant(TimeSeriesModel):
         str
             String representation.
         """
+        anchor = (
+            f", shared_anchor={self.shared_anchor}"
+            if self.shared_anchor is not None
+            else ""
+        )
         return (
             f"UniformConstant(lower={self.lower}, upper={self.upper}, "
-            f"pool={self.pool_type}, tune={self.tune_method})"
+            f"pool={self.pool_type}, tune={self.tune_method}{anchor})"
         )

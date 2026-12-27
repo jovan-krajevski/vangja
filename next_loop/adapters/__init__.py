@@ -33,7 +33,12 @@ def get_adapter(root: Path, spec: DatasetSpec):
         from .opsd import OPSDAdapter
 
         return OPSDAdapter(root, spec)
+    if spec.adapter == "stocks":
+        from .stocks import StocksAdapter
+
+        return StocksAdapter(root, spec)
     if spec.adapter in {
+        "smart_home",
         "melbourne_pedestrian",
         "epa_ozone",
         "eurostat_mortality",

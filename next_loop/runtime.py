@@ -262,6 +262,8 @@ def fit_target_map(
     target_frame: pd.DataFrame,
     *,
     context_model: TimeSeriesModel | None = None,
+    context_frame: pd.DataFrame | None = None,
+    include_context_group: bool = False,
     use_transfer: bool = True,
     seed: int = 42,
     optimization_method: str = "L-BFGS-B",
@@ -291,6 +293,14 @@ def fit_target_map(
             if context_model.trace is None:
                 raise CommandError("context model has no posterior trace for transfer")
             kwargs["idata"] = context_model.trace
+    if include_context_group:
+        if context_frame is None or context_frame.empty:
+            raise CommandError("include_context_group=True requires a non-empty context_frame")
+        missing = {"ds", "y"} - set(context_frame.columns)
+        if missing:
+            raise CommandError(f"context_frame missing columns: {sorted(missing)}")
+        kwargs["include_source_in_target"] = True
+        kwargs["source_data"] = context_frame[["ds", "y"]].dropna().copy()
     model.fit(target_frame, **kwargs)
     if model.map_approx is None:
         raise CommandError("target MAP fit did not produce a map_approx")
@@ -302,6 +312,8 @@ def fit_target_nuts(
     target_frame: pd.DataFrame,
     *,
     context_model: TimeSeriesModel,
+    context_frame: pd.DataFrame | None = None,
+    include_context_group: bool = False,
     seed: int = 42,
     target_accept: float = 0.9,
     samples: int = 1000,
@@ -328,25 +340,33 @@ def fit_target_nuts(
     for idx, (n_samples, n_tune) in enumerate(specs, start=1):
         model = clone_model(template)
         start = time.perf_counter()
-        model.fit(
-            target_frame,
-            scaler=scaler,
-            scale_mode=scale_mode,
-            t_scale_params=context_model.t_scale_params,
-            idata=context_model.trace,
-            method="nuts",
-            nuts_sampler="nutpie",
-            samples=n_samples,
-            tune=n_tune,
-            chains=int(chains),
-            cores=int(cores),
-            target_accept=float(target_accept),
-            random_seed=int(seed),
-            progressbar=progressbar,
-            sigma_sd=0.5,
-            sigma_pool_type="individual",
-            sigma_shrinkage_strength=1,
-        )
+        fit_kwargs: dict[str, Any] = {
+            "scaler": scaler,
+            "scale_mode": scale_mode,
+            "t_scale_params": context_model.t_scale_params,
+            "idata": context_model.trace,
+            "method": "nuts",
+            "nuts_sampler": "nutpie",
+            "samples": n_samples,
+            "tune": n_tune,
+            "chains": int(chains),
+            "cores": int(cores),
+            "target_accept": float(target_accept),
+            "random_seed": int(seed),
+            "progressbar": progressbar,
+            "sigma_sd": 0.5,
+            "sigma_pool_type": "individual",
+            "sigma_shrinkage_strength": 1,
+        }
+        if include_context_group:
+            if context_frame is None or context_frame.empty:
+                raise CommandError("include_context_group=True requires a non-empty context_frame")
+            missing = {"ds", "y"} - set(context_frame.columns)
+            if missing:
+                raise CommandError(f"context_frame missing columns: {sorted(missing)}")
+            fit_kwargs["include_source_in_target"] = True
+            fit_kwargs["source_data"] = context_frame[["ds", "y"]].dropna().copy()
+        model.fit(target_frame, **fit_kwargs)
         elapsed = time.perf_counter() - start
         diag = model.fit_info.get("mcmc_diagnostics") if isinstance(model.fit_info, dict) else None
         ok, reason = mcmc_diagnostics_ok(diag)

@@ -41,6 +41,8 @@ Dataset IDs:
 | `A1_buildingsbench` | `buildingsbench` | BuildingsBench 200-building subset |
 | `A8_bikeshare` | `bike_share` | Bike-share daily rides |
 | `A6_camels` | `camels_streamflow` | CAMELS daily streamflow |
+| `dev/smart_home` | `smart_home` | Smart-home development showcase (development-only) |
+| `stocks` | `stocks` | Stocks intentional negative result (new 2015-2016 origins) |
 
 The same actions work directly from the shell for debugging:
 
@@ -61,9 +63,10 @@ uv run python -m next_loop.cli paper_checks --only abstract --check-only
 
 - **`list`** — shows all datasets with current status and, once `/run` has
   completed, dataset-level median Relative MAE vs persistence on both planned
-  horizons for Vangja + partial pooling + transfer, the TimeSeers-like model
-  (partial pooling, no transfer), the Prophet-like target-only model, and the
-  best mandatory baseline.  Pending datasets show `pending`.
+  horizons for the five Vangja comparators (transfer with hierarchical
+  context--target pooling; transfer only; hierarchical pooling without
+  transfer; target-only without transfer; full-history reference) and the best
+  mandatory baseline.  Pending datasets show `pending`.
 - **`explain`** — read-only plain-language explanation of the dataset,
   context/target sizes, frequency, horizons, origins, units, exact partial-
   pooling regime (shared-context vs local-context pair), **data scaling and
@@ -88,10 +91,12 @@ uv run python -m next_loop.cli paper_checks --only abstract --check-only
   `next_loop/work/<ID>/approval.json`.  Any later edit to a design file makes
   approval stale and blocks `/run` until explicit re-approval.
 - **`run`** — only after valid approval: full multi-origin experiment over the
-  planned horizons with all context/target fits, Vangja arms (headline transfer,
-  TimeSeers-like no-transfer, Prophet-like target-only, oracle, context-group
-  control where wired; unavailable arms are recorded explicitly) and mandatory
-  baseline suite on identical eligible unit×origin cells.  Persists per-origin
+  planned horizons with all context/target fits, the five Vangja comparators
+  (transfer + hierarchical; transfer only; hierarchical without transfer;
+  target-only without transfer; full-history reference) and mandatory baseline
+  suite on identical eligible unit×origin cells.  The two hierarchical Vangja
+  comparators include the long context series as a group in the partial-pooling
+  model; the transfer-only and target-only comparators do not.  Persists per-origin
   checkpoints, context traces, target MAP/fit metadata, metrics, failures,
   availability, forecasts and a manifest.  Checkpoints are fingerprinted
   (design hashes, seed, origin/unit, context window, input-data hashes):

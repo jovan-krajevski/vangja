@@ -69,6 +69,7 @@ UNITS_BY_SLUG: dict[str, tuple[str, str]] = {
     "buildingsbench": ("°C", "kWh"),
     "bike_share": ("°C", "daily rides"),
     "camels_streamflow": ("mm/day", "mm/day"),
+    "smart_home": ("°C", "kW"),
 }
 
 
@@ -273,10 +274,13 @@ def run_train_eval(
                 raise CommandError("no target frames available for shared panel fit")
             panel_frame = pd.concat(panel_parts, ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
             t_start = time.perf_counter()
+            context_for_target = transform_target_frame(context_frame[["ds", "y"]].copy(), target_transform)
             target_model = fit_target_map(
                 target_template,
                 panel_frame,
                 context_model=context_model,
+                context_frame=context_for_target,
+                include_context_group=True,
                 use_transfer=True,
                 seed=seed,
                 progressbar=False,
@@ -456,10 +460,13 @@ def run_train_eval(
             target_frame_fit = transform_target_frame(target_frame, target_transform)
             target_frame_fit["series"] = code
             t_start = time.perf_counter()
+            context_for_target = transform_target_frame(context_frame[["ds", "y"]].copy(), target_transform)
             target_model = fit_target_map(
                 target_template,
                 target_frame_fit,
                 context_model=context_model,
+                context_frame=context_for_target,
+                include_context_group=True,
                 use_transfer=True,
                 seed=seed,
                 progressbar=False,
@@ -530,6 +537,8 @@ def run_train_eval(
             grid_dates = pd.date_range(
                 f"{grid_year}-01-01", f"{grid_year}-12-31", freq="D"
             )
+            from .run_experiment import _group_code_for_series
+            gcode = _group_code_for_series(target_model, code)
             season_summary, season_curve = plot_seasonality_transfer(
                 context_model=context_model,
                 target_model=target_model,
@@ -538,6 +547,8 @@ def run_train_eval(
                 output=plots_dir / f"seasonality_transfer_{code}_{origin_ts.date()}.png",
                 context_unit=context_unit,
                 target_unit=seasonality_target_unit,
+                group_code=gcode,
+                context_group_code=0,
             )
             season_summary["origin"] = origin_ts.strftime("%Y-%m-%d")
             seasonality_summaries.append(season_summary)
@@ -555,7 +566,7 @@ def run_train_eval(
                     origin=origin_ts,
                     horizon=steps,
                     freq=spec.freq_alias,
-                    group_code=0,
+                    group_code=gcode,
                 )
                 if target_transform != "none":
                     forecast_df = inverse_forecast_frame(forecast_df, target_transform)

@@ -40,6 +40,7 @@ from .registry import (
     horizon_end,
     horizon_steps as registry_horizon_steps,
     min_context_obs,
+    min_horizon_obs,
     min_train_obs,
     train_days as spec_train_days,
 )
@@ -71,6 +72,7 @@ from .run_checkpoints import (
     read_json,
     restore_context_model,
     restore_target_model,
+    model_component_state,
     source_file_hashes,
     target_model_payload,
     verify_source_files,
@@ -155,100 +157,78 @@ def _model_forecast_raw(
     return pd.Series(np.asarray(raw, dtype=float), index=pd.DatetimeIndex(future["ds"])), group_code
 
 
+CORE_VANGJA_ARMS = (
+    "vangja_transfer",
+    "vangja_transfer_only",
+    "vangja_notransfer",
+    "vangja_target_only",
+    "vangja_oracle",
+)
+CONTEXT_GROUP_ARMS = {"vangja_transfer", "vangja_notransfer"}
+TRANSFER_ARMS = {"vangja_transfer", "vangja_transfer_only"}
+
+
+def _arm_includes_context_group(arm_name: str) -> bool:
+    return arm_name in CONTEXT_GROUP_ARMS
+
+
+def _arm_uses_transfer(arm_name: str) -> bool:
+    return arm_name in TRANSFER_ARMS
+
+
+def _arm_template(target_template, arm_name: str):
+    if arm_name == "vangja_transfer":
+        return clone_model(target_template)
+    if arm_name == "vangja_transfer_only":
+        return force_individual_pooling(clone_model(target_template))
+    if arm_name in {"vangja_notransfer", "vangja_oracle"}:
+        return strip_transfer(target_template)
+    if arm_name == "vangja_target_only":
+        return force_individual_pooling(strip_transfer(target_template))
+    raise ValueError(f"unknown target arm template {arm_name!r}")
+
+
+def _context_frame_for_target(context_frame, target_transform: str):
+    if context_frame is None:
+        return None
+    frame = context_frame[["ds", "y"]].copy()
+    return transform_target_frame(frame, target_transform)
+
+
 def _classify_arms(context_template, target_template) -> list[dict[str, Any]]:
-    context_has_slope = any(
-        type(leaf).__name__ == "LinearTrend" for leaf in context_template._get_leaf_components()
-    )
-    target_has_slope = any(
-        type(leaf).__name__ == "LinearTrend" for leaf in target_template._get_leaf_components()
-    )
-    trend_available = bool(context_has_slope and target_has_slope)
-    trend_reason = (
-        "available"
-        if trend_available
-        else "the approved context design is FlatTrend (no slope to transfer) and/"
-        "or target trend tune_method=None; trend-transfer potential is inactive per design"
-    )
-    arms = [
+    del context_template, target_template
+    return [
         {
             "name": "vangja_transfer",
-            "label": "Vangja + partial pooling + transfer (headline)",
+            "label": "Vangja with transfer and hierarchical pooling",
             "status": "available",
-            "reason": "approved design with context posterior transfer",
+            "reason": "context included as a partial-pooling group with posterior-to-prior transfer",
+        },
+        {
+            "name": "vangja_transfer_only",
+            "label": "Vangja with transfer only",
+            "status": "available",
+            "reason": "posterior-to-prior transfer without context group in the hierarchical likelihood",
         },
         {
             "name": "vangja_notransfer",
-            "label": "TimeSeers-like: Vangja + partial pooling, no transfer",
+            "label": "Hierarchical Vangja without transfer",
             "status": "available",
-            "reason": "same target model components/pooling with transfer stripped",
+            "reason": "context included as a partial-pooling group without transfer",
         },
         {
             "name": "vangja_target_only",
-            "label": "Prophet-like: Vangja target-only individual pooling, no transfer",
+            "label": "Target-only Vangja without transfer",
             "status": "available",
-            "reason": "individual pooling and transfer stripped",
-        },
-        {
-            "name": "vangja_transfer_trend",
-            "label": "Vangja seasonality + trend transfer arm",
-            "status": "available" if trend_available else "unavailable",
-            "reason": trend_reason,
+            "reason": "short target series only; independent parameters; no transfer",
         },
         {
             "name": "vangja_oracle",
-            "label": "Vangja oracle (full pre-origin target history)",
+            "label": "Full-history reference",
             "status": "available",
-            "reason": "same target structure fitted on full target history before origin",
-        },
-        {
-            "name": "vangja_context_group",
-            "label": "Vangja F-16 context-as-group control (no transfer prior)",
-            "status": "available",
-            "reason": "context included as an extra hierarchical group with transfer stripped",
+            "reason": "target-only model on all available pre-origin target history",
         },
     ]
-    for arm in ("context_X", "context_P", "context_A", "context_N", "context_S"):
-        arms.append(
-            {
-                "name": arm,
-                "label": arm,
-                "status": "not_defined",
-                "reason": "no separate pre-registered context arm in the current approved proposal; recorded as a methodology gap rather than fabricated",
-            }
-        )
-    return arms
-
-
-def _fit_context_group_map(
-    target_template,
-    train_frame: pd.DataFrame,
-    context_frame: pd.DataFrame,
-    *,
-    series_name: str,
-    context_model,
-    seed: int,
-):
-    model = clone_model(strip_transfer(target_template))
-    model.fit(
-        train_frame,
-        scaler="maxabs",
-        scale_mode="individual",
-        t_scale_params=context_model.t_scale_params,
-        include_source_in_target=True,
-        source_data=context_frame[["ds", "y"]].copy(),
-        method="mapx",
-        optimization_method="L-BFGS-B",
-        maxiter=10000,
-        map_starts=1,
-        random_seed=int(seed),
-        sigma_sd=0.5,
-        sigma_pool_type="individual",
-        sigma_shrinkage_strength=1,
-        progressbar=False,
-    )
-    if model.map_approx is None:
-        raise CommandError("context-group MAP fit produced no map_approx")
-    return model
 
 
 def _save_target_cell(
@@ -350,6 +330,8 @@ def _target_arm_fingerprint(
     return {
         **unit_fp,
         "arm": arm,
+        "include_context_group": _arm_includes_context_group(arm),
+        "use_transfer": _arm_uses_transfer(arm),
         "context_sha256": context_fp.get("context_sha256"),
         "context_trace_sha256": context_trace_sha,
     }
@@ -375,6 +357,8 @@ def _shared_target_arm_fingerprint(
         "seed": int(seed),
         "context_years": spec.extra.get("context_years"),
         "arm": arm,
+        "include_context_group": _arm_includes_context_group(arm),
+        "use_transfer": _arm_uses_transfer(arm),
         "context_sha256": context_fp.get("context_sha256"),
         "context_trace_sha256": context_trace_sha,
         "panel_train_sha256": frame_digest(panel_train),
@@ -396,22 +380,13 @@ def _resolve_output_path(out_dir: Path, value: str | Path) -> Path:
     return path if path.is_absolute() else out_dir / path
 
 
-def _arm_template(target_template, arm_name: str):
-    if arm_name == "vangja_transfer":
-        return clone_model(target_template)
-    if arm_name in {"vangja_notransfer", "vangja_oracle", "vangja_context_group"}:
-        return strip_transfer(target_template)
-    if arm_name == "vangja_target_only":
-        return force_individual_pooling(strip_transfer(target_template))
-    raise ValueError(f"unknown target arm template {arm_name!r}")
-
-
 def _model_context_metadata(model) -> dict[str, Any]:
     return {
         "groups": {str(k): str(v) for k, v in getattr(model, "groups_", {}).items()},
         "n_groups": int(getattr(model, "n_groups", 1)),
         "y_scale_params": json_safe(getattr(model, "y_scale_params", {})),
         "t_scale_params": json_safe(getattr(model, "t_scale_params", {})),
+        "component_state": model_component_state(model),
     }
 
 
@@ -488,6 +463,7 @@ def _context_cell_payload(context_payload: dict[str, Any], unit: str) -> dict[st
         "trace": context_payload.get("trace"),
         "params_summary": context_payload.get("params_summary"),
         "fit_info": context_payload.get("fit_info"),
+        "component_state": context_payload.get("component_state"),
     }
     if context_payload.get("shared_context"):
         out["shared_context"] = True
@@ -747,7 +723,7 @@ def _run_shared_origin(
     train_start = origin_ts - pd.Timedelta(days=spec_train_days(spec))
     min_train = min_train_obs(spec)
     min_ctx = min_context_obs(spec)
-    seasonal_period = 7 if spec.freq_alias == "D" else 52
+    seasonal_period = int(spec.extra.get("seasonal_period", 7 if spec.freq_alias == "D" else 52))
     metric_rows: list[dict[str, Any]] = []
     failure_rows: list[dict[str, Any]] = []
     forecast_frames: list[pd.DataFrame] = []
@@ -762,7 +738,15 @@ def _run_shared_origin(
         "arm_fits": {},
     }
     unit_data: dict[str, tuple[pd.DataFrame, pd.DataFrame, list[tuple[str, int, pd.DataFrame]]]] = {}
+    allowed_units = None
+    universe_fn = getattr(adapter, "eligible_units_for_origin", None)
+    if callable(universe_fn):
+        allowed_units = set(universe_fn(origin_ts))
     for code in sorted(all_targets):
+        if allowed_units is not None and code not in allowed_units:
+            origin_summary["units_skipped"][code] = "not_in_origin_universe"
+            availability_rows.append({"dataset_id": spec.dataset_id, "origin": origin_label, "series": code, "decision": "excluded", "reason": "not in origin universe"})
+            continue
         full_target = all_targets[code].copy()
         full_target["ds"] = pd.to_datetime(full_target["ds"])
         train_frame = full_target[(full_target["ds"] >= train_start) & (full_target["ds"] <= cutoff)].copy().sort_values("ds").reset_index(drop=True)
@@ -774,7 +758,7 @@ def _run_shared_origin(
         horizons = []
         for hkey, steps in horizon_cases:
             obs = _obs_for_horizon(full_target, origin_ts, steps, spec.freq_alias)
-            min_obs = int(math.ceil(0.8 * steps))
+            min_obs = min_horizon_obs(spec, steps)
             if len(obs) < min_obs:
                 failure_rows.append({"origin": origin_label, "series": code, "stage": "eligibility_horizon", "method": "", "horizon": hkey, "reason": f"n_test={len(obs)} (<80% of {steps})"})
                 availability_rows.append({"dataset_id": spec.dataset_id, "origin": origin_label, "series": code, "horizon": hkey, "decision": "excluded", "reason": f"n_test={len(obs)} (<80% of {steps})"})
@@ -917,6 +901,7 @@ def _run_shared_origin(
         ignore_index=True,
     )
     panel_train = panel_train.sort_values(["series", "ds"]).reset_index(drop=True)
+    ctx_for_fit = _context_frame_for_target(context_frame, target_transform)
     arm_models: dict[str, Any] = {}
     shared_context_trace_sha = sha256_file(first_trace)
 
@@ -1025,9 +1010,52 @@ def _run_shared_origin(
                 failure_rows.append({"origin": origin_label, "series": code, "stage": "target_fit", "method": name, "horizon": "", "reason": reason})
         release_fit_memory()
 
-    fit_arm("vangja_transfer", lambda: fit_target_map(target_template, panel_train, context_model=ctx_model, use_transfer=True, seed=seed))
-    fit_arm("vangja_notransfer", lambda: fit_target_map(strip_transfer(target_template), panel_train, context_model=ctx_model, use_transfer=False, seed=seed))
-    fit_arm("vangja_target_only", lambda: fit_target_map(force_individual_pooling(strip_transfer(target_template)), panel_train, context_model=ctx_model, use_transfer=False, seed=seed))
+    fit_arm(
+        "vangja_transfer",
+        lambda: fit_target_map(
+            target_template,
+            panel_train,
+            context_model=ctx_model,
+            context_frame=ctx_for_fit,
+            include_context_group=True,
+            use_transfer=True,
+            seed=seed,
+        ),
+    )
+    fit_arm(
+        "vangja_transfer_only",
+        lambda: fit_target_map(
+            force_individual_pooling(clone_model(target_template)),
+            panel_train,
+            context_model=ctx_model,
+            include_context_group=False,
+            use_transfer=True,
+            seed=seed,
+        ),
+    )
+    fit_arm(
+        "vangja_notransfer",
+        lambda: fit_target_map(
+            strip_transfer(target_template),
+            panel_train,
+            context_model=ctx_model,
+            context_frame=ctx_for_fit,
+            include_context_group=True,
+            use_transfer=False,
+            seed=seed,
+        ),
+    )
+    fit_arm(
+        "vangja_target_only",
+        lambda: fit_target_map(
+            force_individual_pooling(strip_transfer(target_template)),
+            panel_train,
+            context_model=ctx_model,
+            include_context_group=False,
+            use_transfer=False,
+            seed=seed,
+        ),
+    )
     if arms_by_name.get("vangja_oracle", {}).get("status") == "available":
         oracle_panel = pd.concat(
             [
@@ -1036,12 +1064,18 @@ def _run_shared_origin(
             ],
             ignore_index=True,
         ).sort_values(["series", "ds"]).reset_index(drop=True)
-        fit_arm("vangja_oracle", lambda: fit_target_map(strip_transfer(target_template), oracle_panel, context_model=ctx_model, use_transfer=False, seed=seed), arm_data=oracle_panel)
-    if arms_by_name.get("vangja_context_group", {}).get("status") == "available":
-        ctx_series = transform_target_frame(context_frame[["ds", "y"]].copy(), target_transform)
-        ctx_series["series"] = "__context__"
-        panel_plus = pd.concat([panel_train, ctx_series], ignore_index=True).sort_values(["series", "ds"]).reset_index(drop=True)
-        fit_arm("vangja_context_group", lambda: fit_target_map(strip_transfer(target_template), panel_plus, context_model=ctx_model, use_transfer=False, seed=seed), arm_data=panel_plus)
+        fit_arm(
+            "vangja_oracle",
+            lambda: fit_target_map(
+                strip_transfer(target_template),
+                oracle_panel,
+                context_model=ctx_model,
+                include_context_group=False,
+                use_transfer=False,
+                seed=seed,
+            ),
+            arm_data=oracle_panel,
+        )
 
     # Evaluate panel arms per unit and horizon.
     for code, (full_target, train_frame, horizons) in unit_data.items():
@@ -1177,7 +1211,7 @@ def run_experiment(
         origin_summaries: dict[str, Any] = {}
         context_unit, target_unit = UNITS_BY_SLUG.get(spec.slug, ("context", "target"))
         period = 365.25
-        seasonal_period = 7 if spec.freq_alias == "D" else 52
+        seasonal_period = int(spec.extra.get("seasonal_period", 7 if spec.freq_alias == "D" else 52))
 
         for origin_ts, horizon_cases in origin_plan:
             origin_label = origin_ts.strftime("%Y-%m-%d")
@@ -1264,7 +1298,15 @@ def run_experiment(
                 origin_forecast_frames.extend(s_forecasts)
                 origin_summary.update(s_summary)
                 availability_rows.extend(s_avail)
+            local_allowed_units = None
+            universe_fn_local = getattr(adapter, "eligible_units_for_origin", None)
+            if callable(universe_fn_local):
+                local_allowed_units = set(universe_fn_local(origin_ts))
             for u_idx, code in enumerate(sorted(all_targets), start=1) if not shared_context else []:
+                if local_allowed_units is not None and code not in local_allowed_units:
+                    origin_summary["units_skipped"][code] = "not_in_origin_universe"
+                    availability_rows.append({"dataset_id": spec.dataset_id, "origin": origin_label, "series": code, "decision": "excluded", "reason": "not in origin universe"})
+                    continue
                 full_target = all_targets[code].copy()
                 full_target["ds"] = pd.to_datetime(full_target["ds"])
                 train_frame = full_target[
@@ -1296,7 +1338,7 @@ def run_experiment(
                 horizon_data: list[tuple[str, int, pd.DataFrame]] = []
                 for hkey, steps in horizon_cases:
                     obs = _obs_for_horizon(full_target, origin_ts, steps, spec.freq_alias)
-                    min_obs = int(math.ceil(0.8 * steps))
+                    min_obs = min_horizon_obs(spec, steps)
                     if len(obs) < min_obs:
                         origin_failure_rows.append(
                             {
@@ -1477,6 +1519,7 @@ def run_experiment(
                 assert context_frame is not None and ctx_model is not None and ctx_payload is not None and ctx_fp is not None
                 train_for_fit = transform_target_frame(train_frame, target_transform)
                 train_for_fit["series"] = code
+                ctx_for_fit = _context_frame_for_target(context_frame, target_transform)
                 target_arm_models: dict[str, Any] = {}
 
                 def _try_fit_arm(arm_name: str, builder):
@@ -1578,11 +1621,38 @@ def run_experiment(
 
                 _try_fit_arm(
                     "vangja_transfer",
-                    lambda: fit_target_map(target_template, train_for_fit, context_model=ctx_model, use_transfer=True, seed=seed),
+                    lambda: fit_target_map(
+                        target_template,
+                        train_for_fit,
+                        context_model=ctx_model,
+                        context_frame=ctx_for_fit,
+                        include_context_group=True,
+                        use_transfer=True,
+                        seed=seed,
+                    ),
+                )
+                _try_fit_arm(
+                    "vangja_transfer_only",
+                    lambda: fit_target_map(
+                        force_individual_pooling(clone_model(target_template)),
+                        train_for_fit,
+                        context_model=ctx_model,
+                        include_context_group=False,
+                        use_transfer=True,
+                        seed=seed,
+                    ),
                 )
                 _try_fit_arm(
                     "vangja_notransfer",
-                    lambda: fit_target_map(strip_transfer(target_template), train_for_fit, context_model=ctx_model, use_transfer=False, seed=seed),
+                    lambda: fit_target_map(
+                        strip_transfer(target_template),
+                        train_for_fit,
+                        context_model=ctx_model,
+                        context_frame=ctx_for_fit,
+                        include_context_group=True,
+                        use_transfer=False,
+                        seed=seed,
+                    ),
                 )
                 _try_fit_arm(
                     "vangja_target_only",
@@ -1590,6 +1660,7 @@ def run_experiment(
                         force_individual_pooling(strip_transfer(target_template)),
                         train_for_fit,
                         context_model=ctx_model,
+                        include_context_group=False,
                         use_transfer=False,
                         seed=seed,
                     ),
@@ -1603,19 +1674,8 @@ def run_experiment(
                             strip_transfer(target_template),
                             oracle_frame,
                             context_model=None,
+                            include_context_group=False,
                             use_transfer=False,
-                            seed=seed,
-                        ),
-                    )
-                if arms_by_name.get("vangja_context_group", {}).get("status") == "available":
-                    _try_fit_arm(
-                        "vangja_context_group",
-                        lambda: _fit_context_group_map(
-                            target_template,
-                            train_for_fit,
-                            transform_target_frame(context_frame, target_transform),
-                            series_name=code,
-                            context_model=ctx_model,
                             seed=seed,
                         ),
                     )
@@ -1949,10 +2009,10 @@ def run_experiment(
                         hdata.setdefault("arms", {})[method] = agg
                     elif method in baseline_names:
                         hdata.setdefault("baselines", {})[method] = agg
-                # Direct listing keys for the four-model comparison.
-                hdata["vangja_transfer"] = hdata.get("arms", {}).get("vangja_transfer")
-                hdata["vangja_notransfer"] = hdata.get("arms", {}).get("vangja_notransfer")
-                hdata["vangja_target_only"] = hdata.get("arms", {}).get("vangja_target_only")
+                # Direct listing keys for every configured comparator arm.
+                for arm in arms_metadata:
+                    arm_name = str(arm["name"])
+                    hdata[arm_name] = hdata.get("arms", {}).get(arm_name)
                 baseline_entries = {
                     name: entry
                     for name, entry in hdata.get("baselines", {}).items()
@@ -1967,13 +2027,12 @@ def run_experiment(
                     hdata["best_baseline"] = {"name": None, "median_rel_mae": None}
             else:
                 hdata = {
-                    "vangja_transfer": None,
-                    "vangja_notransfer": None,
-                    "vangja_target_only": None,
                     "best_baseline": {"name": None, "median_rel_mae": None},
                     "arms": {},
                     "baselines": {},
                 }
+                for arm in arms_metadata:
+                    hdata[str(arm["name"])] = None
             horizons_out[hkey] = hdata
             horizon_labels[hkey] = f"{hkey} {spec.horizons[hkey]}"
 
@@ -2010,8 +2069,10 @@ def run_experiment(
         }
         summary["approval"] = {
             "approved_at": approval.get("approved_at"),
+            "approved_by": approval.get("approved_by"),
             "note": approval.get("note"),
             "design_hashes": approval.get("design_hashes"),
+            "development_only": bool(approval.get("development_only")),
         }
         save_json(out_dir / "summary.json", summary)
         files: dict[str, str] = {}
@@ -2026,7 +2087,11 @@ def run_experiment(
             "slug": spec.slug,
             "design_hashes": hashes,
             "target_transform": target_transform,
-            "approval_hash": sha256_file(root_path / "next_loop" / "work" / spec.dataset_id / "approval.json"),
+            "approval_hash": (
+                sha256_file(root_path / "next_loop" / "work" / spec.dataset_id / "approval.json")
+                if (root_path / "next_loop" / "work" / spec.dataset_id / "approval.json").is_file()
+                else None
+            ),
             "files": files,
         }
         save_json(out_dir / "manifest.json", manifest)
@@ -2058,9 +2123,11 @@ def run_experiment(
             hdata = horizons_out.get(hkey) or {}
             lines.append(f"## {hlabel}")
             for key, label in (
-                ("vangja_transfer", "Vangja + partial pooling + transfer"),
-                ("vangja_notransfer", "TimeSeers-like (partial pooling, no transfer)"),
-                ("vangja_target_only", "Prophet-like (target-only)"),
+                ("vangja_transfer", "Vangja: transfer + hierarchical pooling"),
+                ("vangja_transfer_only", "Vangja: transfer only"),
+                ("vangja_notransfer", "Hierarchical Vangja without transfer"),
+                ("vangja_target_only", "Target-only Vangja without transfer"),
+                ("vangja_oracle", "Full-history reference"),
             ):
                 entry = hdata.get(key) or {}
                 val = entry.get("median_rel_mae") if isinstance(entry, dict) else None

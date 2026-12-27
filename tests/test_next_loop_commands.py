@@ -63,11 +63,11 @@ def test_list_explain_all_datasets_without_experiments(tmp_path: Path):
     for spec in all_datasets():
         assert spec.dataset_id in listing
         assert spec.slug in listing
-    assert listing.count("T1 91d-equiv") == 8
-    assert listing.count("T2 365d-equiv") == 8
-    assert "Vangja+PP+transfer=pending" in listing
-    assert "TimeSeers-like (PP,no transfer)=pending" in listing
-    assert "Prophet-like (target-only)=pending" in listing
+    assert listing.count("T1 —") == 10
+    assert listing.count("T2 —") == 9
+    assert "Vangja with transfer and hierarchical pooling=pending" in listing
+    assert "Hierarchical Vangja without transfer=pending" in listing
+    assert "Target-only Vangja without transfer=pending" in listing
     assert "best baseline=pending" in listing
     assert "DATASETS done=" not in listing
 
@@ -113,11 +113,11 @@ def test_list_shows_four_models_once_run_summary_exists(tmp_path: Path):
     (run_dir / "summary.json").write_text(json.dumps(summary))
     listing = render_list(tmp_path)
     block = listing.split("- **A2_opsd")[1].split("- **A7_pedestrian")[0]
-    assert "Vangja+PP+transfer=0.8123" in block
-    assert "TimeSeers-like (PP,no transfer)=0.9234" in block
-    assert "Prophet-like (target-only)=1.1234" in block
+    assert "Vangja with transfer and hierarchical pooling=0.8123" in block
+    assert "Hierarchical Vangja without transfer=0.9234" in block
+    assert "Target-only Vangja without transfer=1.1234" in block
     assert "best baseline=0.9912 (arima_111)" in block
-    assert "T2 365d-equiv" in block and "0.9123" in block and "1.0000 (persistence)" in block
+    assert "T2 —" in block and "0.9123" in block and "1.0000 (persistence)" in block
 
 
 def test_approval_hash_invalidation_revoke_and_run_gate(tmp_path: Path):
@@ -151,6 +151,65 @@ def test_approval_hash_invalidation_revoke_and_run_gate(tmp_path: Path):
     state = load_state(tmp_path, spec)
     assert state["stages"]["train_eval"]["status"] == "done"
     assert design_hashes(tmp_path, spec)
+
+
+def test_development_only_waiver_tracks_current_design_without_approval_file(tmp_path: Path):
+    from next_loop.workflow_state import approval_path, state_with_approval
+
+    _copy_design(tmp_path)
+    smart = get_dataset("dev/smart_home")
+    assert not approval_path(tmp_path, smart).exists()
+
+    ok, reason, payload = approval_status(tmp_path, smart)
+    assert ok is True
+    assert "development-only" in reason
+    assert payload is not None
+    assert payload["development_only"] is True
+    assert payload["approved_by"] == "development_only_waiver"
+    assert payload["design_hashes"] == design_hashes(tmp_path, smart)
+    assert require_approval(tmp_path, smart)["design_hashes"] == payload["design_hashes"]
+    assert not approval_path(tmp_path, smart).exists()
+
+    state = state_with_approval(tmp_path, smart)
+    assert state["approval"]["approved"] is True
+    assert state["approval"]["development_only"] is True
+    assert state["approval"]["approved_by"] == "development_only_waiver"
+    assert state["approval"]["design_hashes"] == design_hashes(tmp_path, smart)
+
+    old_hashes = dict(payload["design_hashes"])
+    with smart.design_path(tmp_path).open("a", encoding="utf-8") as handle:
+        handle.write("\n<!-- development design edit -->\n")
+    new_hashes = design_hashes(tmp_path, smart)
+    assert new_hashes != old_hashes
+
+    ok, reason, payload = approval_status(tmp_path, smart)
+    assert ok is True
+    assert "development-only" in reason
+    assert payload["design_hashes"] == new_hashes
+    require_approval(tmp_path, smart)
+    state = state_with_approval(tmp_path, smart)
+    assert state["approval"]["approved"] is True
+    assert state["approval"]["design_hashes"] == new_hashes
+    assert not approval_path(tmp_path, smart).exists()
+
+
+def test_development_only_waiver_does_not_leak_to_other_datasets(tmp_path: Path):
+    from next_loop.registry import all_datasets, is_development_only
+
+    _copy_design(tmp_path)
+    smart = get_dataset("dev/smart_home")
+    assert is_development_only(smart) is True
+    assert approval_status(tmp_path, smart)[0] is True
+
+    others = [spec for spec in all_datasets() if spec.dataset_id != smart.dataset_id]
+    assert others
+    for spec in others:
+        assert is_development_only(spec) is False
+        ok, reason, _ = approval_status(tmp_path, spec)
+        assert ok is False
+        assert "no design approval recorded" in reason
+        with pytest.raises(PermissionError):
+            require_approval(tmp_path, spec)
 
 
 def test_cli_approve_list_explain_and_unimplemented_dataset(tmp_path: Path, capsys):
@@ -434,14 +493,16 @@ def test_train_eval_orchestration_training_only_with_mocked_fits(tmp_path: Path,
 
     _copy_design(tmp_path)
     spec = get_dataset("A2_opsd")
-    origin = pd.Timestamp("2018-01-01")
+    origin = pd.Timestamp(spec.default_t1_origins[0])
     train_dates = pd.date_range(origin - pd.Timedelta(days=91), periods=91, freq="D")
 
     class FakeAdapter:
         implemented = True
 
         def load_training_targets(self, origin_arg, train_days=91, units=None):
-            frame = pd.DataFrame({"ds": train_dates, "y": np.linspace(100.0, 200.0, len(train_dates))})
+            o = pd.Timestamp(origin_arg)
+            dates = pd.date_range(o - pd.Timedelta(days=91), periods=91, freq="D")
+            frame = pd.DataFrame({"ds": dates, "y": np.linspace(100.0, 200.0, len(dates))})
             return {"DE": frame.copy(), "FR": frame.copy()}, {"DE": "transparency", "FR": "transparency"}
 
         def unit_eligibility(self, targets, min_train_days=73):
@@ -560,7 +621,7 @@ def test_train_eval_orchestration_training_only_with_mocked_fits(tmp_path: Path,
     assert (out_dir / "manifest.json").is_file()
     assert (out_dir / "train_metrics.csv").is_file()
     assert (out_dir / "no_truth_forecasts.csv").is_file()
-    assert (out_dir / "plots" / "three_panel_DE_2018-01-01.png").is_file()
+    assert (out_dir / "plots" / f"three_panel_DE_{origin:%Y-%m-%d}.png").is_file()
     assert (out_dir / "plots" / "forecast_DE_T2_365_no_truth.png").is_file()
     assert load_state(tmp_path, spec)["stages"]["train_eval"]["status"] == "done"
 
@@ -573,7 +634,7 @@ def test_train_eval_local_dataset_without_default_representatives_uses_two_units
 
     _copy_design(tmp_path)
     spec = get_dataset("A5_ozone")
-    origin = pd.Timestamp("2018-01-01")
+    origin = pd.Timestamp(spec.default_t1_origins[0])
     train_dates = pd.date_range(origin - pd.Timedelta(days=91), periods=91, freq="D")
 
     class FakeAdapter:
@@ -581,7 +642,9 @@ def test_train_eval_local_dataset_without_default_representatives_uses_two_units
         shared_context = False
 
         def load_training_targets(self, origin_arg, train_days=91, units=None):
-            frame = pd.DataFrame({"ds": train_dates, "y": np.linspace(0.02, 0.05, len(train_dates))})
+            o = pd.Timestamp(origin_arg)
+            dates = pd.date_range(o - pd.Timedelta(days=91), periods=91, freq="D")
+            frame = pd.DataFrame({"ds": dates, "y": np.linspace(0.02, 0.05, len(dates))})
             return {code: frame.copy() for code in ["SITE_A", "SITE_B", "SITE_C"]}, {code: "cache" for code in ["SITE_A", "SITE_B", "SITE_C"]}
 
         def unit_eligibility(self, targets, min_train_days=73):
@@ -849,6 +912,10 @@ def test_paper_story_rewrites_main_story_and_moves_legacy_results(tmp_path: Path
     assert "just-for-fun" not in payload["abstract"]
     assert "TimeSeers" not in payload["abstract"]
     assert "hierarchical no-transfer" in payload["abstract"]
+    assert "maxabs/individual scaling and single-start MAP" in payload["methodology_block"]
+    assert "minmax/individual scaling and single-start MAP" not in payload["methodology_block"]
+    assert "anchored raw-product partial-pooling UniformConstant on $[-2,2]$" in payload["methodology_block"]
+    assert "sign-flipping uniform constant on $[-1,1]$" not in payload["methodology_block"]
     assert "tab:next_loop_main" in payload["results_block"]
     doc = (
         "\\documentclass{amsart}\n\\begin{document}\n\\begin{abstract}\nOld stocks abstract.\n\\newline\n\\noindent \\textit{Keywords.} Bayesian\n\\end{abstract}\n"
@@ -946,9 +1013,26 @@ def test_run_resume_preserves_failures_and_calls_audit(tmp_path: Path, monkeypat
         (run_dir / "checkpoints" / f"{origin}.json").write_text(
             json.dumps({"schema": SCHEMA_ORIGIN, "fingerprint": fingerprint, "source_files": {}, "summary": {"n_metric_rows": 1, "n_failures": 1}})
         )
-        pd.DataFrame([{"series": "DE", "origin": origin, "horizon": "T1", "config": "vangja_transfer", "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": 1.0, "persistence_mae_scaled": 1.0, "rel_mae": 1.0, "excluded": False, "target_scale": 100.0, "fallback": False, "fallback_reason": ""}]).to_csv(run_dir / "metrics" / f"metrics_{origin}.csv", index=False)
+        metric_rows = []
+        for config, rel_mae in (
+            ("vangja_transfer", 1.0),
+            ("vangja_transfer_only", 0.8),
+            ("vangja_notransfer", 1.1),
+            ("vangja_target_only", 1.2),
+            ("vangja_oracle", 0.9),
+            ("hw_da", 1.05),
+        ):
+            metric_rows.append(
+                {
+                    "series": "DE", "origin": origin, "horizon": "T1", "config": config,
+                    "n": 91, "mae": 1.0, "rmse": 1.0, "mape": 0.1, "mae_scaled": rel_mae,
+                    "persistence_mae_scaled": 1.0, "rel_mae": rel_mae, "excluded": False,
+                    "target_scale": 100.0, "fallback": False, "fallback_reason": "",
+                }
+            )
+        pd.DataFrame(metric_rows).to_csv(run_dir / "metrics" / f"metrics_{origin}.csv", index=False)
         pd.DataFrame([{"origin": origin, "series": "CS", "stage": "eligibility_train", "method": "", "horizon": "", "reason": "n_train=0 (<73)"}]).to_csv(run_dir / "metrics" / f"failures_{origin}.csv", index=False)
-    pd.DataFrame([{"dataset_id": "A2_opsd", "origin": "2018-01-01", "series": "CS", "horizon": "", "decision": "excluded", "reason": "n_train=0 (<73)"}]).to_csv(run_dir / "availability.csv", index=False)
+    pd.DataFrame([{"dataset_id": "A2_opsd", "origin": spec.default_t1_origins[0], "series": "CS", "horizon": "", "decision": "excluded", "reason": "n_train=0 (<73)"}]).to_csv(run_dir / "availability.csv", index=False)
 
     class FakeAdapter:
         implemented = True
@@ -972,6 +1056,11 @@ def test_run_resume_preserves_failures_and_calls_audit(tmp_path: Path, monkeypat
     availability = pd.read_csv(run_dir / "availability.csv")
     assert len(failures) == 4 and len(availability) == 1
     assert summary["audit"]["n_audit_metric_rows"] == 0
+    t1 = summary["horizons"]["T1"]
+    assert t1["vangja_transfer_only"]["median_rel_mae"] == pytest.approx(0.8)
+    assert t1["vangja_oracle"]["median_rel_mae"] == pytest.approx(0.9)
+    assert "Vangja: transfer only: 0.8000" in message
+    assert "Full-history reference: 0.9000" in message
 
 
 def test_run_paper_integration_applies_story_layout_and_claims(tmp_path: Path):
@@ -1161,3 +1250,155 @@ def test_run_records_target_transform_and_resumes_matching_checkpoints(tmp_path:
     assert summary["target_transform"] == "log1p"
     manifest = json.loads((run_dir / "manifest.json").read_text())
     assert manifest["target_transform"] == "log1p"
+
+
+def test_smart_home_and_stocks_commands_registry_designs_and_origins(tmp_path: Path):
+    from next_loop.adapters import get_adapter
+    from next_loop.registry import benchmark_datasets, min_horizon_obs
+
+    assert len(benchmark_datasets()) == 8
+    smart = get_dataset("dev/smart_home")
+    stocks = get_dataset("stocks")
+    assert smart.slug == "smart_home"
+    assert smart.extra.get("paper_role") == "development_showcase"
+    assert smart.pooling_regime == "shared"
+    assert smart.default_t1_origins == ("2016-04-01",)
+    assert smart.default_t2_origins == ("2016-07-01",)
+    assert stocks.slug == "stocks"
+    assert stocks.extra.get("paper_role") == "negative_result"
+    assert len(stocks.default_t1_origins) == 24
+    assert stocks.default_t1_origins[0] == "2015-01-01"
+    assert stocks.default_t1_origins[-1] == "2016-12-01"
+    assert "2013-01-01" not in stocks.default_t1_origins
+    assert "2023-01-01" not in stocks.default_t1_origins
+    assert stocks.default_t2_origins == ()
+    assert min_horizon_obs(stocks, 365) == 201
+    assert min_horizon_obs(smart, 260) == 208
+
+    # Draft designs are parseable and present for explain/approval.
+    for spec in (smart, stocks):
+        design = REPO_ROOT / spec.design_relpath
+        assert design.is_file()
+        ctx_model, target_model = parse_design_models(design)
+        assert ctx_model is not None and target_model is not None
+
+    extension = (REPO_ROOT / ".pi" / "extensions" / "next-loop" / "index.ts").read_text()
+    assert '"dev/smart_home"' in extension
+    assert '"stocks"' in extension
+
+    # Missing cache under a clean root must fail loudly, never silently create results.
+    for spec in (smart, stocks):
+        adapter = get_adapter(tmp_path, spec)
+        assert adapter.implemented is True
+        with pytest.raises(FileNotFoundError, match="cache"):
+            adapter.load_training_targets("2016-04-01")
+
+
+def test_smart_home_and_stocks_local_caches_when_present():
+    from next_loop.adapters import get_adapter
+
+    root = REPO_ROOT
+    smart = get_dataset("dev/smart_home")
+    smart_adapter = get_adapter(root, smart)
+    if (root / "next_loop" / "cache" / "smart_home" / "targets.csv").is_file():
+        targets, _ = smart_adapter.load_training_targets("2016-04-01", train_days=91)
+        assert len(targets) == 4 and all(len(df) == 91 for df in targets.values())
+        ctx = smart_adapter.load_context("Fridge [kW]", "2016-07-01")
+        assert pd.Timestamp(ctx["ds"].max()) <= pd.Timestamp("2016-06-30")
+
+    stocks = get_dataset("stocks")
+    stock_adapter = get_adapter(root, stocks)
+    cache_dir = root / "next_loop" / "cache" / "stocks"
+    if (cache_dir / "metadata.json").is_file():
+        units = stock_adapter.eligible_units_for_origin("2015-01-01")
+        assert len(units) >= 300
+        targets, _ = stock_adapter.load_training_targets(
+            "2015-01-01", train_days=91, units=["AAPL", "MSFT"]
+        )
+        assert all(len(df) >= 50 for df in targets.values())
+        ctx = stock_adapter.load_context("AAPL", "2015-01-01")
+        assert len(ctx) >= 365
+        assert pd.Timestamp(ctx["ds"].max()) <= pd.Timestamp("2014-12-31")
+
+
+def test_paper_update_discovers_nested_development_dataset_and_marks_dev_only(tmp_path: Path):
+    from next_loop.paper_appendices import build_completed_appendix
+    from next_loop.paper_update import _iter_completed_work_summaries, _story_records
+
+    spec = get_dataset("dev/smart_home")
+    meth = tmp_path / "next_loop" / "work" / "dev" / "smart_home" / "methodology"
+    meth.mkdir(parents=True)
+    summary = {
+        "design_hashes": {},
+        "target_transform": "none",
+        "horizons": ["T1", "T2"],
+        "comparison_table": [],
+        "paired_contrasts": [],
+        "gaps": [],
+    }
+    (meth / "summary.json").write_text(json.dumps(summary))
+    (meth / "manifest.json").write_text(json.dumps({"schema": "manifest"}))
+
+    found = list(_iter_completed_work_summaries(tmp_path))
+    assert [(s.dataset_id, sp) for s, sp, _ in found] == [("dev/smart_home", meth / "summary.json")]
+    # Extra studies must not enter the main benchmark story records.
+    assert _story_records(tmp_path, spec, summary, "summary.json", "0" * 64) == []
+
+    text, claims = build_completed_appendix(
+        spec=spec,
+        number=9,
+        methodology_summary=summary,
+        methodology_manifest_sha="0" * 64,
+        methodology_summary_rel="summary.json",
+        workflow_summary=None,
+        workflow_manifest_sha=None,
+        workflow_summary_rel=None,
+    )
+    assert "Development showcase only" in text
+    assert "app:dataset-smart-home" in text
+    assert claims == []
+
+
+def test_completed_appendix_breaks_long_path_like_target_fields():
+    from next_loop.paper_appendices import build_completed_appendix
+
+    spec = get_dataset("dev/smart_home")
+    summary = {
+        "design_hashes": {},
+        "target_transform": "none",
+        "horizons": ["T1", "T2"],
+        "comparison_table": [],
+        "paired_contrasts": [],
+        "gaps": [],
+    }
+    text, claims = build_completed_appendix(
+        spec=spec,
+        number=9,
+        methodology_summary=summary,
+        methodology_manifest_sha="0" * 64,
+        methodology_summary_rel="summary.json",
+        workflow_summary=None,
+        workflow_manifest_sha=None,
+        workflow_summary_rel=None,
+    )
+    assert claims == []
+    # Long path-like target prose must expose LaTeX break points so it cannot
+    # overflow the page margin (visual-QA regression on the smart-home target).
+    marker = (
+        r"fixed\_\allowbreak{}case\_\allowbreak{}studies/\allowbreak{}"
+        r"smart\_\allowbreak{}home/\allowbreak{}data/\allowbreak{}"
+        r"smart\_\allowbreak{}home\_\allowbreak{}daily.csv"
+    )
+    assert marker in text
+    assert "anchored partial-pooling UniformConstant on $[-2,2]$" in text
+    assert "sign-flipping uniform constant on [-1,1]$" not in text
+
+
+def test_methodology_approval_evidence_names_development_only_waiver():
+    from next_loop.methodology import _approval_evidence
+    from next_loop.registry import get_dataset
+
+    dev = _approval_evidence(get_dataset("dev/smart_home"))
+    assert "development-only waiver" in dev and "no approval.json" in dev
+    normal = _approval_evidence(get_dataset("A2_opsd"))
+    assert normal.endswith("approval.json")

@@ -349,6 +349,14 @@ def run_bayesian_workflow(
             "design_hashes": hashes,
             "context_model_components": describe_model_components(context_template),
             "target_model_components": describe_model_components(target_template),
+            "stage2_includes_context_group": True,
+            "core_comparators": [
+                "Vangja with transfer and hierarchical pooling",
+                "Vangja with transfer only",
+                "Hierarchical Vangja without transfer",
+                "Target-only Vangja without transfer",
+                "Full-history reference",
+            ],
             "prior_scale_factors": list(sensitivity_factors),
             "prior_predictive_samples": int(prior_predictive_samples),
             "holdout_days": int(holdout_days),
@@ -694,6 +702,10 @@ def run_bayesian_workflow(
                 f"- transfer sanity: ok={ts['ok']}, mapping={ts['mapping']}, dropped={ts['dropped']}"
             )
             lines.append("")
+        lines.append(
+            "Stage-2 model: joint hierarchical partial pooling over the long context group and the short target group(s), with the Stage-1 posterior transferred as prior."
+        )
+        lines.append("")
         lines.append(f"Artifacts: {out_dir.relative_to(root_path)} (all plots replottable from data/ with no refit)")
         return "\n".join(lines) + "\n", workflow_summary
     except Exception as exc:

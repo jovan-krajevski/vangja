@@ -95,6 +95,7 @@ STRUCTURAL_DECIMALS: dict[str, str] = {
     "0.8": "TikZ/figure dimension literal in the manuscript",
     "1.4": "TikZ/figure coordinate literal in the manuscript",
     "8.5": "table column width literal in the generated scope table",
+    "3.2": "table column width literal in the generated benchmark results table",
     "2.6": "TikZ node minimum width literal in the manuscript",
 }
 
@@ -576,8 +577,10 @@ def build_next_loop_claims(head: str) -> tuple[list[dict], list[str]]:
     Each completed ``/loop/dataset/<ID>/paper`` command writes a sidecar
     ``next_loop/work/<ID>/paper/claims.json`` whose entries point at the
     persisted methodology/workflow summary artifact (whose parent directory
-    contains the loop manifest pinning its SHA-256).  Paths and manifest SHAs
-    are normalised through the same checks as the old bundles.  When no sidecar
+    contains the loop manifest pinning its SHA-256).  Dataset IDs may be nested
+    (e.g. ``dev/smart_home``), so sidecars are discovered recursively; backup
+    copies under ``backups/`` are ignored.  Paths and manifest SHAs are
+    normalised through the same checks as the old bundles.  When no sidecar
     exists (the default clean checkout) this returns an empty list, leaving the
     frozen old-paper build unchanged.
     """
@@ -586,7 +589,12 @@ def build_next_loop_claims(head: str) -> tuple[list[dict], list[str]]:
         return [], []
     claims: list[dict] = []
     sources: list[str] = []
-    for sidecar in sorted(work.glob("*/paper/claims.json")):
+    archive_dir_names = {"backups", "experiments", "archive", "audit_archive"}
+    for sidecar in sorted(work.rglob("paper/claims.json")):
+        # Archived snapshots under experiments/ or backups/ preserve old
+        # evidence; they must never be merged into the live claims registry.
+        if archive_dir_names & set(sidecar.relative_to(work).parts):
+            continue
         payload = json.loads(sidecar.read_text(encoding="utf-8"))
         if not isinstance(payload, dict) or not isinstance(payload.get("claims"), list):
             raise SystemExit(f"paper_build: invalid next_loop claims sidecar {sidecar}")

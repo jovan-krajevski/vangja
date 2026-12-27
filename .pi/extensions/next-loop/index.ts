@@ -32,6 +32,8 @@ export const DATASET_IDS = [
 	"A1_buildingsbench",
 	"A8_bikeshare",
 	"A6_camels",
+	"dev/smart_home",
+	"stocks",
 ] as const;
 
 export const DATASET_COMMANDS = [

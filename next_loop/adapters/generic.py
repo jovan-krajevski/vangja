@@ -41,6 +41,11 @@ from ..runtime import CommandError
 from ..workflow_state import sha256_file
 
 DATASET_CONFIG: dict[str, dict[str, Any]] = {
+    "smart_home": {
+        "shared_context": True,
+        "source_hint": "Legacy fixed_case_studies/smart_home frozen daily appliance and Boston temperature data",
+        "licence": "legacy smart-home dataset (see fixed_case_studies/smart_home/data_sha256.json)",
+    },
     "melbourne_pedestrian": {
         "shared_context": True,
         "source_hint": "City of Melbourne pedestrian counts (Monash Zenodo 4656626) + NASA POWER Melbourne T2M",

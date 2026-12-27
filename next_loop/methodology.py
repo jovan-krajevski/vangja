@@ -29,7 +29,7 @@ from .metrics import (
     block_bootstrap_median,
     paired_differences,
 )
-from .registry import DatasetSpec, REPO_ROOT, get_dataset
+from .registry import DatasetSpec, REPO_ROOT, get_dataset, is_development_only
 from .runtime import CommandError, save_json
 from .workflow_state import (
     approval_status,
@@ -38,6 +38,12 @@ from .workflow_state import (
     stage_dir,
     sha256_file,
 )
+
+
+def _approval_evidence(spec: DatasetSpec) -> str:
+    if is_development_only(spec):
+        return "run/summary.json + design hashes + development-only waiver (no approval.json)"
+    return "run/summary.json + design hashes + approval.json"
 
 
 def _read_csv_safe(path: Path) -> pd.DataFrame:
@@ -306,6 +312,9 @@ def run_methodology(
                 table_rows.append(agg)
             contrasts = [
                 ("vangja_transfer", "vangja_notransfer"),
+                ("vangja_transfer", "vangja_transfer_only"),
+                ("vangja_transfer_only", "vangja_target_only"),
+                ("vangja_notransfer", "vangja_target_only"),
                 ("vangja_transfer", "vangja_target_only"),
             ]
             best = summary.get("horizons", {}).get(hkey, {}).get("best_baseline") or {}
@@ -477,11 +486,10 @@ def run_methodology(
             sub_cmp = comparison_df[comparison_df["horizon"] == hkey] if not comparison_df.empty else pd.DataFrame()
             for model_name in [
                 "vangja_transfer",
+                "vangja_transfer_only",
                 "vangja_notransfer",
                 "vangja_target_only",
-                "vangja_context_group",
                 "vangja_oracle",
-                "vangja_transfer_trend",
             ]:
                 row = sub_cmp[sub_cmp["model"] == model_name] if not sub_cmp.empty else pd.DataFrame()
                 if not row.empty:
@@ -550,6 +558,7 @@ def run_methodology(
         repeated_df = pd.DataFrame()
         seasonal_df = pd.DataFrame()
         seasonal_cap_df = pd.DataFrame()
+        trend_off_df = pd.DataFrame()
         scaling_contrasts = pd.DataFrame()
         multistart_df = pd.DataFrame()
         mechanism_df = pd.DataFrame()
@@ -596,12 +605,15 @@ def run_methodology(
                 parametric_df = audit_paired[audit_paired["contrast"].str.contains("parametric", na=False)].copy()
                 scaling_contrasts = audit_paired[audit_paired["contrast"].str.contains("scaling_minmax", na=False)].copy()
                 seasonal_cap_df = audit_paired[audit_paired["contrast"].str.contains("cap_off", na=False)].copy()
+                trend_off_df = audit_paired[audit_paired["contrast"].str.contains("trend_off", na=False)].copy()
                 if not parametric_df.empty:
                     parametric_df.to_csv(tables_dir / "parametric_sensitivity.csv", index=False)
                 if not scaling_contrasts.empty:
                     scaling_contrasts.to_csv(tables_dir / "scaling_sensitivity.csv", index=False)
                 if not seasonal_cap_df.empty:
                     seasonal_cap_df.to_csv(tables_dir / "seasonal_cap_ablation.csv", index=False)
+                if not trend_off_df.empty:
+                    trend_off_df.to_csv(tables_dir / "trend_off_ablation.csv", index=False)
             # copy representative covariance JSONs
             cov_dir = audit["dir"] / "cells"
             if cov_dir.is_dir():
@@ -705,7 +717,7 @@ def run_methodology(
             {
                 "item": "configurations_and_design_hashes",
                 "present": True,
-                "evidence": "run/summary.json + design hashes + approval.json",
+                "evidence": _approval_evidence(spec),
             },
             {
                 "item": "splits_origins_horizons",
@@ -757,7 +769,7 @@ def run_methodology(
 
         # ---- 15 reproducibility/provenance QA ----
         qa_rows = [
-            {"check": "design_hashes_match_run", "ok": True, "evidence": "summary.json:design_hashes matches persisted approval and /run hashes"},
+            {"check": "design_hashes_match_run", "ok": True, "evidence": "summary.json:design_hashes matches persisted approval/waiver and /run hashes"},
             {"check": "no_refits_in_methodology", "ok": True, "evidence": "methodology only reads saved CSV/JSON/NPZ"},
             {"check": "audit_manifest_present", "ok": bool(audit["manifest"] is not None), "evidence": "run/audit/manifest.json"},
             {"check": "failure_accounting", "ok": bool(failures is not None), "evidence": "run/failures.csv + run/audit/failures.csv"},
@@ -776,7 +788,7 @@ def run_methodology(
             {
                 "flag": "honest_prophet_timeseers_labels",
                 "status": "pass",
-                "evidence": "vangja_target_only labelled Prophet-like; vangja_notransfer labelled TimeSeers-like",
+                "evidence": "comparators described by pooling/context-group and transfer axes; no official Prophet or TimeSeers package claimed",
             },
             {
                 "flag": "calibration_interval_honesty",
@@ -793,9 +805,14 @@ def run_methodology(
                 "evidence": "audit covariance_summary/comparison + parametric arm; no overclaim" if not covariance_source_df.empty else "no covariance artifacts",
             },
             {
-                "flag": "transfer_x_hierarchy_context_group",
-                "status": "present" if not metrics.empty and "vangja_context_group" in set(metrics["config"]) else "gap",
-                "evidence": "vangja_context_group core arm",
+                "flag": "transfer_x_hierarchy_factorial",
+                "status": (
+                    "present"
+                    if not metrics.empty
+                    and {"vangja_transfer", "vangja_transfer_only", "vangja_notransfer", "vangja_target_only"}.issubset(set(metrics["config"]))
+                    else "gap"
+                ),
+                "evidence": "four-cell transfer x hierarchy core comparison plus full-history reference",
             },
             {
                 "flag": "negative_transfer_reporting",
@@ -1130,6 +1147,7 @@ def run_methodology(
             "seasonal_diagnostics": seasonal_df.to_dict(orient="records") if not seasonal_df.empty else [],
             "seasonal_diagnostics_summary": seasonal_summary,
             "seasonal_cap_ablation": seasonal_cap_df.to_dict(orient="records") if not seasonal_cap_df.empty else [],
+            "trend_off_ablation": trend_off_df.to_dict(orient="records") if not trend_off_df.empty else [],
             "map_multistart": multistart_df.to_dict(orient="records") if not multistart_df.empty else [],
             "mechanism": mechanism_df.to_dict(orient="records") if not mechanism_df.empty else [],
             "audit_flags": audit_flags,

@@ -8,6 +8,7 @@ Nothing here runs a fit, fetch or forecast.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,8 @@ DATASET_ORDER: tuple[str, ...] = (
     "A1_buildingsbench",
     "A8_bikeshare",
     "A6_camels",
+    "dev/smart_home",
+    "stocks",
 )
 
 
@@ -69,7 +72,7 @@ _DATASETS: dict[str, DatasetSpec] = {
         short_length="91 days (local calendar days, >=18 valid hours/day)",
         horizons={"T1": "91 days", "T2": "365 days"},
         units="38 country codes with OPSD actual-load columns before eligibility screening; earlier training-only diagnostics had 36 countries with >=73 valid days at origin 2018-01-01 (CS n=0 and MK n=71 excluded), pending the formal fit-free screening",
-        origins="4 quarterly non-overlapping T1 origins per country (screening decides exact retained counts); T2 365-day origins only where the 2019-04-30 data end supports them (default planning starts 2018-01-01, 2018-04-02, 2018-07-02, 2018-10-01 for T1 and 2018-01-01, 2018-04-02 for T2)",
+        origins="Confirmation split on untouched pre-2018 origins: four 13-week-spaced T1 origins (2016-01-01, 2016-04-01, 2016-07-01, 2016-10-01) and two T2 origins (2016-01-01, 2016-04-01); earlier 2018 origins are archived exploratory only", 
         context="NASA POWER daily T2M at each country capital over a trailing 5-year window ending at origin-1 (e.g. 2013-01-01..2017-12-31, n=1,826, for origin 2018-01-01); each country has its own local context",
         target="OPSD country daily mean electricity load (MW), aggregated from hourly cet_cest_timestamp local calendar days (>=18 valid hours/day); transparency actual-load column with frozen power_statistics fallback",
         pooling_regime="local",
@@ -85,8 +88,8 @@ _DATASETS: dict[str, DatasetSpec] = {
             "model uses a sign/scale UniformConstant on the annual Fourier term."
         ),
         adapter="opsd",
-        default_t1_origins=("2018-01-01", "2018-04-02", "2018-07-02", "2018-10-01"),
-        default_t2_origins=("2018-01-01", "2018-04-02"),
+        default_t1_origins=("2016-01-01", "2016-04-01", "2016-07-01", "2016-10-01"),
+        default_t2_origins=("2016-01-01", "2016-04-01"),
         default_representative_units=("DE", "FR"),
         notes=(
             "Context amendment adopted from human review: trailing 5-year window ending at origin-1, not full 1981 history.",
@@ -103,7 +106,7 @@ _DATASETS: dict[str, DatasetSpec] = {
         short_length="91 days",
         horizons={"T1": "91 days", "T2": "365 days"},
         units="66 sensors before eligibility (sensors with shorter records are eligible only through the same coverage/origin gate)",
-        origins="4 quarterly origins where each sensor's span supports them (report actual per-unit counts)",
+        origins="Confirmation split on untouched pre-2018 origins: four 13-week-spaced T1 origins (2016-01-01, 2016-04-01, 2016-07-01, 2016-10-01) and two T2 origins (2016-01-01, 2016-04-01); earlier 2018 origins are archived exploratory only", 
         context="NASA POWER daily mean T2M at Melbourne from 1981-01-01 onward, truncated at origin-1; ONE shared long context for all sensors in the proposed design (raw temperature context, no comfort-index transform)",
         target="City of Melbourne pedestrian counts per sensor, hourly aggregated to local calendar-day totals (>=18 valid hours/day), primary analysis truncated at 2019-12-31 to avoid the 2020 COVID collapse; raw target counts with no log transform (additive model on maxabs-scaled counts)",
         pooling_regime="shared",
@@ -122,8 +125,8 @@ _DATASETS: dict[str, DatasetSpec] = {
             "No target-horizon outcomes were used."
         ),
         adapter="melbourne_pedestrian",
-        default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
-        default_t2_origins=("2018-01-01", "2018-04-01"),
+        default_t1_origins=("2016-01-01", "2016-04-01", "2016-07-01", "2016-10-01"),
+        default_t2_origins=("2016-01-01", "2016-04-01"),
         default_representative_units=(),
         notes=(
             "Shared long context: per human clarification partial pooling must be used across all short series (sensors) in addition to transfer from the shared temperature posterior.",
@@ -140,7 +143,7 @@ _DATASETS: dict[str, DatasetSpec] = {
         short_length="91 days",
         horizons={"T1": "91 days", "T2": "365 days"},
         units="~1,228 monitoring sites in 2023; 300-800 expected after >=10-year history and coverage screening",
-        origins="4 quarterly T1 origins including summer/winter heterogeneity; T2 where supported",
+        origins="Confirmation split on untouched pre-2018 origins: four 13-week-spaced T1 origins (2016-01-01, 2016-04-01, 2016-07-01, 2016-10-01) and two T2 origins (2016-01-01, 2016-04-01); earlier 2018 origins are archived exploratory only", 
         context="NASA POWER daily T2M at each monitoring site's coordinates over a trailing 10-year window ending at origin-1 (e.g. 2008-01-01..2017-12-31, n=3,653 at origin 2018-01-01); local context per site",
         target="Daily maximum 8-hour ozone (MDA8, ppm) per monitoring site from public annual ZIP files, aggregated to site-day daily max",
         pooling_regime="local",
@@ -155,8 +158,8 @@ _DATASETS: dict[str, DatasetSpec] = {
             "weekday/weekend cycle."
         ),
         adapter="epa_ozone",
-        default_t1_origins=("2018-01-01", "2018-04-01", "2018-07-01", "2018-10-01"),
-        default_t2_origins=("2018-01-01", "2018-04-01"),
+        default_t1_origins=("2016-01-01", "2016-04-01", "2016-07-01", "2016-10-01"),
+        default_t2_origins=("2016-01-01", "2016-04-01"),
         default_representative_units=(),
         extra={"context_years": 10},
         notes=(
@@ -319,6 +322,77 @@ _DATASETS: dict[str, DatasetSpec] = {
             "Heavy fetch and proposed log1p transform are flagged for approval; reject/defer with exact reason if practical budget exceeded.",
         ),
     ),
+    "dev/smart_home": DatasetSpec(
+        dataset_id="dev/smart_home",
+        slug="smart_home",
+        title="Smart-home development showcase",
+        frequency="daily",
+        freq_alias="D",
+        short_length="91 days",
+        horizons={"T1": "260 days", "T2": "169 days"},
+        units="4 appliance-level daily-average series (Fridge, Furnace 1, Furnace 2, Wine cellar)",
+        origins="Development showcase: primary origin 2016-04-01 (260-day primary horizon) and rolling origin 2016-07-01 (169-day horizon); development-only, never confirmation evidence",
+        context="Boston daily mean temperature from the frozen smart-home legacy data, shared across all four appliance series and truncated at origin-1",
+        target="Daily-average appliance energy (kW) per appliance from fixed_case_studies/smart_home/data/smart_home_daily.csv",
+        pooling_regime="shared",
+        scaling="Appliance target maxabs/individual on each 91-day training window only; shared Boston temperature context maxabs/individual; shared t_scale_params; forecasts inverse-scaled to kW",
+        transform="none (additive kW)",
+        description=(
+            "The smart-home dataset is retained strictly as a development showcase. "
+            "Vangja was developed and tested on these appliance series, so any result is "
+            "retrospective and illustrative, never confirmatory evidence. The four short "
+            "appliance series share one long Boston daily temperature context."
+        ),
+        adapter="smart_home",
+        default_t1_origins=("2016-04-01",),
+        default_t2_origins=("2016-07-01",),
+        default_representative_units=("Fridge [kW]", "Furnace 1 [kW]"),
+        notes=(
+            "Development-only showcase; report as such in the paper and never count as confirmation evidence.",
+            "Corrected two-stage model: Stage-1 temperature posterior transferred to a Stage-2 joint hierarchical model containing the context group and all four appliance groups with partial pooling.",
+        ),
+        extra={"paper_role": "development_showcase", "extra_study": True, "development_only": True, "min_train_obs": 73},
+    ),
+    "stocks": DatasetSpec(
+        dataset_id="stocks",
+        slug="stocks",
+        title="Stocks intentional negative result",
+        frequency="daily trading days",
+        freq_alias="D",
+        short_length="91 calendar days (~63 trading days; minimum 50 observations)",
+        horizons={"T1": "365 days"},
+        units="S&P 500 constituents at each origin reconstructed from the frozen Wikipedia membership snapshot",
+        origins="New confirmation origins: 24 monthly origins from 2015-01-01 through 2016-12-01; earlier 2013-01..2014-12 development and 2023-01..2024-12 confirmation origins are archived exploratory only because those evaluations were already inspected",
+        context="S&P 500 index (^GSPC) daily typical price over the trailing 1460 calendar days ending origin-1; one shared context per origin",
+        target="Daily typical price of S&P 500 constituents at the origin date, trading days only, from the frozen stock cache",
+        pooling_regime="shared",
+        scaling="Stock target maxabs/individual on each 91-calendar-day training window only; ^GSPC context maxabs/individual; shared t_scale_params; forecasts inverse-scaled to typical price",
+        transform="none",
+        description=(
+            "The stocks study is retained as an intentional negative result showing where "
+            "Vangja can fail. The long context is the S&P 500 index and the short target "
+            "series are the index constituents at each origin. The corrected evaluation uses "
+            "new untouched 2015-2016 origins; the earlier 2013-2014 and 2023-2024 origins "
+            "are archived exploratory only."
+        ),
+        adapter="stocks",
+        default_t1_origins=('2015-01-01', '2015-02-01', '2015-03-01', '2015-04-01', '2015-05-01', '2015-06-01', '2015-07-01', '2015-08-01', '2015-09-01', '2015-10-01', '2015-11-01', '2015-12-01', '2016-01-01', '2016-02-01', '2016-03-01', '2016-04-01', '2016-05-01', '2016-06-01', '2016-07-01', '2016-08-01', '2016-09-01', '2016-10-01', '2016-11-01', '2016-12-01'),
+        default_t2_origins=(),
+        default_representative_units=("AAPL", "MSFT"),
+        notes=(
+            "Intentional negative result; report honestly and never count as positive confirmation evidence.",
+            "Trading-day observations: 365-calendar-day horizon has ~252 trading observations; eligibility minimum coverage is 55% of the 365-day span.",
+            "Corrected two-stage model: Stage-1 ^GSPC posterior transferred to a Stage-2 joint hierarchical model containing the ^GSPC context group and stock groups with partial pooling.",
+        ),
+        extra={
+            "paper_role": "negative_result",
+            "extra_study": True,
+            "min_train_obs": 50,
+            "min_horizon_coverage_fraction": 0.55,
+            "context_window_days": 1460,
+            "seasonal_period": 5,
+        },
+    ),
 }
 
 
@@ -338,6 +412,22 @@ def get_dataset(dataset_or_slug: str) -> DatasetSpec:
 
 def all_datasets() -> list[DatasetSpec]:
     return [_DATASETS[dataset_id] for dataset_id in DATASET_ORDER]
+
+
+def benchmark_datasets() -> list[DatasetSpec]:
+    return [spec for spec in all_datasets() if not spec.extra.get("extra_study")]
+
+
+def is_development_only(spec: DatasetSpec) -> bool:
+    """True when human design approval is explicitly waived for development use."""
+    return bool(spec.extra.get("development_only") or spec.extra.get("paper_role") == "development_showcase")
+
+
+def min_horizon_obs(spec: DatasetSpec | None, steps: int) -> int:
+    fraction = 0.8
+    if spec is not None:
+        fraction = float(spec.extra.get("min_horizon_coverage_fraction", 0.8))
+    return int(math.ceil(fraction * int(steps)))
 
 
 def dataset_ids() -> list[str]:

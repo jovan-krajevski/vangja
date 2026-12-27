@@ -226,6 +226,34 @@ def _copy_workflow_figures(
     return mapping
 
 
+def _work_dir_dataset_id(work_root: Path, work_dir: Path) -> str:
+    return work_dir.relative_to(work_root).as_posix()
+
+
+def _iter_completed_work_summaries(root_path: Path):
+    """Yield (spec, summary_path, manifest_path) for every completed work dir.
+
+    Supports flat IDs (``A2_opsd``) and nested command paths such as
+    ``dev/smart_home``.
+    """
+    work_root = root_path / "next_loop" / "work"
+    if not work_root.is_dir():
+        return
+    for s_path in sorted(work_root.rglob("methodology/summary.json")):
+        work_dir = s_path.parent.parent
+        dataset_id = _work_dir_dataset_id(work_root, work_dir)
+        if dataset_id == "paper_story":
+            continue
+        try:
+            sp = get_dataset(dataset_id)
+        except Exception:
+            continue
+        m_path = s_path.parent / "manifest.json"
+        if not m_path.is_file():
+            continue
+        yield sp, s_path, m_path
+
+
 def _story_records(
     root_path: Path,
     spec: DatasetSpec,
@@ -258,28 +286,23 @@ def _story_records(
         )
         seen.add(dataset_id)
 
-    add(spec.dataset_id, methodology_summary, methodology_summary_rel, methodology_manifest_sha)
-    work_root = root_path / "next_loop" / "work"
-    if work_root.is_dir():
-        for d in sorted(work_root.iterdir()):
-            if not d.is_dir() or d.name in seen:
-                continue
-            s_path = d / "methodology" / "summary.json"
-            m_path = d / "methodology" / "manifest.json"
-            if not s_path.is_file() or not m_path.is_file():
-                continue
-            try:
-                summary = json.loads(s_path.read_text(encoding="utf-8"))
-            except Exception:
-                continue
-            if not isinstance(summary, dict) or "comparison_table" not in summary:
-                continue
-            add(
-                d.name,
-                summary,
-                s_path.relative_to(root_path).as_posix(),
-                sha256_file(m_path),
-            )
+    if not spec.extra.get("extra_study"):
+        add(spec.dataset_id, methodology_summary, methodology_summary_rel, methodology_manifest_sha)
+    for other_spec, s_path, m_path in _iter_completed_work_summaries(root_path):
+        if other_spec.extra.get("extra_study") or other_spec.dataset_id in seen:
+            continue
+        try:
+            summary = json.loads(s_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(summary, dict) or "comparison_table" not in summary:
+            continue
+        add(
+            other_spec.dataset_id,
+            summary,
+            s_path.relative_to(root_path).as_posix(),
+            sha256_file(m_path),
+        )
     order_map = {slug: i for i, slug in enumerate(DATASET_APPENDIX_ORDER)}
     records.sort(key=lambda r: order_map.get(r["spec"].slug, 999))
     return records
@@ -749,58 +772,40 @@ def run_paper(
             workflow_summary_rel,
             workflow_figures,
         )
-        work_root = root_path / "next_loop" / "work"
-        if work_root.is_dir():
-            for d in sorted(work_root.iterdir()):
-                if not d.is_dir() or d.name in {"paper_story"}:
-                    continue
-                try:
-                    other_spec = get_dataset(d.name)
-                except Exception:
-                    continue
-                if other_spec.slug == spec.slug:
-                    continue
-                s_path = d / "methodology" / "summary.json"
-                m_path = d / "methodology" / "manifest.json"
-                if not s_path.is_file() or not m_path.is_file():
-                    continue
-                try:
-                    other_summary = json.loads(s_path.read_text(encoding="utf-8"))
-                except Exception:
-                    continue
-                if not isinstance(other_summary, dict) or "comparison_table" not in other_summary:
-                    continue
-                other_wf_dir = stage_dir(root_path, other_spec, "bayesian_workflow")
-                other_wf = _load_json_if(other_wf_dir / "summary.json")
-                other_wf_manifest = other_wf_dir / "manifest.json"
-                other_wf_sha = sha256_file(other_wf_manifest) if other_wf_manifest.is_file() else None
-                other_wf_rel = (
-                    (other_wf_dir / "summary.json").relative_to(root_path).as_posix()
-                    if other_wf is not None
-                    else None
-                )
-                other_figures = _copy_workflow_figures(root_path, other_spec, paper_dir, other_wf)
-                _add_completed(
-                    other_spec,
-                    other_summary,
-                    s_path.relative_to(root_path).as_posix(),
-                    sha256_file(m_path),
-                    other_wf,
-                    other_wf_sha,
-                    other_wf_rel,
-                    other_figures,
-                )
+        for other_spec, s_path, m_path in _iter_completed_work_summaries(root_path):
+            if other_spec.slug == spec.slug:
+                continue
+            try:
+                other_summary = json.loads(s_path.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if not isinstance(other_summary, dict) or "comparison_table" not in other_summary:
+                continue
+            other_wf_dir = stage_dir(root_path, other_spec, "bayesian_workflow")
+            other_wf = _load_json_if(other_wf_dir / "summary.json")
+            other_wf_manifest = other_wf_dir / "manifest.json"
+            other_wf_sha = sha256_file(other_wf_manifest) if other_wf_manifest.is_file() else None
+            other_wf_rel = (
+                (other_wf_dir / "summary.json").relative_to(root_path).as_posix()
+                if other_wf is not None
+                else None
+            )
+            other_figures = _copy_workflow_figures(root_path, other_spec, paper_dir, other_wf)
+            _add_completed(
+                other_spec,
+                other_summary,
+                s_path.relative_to(root_path).as_posix(),
+                sha256_file(m_path),
+                other_wf,
+                other_wf_sha,
+                other_wf_rel,
+                other_figures,
+            )
         specs_by_slug = {s.slug: s for s in all_datasets()}
         all_claims_by_slug: dict[str, list[dict[str, Any]]] = {}
         appendix_texts: dict[str, str] = {}
         for idx, slug in enumerate(DATASET_APPENDIX_ORDER, start=1):
-            if slug == "smart_home":
-                text = build_smart_home_appendix(idx)
-                claims_for_slug: list[dict[str, Any]] = []
-            elif slug == "stocks":
-                text = build_stocks_appendix(idx)
-                claims_for_slug = []
-            elif slug in completed_info:
+            if slug in completed_info:
                 info = completed_info[slug]
                 text, claims_for_slug = build_completed_appendix(
                     spec=info["spec"],
@@ -813,6 +818,12 @@ def run_paper(
                     workflow_summary_rel=info["workflow_rel"],
                     workflow_figures=info["workflow_figures"],
                 )
+            elif slug == "smart_home":
+                text = build_smart_home_appendix(idx)
+                claims_for_slug: list[dict[str, Any]] = []
+            elif slug == "stocks":
+                text = build_stocks_appendix(idx)
+                claims_for_slug = []
             else:
                 text = build_pending_appendix(specs_by_slug[slug], idx)
                 claims_for_slug = []

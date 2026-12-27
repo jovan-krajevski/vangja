@@ -14,7 +14,7 @@ from typing import Any
 import pandas as pd
 
 from .common import utc_now
-from .registry import all_datasets
+from .registry import all_datasets, benchmark_datasets
 
 
 class StoryClaimBuilder:
@@ -292,7 +292,7 @@ def build_story_payload(
         "Frequency: daily. Context: daily Boston temperature truncated at the end of each target training window. Short series: four appliance-level daily-average series (Furnace 1, Furnace 2, Fridge, Wine cellar) derived from one-minute readings. Training window: 91 days in the primary split; primary horizon 260 days; the rolling-origin sensitivity labels are documented in the smart-home appendix. "
         "Vangja was developed and extensively tested on this dataset, so the results are probably overfitted to development choices and are not claimed as confirmation evidence; details are in Appendix~\\ref{app:dataset-smart-home}.\n\n"
         "\\paragraph{Dataset 10: Stocks negative result.} "
-        "Frequency: daily trading days. Context: S\\&P 500 index over a 1460-day window ending at the target training cutoff. Short series: S\\&P 500 constituents reconstructed from a frozen index-membership snapshot; 24 monthly origins from January 2023 to December 2024; 91-day target training window (about 63 trading days); 365-day horizon (about 252 trading days); minimum 50 training observations. "
+        "Frequency: daily trading days. Context: S\\&P 500 index over a 1460-day window ending at the target training cutoff. Short series: S\\&P 500 constituents reconstructed from a frozen index-membership snapshot; 24 new monthly origins from January 2015 to December 2016 (earlier 2013--2014 and 2023--2024 origins archived exploratory only); 91-day target training window (about 63 trading days); 365-day horizon (about 252 trading days); minimum 50 training observations. "
         "This study was intentionally constructed as a negative result to show where Vangja can fail; its full tables are in Appendix~\\ref{app:dataset-stocks}.\n\n"
         "\\subsection{Forecasting task, metrics and evaluation procedure}\\label{subch_metrics}\n"
         "For every target series the context series is truncated at the end of the target training window; no future target or context value is supplied to the model. Targets and context are evaluated on identical frozen splits, and the same scaling and exclusion rules are used for all arms and baselines. "
@@ -304,7 +304,7 @@ def build_story_payload(
         "After the core run, the supplemental audit records training-only descriptors, negative-transfer breakdowns by origin and descriptor, context-type arms (primary context X, peer context P, aggregate control A, phase-shifted null N and temporal-self upper bound S), target NUTS posterior-predictive calibration on a pre-registered representative panel, covariance summaries and comparison, parametric-transfer sensitivity, scaling-transform sensitivity, seasonal diagnostics and seasonal-cap-off ablation, repeated MAP seeds, MAP multi-start diagnostics, a synthetic mechanism probe, oracle-gap closure, Section-11 retention inventory, reproducibility QA and an audit-flags checklist. "
         "No cross-validation or test-horizon model selection is used. Method-level results are compiled from the saved run, audit and workflow artifacts by a non-pausing methodology pass that performs no model refits.\n\n"
         "\\subsection{Model specifications}\\label{subch_model_specs}\n"
-        "All Vangja configurations are frozen a priori; no hyperparameter grid is searched and no configuration is selected on a test horizon. The order follows the dataset numbering.\n\n"
+        "All Vangja configurations are frozen a priori; no hyperparameter grid is searched and no configuration is selected on a test horizon. Each dataset uses a two-stage procedure: Stage 1 fits the long-context model alone; Stage 2 fits a joint hierarchical partial-pooling model that includes the long context series as an additional group alongside the short target series and transfers the Stage-1 posterior as a prior. Five Vangja comparators are evaluated: transfer with hierarchical context--target pooling (headline), transfer only (no context group), hierarchical context--target pooling without transfer, target-only without transfer, and a full-history reference. The order follows the dataset numbering.\n\n"
         "\\paragraph{Dataset 1: OPSD.} "
         "The context model is a complete-pooling flat trend plus annual Fourier seasonality of order 3, fitted with NUTS. The target model combines a partial-pooling linear trend with no changepoints and a weak local slope prior, a partial-pooling sign/scale uniform constant on $[-1,1]$ multiplying the annual Fourier order 3 transferred from the context posterior with the one-sided seasonal amplitude-cap potential active, and a target-only weekly Fourier term of order 2. Partial hierarchies use strong shrinkage strength 100. Target scaling is maxabs/individual on the training window only; context scaling is maxabs/individual on the context window only; time scaling is shared and inherited from the context fit. The trend-transfer potential is inactive because the context has a flat trend and the target slope is a local prior. Targets use single-start MAP in the core grid; full detail is in Appendix~\\ref{app:dataset-opsd-load}.\n\n"
         + "\n\n".join(
@@ -332,12 +332,12 @@ def build_story_payload(
             ]
         )
         + "\n\n\\paragraph{Dataset 9: Smart-home development study.} "
-        "The temperature context model has a flat trend and yearly Fourier order 5. The target combines a flat trend, yearly Fourier order 5 transferred from the temperature posterior, target-only weekly Fourier order 2, and a sign-flipping uniform constant on $[-1,1]$ multiplying the yearly component. It uses partial pooling with shrinkage strength 1, minmax/individual scaling and single-start MAP; the seasonal amplitude cap is disabled in the primary configuration and enabled in the regularised ablation. Because this dataset drove the development of Vangja, it is reported only as a development showcase.\n\n"
+        "The temperature context model is a complete-pooling flat trend plus annual Fourier order 5 fitted with NUTS. The target combines an individual flat trend, an anchored raw-product partial-pooling UniformConstant on $[-2,2]$ with a fixed nonzero shared anchor multiplying the annual Fourier order 5 transferred from the temperature posterior (annual shrinkage strength 10, seasonal amplitude cap disabled), and a target-only partial-pooling weekly Fourier order 2 (shrinkage strength 1); the uniform-constant shrinkage strength is 1. It uses maxabs/individual scaling and single-start MAP. Because this dataset drove the development of Vangja, it is reported only as a development showcase.\n\n"
         "\\paragraph{Dataset 10: Stocks negative result.} "
         "The context model is a multiplicative Vangja model with a piecewise-linear trend (25 changepoints, right-oriented slope, complete pooling), yearly Fourier order 6 and weekly Fourier order 3, fitted with NUTS using the nutpie backend. Target models use the same trend and multiplicative seasonal structure, with partial or individual pooling by frozen arm and shrinkage strength 100 where partial pooling applies. The selected configuration uses posterior-to-prior transfer with the trend regularisation potential active and the seasonal amplitude cap enabled; the transfer-only arm uses the same transfer without the seasonal cap; the target-only arm uses individual pooling without transfer; the hierarchical no-transfer arm uses partial pooling without transfer. Targets are rescaled into the context training range with a complete-pooling maxabs scaler and fitted with single-start MAP. This study is an intentional negative result, not confirmation evidence.\n\n"
         "\\subsection{Baselines}\\label{subch_baselines}\n"
         "All classical baselines are computed in the Vangja repository on the identical splits, target scaling and exclusion rule, and fallback to persistence is recorded explicitly when a baseline fit fails. The mandatory set is persistence (the Relative-MAE denominator), drift, seasonal naive, seasonal-naive mean, rolling means over short and long windows, global mean, ARIMA(1,1,1), ARIMA(2,1,1), an AIC-selected ARIMA/SARIMA over a small frozen candidate set, Holt-Winters with additive trend and additive seasonal, multiplicative seasonal, and damped additive trend with additive seasonal components, plus a model-free seasonal-index baseline that uses the fitted context annual curve without future context values. "
-        "The seasonal period is seven days for daily data and 52 weeks for weekly data. No official Facebook Prophet or TimeSeers package is run; the Prophet-like target-only Vangja configuration and the hierarchical no-transfer Vangja configuration are the corresponding structural comparators. No context-informed regression using future context values is included, and no matched hyperparameter-search budget is claimed: Vangja uses fixed a-priori settings while the AIC-selected ARIMA searches a small frozen candidate set on each training window only.\n\n"
+        "The seasonal period is seven days for daily data and 52 weeks for weekly data. No official Facebook Prophet or TimeSeers package is run. The Vangja comparators use the same model structure and differ only in two axes: whether the long context series is included as a group in the partial-pooling hierarchical model, and whether the Stage-1 context posterior is transferred as a prior. This yields four combinations---transfer with hierarchical pooling, transfer only, hierarchical pooling without transfer, and target-only without transfer---plus a full-history reference fitted to all pre-origin target history. No context-informed regression using future context values is included, and no matched hyperparameter-search budget is claimed: Vangja uses fixed a-priori settings while the AIC-selected ARIMA searches a small frozen candidate set on each training window only.\n\n"
         "\\subsection{Prior selection for the long-context model}\\label{subch_prior_selection}\n"
         "Short target series inherit their priors from the posterior of the long context model, so the free prior choices are the context model's. They are selected using prior predictive calibration, PSIS-LOO on context training windows and a NUTS verification of the top candidates, before any target-horizon evaluation; the procedure is documented in the smart-home and stocks appendices and in the dataset design files. The table of the two prior-selection decisions that changed under the pre-registered one-dse rule is retained in Appendix~\\ref{app:dataset-stocks} for provenance.\n"
     )
@@ -348,13 +348,13 @@ def build_story_payload(
     table1 = [
         r"\begin{table}[!htbp]",
         r"\centering",
-        r"\caption{Benchmark results: median Relative MAE vs persistence for the core Vangja arms and the two best classical baselines on the planned horizons. Lower is better; values are dataset-level medians over eligible unit$\times$origin cells. Datasets 2--8 are placeholders to be filled after their runs.}",
+        r"\caption{Benchmark results: median Relative MAE vs persistence for the five Vangja comparators and the two best classical baselines on the planned horizons. Lower is better; values are dataset-level medians over eligible unit$\times$origin cells. The Vangja comparators are transfer with hierarchical context--target pooling, transfer only (no context group), hierarchical context--target pooling without transfer, target-only without transfer, and the full-history reference. Datasets 2--8 are placeholders to be filled after their runs.}",
         r"\label{tab:next_loop_main}",
-        r"\footnotesize",
-        r"\setlength{\tabcolsep}{3pt}",
-        r"\begin{tabular}{llrrrp{4cm}r}",
+        r"\scriptsize",
+        r"\setlength{\tabcolsep}{2.5pt}",
+        r"\begin{tabular}{llrrrrrp{3.2cm}r}",
         r"\hline",
-        r"Dataset & Horizon & Vangja+PP+transfer & Hier. no-transfer & Prophet-like & Best two baselines & n units \\",
+        r"Dataset & Horizon & Transfer + hierarchical & Transfer only & Hierarchical no transfer & Target only & Full-history ref. & Best two baselines & n units \\",
         r"\hline",
     ]
     for rec in records:
@@ -364,16 +364,20 @@ def build_story_payload(
         b = get_builder(rec)
         for hkey in summary.get("horizons", []) or []:
             t = vals.get((hkey, "vangja_transfer"))
+            tr_only = vals.get((hkey, "vangja_transfer_only"))
             nt = vals.get((hkey, "vangja_notransfer"))
             po = vals.get((hkey, "vangja_target_only"))
+            orc = vals.get((hkey, "vangja_oracle"))
             best = _best_baselines(summary, hkey, 2)
             if not t:
                 continue
             def fval(row, label):
                 return "NA" if not row else b.fmt(row.get("median_rel_mae"), 4, label)[0]
             t_v = fval(t, f"table 1 {spec.dataset_id} {hkey} vangja_transfer")
+            tr_v = fval(tr_only, f"table 1 {spec.dataset_id} {hkey} transfer only")
             nt_v = fval(nt, f"table 1 {spec.dataset_id} {hkey} hierarchical no-transfer")
-            po_v = fval(po, f"table 1 {spec.dataset_id} {hkey} prophet-like")
+            po_v = fval(po, f"table 1 {spec.dataset_id} {hkey} target-only")
+            or_v = fval(orc, f"table 1 {spec.dataset_id} {hkey} full-history reference")
             best_parts = []
             for idx, row in enumerate(best):
                 v = b.fmt(row.get("median_rel_mae"), 4, f"table 1 {spec.dataset_id} {hkey} baseline {idx+1}")[0]
@@ -381,7 +385,7 @@ def build_story_payload(
             best_cell = "; ".join(best_parts) if best_parts else "NA"
             short_label = "1 OPSD load" if spec.slug == "opsd_load" else _escape_tex(spec.title)
             table1.append(
-                f"{short_label} & {hkey} & {t_v} & {nt_v} & {po_v} & {best_cell} & {int(t.get('n_units', 0) or 0)} \\\\"
+                f"{short_label} & {hkey} & {t_v} & {tr_v} & {nt_v} & {po_v} & {or_v} & {best_cell} & {int(t.get('n_units', 0) or 0)} \\\\"
             )
     short_names = {
         "melbourne_pedestrian": "Melbourne",
@@ -392,58 +396,67 @@ def build_story_payload(
         "bike_share": "Bike-share",
         "camels_streamflow": "CAMELS",
     }
-    for i, sp in enumerate([s for s in all_datasets() if s.slug != "opsd_load"], start=2):
+    for i, sp in enumerate([s for s in benchmark_datasets() if s.slug != "opsd_load"], start=2):
         if sp.slug in completed_slugs:
             continue
         for hkey in ("T1", "T2"):
-            table1.append(f"{i} {short_names.get(sp.slug, sp.slug)} & {hkey} & pending & pending & pending & pending & -- \\\\")
+            table1.append(f"{i} {short_names.get(sp.slug, sp.slug)} & {hkey} & pending & pending & pending & pending & pending & pending & -- \\\\")
     table1 += [r"\hline", r"\end{tabular}", r"\end{table}"]
 
-    result_parts: list[str] = ["\\subsection{Main benchmark results}\\label{subch_results_main}"]
+    result_parts: list[str] = [r"\subsection{Main benchmark results}\label{subch_results_main}"]
     for rec in records:
         spec = rec["spec"]
         summary = rec["summary"]
         vals = _model_medians(summary)
         b = get_builder(rec)
-        t1 = vals.get(("T1", "vangja_transfer"))
-        t1_nt = vals.get(("T1", "vangja_notransfer"))
-        t1_po = vals.get(("T1", "vangja_target_only"))
-        best1 = _best_baselines(summary, "T1", 2)
-        if t1:
+        def _win_phrase(headline, comparator, label):
+            try:
+                hv = float(headline.get("median_rel_mae"))
+                cv = float(comparator.get("median_rel_mae"))
+            except (TypeError, ValueError, AttributeError):
+                return ""
+            return f"lower than {label}" if hv < cv else f"not lower than {label}"
+        for hkey, lead in (("T1", "the headline Vangja model"), ("T2", "at the longer horizon the headline Vangja model")):
+            t = vals.get((hkey, "vangja_transfer"))
+            if not t:
+                continue
+            tr = vals.get((hkey, "vangja_transfer_only"))
+            nt = vals.get((hkey, "vangja_notransfer"))
+            po = vals.get((hkey, "vangja_target_only"))
+            orc = vals.get((hkey, "vangja_oracle"))
+            best = _best_baselines(summary, hkey, 2)
             para = (
-                f"For {_escape_tex(spec.title)} ({_escape_tex(spec.dataset_id)}), the headline Vangja model with partial pooling and transfer obtains a T1 median Relative MAE of "
-                f"{b.fmt(t1.get('median_rel_mae'), 4, f'results T1 transfer {spec.dataset_id}')[0]}"
+                f"For {_escape_tex(spec.title)} ({_escape_tex(spec.dataset_id)}), {lead} obtains a {hkey} median Relative MAE of "
+                f"{b.fmt(t.get('median_rel_mae'), 4, f'results {hkey} transfer+hierarchical {spec.dataset_id}')[0]}"
             )
-            if t1_nt:
-                para += f", compared with {b.fmt(t1_nt.get('median_rel_mae'), 4, f'results T1 hierarchical no-transfer {spec.dataset_id}')[0]} for the hierarchical no-transfer model"
-            if t1_po:
-                para += f" and {b.fmt(t1_po.get('median_rel_mae'), 4, f'results T1 prophet-like {spec.dataset_id}')[0]} for the Prophet-like target-only model"
-            if best1:
-                para += f"; the best classical baselines are {_escape_tex(best1[0].get('model'))} at {b.fmt(best1[0].get('median_rel_mae'), 4, f'results T1 best baseline {spec.dataset_id}')[0]}"
-                if len(best1) > 1:
-                    para += f" and {_escape_tex(best1[1].get('model'))} at {b.fmt(best1[1].get('median_rel_mae'), 4, f'results T1 second baseline {spec.dataset_id}')[0]}"
-            para += ". Transfer improves on the hierarchical no-transfer and Prophet-like arms at the shorter horizon, and the headline model also beats the best classical baseline."
+            if tr:
+                para += f", compared with {b.fmt(tr.get('median_rel_mae'), 4, f'results {hkey} transfer-only {spec.dataset_id}')[0]} for the transfer-only comparator"
+            if nt:
+                para += f", {b.fmt(nt.get('median_rel_mae'), 4, f'results {hkey} hierarchical no-transfer {spec.dataset_id}')[0]} for the hierarchical model without transfer"
+            if po:
+                para += f", and {b.fmt(po.get('median_rel_mae'), 4, f'results {hkey} target-only {spec.dataset_id}')[0]} for the target-only model without transfer"
+            if orc:
+                para += f"; the full-history reference attains {b.fmt(orc.get('median_rel_mae'), 4, f'results {hkey} full-history {spec.dataset_id}')[0]}"
+            if best:
+                para += f"; the best classical baselines are {_escape_tex(best[0].get('model'))} at {b.fmt(best[0].get('median_rel_mae'), 4, f'results {hkey} best baseline {spec.dataset_id}')[0]}"
+                if len(best) > 1:
+                    para += f" and {_escape_tex(best[1].get('model'))} at {b.fmt(best[1].get('median_rel_mae'), 4, f'results {hkey} second baseline {spec.dataset_id}')[0]}"
+            clauses = []
+            if tr:
+                clauses.append(_win_phrase(t, tr, "the transfer-only comparator"))
+            if nt:
+                clauses.append(_win_phrase(t, nt, "the hierarchical no-transfer comparator"))
+            if po:
+                clauses.append(_win_phrase(t, po, "the target-only comparator"))
+            if best:
+                clauses.append(_win_phrase(t, best[0], "the best classical baseline"))
+            clauses = [c for c in clauses if c]
+            if clauses:
+                para += ". At this horizon the headline model is " + ", ".join(clauses) + "."
+            else:
+                para += "."
             result_parts.append(para)
-        t2 = vals.get(("T2", "vangja_transfer"))
-        t2_nt = vals.get(("T2", "vangja_notransfer"))
-        t2_po = vals.get(("T2", "vangja_target_only"))
-        best2 = _best_baselines(summary, "T2", 2)
-        if t2:
-            para2 = (
-                f"At the longer horizon the transfer model attains "
-                f"{b.fmt(t2.get('median_rel_mae'), 4, f'results T2 transfer {spec.dataset_id}')[0]}"
-            )
-            if t2_nt:
-                para2 += f" versus {b.fmt(t2_nt.get('median_rel_mae'), 4, f'results T2 hierarchical no-transfer {spec.dataset_id}')[0]} for the hierarchical no-transfer model"
-            if t2_po:
-                para2 += f" and {b.fmt(t2_po.get('median_rel_mae'), 4, f'results T2 prophet-like {spec.dataset_id}')[0]} for the Prophet-like target-only model"
-            if best2:
-                para2 += f"; the best classical baselines are {_escape_tex(best2[0].get('model'))} at {b.fmt(best2[0].get('median_rel_mae'), 4, f'results T2 best baseline {spec.dataset_id}')[0]}"
-                if len(best2) > 1:
-                    para2 += f" and {_escape_tex(best2[1].get('model'))} at {b.fmt(best2[1].get('median_rel_mae'), 4, f'results T2 second baseline {spec.dataset_id}')[0]}"
-            para2 += ". The advantage over both structural comparators is larger at the longer horizon."
-            result_parts.append(para2)
-    pending_slugs = [s.slug for s in all_datasets() if s.slug not in completed_slugs]
+    pending_slugs = [s.slug for s in benchmark_datasets() if s.slug not in completed_slugs]
     if pending_slugs:
         result_parts.append(
             f"{len(pending_slugs)} benchmark dataset(s) have not yet been evaluated; their rows in Table~\\ref{{tab:next_loop_main}} are placeholders that will be filled after the dataset-by-dataset runs. Smart-home results remain a development showcase (Appendix~\\ref{{app:dataset-smart-home}}), and the stocks study remains an intentional negative result (Appendix~\\ref{{app:dataset-stocks}})."
@@ -712,7 +725,7 @@ def build_story_payload(
         "\\paragraph{Representative-panel scope.} Scaling-transform sensitivity, context-type arms, MAP multi-start diagnostics and target NUTS calibration are evaluated on the pre-registered representative panel. Parametric-transfer and seasonal-cap-off ablations, repeated-seed MAP checks, covariance summaries, descriptors, seasonal diagnostics and the synthetic mechanism probe are saved separately in the dataset audit artifacts. These scopes limit external generalisation and are disclosed rather than hidden.\n"
         "\\paragraph{Covariance and transfer shape.} Covariance comparisons are descriptive on saved context traces and representative transferred priors, and parametric transfer differs negligibly on the recorded point forecasts. No claim of empirical covariance preservation or joint-versus-marginal superiority is made.\n"
         "\\paragraph{Inference and dependence.} Paired intervals are descriptive two-way block-bootstrap percentiles on dependent units with overlapping horizons; they are not nominal confidence intervals, and no multiplicity-adjusted or causal claim is made. Oracle-gap closure is descriptive and can be unstable when its denominator is small or negative.\n"
-        "\\paragraph{Design and earlier evidence.} All designs, origins and analysis scopes were approved before test evaluation and no cross-validation or test-horizon selection was used. Smart-home results are retained only as a development showcase, and the stocks study is an intentional negative result. Earlier tables, detailed disclosures and qualifications are preserved in Appendix~\\ref{app:dataset-smart-home} and Appendix~\\ref{app:dataset-stocks}."
+        "\\paragraph{Design and earlier evidence.} Confirmatory benchmark designs, origins and analysis scopes were approved before test evaluation and no cross-validation or test-horizon selection was used. The smart-home development showcase was developed and iterated as a development-only dataset with human approval waived and without confirmation claims; its results are retained only as a development showcase. The stocks study is an intentional negative result. Earlier tables, detailed disclosures and qualifications are preserved in Appendix~\\ref{app:dataset-smart-home} and Appendix~\\ref{app:dataset-stocks}."
     )
 
     # ------------------------------------------------------------------

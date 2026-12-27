@@ -35,7 +35,7 @@ from typing import Any, Callable
 from .common import utc_now
 from .paper_appendices import DATASET_APPENDIX_ORDER, appendix_filename
 from .visual_qa import _model_config
-from .registry import all_datasets, get_dataset
+from .registry import all_datasets, benchmark_datasets, get_dataset
 from .runtime import CommandError
 
 REPORT_SCHEMA = "vangja-paper-checks/1"
@@ -91,7 +91,7 @@ def collect_dataset_facts(root: Path) -> tuple[list[dict[str, Any]], list[dict[s
     pending: list[dict[str, Any]] = []
     all_specs: list[dict[str, Any]] = []
 
-    for spec in all_datasets():
+    for spec in benchmark_datasets():
         work = root / "next_loop" / "work" / spec.dataset_id
         state = _read_json(work / "state.json") or {}
         stages = state.get("stages", {}) if isinstance(state.get("stages"), dict) else {}
@@ -542,8 +542,11 @@ PAPER_CHECKS: list[PaperCheck] = [
             "(1) the paper idea is reflected correctly (Bayesian transfer learning: a posterior inferred "
             "from a relevant long context series informs the priors of a short-series model; hierarchical / "
             "partial pooling; explicit transfer regularisation); "
-            "(2) it states the major storyline: Vangja with partial pooling and transfer beats the "
-            "hierarchical no-transfer model and the Prophet-like target-only model; do NOT allow the word "
+            "(2) it states the major storyline accurately for the five Vangja comparators: the headline "
+            "model combines hierarchical partial pooling over the long context group and short target "
+            "group(s) with Stage-1 posterior-to-prior transfer; the other comparators are transfer only, "
+            "hierarchical pooling without transfer, target-only without transfer, and the full-history "
+            "reference; do NOT allow the word "
             "'TimeSeers' or 'TimeSeers-like' in the abstract — readers may not know that model, so use "
             "hierarchical / no-transfer wording; "
             "(3) it contains the important results from the evaluated datasets (without falsely claiming "
@@ -554,8 +557,9 @@ PAPER_CHECKS: list[PaperCheck] = [
         ),
         improve_instructions=(
             "Rewrite the abstract body so it passes the abstract check. Keep it concise (about 150-250 "
-            "words), preserve the key idea, the major storyline (Vangja beats hierarchical no-transfer and "
-            "Prophet-like models) and only the most important headline results honestly. Do not use "
+            "words), preserve the key idea, the five-comparator structure (transfer+hierarchical headline, "
+            "transfer only, hierarchical no-transfer, target-only, full-history reference) and only the most "
+            "important headline results honestly. Do not use "
             "'TimeSeers' anywhere in the abstract. Do not introduce or alter empirical numbers: reuse only "
             "numbers already present in the supplied facts/abstract. Keep LaTeX valid. Return the full "
             "replacement abstract body in 'content'."
@@ -572,7 +576,10 @@ PAPER_CHECKS: list[PaperCheck] = [
             "Check the methodology block and the supplied evaluated dataset specs. Verify: "
             "(1) every already-evaluated/run dataset has the required dataset description (what data/units, "
             "frequency, context, target, origins, horizons, scaling/transform) and model description "
-            "(context model, target model, pooling regime, transfer method, priors/regularization); "
+            "(Stage-1 context model; Stage-2 joint hierarchical model containing the context series as a "
+            "group with the target series and partial pooling; transfer prior/regularisation; the five "
+            "comparators are transfer+hierarchical, transfer only, hierarchical no-transfer, target-only, "
+            "and full-history reference; priors/regularization); "
             "(2) the paper does NOT talk about an 'audit' or internal verification workflow — this is "
             "something done internally, not a concept to present to readers; the paper should simply state "
             "what analyses are done and explain why in plain terms. Flag every occurrence of 'audit', "
@@ -665,7 +672,9 @@ PAPER_CHECKS: list[PaperCheck] = [
             "earlier sections should not encounter unexplained aliases or wonder what a term means; "
             "(2) abbreviations are introduced once and reused consistently; (3) model naming does not "
             "drift between synonyms (e.g. Vangja + partial pooling + transfer should match the defined "
-            "name; the hierarchical no-transfer comparator should be named consistently; avoid unexplained "
+            "name; the five Vangja comparators should be named consistently in plain English (transfer + "
+            "hierarchical; transfer only; hierarchical without transfer; target-only; full-history "
+            "reference) and no letter-coded arms; avoid unexplained "
             "'TimeSeers' names in the abstract/main text); (4) results and appendices do not contradict "
             "definitions established in earlier sections. Report concrete locations and suggested exact "
             "terminology replacements; do not invent new terms."
