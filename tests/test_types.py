@@ -82,7 +82,7 @@ class TestLiteralTypes:
 
     def test_nuts_sampler_values(self):
         """Test valid NutsSampler values."""
-        valid_samplers = ["pymc", "nutpie", "numpyro", "blackjax"]
+        valid_samplers = ["pymc", "nutpie", "numpyro"]
         for sampler in valid_samplers:
             assert sampler in valid_samplers
 

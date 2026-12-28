@@ -20,6 +20,8 @@ from vangja.time_series import (
     MultiplicativeTimeSeries,
     SimpleMultiplicativeTimeSeries,
     TimeSeriesModel,
+    _drop_dense_hess_inv,
+    _mcmc_diagnostics,
 )
 
 
@@ -552,6 +554,23 @@ class TestFitSeedsAndSamplerDispatch:
         assert mock_map.call_args.kwargs["random_seed"] == 42
         assert model.fit_info["random_seed"] == 42
 
+    def test_map_starts_default_keeps_single_start_behaviour(self, small_data):
+        """T-024: map_starts is opt-in; the default fit adds no multi-start."""
+        model = FlatTrend()
+        with pytest.raises(ValueError, match="map_starts"):
+            model.fit(small_data, method="mapx", map_starts=0, progressbar=False)
+        with pytest.raises(ValueError, match="mapx"):
+            model.fit(small_data, method="nuts", map_starts=2, progressbar=False)
+
+        with patch(
+            "vangja.time_series.pmx.find_MAP", return_value=_fake_map_result()
+        ) as mock_map:
+            model = FlatTrend()
+            model.fit(small_data, method="mapx", random_seed=42, progressbar=False)
+        assert mock_map.call_count == 1
+        assert model.fit_info["random_seed"] == 42
+        assert "map_multistart" not in model.fit_info
+
     def test_nuts_uses_backend_sampler_without_explicit_step(self, small_data):
         with patch(
             "vangja.time_series.pm.sample", return_value=_fake_trace()
@@ -572,8 +591,23 @@ class TestFitSeedsAndSamplerDispatch:
         kwargs = mock_sample.call_args.kwargs
         assert "step" not in kwargs
         assert kwargs["nuts_sampler"] == "nutpie"
-        assert kwargs["nuts_sampler_kwargs"] == {"target_accept": 0.9}
+        assert kwargs["nuts"] == {"target_accept": 0.9}
+        assert "nuts_sampler_kwargs" not in kwargs
         assert kwargs["random_seed"] == 7
+
+    def test_unsupported_sampler_is_rejected_clearly(self, small_data):
+        model = FlatTrend()
+        with pytest.raises(ValueError, match="blackjax"):
+            model.fit(
+                small_data,
+                method="nuts",
+                samples=10,
+                tune=10,
+                chains=1,
+                cores=1,
+                nuts_sampler="blackjax",
+                progressbar=False,
+            )
 
     def test_metropolis_uses_explicit_step_and_seed(self, small_data):
         with patch(
@@ -617,8 +651,9 @@ class TestFitSeedsAndSamplerDispatch:
         )
 
     def test_advi_receives_random_seed(self, small_data):
+        fake = _fake_approx()
         with patch(
-            "vangja.time_series.pm.fit", return_value=_fake_approx()
+            "vangja.time_series.pm.fit", return_value=fake
         ) as mock_fit:
             model = FlatTrend()
             model.fit(
@@ -630,6 +665,40 @@ class TestFitSeedsAndSamplerDispatch:
                 progressbar=False,
             )
         assert mock_fit.call_args.kwargs["random_seed"] == 3
+        # The posterior draws must be seeded too: approx.sample() otherwise
+        # uses the global RNG and two "seeded" ADVI fits disagree (the
+        # screening elpd then is not reproducible).
+        assert fake.sample_kwargs["random_seed"] == 3
+
+    def test_advi_posterior_draws_are_reproducible(self, sample_data):
+        """Two seeded ADVI fits must produce identical posterior draws.
+
+        Regression for ``approx.sample(draws=...)`` without a seed: the
+        variational *fit* was seeded but the posterior draws used the global
+        RNG, so the screening elpd of the prior-selection workflow changed
+        between two runs with the same seed.
+        """
+        from vangja import FourierSeasonality
+
+        def fit_once():
+            model = FlatTrend() + FourierSeasonality(7, 1)
+            model.fit(
+                sample_data.copy(),
+                method="advi",
+                n=50,
+                samples=20,
+                random_seed=11,
+                progressbar=False,
+            )
+            return model
+
+        first = fit_once()
+        second = fit_once()
+        for var in first.trace.posterior.data_vars:
+            np.testing.assert_array_equal(
+                first.trace.posterior[var].values,
+                second.trace.posterior[var].values,
+            )
 
     def test_target_accept_default_none_means_no_kwarg(self, small_data):
         with patch(
@@ -645,7 +714,7 @@ class TestFitSeedsAndSamplerDispatch:
                 cores=1,
                 progressbar=False,
             )
-        assert mock_sample.call_args.kwargs["nuts_sampler_kwargs"] is None
+        assert "nuts" not in mock_sample.call_args.kwargs
 
 
 class TestIncludeSourceInTarget:
@@ -703,7 +772,195 @@ def _fake_trace():
 
 def _fake_approx():
     class _A:
-        def sample(self, draws):
+        def sample(self, draws, **kwargs):
+            self.sample_kwargs = kwargs
             return _fake_trace()
 
     return _A()
+
+
+class TestMcmcDiagnosticsInFitInfo:
+    """Review WS-S-007: every MCMC fit must record its convergence summary."""
+
+    def test_summary_reports_rhat_ess_and_divergences(self):
+        rng = np.random.default_rng(0)
+        trace = az.from_dict(
+            {
+                "posterior": {
+                    "a": rng.normal(size=(2, 20)),
+                    "b": rng.normal(size=(2, 20)),
+                },
+                "sample_stats": {
+                    "diverging": np.zeros((2, 20), dtype=int),
+                    "tree_depth": np.full((2, 20), 4),
+                    "energy": rng.normal(size=(2, 20)),
+                },
+            }
+        )
+        diag = _mcmc_diagnostics(trace)
+        assert diag["n_chains"] == 2
+        assert diag["n_draws"] == 20
+        assert diag["n_params"] == 2
+        assert diag["rhat_defined"] is True
+        assert np.isfinite(diag["max_r_hat"])
+        assert np.isfinite(diag["min_ess_bulk"])
+        assert np.isfinite(diag["min_ess_tail"])
+        assert diag["n_params_r_hat_above_1.01"] >= 0
+        assert diag["n_params_ess_bulk_below_400"] >= 0
+        assert diag["n_divergences"] == 0
+        assert diag["max_tree_depth"] == 4
+        assert diag["min_bfmi"] == pytest.approx(
+            float(az.bfmi(trace)["energy"].min())
+        )
+
+    @pytest.mark.parametrize("n_chains", [2, 3])
+    def test_bfmi_matches_arviz_for_known_energy(self, n_chains):
+        rng = np.random.default_rng(1)
+        trace = az.from_dict(
+            {
+                "posterior": {"a": rng.normal(size=(n_chains, 30))},
+                "sample_stats": {
+                    "energy": rng.normal(size=(n_chains, 30)),
+                    "diverging": np.zeros((n_chains, 30), dtype=int),
+                    "tree_depth": np.full((n_chains, 30), 5),
+                },
+            }
+        )
+        diag = _mcmc_diagnostics(trace)
+        assert diag["min_bfmi"] == pytest.approx(
+            float(az.bfmi(trace)["energy"].min())
+        )
+
+    def test_real_nutpie_trace_records_non_null_diagnostics(self):
+        """A real nutpie trace (2 chains) must populate every gate field."""
+        rng = np.random.default_rng(0)
+        dates = pd.date_range("2020-01-01", periods=30)
+        data = pd.DataFrame(
+            {"ds": dates, "y": np.sin(2 * np.pi * np.arange(30) / 7), "series": "s"}
+        )
+        model = FlatTrend()
+        model.fit(
+            data,
+            method="nuts",
+            samples=20,
+            tune=20,
+            chains=2,
+            cores=2,
+            nuts_sampler="nutpie",
+            random_seed=42,
+            progressbar=False,
+        )
+        diag = model.fit_info["mcmc_diagnostics"]
+        assert diag["n_chains"] == 2
+        assert diag["n_draws"] == 20
+        assert diag["rhat_defined"] is True
+        assert diag["max_r_hat"] is not None
+        assert diag["min_ess_bulk"] is not None
+        assert diag["min_ess_tail"] is not None
+        assert diag["min_bfmi"] is not None
+        assert diag["max_tree_depth"] is not None
+        assert diag["min_bfmi"] == pytest.approx(
+            float(az.bfmi(model.trace)["energy"].min())
+        )
+
+    def test_diagnostics_failure_is_recorded_not_silent(self):
+        trace = az.from_dict(
+            {"posterior": {"a": np.zeros((2, 4))}}
+        )
+        dates = pd.date_range("2020-01-01", periods=30)
+        data = pd.DataFrame(
+            {"ds": dates, "y": np.zeros(30), "series": "s"}
+        )
+        with patch("vangja.time_series.pm.sample", return_value=trace), patch(
+            "vangja.time_series.az.summary", side_effect=RuntimeError("boom")
+        ):
+            model = FlatTrend()
+            model.fit(
+                data,
+                method="nuts",
+                samples=4,
+                tune=4,
+                chains=2,
+                cores=2,
+                random_seed=7,
+                progressbar=False,
+            )
+        assert "error" in model.fit_info["mcmc_diagnostics"]
+        assert "RuntimeError" in model.fit_info["mcmc_diagnostics"]["error"]
+
+    def test_nuts_fit_records_diagnostics_in_fit_info(self):
+        rng = np.random.default_rng(0)
+        trace = az.from_dict(
+            {
+                "posterior": {
+                    "ft_0 - intercept": rng.normal(size=(1, 10)),
+                    "sigma": np.ones((1, 10)),
+                },
+                "sample_stats": {
+                    "diverging": np.zeros((1, 10), dtype=int),
+                    "tree_depth": np.full((1, 10), 3),
+                    "energy": rng.normal(size=(1, 10)),
+                },
+            }
+        )
+        dates = pd.date_range("2020-01-01", periods=30)
+        data = pd.DataFrame(
+            {"ds": dates, "y": np.sin(2 * np.pi * np.arange(30) / 7), "series": "s"}
+        )
+        with patch("vangja.time_series.pm.sample", return_value=trace):
+            model = FlatTrend()
+            model.fit(
+                data,
+                method="nuts",
+                samples=10,
+                tune=10,
+                chains=1,
+                cores=1,
+                random_seed=7,
+                progressbar=False,
+            )
+        diag = model.fit_info["mcmc_diagnostics"]
+        assert diag["n_chains"] == 1
+        assert diag["n_draws"] == 10
+        assert diag["rhat_defined"] is False
+        assert diag["max_r_hat"] is None
+        assert diag["n_divergences"] == 0
+        assert diag["max_tree_depth"] == 3
+
+    def test_map_fit_does_not_record_mcmc_diagnostics(self):
+        dates = pd.date_range("2020-01-01", periods=30)
+        data = pd.DataFrame(
+            {"ds": dates, "y": np.zeros(30), "series": "s"}
+        )
+        with patch(
+            "vangja.time_series.pmx.find_MAP", return_value=_fake_map_result()
+        ):
+            model = FlatTrend()
+            model.fit(data, method="mapx", progressbar=False)
+        assert "mcmc_diagnostics" not in model.fit_info
+
+
+class TestMapOptimizerDiagnostics:
+    """MAP diagnostics must not materialize L-BFGS-B's dense hess_inv."""
+
+    def test_linear_operator_hess_inv_is_dropped(self):
+        from scipy.optimize import OptimizeResult
+        from scipy.sparse.linalg import LinearOperator
+
+        operator = LinearOperator(
+            (4, 4), matvec=lambda v: v, rmatvec=lambda v: v
+        )
+        result = OptimizeResult(x=np.zeros(4), fun=1.0, hess_inv=operator)
+
+        out = _drop_dense_hess_inv(result)
+
+        assert out is result
+        assert out["hess_inv"] is None
+
+    def test_dense_hess_inv_is_left_untouched(self):
+        from scipy.optimize import OptimizeResult
+
+        matrix = np.eye(3)
+        result = OptimizeResult(hess_inv=matrix)
+
+        assert _drop_dense_hess_inv(result)["hess_inv"] is matrix

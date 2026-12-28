@@ -172,10 +172,18 @@ class NormalConstant(TimeSeriesModel):
         with model:
             c_key = f"nc_{self.model_idx} - c"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 c = pm.Normal(c_key, mu=mu, sigma=sd)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{c_key}" in priors
+            ):
                 c = pm.Deterministic(c_key, priors[f"prior_{c_key}"])
             else:
                 c = pm.Normal(c_key, mu=self.mu, sigma=self.sd)
@@ -213,10 +221,18 @@ class NormalConstant(TimeSeriesModel):
             c_key = f"nc_{self.model_idx} - c"
 
             sd = self.sd
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 c_shared = pm.Normal(f"nc_{self.model_idx} - c_shared", mu=mu, sigma=sd)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{c_key}" in priors
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 c_shared = pm.Deterministic(
                     f"nc_{self.model_idx} - c_shared", priors[f"prior_{c_key}"]
@@ -270,14 +286,24 @@ class NormalConstant(TimeSeriesModel):
         with model:
             c_key = f"nc_{self.model_idx} - c"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and c_key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 c = pm.Normal(c_key, mu=mu, sigma=sd, shape=self.n_groups)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                idata is not None
+                and priors is not None
+                and self.tune_method == "prior_from_idata"
+                and c_key in idata["posterior"]
+            ):
+                # Independent marginal Gaussian per group (audit S-002).
                 mu, sd = self._get_params_from_idata(idata)
                 c = pm.Normal(
                     c_key,
-                    mu=priors[f"prior_{c_key}"],
+                    mu=mu,
                     sigma=sd,
                     shape=self.n_groups,
                 )

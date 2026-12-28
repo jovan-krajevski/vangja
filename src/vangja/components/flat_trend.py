@@ -172,10 +172,18 @@ class FlatTrend(TimeSeriesModel):
         with model:
             key = f"ft_{self.model_idx} - intercept"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 intercept = pm.Normal(key, mu=mu, sigma=sd)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{key}" in priors
+            ):
                 intercept = pm.Deterministic(key, priors[f"prior_{key}"])
             else:
                 intercept = pm.Normal(
@@ -215,12 +223,20 @@ class FlatTrend(TimeSeriesModel):
             key = f"ft_{self.model_idx} - intercept"
             sd = self.intercept_sd
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 intercept_shared = pm.Normal(
                     f"ft_{self.model_idx} - intercept_shared", mu=mu, sigma=sd
                 )
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                priors is not None
+                and self.tune_method == "prior_from_idata"
+                and f"prior_{key}" in priors
+            ):
                 intercept_shared = pm.Deterministic(
                     f"ft_{self.model_idx} - intercept_shared",
                     priors[f"prior_{key}"],
@@ -278,14 +294,24 @@ class FlatTrend(TimeSeriesModel):
         with model:
             key = f"ft_{self.model_idx} - intercept"
 
-            if idata is not None and self.tune_method == "parametric":
+            if (
+                idata is not None
+                and self.tune_method == "parametric"
+                and key in idata["posterior"]
+            ):
                 mu, sd = self._get_params_from_idata(idata)
                 intercept = pm.Normal(key, mu=mu, sigma=sd, shape=self.n_groups)
-            elif priors is not None and self.tune_method == "prior_from_idata":
+            elif (
+                idata is not None
+                and priors is not None
+                and self.tune_method == "prior_from_idata"
+                and key in idata["posterior"]
+            ):
+                # Independent marginal Gaussian per group (audit S-002).
                 mu, sd = self._get_params_from_idata(idata)
                 intercept = pm.Normal(
                     key,
-                    mu=priors[f"prior_{key}"],
+                    mu=mu,
                     sigma=sd,
                     shape=self.n_groups,
                 )
@@ -410,10 +436,23 @@ class FlatTrend(TimeSeriesModel):
         forecasts = []
         self._predict_columns = {}
         for group_code in self.groups_.keys():
-            intercept = map_approx[f"ft_{self.model_idx} - intercept"]
+            intercept = np.asarray(
+                map_approx[f"ft_{self.model_idx} - intercept"], dtype=float
+            )
 
+            # MAP results are squeezed by find_MAP; a single-group partial or
+            # individual fit therefore stores a 0-d scalar instead of shape
+            # (1,).  Normalise before indexing so singleton-group predictions
+            # (campaign/unit transfer pairs) work without caller-side hacks.
             if self.pool_type != "complete":
-                intercept = intercept[group_code]
+                if intercept.ndim == 0:
+                    intercept = float(intercept)
+                elif intercept.size == 1:
+                    intercept = float(intercept.reshape(-1)[0])
+                else:
+                    intercept = float(intercept.reshape(-1)[group_code])
+            else:
+                intercept = float(intercept.reshape(-1)[0])
 
             forecast = np.ones(len(future)) * intercept
             forecasts.append(forecast)
