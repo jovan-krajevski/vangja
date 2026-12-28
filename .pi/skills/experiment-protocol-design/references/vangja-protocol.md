@@ -113,5 +113,6 @@ Context forecasts are excluded from every target aggregate (§7).
 ## 10. Amendment record
 
 A protocol amendment changes a frozen value and must name: file, old → new
-value, justification, and the results it invalidates. Record with
-`amendment_record`; a human gate opens automatically.
+value, justification, and the results it invalidates. Record it in the
+amendment/decision record and re-hash any changed sidecar before producing new
+results.

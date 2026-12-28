@@ -1,8 +1,8 @@
 # Audit scope — cycle {{cycle}}
 
-> Filled by the conductor at audit start, before any finder runs. Every path is
-> relative to the repository root. The snapshot is immutable: findings cite it,
-> never a moving branch.
+> Filled at audit start, before any finder runs. Every path is relative to the
+> repository root. The snapshot is immutable: findings cite it, never a moving
+> branch.
 
 ## Snapshot
 
@@ -32,21 +32,21 @@ Every artifact a paper claim depends on, with its manifest and manifest SHA
 |---|---|---|---|
 | `{{artifact_id}}` | `{{manifest_path}}` | `{{manifest_sha256}}` | `{{artifact_commit}}` |
 
-## Loop ledgers (read-only evidence for R and E)
+## Run evidence (read-only evidence for R and E)
 
-- `.pi/state/EVENTS.jsonl`, `EXPERIMENTS.jsonl`, `REVIEWS.jsonl`, `PRS.jsonl`
-- Gate runs: `.pi/state/gate-runs/`
-- Experiment manifests: `.pi/artifacts/*/manifest.json`
+- Run/manifest records, experiment manifests, and gate/check logs produced for
+  the audited snapshot (paths recorded here when present).
 
 ## What is explicitly out of scope
 
-- `Vangja-project/**` (historical audit archive; calibration scorer only)
+- `Vangja-project/**` (historical audit archive; reference only, not copied)
 - anything merged after the audit tag
 - data that cannot be identified by a recorded hash (reported as unavailable, never guessed)
 
 ## Reproduction of the audit itself
 
-```bash
-run_gates(cycle={{cycle}}, snapshot="{{sha}}")
-# then the finders in parallel, the verifier, the synthesizer, the adjudicator
+```text
+1. Run the deterministic checks and record their output (gates.json).
+2. Run the finder workstreams in parallel, then the verifier, synthesizer,
+   coverage review, and adjudicator as separate fresh contexts.
 ```

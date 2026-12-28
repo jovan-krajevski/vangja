@@ -17,7 +17,7 @@ the parser also accepts the flat string forms so older clusters work.
            "job_id_with_sched": "4711", "account": "openlab"}]}
 ```
 
-Fields used by the record written at collection time (plan/06 §6.4):
+Fields used by the record written at collection time:
 `Elapsed`, `MaxRSS`, `State`, `ExitCode`, `NodeList`, `AllocCPUS`,
 `Start`/`End`. Store them verbatim; the audit re-reads them.
 
@@ -53,7 +53,7 @@ Signal 9/137 usually means the OOM killer or a SIGKILL.
 `parse_sacct.py` maps each job to `{state, exit_code, action, reason,
 progress_hint}`. `action` is one of:
 
-| action | When | What the conductor does |
+| action | When | What to do |
 |---|---|---|
 | `wait` | queued/running | poll again; append a heartbeat |
 | `collect` | completed | fetch declared outputs + checkpoints, hash, write the artifact manifest |
@@ -80,10 +80,10 @@ Flags that change the classification:
 2. Accounting lag: after a job leaves the queue, `sacct` may be empty for a
    few seconds. Poll up to `maxPolls` (default 40, 60s apart) before
    escalating; never requeue on a single empty answer.
-3. `maxParallelJobs > 1` is rejected unless an amendment file says otherwise:
+3. `maxParallelJobs` must stay 1 unless a recorded amendment says otherwise:
    the single-active-job rule is a scientific control, not a convenience.
 4. Every transition stores the raw command output (trimmed) as evidence —
-   the ledger must be checkable without trusting prose.
+   the run record must be checkable without trusting prose.
 
 ## 5. Agent forwarding and the remote checkout
 

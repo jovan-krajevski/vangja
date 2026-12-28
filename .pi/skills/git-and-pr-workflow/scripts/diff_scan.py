@@ -5,9 +5,8 @@ Composes the other skills' scanner: the ``scan_gaming`` categories are
 delegated to ``scientific-integrity-and-anti-gaming/scripts/scan_gaming.py
 --patch`` and merged into one report. Its own rules:
 
-  protected-path      write under Vangja-project/, research_agent/plan/,
-                      fixed_case_studies/protocol/, paper/ (unless PAPER),
-                      AGENTS.md, .git/, .pi/state/
+  protected-path      write under Vangja-project/, fixed_case_studies/protocol/,
+                      or .git/
   frozen-config       edit of fixed_case_studies/*/config.py
   test-file-deleted   deleted file under tests/
   assertion-removed   a `assert` line removed from tests/ and not re-added
@@ -15,8 +14,8 @@ delegated to ``scientific-integrity-and-anti-gaming/scripts/scan_gaming.py
 
 Usage:
   git diff -U0 update_pymc...HEAD > change.patch
-  diff_scan.py --diff change.patch --repo . --state UNINITIALIZED \
-      --out scratch/PR-003 [--allow protected-path:paper/notes.md]
+  diff_scan.py --diff change.patch --repo . --out scratch/PR-003 \
+      [--allow protected-path:Vangja-project/notes.md]
 
 Exit codes: 0 no S0/S1 finding (after waivers), 1 findings, 2 usage error.
 """
@@ -33,13 +32,9 @@ from pathlib import Path
 SCHEMA = "vangja-diff-scan-1.0"
 PROTECTED = [
     ("Vangja-project/", "read-only historical audit archive"),
-    ("research_agent/plan/", "frozen build plan"),
     ("fixed_case_studies/protocol/", "frozen protocol files"),
-    ("AGENTS.md", "shared project instructions (supervisor/conductor only)"),
     (".git/", "git object store"),
-    (".pi/state/", "loop state, owned by the ledger tools"),
 ]
-PAPER_PREFIX = "paper/"
 ASSERT_RE = re.compile(r"^\s*(assert\b|(self\.)?assert[A-Z]\w*)")
 SKIP_RE = re.compile(r"(pytest\.mark\.(skip|xfail)|unittest\.skip|@skip\b)")
 
@@ -87,7 +82,7 @@ def parse_diff(diff_text: str):
     return [f for f in files if f["path"]]
 
 
-def own_findings(files, *, state: str, allow: list[tuple[str, str]]) -> list[dict]:
+def own_findings(files, *, allow: list[tuple[str, str]]) -> list[dict]:
     findings: list[dict] = []
     for file in files:
         path = file["path"]
@@ -98,8 +93,6 @@ def own_findings(files, *, state: str, allow: list[tuple[str, str]]) -> list[dic
             if path == prefix or path.startswith(prefix):
                 protected_reason = reason
                 break
-        if path.startswith(PAPER_PREFIX) and state != "PAPER":
-            protected_reason = "paper/** is writable only in the PAPER state"
         if protected_reason:
             findings.append(_finding(path, "S1", "protected-path",
                                      f"writes a protected path: {protected_reason}"))
@@ -182,15 +175,13 @@ def main() -> int:
         epilog=(
             "Example:\n"
             "  git diff -U0 update_pymc...HEAD > change.patch\n"
-            "  diff_scan.py --diff change.patch --repo . --state UNINITIALIZED\n"
+            "  diff_scan.py --diff change.patch --repo .\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--diff", required=True, help="unified diff file, or '-' for stdin")
     parser.add_argument("--repo", type=Path, default=Path("."))
     parser.add_argument("--skills-dir", type=Path, default=None)
-    parser.add_argument("--state", default="UNINITIALIZED",
-                        help="loop state; paper/** is allowed only in PAPER")
     parser.add_argument("--allow", action="append", default=[],
                         metavar="RULE:PATH", help="waive a rule for a path prefix")
     parser.add_argument("--skip-gaming-scan", action="store_true")
@@ -209,7 +200,7 @@ def main() -> int:
         allow.append((rule, prefix))
 
     files = parse_diff(diff_text)
-    findings = own_findings(files, state=args.state, allow=allow)
+    findings = own_findings(files, allow=allow)
     if not args.skip_gaming_scan and args.diff != "-":
         findings += run_gaming_scan(Path(args.diff).resolve(), repo, skills_dir)
 

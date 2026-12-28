@@ -83,16 +83,16 @@ class TestValidateSkills(unittest.TestCase):
             self.assertIn("does not exist", proc.stdout)
 
     def test_external_input_paths_are_allowed_to_be_absent(self):
-        # `.pi/state/**`, `Vangja-project/**` and `paper/**` are human-provided or
-        # runtime inputs (paper/ is untracked by decision D-001), so a fresh clone
-        # legitimately lacks them; a skill may name them without failing validation.
+        # `Vangja-project/**` is the human-supplied read-only archive and
+        # `paper/**` is untracked until publication, so a fresh clone legitimately
+        # lacks them; a skill may name them without failing validation.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             skill = root / "external-refs"
             skill.mkdir()
             content = GOOD_FRONTMATTER.format(name="external-refs") + (
-                "\nRead `.pi/state/CONTEXT.md`, `Vangja-project/REVIEW/FINDINGS.md` "
-                "and `paper/paper.tex` when they exist.\n"
+                "\nRead `Vangja-project/REVIEW/FINDINGS.md` and "
+                "`paper/paper.tex` when they exist.\n"
             )
             (skill / "SKILL.md").write_text(content)
             (root / "README.md").write_text("external-refs")

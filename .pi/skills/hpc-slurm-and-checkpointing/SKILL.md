@@ -5,35 +5,31 @@ description: Submit, monitor, requeue, or collect Vangja work on SLURM, or prove
 
 # HPC, SLURM, and checkpointing
 
-The authority is `research_agent/plan/06_HPC_AND_COLLECTOR.md`; this skill is
-the operational distillation. Read `references/slurm-fields.md` before
-parsing status, and copy `templates/job.slurm` rather than writing a new one.
+Read `references/slurm-fields.md` before parsing status, and copy
+`templates/job.slurm` rather than writing a new one. The scripts here implement
+the record and classifier contracts; they do not submit jobs for you.
 
 ## Hard rules
 
-1. **One job at a time.** While any experiment is `queued`, `running`,
-   `collecting` or `requeue_requested`, no new submission is allowed. The
-   queue gate refuses a second one; the submission tool does too.
+1. **One job at a time.** While any experiment is queued, running or waiting to
+   be collected, do not submit another. A second concurrent job is a protocol
+   violation, not a convenience.
 2. **24-hour wall limit.** Every job is submitted with `--time=24:00:00` and
-   must behave as if it will be killed at exactly 24h. `#SBATCH --signal=B:USR1@300`
-   gives a 5-minute warning.
-3. **Checkpoint or it does not run.** A submission is refused without a
-   checkpoint dir, a progress marker, a `--resume` command, and a passing
-   local smoke test (`scripts/checkpoint_smoke.py`).
-4. **Exit code 99 = cleanly interrupted.** The USR1 trap (`--signal=B:USR1@300`)
-   flushes a marker and exits 99. 0 = complete, 99 = requeue, anything else =
-   failure. `hpc_submit` refuses a record whose `checkpoints.flushOnSignal` is
-   not `true`.
-5. **HPC disabled when `host` is empty** (`.pi/config/hpc.example.json`). Then
-   `hpc_*` tools return `{enabled:false}`, the collector writes one
-   `hpc-disabled` event, the conductor skips `WAITING_HPC`, and the work runs
-   locally with the same checkpoint contract; never attempt SSH.
+   must behave as if it will be killed at exactly 24h.
+   `#SBATCH --signal=B:USR1@300` gives a 5-minute warning.
+3. **Checkpoint or it does not run.** Do not submit without a checkpoint dir, a
+   progress marker, a `--resume` command, and a passing local smoke test
+   (`scripts/checkpoint_smoke.py`).
+4. **Exit code 99 = cleanly interrupted.** The USR1 trap flushes a marker and
+   exits 99. 0 = complete, 99 = requeue, anything else = failure. Refuse a
+   record whose `checkpoints.flushOnSignal` is not `true`.
+5. **If no HPC host is configured, stay local.** Never attempt SSH when there
+   is no host configuration; run locally with the same checkpoint contract.
 6. **Git agent forwarding only.** `ssh -A -o ForwardAgent=yes` with a private
    per-run agent that holds only the git key. If the key cannot be added,
-   remote git is skipped (`git-forwarding-off`) and the submission is refused
-   rather than guessed.
+   remote git is skipped and the submission is refused rather than guessed.
 
-## Checkpoint contract (enforced)
+## Checkpoint contract
 
 The runner must:
 
@@ -44,20 +40,14 @@ The runner must:
    checkpoint hit; `runner.py:442-453` caches NUTS source fits as pkl).
 3. Write declared `expectedOutputs` incrementally, so a 24h kill leaves
    usable partial results.
-4. Write nothing outside `remoteScratchDir/<experiment_id>/`.
+4. Write nothing outside the run/scratch directory named by the record.
 
 ## Commands
 
-The HPC tools in `.pi/extensions/hpc/` implement this contract; the shell
-equivalents below are for inspection and for building a record by hand.
-
 ```bash
-# 0. Tool path (preferred): experiment_queue → hpc_submit (gate-checked) →
-#    hpc_status → hpc_fetch. hpc_submit renders the job script itself.
-
-# 1. Render a job script by hand (placeholders come from the record:
-#    {{JOB_NAME}} {{EXPERIMENT_ID}} {{ATTEMPT}} {{RUN_DIR}} {{SCRATCH}} {{CHECKPOINT_DIR}}
-#    {{LOG_DIR}} {{CPUS}} {{MEM_GB}} {{PARTITION}} {{GRES}} {{CONTAINER_PREFIX}} {{RESUME_COMMAND}})
+# 1. Render a job script (placeholders: {{JOB_NAME}} {{EXPERIMENT_ID}} {{ATTEMPT}}
+#    {{RUN_DIR}} {{SCRATCH}} {{CHECKPOINT_DIR}} {{LOG_DIR}} {{CPUS}} {{MEM_GB}}
+#    {{PARTITION}} {{GRES}} {{CONTAINER_PREFIX}} {{RESUME_COMMAND}})
 cp .pi/skills/hpc-slurm-and-checkpointing/templates/job.slurm scratch/E-0007.slurm
 
 # 2. Prove resume works locally BEFORE submitting
@@ -70,11 +60,12 @@ python .pi/skills/hpc-slurm-and-checkpointing/scripts/make_job_record.py \
   --id E-0007 --task-id T-012 --branch work/T-012-seeds \
   --commit "$(git rev-parse HEAD)" --command "python -m ..." \
   --data-hash "$(sha256sum data/... | cut -d' ' -f1)" \
+  --uv-lock-sha "$(sha256sum uv.lock | cut -d' ' -f1)" \
   --checkpoint-dir '$SCRATCH/vangja/E-0007/checkpoints' \
   --progress-file progress.json \
   --resume-command "python ... --resume \$CKPT" \
   --expected-output results/units.csv --seeds 42,20240816 \
-  --out scratch/E-0007
+  --smoke-ok --out scratch/E-0007
 
 # 4. Submit (collect the job id from --parsable) and record it
 sbatch --parsable --job-name=E-0007 --time=24:00:00 ...
@@ -90,7 +81,7 @@ sacct --json -j <jobid> | python .pi/skills/hpc-slurm-and-checkpointing/scripts/
 resume). It kills the first run once `--limit` units are recorded, resumes,
 and asserts that every recorded unit was skipped and none was refitted.
 
-## Requeue rules (§6 of `research_agent/plan/06_HPC_AND_COLLECTOR.md`)
+## Requeue rules
 
 | Situation | Action |
 |---|---|
@@ -98,13 +89,13 @@ and asserts that every recorded unit was skipped and none was refitted.
 | exit 99 / TIMEOUT / DEADLINE, progress advanced | `requeue`, attempt+1 |
 | PREEMPTED / NODE_FAIL, progress advanced | `requeue`, attempt+1 |
 | OOM | retry **once** with doubled memory if the partition allows, else failed-final |
-| no progress between two consecutive attempts | `failed-final` + `BLOCKED` |
-| attempt > 6 (`maxAttemptsPerExperiment`) | `failed-final` + `BLOCKED` |
-| non-zero exit from a code bug | `failed-final`; hand the stderr tail to a task |
+| no progress between two consecutive attempts | `failed-final` + stop |
+| attempt > 6 | `failed-final` + stop |
+| non-zero exit from a code bug | `failed-final`; fix the code before retrying |
 
-Never requeue silently: each transition is appended with the raw
-`squeue`/`sacct` evidence. Never "repair" a missing output, never interpret a
-metric, never edit code from the collector role.
+Never requeue silently: each transition records the raw `squeue`/`sacct`
+evidence. Never "repair" a missing output, never interpret a metric, never edit
+code from a collection session.
 
 ## Failure modes
 

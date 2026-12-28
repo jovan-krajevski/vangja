@@ -1,7 +1,7 @@
 # Grade scale and blocking rules
 
-Source of truth: `research_agent/plan/07_AUDIT_HARNESS.md` §7. This file is a
-distillation; if they disagree, the plan wins and this file is fixed.
+This file is the source of truth for the grade scale and blocking rules used by
+the review form and audit synthesis.
 
 ## Ladder (highest to lowest)
 
@@ -27,8 +27,8 @@ distillation; if they disagree, the plan wins and this file is fixed.
 5. `accept`/`strong accept` additionally require: all gates green,
    traceability complete, limitation disclosures present.
 6. An **uncalibrated** audit run (historical recall < 0.6, or a confirmed
-   previously-rejected lead) may not grade the paper; the conductor narrows
-   the briefs and re-runs the affected workstreams.
+   previously-rejected lead) may not grade the paper; narrow the briefs and
+   re-run the affected workstreams first.
 
 Severity definitions (historical audit `DEFINITIONS.md`): S0 correctness-defining ·
 S1 claim-affecting · S2 documentation/usability/reproducibility degradation ·
@@ -40,11 +40,11 @@ code · `low` hypothesis needing data. A finding without an exact command (or
 
 Each item: `{finding_id, owner (code|paper|protocol|docs|env), fix, effort
 (small|medium|large), feasibility (feasible|needs-human)}`. A grade whose fix
-list is empty and non-`accept` is rejected by the conductor.
+list is empty and non-`accept` is not admissible.
 
 ## Calibration
 
-Before grading, the audit must have run the calibration subset against the
-historical snapshot (`main@8028c51`) and reported recall over the expected
-historical S1 findings and the count of confirmed rejected leads. Record both
-numbers in `GRADE.md`; recall < 0.6 ⇒ uncalibrated.
+If a calibration benchmark is available (for example a historical snapshot's
+expected findings and rejected leads), run the calibration subset and report
+recall and the count of confirmed rejected leads. Record both numbers in
+`GRADE.md`; recall < 0.6 ⇒ uncalibrated.

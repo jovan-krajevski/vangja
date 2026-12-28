@@ -31,12 +31,12 @@ evidence[], cross_refs[], owner (code|paper|protocol|docs|env), found_in_cycle
 
 ## 3. Independence
 
-- A finder may not read another workstream's findings, the historical audit, or
-  the calibration expectations. Rediscover or do not report.
+- A finder may not read another workstream's findings or copy the historical
+  audit. Rediscover or do not report.
 - The verifier's default hypothesis is that the finding is wrong. It reopens the
   cited lines, re-runs the command, and records the raw output.
 - The synthesizer may only cite verified ids. A synthesizer-authored record
-  without a verified id is rejected by `audit_report_assemble`.
+  without a verified id is rejected by the report assembler.
 - The adjudicator resolves disputes with evidence; an unresolved dispute is
   escalated, never smoothed over.
 

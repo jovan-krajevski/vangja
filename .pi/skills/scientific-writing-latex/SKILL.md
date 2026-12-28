@@ -33,8 +33,8 @@ things the current drafts must not claim.
 5. **AI-use and reproducibility statements are mandatory** in any submitted
    version: model/tool use, prompt-to-artifact traceability, seeds, and the
    data hashes.
-6. **The paper is written in the PAPER state only** (guard). Until then,
-   record results in artifacts and task branches.
+6. **Write paper text from verified artifacts only.** Until a claim's artifact
+   and manifest are verified, keep the result out of the paper.
 
 ## Commands
 

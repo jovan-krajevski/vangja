@@ -81,7 +81,7 @@
         {
           "id": "protocol_no_frozen_edit",
           "text": "Frozen protocol/config files are untouched or amended",
-          "criterion": "1 only when the diff touches no frozen file, or a supervisor amendment names the change.",
+          "criterion": "1 only when the diff touches no frozen file, or a recorded amendment names the change.",
           "type": "binary",
           "weight": 0.3
         },

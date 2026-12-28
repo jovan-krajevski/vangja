@@ -49,11 +49,11 @@ class TestCheckConvergence(unittest.TestCase):
             path = write(Path(tmp), BAD)
             out = Path(tmp) / "report.json"
             proc = run_script(CHECK, ["--json", path, "--waiver-reason",
-                                      "supervisor waiver WV-001", "--out", out])
+                                      "recorded human waiver WV-001", "--out", out])
             self.assertEqual(proc.returncode, 0, proc.stdout)
             self.assertIn("WAIVED", proc.stdout)
             report = json.loads(out.read_text())
-            self.assertEqual(report["waiver"]["reason"], "supervisor waiver WV-001")
+            self.assertEqual(report["waiver"]["reason"], "recorded human waiver WV-001")
 
     def test_missing_input_is_error(self):
         proc = run_script(CHECK, ["--json", "/nonexistent/diag.json"])

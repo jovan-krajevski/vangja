@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove a runner resumes from a checkpoint (the local smoke test of plan/06 §5.4).
+"""Prove a runner resumes from a checkpoint (the local smoke test before submitting).
 
 Procedure:
 

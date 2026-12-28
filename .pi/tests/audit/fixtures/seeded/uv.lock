@@ -1,3 +1,0 @@
-version = 1
-requires-python = ">=3.11"
-# synthetic lockfile for the env-pinned gate

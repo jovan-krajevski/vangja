@@ -66,8 +66,9 @@ confirmation origins) is an **amendment**, not an edit:
 1. Update the justification in `fixed_case_studies/README.md` and/or
    `fixed_case_studies/HYPERPARAMETER_SELECTION.md`.
 2. Re-hash `CONFIRMATION_ORIGINS.csv` if it changed and commit both.
-3. Record it with `amendment_record` (opens a human gate) before any new
-   results are produced; the JSONL ledgers are in `.pi/state/`.
+3. Record the amendment durably (PR/commit message or decision doc) before any
+   new results are produced: file, old → new value, justification, and the
+   results it invalidates.
 4. Re-run affected development stages; confirmation runs once on the frozen
    configuration.
 

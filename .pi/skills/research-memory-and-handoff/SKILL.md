@@ -1,54 +1,46 @@
 ---
 name: research-memory-and-handoff
-description: Start, end, pause, or hand off a Vangja loop session. Use when opening a fresh-context session, writing a task brief or ADR, leaving work resumable mid-way, summarising a run for the next agent, or checking that the state files (CONTEXT, ledgers, LOOP_STATE) are valid. Files are the memory; the conversation is not.
+description: Start, end, pause, or hand off a research or development session. Use when opening a fresh-context session, writing a task brief or ADR, leaving work resumable mid-way, summarising a run for the next agent or human, or making sure the durable record lives in files rather than the conversation. Files are the memory; the conversation is not.
 ---
 
 # Research memory and handoff
 
 Fresh sessions start with zero context; only files survive. Read this before
-writing a handoff, a brief, or a decision record.
+writing a handoff, a brief, an ADR, or a decision record.
 
 ## What to read first in a fresh session (in this order)
 
-1. `.pi/state/CONTEXT.md` — the derived state view (state, task, PR,
-   experiment, budget, recent events, recent reviews). It is generated from
-   the ledgers; do not edit it.
-2. The task brief (the state-directory task file the conductor names) —
-   objective, acceptance criteria, deliverables, out-of-scope.
-3. `AGENTS.md` — non-negotiables and gotchas.
-4. The skills the brief names.
-5. Prior reviews of the same PR (`REVIEWS.jsonl`/`REVIEWS.md`) and any open
-   findings touching the same code.
-6. `research_agent/plan/09_OPERATIONS_RUNBOOK.md` if anything about the loop
-   itself is unclear.
-
-If `CONTEXT.md` names no task, the session is idle: do not invent work;
-record an event or stop.
+1. `AGENTS.md` — non-negotiables, commands, and codebase gotchas.
+2. The task brief or issue (if there is one) — objective, acceptance criteria,
+   deliverables, out-of-scope.
+3. The relevant files and the skills the work names.
+4. Prior reviews, findings, or notes touching the same code or claim.
+5. Any recorded decision that constrains the work; if none names a task, do not
+   invent one — state the gap and ask.
 
 ## Writing rules (what belongs where)
 
 | Artifact | Where | Contains |
 |---|---|---|
-| Event | ledger (`ledger_append`) | what happened, in one sentence, with evidence |
-| Task brief | the task file in the state directory (via `task_enqueue`) | the template in `templates/brief.md` |
-| Handoff | `templates/handoff.md` as the final comment of the PR or the task file | state, evidence, next action, blockers |
-| ADR | ledger `decision_record` | context, decision, alternatives, consequences (`templates/adr.md`) |
-| Review | ledger `review_write` | decision, rubric scores, evidence, required changes |
+| Task brief | the issue/task file, from `templates/brief.md` | origin, objective, checkable acceptance criteria, deliverables, evidence, out of scope |
+| Handoff | final comment in the PR/task or a `HANDOFF.md`, from `templates/handoff.md` | state, evidence, next action, blockers |
+| ADR | a durable decision record/doc, from `templates/adr.md` | context, decision, alternatives, consequences |
+| Review | PR review / `review.md` template | decision, evidence commands, findings with `file:line`, required changes, residual risk |
 | Finding | audit register | nine-field schema (`scientific-audit-and-adversarial-review`) |
 | Durable code fact | one line in `AGENTS.md` | only if it will change future work |
 
-**Numbers never live in prose alone.** A handoff or event that quotes a number
+**Numbers never live in prose alone.** A handoff or note that quotes a number
 must name the artifact path + manifest SHA (and config/seed). If the artifact
 does not exist yet, the number does not exist yet.
 
 ## Leaving work resumable mid-way
 
-1. Commit the work in progress on the task branch (WIP commits are fine).
+1. Commit the work in progress on its branch (WIP commits are fine).
 2. Write a handoff with: `head_sha`, what is done, what is *proven* (command +
    output), what is not, the next concrete action, and any blocked decision.
-3. Record an event; if blocked on a human, set the state via the conductor
-   with `BLOCKED` and the smallest decision needed.
-4. Do not delete the worktree, checkpoints, or scratch outputs the next
+3. If blocked on a human, state the smallest decision needed and what you
+   already ruled out.
+4. Do not delete the worktrees, checkpoints, or scratch outputs the next
    session will need; name their paths explicitly.
 5. If a fit/experiment is mid-flight, leave the checkpoint dir and its
    progress file; never "clean up" a partially completed run.
@@ -59,24 +51,12 @@ does not exist yet, the number does not exist yet.
   handoff first.
 - Re-read the brief after any pause; do not trust the conversation's memory of
   the acceptance criteria.
-- Record failed attempts as events with the error — a later session must not
-  repeat a dead end.
-- Keep `.pi/state/CONTEXT.md` under 200 lines (it is generated; if it grows,
-  the ledgers need projection, not hand-editing).
-- Never edit `.pi/state/**` with `write`/`edit` (guard-protected); use the
-  ledger tools so changes are locked and append-only.
-
-## Checking the state files
-
-```bash
-bash .pi/skills/research-memory-and-handoff/scripts/check_state_files.sh
-bash .pi/skills/research-memory-and-handoff/scripts/check_state_files.sh --strict
-```
-
-It validates `LOOP_STATE.json` (schema, key set, legal state name),
-`CONTEXT.md` (≤200 lines), and every ledger JSONL (each line an object with
-`schema`/`kind`/`ts`/`actor`). Missing `LOOP_STATE.json` is a warning until
-the orchestrator (S4) exists; `--strict` makes it an error.
+- Record failed attempts with the error — a later session must not repeat a
+  dead end.
+- Keep handoffs and status notes bounded; if they grow, link to files instead
+  of pasting them.
+- Never edit an append-only record in place; append corrections with a date
+  and evidence.
 
 ## Failure modes
 
@@ -86,5 +66,5 @@ the orchestrator (S4) exists; `--strict` makes it an error.
   an ADR with the alternatives you rejected.
 - Numbers in a handoff without artifact paths → treated as unverified by the
   next session (and by the audit); re-derive or drop them.
-- `CONTEXT.md` hand-edited → the next generation overwrites it and the lie is
-  gone; use the ledgers.
+- Edits to a derived or generated view instead of its source → the next
+  regeneration overwrites the change; edit the source and regenerate.

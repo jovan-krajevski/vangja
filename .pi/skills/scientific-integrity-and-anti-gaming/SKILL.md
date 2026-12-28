@@ -5,10 +5,10 @@ description: Check a change or a claim for research-gaming patterns before it is
 
 # Scientific integrity and anti-gaming
 
-House rules: `AGENTS.md` § Non-negotiables (tests). The loop's failure mode is
-not a wrong number; it is a number that looks better
-because a rule was bent. This skill lists the bends this project has actually
-seen, the severity scale, and the countermeasure for each. The catalogue is
+House rules: `AGENTS.md` § Non-negotiables (tests). The failure mode this guards
+against is not a wrong number; it is a number that looks better because a rule
+was bent. This skill lists the bends this project has actually seen, the
+severity scale, and the countermeasure for each. The catalogue is
 `references/gaming-catalogue.md`; the scanner is `scripts/scan_gaming.py`.
 
 ## When to use
@@ -19,7 +19,7 @@ seen, the severity scale, and the countermeasure for each. The catalogue is
 - Any result that is unexpectedly good, or any table whose units changed
   between revisions.
 
-## Severity scale (plan `07_AUDIT_HARNESS.md` §7)
+## Severity scale
 
 | Severity | Meaning | Examples |
 |---|---|---|

@@ -4,8 +4,8 @@ Bayesian time-series forecasting package (PyMC) that generalises Facebook Prophe
 piecewise-linear trend, Fourier seasonality, hierarchical pooling, and transfer
 learning (posterior of a long *context* series → priors for short *target* series).
 Current work: the `update_pymc` branch. `Vangja-project/` is a read-only audit
-archive — never modify it. `research_agent/` is the multi-agent research
-environment (see its README).
+archive — never modify it. Project skills live in `.pi/skills/` — read the
+matching `SKILL.md` before that kind of work.
 
 ## Commands
 

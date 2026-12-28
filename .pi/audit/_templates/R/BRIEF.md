@@ -1,8 +1,8 @@
 # WS-R — Reproducibility & provenance — cycle {{cycle}}
 
 > Finder brief. Read `SCOPE.md` and `_PROTOCOL.md` first. You are an independent
-> reviewer: do not read another workstream's findings, the historical audit, or
-> the calibration expectations. Rediscover or do not report.
+> reviewer: do not read another workstream's findings
+> or copy the historical audit. Rediscover or do not report.
 
 ## Objective
 
@@ -21,7 +21,7 @@ appendix, not a finding body. Do not verify or grade your own findings.
 - [ ] Seeds: recorded and fixed before the run for every sampler and runner.
 - [ ] SHAs: every artifact's manifest commit is an ancestor of the audited tag.
 - [ ] Manifests: schema valid, files hashed, missing outputs explicit.
-- [ ] Ledger integrity: events append-only, completion events idempotent, no gaps.
+- [ ] Record integrity: logs/manifests are complete, consistent, and have no missing outputs.
 - [ ] One-command reproduction: the documented command actually rebuilds every headline number.
 
 ## Evidence per finding (all nine fields)
@@ -38,7 +38,7 @@ verified/to-verify/refuted/unresolved · `reproducible` yes | no: why · `eviden
 - [ ] `pyproject.toml`, `uv.lock`, container definitions
 - [ ] seeds in `fit()` and every runner
 - [ ] artifact manifests and commit SHAs
-- [ ] loop ledgers and gate runs
+- [ ] run logs, manifests, and gate results
 
 ## Cap and ordering
 
@@ -48,12 +48,12 @@ At most **25 findings**, ordered S0 → S3. Everything else goes to
 ## Output
 
 - `.pi/audit/cycle-{{cycle}}/r/FINDINGS.md`
-- `.pi/audit/cycle-{{cycle}}/r/findings.json` (via `finding_register`)
+- `.pi/audit/cycle-{{cycle}}/r/findings.json` (validated by `validate_findings.py`)
 - A coverage statement: what you inspected, what you did not, and why.
 
 ## Prohibitions
 
-- Never copy the historical audit; it is the calibration scorer's reference.
+- Never copy the historical audit; rediscover findings independently.
 - Never use the test horizon to pick a configuration, metric, or exclusion.
 - Never edit the snapshot, another workstream's files, or the paper.
 - Never report a count without the command that produces it.

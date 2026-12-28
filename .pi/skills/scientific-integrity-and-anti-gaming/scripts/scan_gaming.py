@@ -123,7 +123,7 @@ def scan_python_static(root: Path) -> list[dict]:
             # --- test-metric selection ---
             # Methods (.idxmin/.argmax/.nsmallest/...) and builtins
             # (min/max/sorted) all select a row; a key over a test-horizon
-            # metric is the classic "best config" search (plan/07 §6).
+            # metric is the classic "best config" search (gaming-catalogue.md §1).
             if isinstance(node, ast.Call):
                 selector = None
                 if isinstance(node.func, ast.Attribute) and node.func.attr in SELECTORS:

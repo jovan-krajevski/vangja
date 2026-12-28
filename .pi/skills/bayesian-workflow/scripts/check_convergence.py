@@ -5,7 +5,7 @@ Thin strict wrapper around ``diagnose_idata.py``: exits non-zero unless the fit
 passes R-hat / ESS / BFMI / divergence / tree-depth / target_accept thresholds.
 ``--strict`` also fails on warnings. ``--waiver-reason`` records an explicit
 human waiver in the output and turns a fail into an exit 0 — use it only with a
-recorded supervisor waiver.
+recorded human waiver.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         report["waiver"] = {
             "reason": args.waiver_reason,
             "recorded_at": datetime.now(timezone.utc).isoformat(),
-            "note": "requires a supervisor waiver entry in the ledger",
+            "note": "requires a recorded human waiver with evidence",
         }
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

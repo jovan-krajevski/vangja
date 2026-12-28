@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build an HPC experiment record (plan/06 §4) with checkpoint metadata.
+"""Build an HPC experiment record with checkpoint metadata.
 
 Refuses to produce a record that cannot be requeued: the checkpoint dir,
 progress file, resume command and a smoke-test result are mandatory, and the

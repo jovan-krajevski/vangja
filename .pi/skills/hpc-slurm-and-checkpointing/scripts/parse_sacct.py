@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Map ``sacct --json`` output to Vangja states and requeue actions.
 
-State/action tables are in ``references/slurm-fields.md`` and
-``research_agent/plan/06_HPC_AND_COLLECTOR.md`` §6.
+State/action tables are in ``references/slurm-fields.md``.
 
 Usage:
   sacct --json -j 4711 | parse_sacct.py -

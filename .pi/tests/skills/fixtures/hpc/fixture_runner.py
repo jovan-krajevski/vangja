@@ -8,7 +8,7 @@ progress.json, and ``skip <unit>`` in skips.log for units already recorded.
   --out DIR      run directory (work.log, skips.log)
   --resume DIR   checkpoint directory holding progress.json (default: --out)
   --limit N      stop after N newly fitted units (0 = unlimited)
-  --linger SEC   after reaching --limit, stay alive so a supervisor can kill
+  --linger SEC   after reaching --limit, stay alive so a test harness can kill
                  the process mid-run (used by checkpoint_smoke.py)
   --units        comma-separated unit names
   --sleep        seconds per fitted unit

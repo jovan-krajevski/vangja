@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate an audit findings register (plan/07 §4).
+"""Validate an audit findings register (schema in templates/finding.md).
 
 Checks: required fields, id format and uniqueness, severity/confidence/status
 enums, the "no command → not a finding" rule (a static reading is not a command),

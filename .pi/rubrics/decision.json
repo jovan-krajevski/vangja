@@ -1,7 +1,7 @@
 {
   "schema": "vangja-rubric/1",
   "id": "decision",
-  "title": "Audit decision rule (plan/02_ARCHITECTURE.md §5.4)",
+  "title": "Audit decision rule",
   "kind": "decision",
   "scale": [
     "strong reject",

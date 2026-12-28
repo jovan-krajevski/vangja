@@ -1,13 +1,13 @@
 ---
 name: venue-norms-and-reviewing
-description: Choose a target venue, prepare a submission, or grade a paper or PR during review. Use when deciding between the Journal of Forecasting, IJF, Machine Learning, or JSS; when scoring a manuscript with the rubric; when filling the review form for the supervisor or the audit; or when checking desk-reject triggers before submission.
+description: Choose a target venue, prepare a submission, or grade a paper or PR during review. Use when deciding between the Journal of Forecasting, IJF, Machine Learning, or JSS; when scoring a manuscript with the rubric; when filling the review form for a paper or PR review; or when checking desk-reject triggers before submission.
 ---
 
 # Venue norms and reviewing
 
-Two audiences use this skill: the supervisor (grading a PR or a manuscript)
-and the author choosing where to submit. Both use the same vocabulary, so the
-grade in `review_write` and the grade in an audit cycle mean the same thing.
+Two audiences use this skill: a reviewer grading a PR or a manuscript and the
+author choosing where to submit. Both use the same vocabulary, so the grade in
+a PR review and the grade in an audit cycle mean the same thing.
 
 ## Grade scale (7 points + journal mapping)
 
@@ -21,7 +21,7 @@ grade in `review_write` and the grade in an audit cycle mean the same thing.
 | `accept` | accept | no confirmed S0/S1, gates green, claims traceable |
 | `strong accept` | accept | above, plus a significant, well-evidenced advance |
 
-**Blocking rules** (from `research_agent/plan/07_AUDIT_HARNESS.md` §7):
+**Blocking rules** (also in `references/grades.md`):
 
 - any **confirmed S0**, or a confirmed S1 in methodology/statistics/UQ/claims
   → cap at `weak reject`;
@@ -60,8 +60,7 @@ Read `references/venues.md` for the four target venues and their expected
 framing. Quick orientation:
 
 - **Journal of Forecasting** — applied forecasting; wants an honest
-  evaluation protocol and practical value; the project default
-  (`.pi/config/project.json`).
+  evaluation protocol and practical value; the project default venue.
 - **International Journal of Forecasting** — broader forecasting science;
   strict about baselines, horizon framing and statistical comparison.
 - **Machine Learning** — methodological novelty, theory and identifiability;
@@ -82,14 +81,13 @@ framing. Quick orientation:
 
 ## Review forms
 
-Use `templates/review_form.md` for supervisor reviews and
-`templates/review_form.md` (the same structure) for audit synthesis. Author ≠
+Use `templates/review_form.md` for PR reviews and audit synthesis. Author ≠
 reviewer: if you wrote the diff, you cannot review it.
 
 ## Failure modes
 
 - Grading by vibes: a grade without gate results and a fix list is not
-  admissible; the conductor rejects it.
+  admissible.
 - "Minor revision" for a confirmed S1 → violates the blocking rule; the cap
   is `weak reject`/`borderline`.
 - Reviewing against a different head SHA than the PR record → the review does

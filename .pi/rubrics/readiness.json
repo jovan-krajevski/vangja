@@ -1,7 +1,7 @@
 {
   "schema": "vangja-rubric/1",
   "id": "readiness",
-  "title": "Readiness rubric (plan/02_ARCHITECTURE.md §5.3)",
+  "title": "Readiness rubric (paper audit checklist)",
   "kind": "rubric",
   "scale": [
     "0",

@@ -1,8 +1,8 @@
 # WS-L — Literature & positioning — cycle {{cycle}}
 
 > Finder brief. Read `SCOPE.md` and `_PROTOCOL.md` first. You are an independent
-> reviewer: do not read another workstream's findings, the historical audit, or
-> the calibration expectations. Rediscover or do not report.
+> reviewer: do not read another workstream's findings
+> or copy the historical audit. Rediscover or do not report.
 
 ## Objective
 
@@ -48,12 +48,12 @@ At most **25 findings**, ordered S0 → S3. Everything else goes to
 ## Output
 
 - `.pi/audit/cycle-{{cycle}}/l/FINDINGS.md`
-- `.pi/audit/cycle-{{cycle}}/l/findings.json` (via `finding_register`)
+- `.pi/audit/cycle-{{cycle}}/l/findings.json` (validated by `validate_findings.py`)
 - A coverage statement: what you inspected, what you did not, and why.
 
 ## Prohibitions
 
-- Never copy the historical audit; it is the calibration scorer's reference.
+- Never copy the historical audit; rediscover findings independently.
 - Never use the test horizon to pick a configuration, metric, or exclusion.
 - Never edit the snapshot, another workstream's files, or the paper.
 - Never report a count without the command that produces it.

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Render a PR body + machine-readable footer for the ``pr_open`` ledger tool.
+"""Render a PR body + machine-readable footer for a reviewable Vangja PR.
 
-The footer is the exact object ``pr_open`` validates (plan/03_AGENTS.md §3):
-``task_id``, ``head_sha``, ``base_sha``, ``branch``, ``summary`` plus the
-``artifacts``/``tests``/``claims``/``hpc_jobs`` lists.
+The footer records ``task_id``, ``head_sha``, ``base_sha``, ``branch``,
+``summary`` plus the ``artifacts``/``tests``/``claims``/``hpc_jobs`` lists.
 
 Usage:
   make_pr_record.py --task-id T-012 --branch work/T-012-seeds \
@@ -84,7 +83,7 @@ def build(args) -> tuple[dict | None, list[str]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Render a PR body and the pr_open footer.",
+        description="Render a PR body and a machine-readable footer.",
         epilog=(
             "Example:\n"
             "  make_pr_record.py --task-id T-012 --branch work/T-012-seeds \\\n"

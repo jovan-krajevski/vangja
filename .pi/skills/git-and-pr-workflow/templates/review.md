@@ -28,7 +28,7 @@
 
 {{RESIDUAL_RISK}}
 
-<!-- Machine-readable footer: pass this object to review_write. -->
+<!-- Machine-readable footer: keep with the review record. -->
 <!-- REVIEW_FOOTER_JSON
 {{FOOTER_JSON}}
 -->

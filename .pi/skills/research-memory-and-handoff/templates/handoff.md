@@ -1,9 +1,9 @@
 # Handoff — <task/pr> · <date>
 
-- Session role: <phd_candidate | supervisor | collector | audit_finder | …>
+- Session/agent role: <role or human>
 - Task: <T-###>, brief path: <path>
 - Head: `<branch>@<head_sha>` (base `<base_sha>`)
-- State at handoff: <WORK | REVIEW | WAITING_HPC | BLOCKED>
+- State at handoff: <in progress | review | waiting on compute | blocked | done>
 
 ## Done (proven)
 

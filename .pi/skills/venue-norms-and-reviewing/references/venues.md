@@ -1,8 +1,7 @@
 # Target venues — norms and what each one rewards
 
-The project default is **Journal of Forecasting**
-(`.pi/config/project.json` `venue`). Choose per contribution type; the
-framing changes more than the formatting.
+The project default is **Journal of Forecasting**. Choose per contribution
+type; the framing changes more than the formatting.
 
 ## Journal of Forecasting
 

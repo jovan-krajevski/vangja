@@ -97,16 +97,10 @@ class TestDiffScan(unittest.TestCase):
         self.assertEqual(code, 1)
         rules = {f["rule"] for f in report["findings"]}
         self.assertTrue(any(r.startswith("gaming-") for r in rules), report)
-        self.assertIn("protected-path", rules)  # paper/ outside PAPER state
 
-    def test_paper_state_and_waiver(self):
-        code, report = self._run("gaming.diff", "--state", "PAPER")
-        paper = [f for f in report["findings"]
-                 if f["location"].startswith("paper/")
-                 and f["rule"] == "protected-path"]
-        self.assertEqual(paper, [])
+    def test_waiver(self):
         code, report = self._run(
-            "gaming.diff", "--allow", "protected-path:paper/")
+            "weakened.diff", "--allow", "protected-path:Vangja-project/")
         waived = [f for f in report["findings"] if f.get("waived")]
         self.assertTrue(waived)
 

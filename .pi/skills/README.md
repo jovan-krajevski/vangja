@@ -1,12 +1,13 @@
 # Project skills
 
 Skills are loaded on demand by pi (`.pi/skills/<name>/SKILL.md`, discovered as
-project resources) and named in agent briefs. Validate them with:
+project resources) and should be read before work of that kind. Validate them
+and run their script tests with:
 
 ```bash
 bash .pi/skills/validate_skills.sh          # all skills under .pi/skills
-bash .pi/tests/run.sh skills                # validate + script tests
-make -C .pi verify-env                      # full environment check
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
+  -s .pi/tests/skills -t .pi/tests/skills -v
 ```
 
 Each skill is a directory: `SKILL.md` (≤120 lines), `references/`,
@@ -14,30 +15,30 @@ Each skill is a directory: `SKILL.md` (≤120 lines), `references/`,
 non-zero on failure, use no network, and write only under an explicit
 `--out`/`--sidecar` (or not at all).
 
-## S1 — research & methodology
+## Research & methodology
 
-| Skill | Triggers when | Owner stage |
-|---|---|---|
-| `reproducible-experiments` | any experiment/run/result is produced; manifests, seeds, environments, checkpoints | S1 |
-| `experiment-protocol-design` | designing or amending a study; frozen configs, splits, origins, metrics, exclusions | S1 |
-| `bayesian-workflow` | priors, samplers, transfer, MAP/ADVI/NUTS diagnostics, calibration | S1 |
-| `forecasting-evaluation` | computing/reporting metrics; Relative MAE, bootstrap CIs, CRPS, failure rates | S1 |
-| `scientific-integrity-and-anti-gaming` | before claiming a result; reviewing test/metric/seed/split changes | S1 |
-| `data-provenance` | fetching/using datasets; hashes, sidecars, universes, availability | S1 |
+| Skill | Triggers when |
+|---|---|
+| `reproducible-experiments` | any experiment/run/result is produced; manifests, seeds, environments, checkpoints |
+| `experiment-protocol-design` | designing or amending a study; frozen configs, splits, origins, metrics, exclusions |
+| `bayesian-workflow` | priors, samplers, transfer, MAP/ADVI/NUTS diagnostics, calibration |
+| `forecasting-evaluation` | computing/reporting metrics; Relative MAE, bootstrap CIs, CRPS, failure rates |
+| `scientific-integrity-and-anti-gaming` | before claiming a result; reviewing test/metric/seed/split changes |
+| `data-provenance` | fetching/using datasets; hashes, sidecars, universes, availability |
 
-## S2 — engineering, writing, review, process
+## Engineering, writing, review, process
 
-| Skill | Triggers when | Owner stage |
-|---|---|---|
-| `vangja-codebase` | touching `src/`, tests, or `fixed_case_studies/`; components, pooling, transfer potentials, loaders, PyMC names | S2 |
-| `hpc-slurm-and-checkpointing` | submitting/monitoring/collecting SLURM work; checkpoints, requeues, `sacct`, container jobs | S2 |
-| `git-and-pr-workflow` | branching, committing, opening/reviewing a PR; protected paths, test-diff and gaming scans | S2 |
-| `python-packaging-and-environments` | dependency, lockfile, container, or CI changes; environment fingerprints | S2 |
-| `scientific-writing-latex` | writing/revising the paper or a report; claims, tables, limitations, AI-use statements | S2 |
-| `literature-review-and-verification` | related work, positioning, new citations; verifying a source before use | S2 |
-| `venue-norms-and-reviewing` | venue choice, review criteria, grades, desk-reject triggers, review forms | S2 |
-| `scientific-audit-and-adversarial-review` | auditing or verifying any work; finding schema, severity, refutation, synthesis | S2 |
-| `research-memory-and-handoff` | starting, ending, or pausing any session; briefs, ADRs, handoffs, state-file checks | S2 |
+| Skill | Triggers when |
+|---|---|
+| `vangja-codebase` | touching `src/`, tests, or `fixed_case_studies/`; components, pooling, transfer potentials, loaders, PyMC names |
+| `hpc-slurm-and-checkpointing` | submitting/monitoring/collecting SLURM work; checkpoints, requeues, `sacct`, container jobs |
+| `git-and-pr-workflow` | branching, committing, opening/reviewing a PR; diff scans, test-diff and gaming scans |
+| `python-packaging-and-environments` | dependency, lockfile, container, or CI changes; environment fingerprints |
+| `scientific-writing-latex` | writing/revising the paper or a report; claims, tables, limitations, AI-use statements |
+| `literature-review-and-verification` | related work, positioning, new citations; verifying a source before use |
+| `venue-norms-and-reviewing` | venue choice, review criteria, grades, desk-reject triggers, review forms |
+| `scientific-audit-and-adversarial-review` | auditing or verifying any work; finding schema, severity, refutation, synthesis |
+| `research-memory-and-handoff` | starting, ending, pausing, or handing off a session; briefs, ADRs, handoffs, files-as-memory |
 
 ## Conventions
 

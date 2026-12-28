@@ -1,8 +1,8 @@
 # Gaming catalogue — patterns seen in this project
 
-Sources: `research_agent/plan/07_AUDIT_HARNESS.md` §6, `Vangja-project/REVIEW/FINDINGS.md`
-(F-1, F-3, F-9, F-11, F-13, F-14, F-16), and the historical audit findings cited
-inline. Each entry: pattern → detection → required countermeasure.
+Sources: `Vangja-project/REVIEW/FINDINGS.md` (F-1, F-3, F-9, F-11, F-13, F-14,
+F-16) and the historical audit findings cited inline. Each entry: pattern →
+detection → required countermeasure.
 
 ## 1. Configuration selection on the test horizon
 

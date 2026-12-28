@@ -46,8 +46,7 @@ add `--extra reproducibility` for baseline scripts.
   *timestamp* of the repo, so its `.sif` SHA-256 is part of the provenance —
   record it, and prefer the lockfile for exact versions.
 - **CI** has docs and publish workflows only. There is no test workflow:
-  `uv run pytest` locally (plus `make -C .pi verify-env` for the loop) is the
-  gate; do not assume CI catches a broken test.
+  `uv run pytest` locally is the gate; do not assume CI catches a broken test.
 
 ## Checks
 

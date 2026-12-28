@@ -7,9 +7,10 @@ description: Run or review an audit workstream over Vangja code, results, or the
 
 Four phases, four fresh contexts, files as the only channel:
 **find → verify → synthesise → adjudicate**. Finders never verify; verifiers
-never synthesise; synthesis adds no new primary claims. The authority is
-`research_agent/plan/07_AUDIT_HARNESS.md`; the historical execution model is
-`Vangja-project/audit/stage-2/_PROTOCOL.md`.
+never synthesise; synthesis adds no new primary claims. The historical
+execution model is `Vangja-project/audit/stage-2/_PROTOCOL.md` (when that
+archive is present); the templates for each phase are in `templates/` and
+`.pi/audit/_templates/`.
 
 ## The finding schema (all nine fields, no exceptions)
 
@@ -26,9 +27,10 @@ never synthesise; synthesis adds no new primary claims. The authority is
 ```
 
 Machine form adds `id`, `snapshot`, `reproducible`, `evidence`, `cross_refs`,
-`owner`, `found_in_cycle` (plan/07 §4). **No command → not a finding**; a
-static reading is not a command. If you cannot reproduce it, record it as
-`to-verify` with the failed command, or drop it.
+`owner`, `found_in_cycle` (see `templates/finding.md`; validate with
+`scripts/validate_findings.py`). **No command → not a finding**; a static
+reading is not a command. If you cannot reproduce it, record it as `to-verify`
+with the failed command, or drop it.
 
 Severity: **S0** a result is wrong or the method cannot support any claim ·
 **S1** a claim is unsupported/overstated · **S2** documentation, usability or
