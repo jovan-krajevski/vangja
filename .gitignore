@@ -188,3 +188,10 @@ paper/
 # (no !paper/** re-inclusions: they cannot take effect while paper/ is ignored)
 *.sif
 *.pdf
+
+# Challenge loop generated artifacts (specs/probes/fixtures/library stay trackable)
+loop/dev/challenge/runs/
+loop/dev/challenge/reports/
+loop/dev/challenge/cache/
+loop/dev/challenge/state.json
+loop/dev/challenge/.orchestrator.lock

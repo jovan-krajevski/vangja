@@ -1,0 +1,35 @@
+{
+  "dataset_id": "D-PEYTON",
+  "files": {
+    "data.csv": {
+      "columns": [
+        "ds",
+        "y"
+      ],
+      "date_max": "2016-01-20",
+      "date_min": "2007-12-10",
+      "path": "loop/dev/challenge/fixtures/D-PEYTON/data.csv",
+      "rows": 2905,
+      "sha256": "2b7342e3ebd8cb1a6aebe2dc3a5efb6deba9b7dea959ccc6eeb6560833ae32a6"
+    }
+  },
+  "metadata": {
+    "columns": [
+      "ds",
+      "y"
+    ],
+    "recipe": "vangja.datasets.load_peyton_manning() frozen snapshot",
+    "split": "train [:-365] (2540), test last 365 days",
+    "title": "Peyton Manning daily Wikipedia page views",
+    "used_by": [
+      "M1-PEYTON",
+      "M1-CAVEAT"
+    ]
+  },
+  "prepared_at": "2026-12-29T17:41:47+00:00",
+  "schema_version": "challenge-fixture-1",
+  "seeds": [
+    42
+  ],
+  "source": "vangja.datasets.load_peyton_manning() frozen snapshot"
+}

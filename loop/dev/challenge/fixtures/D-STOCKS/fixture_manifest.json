@@ -1,0 +1,194 @@
+{
+  "dataset_id": "D-STOCKS",
+  "extra": {
+    "availability": {
+      "rows_per_ticker_train": {
+        "AAPL": 60,
+        "AMZN": 60,
+        "BRK-B": 60,
+        "GC=F": 60,
+        "GOOGL": 60,
+        "JPM": 60,
+        "META": 60,
+        "MSFT": 60,
+        "XOM": 60
+      },
+      "tickers_available": [
+        "AAPL",
+        "AMZN",
+        "BRK-B",
+        "GOOGL",
+        "JPM",
+        "META",
+        "MSFT",
+        "XOM"
+      ],
+      "tickers_dropped": [],
+      "tickers_requested": [
+        "AAPL",
+        "MSFT",
+        "AMZN",
+        "GOOGL",
+        "META",
+        "BRK-B",
+        "JPM",
+        "XOM"
+      ]
+    },
+    "challenge_tickers": [
+      "AAPL",
+      "MSFT",
+      "AMZN",
+      "GOOGL",
+      "META",
+      "BRK-B",
+      "JPM",
+      "XOM"
+    ],
+    "dropped_target_tickers": [],
+    "interpolate": false,
+    "kept_target_tickers": [
+      "AAPL",
+      "AMZN",
+      "BRK-B",
+      "GOOGL",
+      "JPM",
+      "META",
+      "MSFT",
+      "XOM"
+    ],
+    "loader_dropped_series": {
+      "context": [],
+      "targets": []
+    },
+    "negative_control": "GC=F",
+    "universe_error": null,
+    "universe_tickers_count": 466
+  },
+  "files": {
+    "context_test.csv": {
+      "columns": [
+        "ds",
+        "y",
+        "series"
+      ],
+      "date_max": "2013-12-31",
+      "date_min": "2013-01-02",
+      "path": "loop/dev/challenge/fixtures/D-STOCKS/context_test.csv",
+      "rows": 252,
+      "rows_by_series": {
+        "^GSPC": 252
+      },
+      "series": [
+        "^GSPC"
+      ],
+      "sha256": "fa0a8e3c311639b389fe0b1ee1be83c8ab4bd30183ad1c3755cc94a95d21fc2d"
+    },
+    "context_train.csv": {
+      "columns": [
+        "ds",
+        "y",
+        "series"
+      ],
+      "date_max": "2012-12-31",
+      "date_min": "2009-01-05",
+      "path": "loop/dev/challenge/fixtures/D-STOCKS/context_train.csv",
+      "rows": 1005,
+      "rows_by_series": {
+        "^GSPC": 1005
+      },
+      "series": [
+        "^GSPC"
+      ],
+      "sha256": "941efc559b215f606e4a823cf27346c713a7a5e2d97c205f9f9f8223b5ea0208"
+    },
+    "targets_test.csv": {
+      "columns": [
+        "ds",
+        "y",
+        "series"
+      ],
+      "date_max": "2013-12-31",
+      "date_min": "2013-01-02",
+      "path": "loop/dev/challenge/fixtures/D-STOCKS/targets_test.csv",
+      "rows": 2268,
+      "rows_by_series": {
+        "AAPL": 252,
+        "AMZN": 252,
+        "BRK-B": 252,
+        "GC=F": 252,
+        "GOOGL": 252,
+        "JPM": 252,
+        "META": 252,
+        "MSFT": 252,
+        "XOM": 252
+      },
+      "series": [
+        "AAPL",
+        "AMZN",
+        "BRK-B",
+        "GC=F",
+        "GOOGL",
+        "JPM",
+        "META",
+        "MSFT",
+        "XOM"
+      ],
+      "sha256": "a28bc9c64db5c64bf3e35d700a223efa8f4543ed624793a84a5ff90f0f5f291c"
+    },
+    "targets_train.csv": {
+      "columns": [
+        "ds",
+        "y",
+        "series"
+      ],
+      "date_max": "2012-12-31",
+      "date_min": "2012-10-03",
+      "path": "loop/dev/challenge/fixtures/D-STOCKS/targets_train.csv",
+      "rows": 540,
+      "rows_by_series": {
+        "AAPL": 60,
+        "AMZN": 60,
+        "BRK-B": 60,
+        "GC=F": 60,
+        "GOOGL": 60,
+        "JPM": 60,
+        "META": 60,
+        "MSFT": 60,
+        "XOM": 60
+      },
+      "series": [
+        "AAPL",
+        "AMZN",
+        "BRK-B",
+        "GC=F",
+        "GOOGL",
+        "JPM",
+        "META",
+        "MSFT",
+        "XOM"
+      ],
+      "sha256": "21255170b9bdb36298fffd5623e602594b777d475585b8d0de8d41d71b605cfd"
+    }
+  },
+  "metadata": {
+    "columns": [
+      "ds",
+      "y",
+      "series"
+    ],
+    "recipe": "get_sp500_tickers_for_range('2012-09-01','2015-01-01', cache_path=...) availability record; load_stock_data with split_date='2013-01-01', context ^GSPC window=1460 horizon=365, targets window=91 horizon=365, interpolate=False; model subset STOCKS_CHALLENGE_TICKERS filtered by availability/min 50 train observations; optional negative control GC=F",
+    "split": "train <= 2013-01-01, test next 365 calendar days; trading-day default",
+    "title": "S&P 500 context and challenge stock subset",
+    "used_by": [
+      "M3-STOCKS",
+      "M4-STOCKS"
+    ]
+  },
+  "prepared_at": "2026-12-29T17:42:21+00:00",
+  "schema_version": "challenge-fixture-1",
+  "seeds": [
+    42
+  ],
+  "source": "get_sp500_tickers_for_range('2012-09-01','2015-01-01', cache_path=...) availability record; load_stock_data with split_date='2013-01-01', context ^GSPC window=1460 horizon=365, targets window=91 horizon=365, interpolate=False; model subset STOCKS_CHALLENGE_TICKERS filtered by availability/min 50 train observations; optional negative control GC=F"
+}

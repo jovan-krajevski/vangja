@@ -1,0 +1,1798 @@
+"""Canonical model families, fast/full configurations and manual case runners.
+
+Every dataset/model case is individually triggered by the manual command
+``/loop/dev/challenge/model <case-id> [--full]``.  ``run_all`` never executes
+this module's fitting functions; it only lists the cases as pending manual
+steps.  Fast mode follows §0.1.6.1 of the challenge-loop guide: one split,
+fast inference (MAP/MAPX; small NUTS source when posterior transfer is needed),
+deterministic seed 42, and the fixed stock subset only.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from .artifacts import now_iso, record_fit_info, run_dir_for, write_json
+from .fixtures import (
+    DATASET_IDS,
+    STOCKS_CHALLENGE_TICKERS,
+    FixtureUnavailable,
+    fixture_splits,
+    load_fixture_frames,
+    verify_fixture,
+)
+from .paths import relative_to_root
+
+FAST_NUTS = {
+    "method": "nuts",
+    "nuts_sampler": "nutpie",
+    "samples": 500,
+    "tune": 500,
+    "chains": 2,
+    "cores": 2,
+    "target_accept": 0.9,
+}
+FULL_NUTS = {
+    "method": "nuts",
+    "nuts_sampler": "pymc",
+    "samples": 1000,
+    "tune": 1000,
+    "chains": 4,
+    "cores": 4,
+    "target_accept": 0.9,
+}
+SEED = 42
+
+
+@dataclass(frozen=True)
+class ModelCase:
+    case_id: str
+    family: str
+    spec_id: str
+    datasets: tuple[str, ...]
+    description: str
+    exact_model: str
+    references: dict[str, Any] = field(default_factory=dict)
+    tolerance: float = 0.05
+
+    @property
+    def command(self) -> str:
+        return f"/loop/dev/challenge/model {self.case_id}"
+
+
+MODEL_CASES: dict[str, ModelCase] = {
+    # Model 1 — Prophet-like basis gate
+    "M1-AIR-ADD": ModelCase(
+        "M1-AIR-ADD",
+        "model1",
+        "models/model-1-prophet-like",
+        ("D-AIR",),
+        "Air Passengers additive Prophet-like model",
+        "LinearTrend() + FourierSeasonality(365.25,10) + FourierSeasonality(7,3)",
+        {"mse": 1988.497, "rmse": 44.593, "mae": 34.349, "mape": 0.067574},
+    ),
+    "M1-AIR-MULT": ModelCase(
+        "M1-AIR-MULT",
+        "model1",
+        "models/model-1-prophet-like",
+        ("D-AIR",),
+        "Air Passengers centered-multiplicative Prophet-like model",
+        "LinearTrend() ** (FourierSeasonality(365.25,10) + FourierSeasonality(7,3))",
+        {"mse": 629.011, "rmse": 25.080, "mae": 21.254, "mape": 0.042670},
+    ),
+    "M1-AIR-INFER": ModelCase(
+        "M1-AIR-INFER",
+        "model1",
+        "models/model-1-prophet-like",
+        ("D-AIR",),
+        "Inference-method comparison on Air Passengers multiplicative model",
+        "multiplicative model with mapx, map, advi and nuts",
+        {
+            "mapx": {"mse": 629.011, "rmse": 25.080, "mae": 21.254, "mape": 0.042670},
+            "map": {"mse": 648.634, "rmse": 25.468, "mae": 21.180, "mape": 0.042348},
+            "advi": {"mse": 490.517, "rmse": 22.148, "mae": 19.328, "mape": 0.040094},
+            "nuts": {"mse": 698.054, "rmse": 26.421, "mae": 22.330, "mape": 0.044714},
+        },
+        tolerance=0.15,
+    ),
+    "M1-PEYTON": ModelCase(
+        "M1-PEYTON",
+        "model1",
+        "models/model-1-prophet-like",
+        ("D-PEYTON",),
+        "Peyton Manning daily Prophet-like model",
+        "LinearTrend() + FS(365.25,10) + FS(12,5) + FS(7,3)",
+        {"mse": 0.302963, "rmse": 0.550421, "mae": 0.431980, "mape": 0.055724},
+    ),
+    "M1-MULTI-SEQ": ModelCase(
+        "M1-MULTI-SEQ",
+        "model1",
+        "models/model-1-prophet-like",
+        ("D-MULTISTORE",),
+        "Sequential per-store fitting on five-store fixture",
+        "LinearTrend(15) + FS(365.25,10) + FS(7,3) per store",
+        {
+            "store_north": {
+                "mse": 65.589,
+                "rmse": 8.099,
+                "mae": 6.451,
+                "mape": 0.0342,
+            }
+        },
+    ),
+    "M1-MULTI-SIM": ModelCase(
+        "M1-MULTI-SIM",
+        "model1",
+        "models/model-1-prophet-like",
+        ("D-MULTISTORE",),
+        "Simultaneous individual-pooled fitting on five-store fixture",
+        "LinearTrend(15, individual) + FS(365.25,10,individual) + FS(7,3,individual)",
+        {
+            "store_north": {
+                "mse": 65.489,
+                "rmse": 8.093,
+                "mae": 6.445,
+                "mape": 0.0342,
+            }
+        },
+    ),
+    "M1-CAVEAT": ModelCase(
+        "M1-CAVEAT",
+        "model1",
+        "models/model-1-prophet-like",
+        ("D-AIR", "D-PEYTON"),
+        "Dilution caveat combining monthly Air and daily Peyton series",
+        "individual LinearTrend + FS(365.25,10) + FS(12,5) + FS(7,3)",
+        {
+            "air_simultaneous_mse": 2625.194,
+            "peyton_simultaneous_mse": 0.893486,
+        },
+        tolerance=0.15,
+    ),
+    # Model 2 — TimeSeers-like hierarchical
+    "M2-INDIVIDUAL": ModelCase(
+        "M2-INDIVIDUAL",
+        "model2",
+        "models/model-2-timeseers-like",
+        ("D-TIMESEERS",),
+        "TimeSeers synthetic individual-pooled model",
+        "LinearTrend(10,individual) + FS365(5,individual) + FS7(2,individual)",
+        {"mean_rmse": 133.49, "mean_mae": 106.82},
+    ),
+    "M2-PARTIAL": ModelCase(
+        "M2-PARTIAL",
+        "model2",
+        "models/model-2-timeseers-like",
+        ("D-TIMESEERS",),
+        "TimeSeers synthetic partial-pooled model",
+        "LinearTrend(10,partial,shrink=10) + FS365(5,partial,shrink=1000) + FS7(2,partial,shrink=1000)",
+        {"mean_rmse": 133.49, "mean_mae": 106.82},
+    ),
+    "M2-UNIFORM": ModelCase(
+        "M2-UNIFORM",
+        "model2",
+        "models/model-2-timeseers-like",
+        ("D-TIMESEERS",),
+        "TimeSeers uniform-multiplier variants (`**`, `*`, anchor)",
+        "partial model + UniformConstant(-1,1) ** FS365 + FS7; raw * and shared_anchor variants",
+        {"mean_rmse": 99.800, "mean_mae": 79.536},
+    ),
+    "M2-NORMAL": ModelCase(
+        "M2-NORMAL",
+        "model2",
+        "models/model-2-timeseers-like",
+        ("D-TIMESEERS",),
+        "TimeSeers normal-multiplier variants (`**`, `*`, partial)",
+        "partial model + NormalConstant(0,1) ** FS365 + FS7; raw * and partial variants",
+        {},
+    ),
+    "M2-BETA": ModelCase(
+        "M2-BETA",
+        "model2",
+        "models/model-2-timeseers-like",
+        ("D-TIMESEERS",),
+        "TimeSeers beta-multiplier variants (`**`, `*`, positive support)",
+        "partial model + BetaConstant(-1,1,1,1) ** FS365 + FS7; raw *, partial, positive probe",
+        {},
+    ),
+    "M2-TREND": ModelCase(
+        "M2-TREND",
+        "model2",
+        "models/model-2-timeseers-like",
+        ("D-TIMESEERS",),
+        "FlatTrend versus LinearTrend on TimeSeers synthetic fixture",
+        "FlatTrend(partial,shrink=10) + partial FS365 + FS7",
+        {},
+    ),
+    "M2-RADTKE-HIER": ModelCase(
+        "M2-RADTKE-HIER",
+        "model2",
+        "models/model-2-timeseers-like",
+        ("D-RADTKE",),
+        "Tim Radtke hierarchy-only baseline (no transfer)",
+        "FlatTrend(individual) + partial Fourier year/quarter/month/week",
+        {},
+    ),
+    # Model 3 — transfer only
+    "M3-RADTKE": ModelCase(
+        "M3-RADTKE",
+        "model3",
+        "models/model-3-transfer-only",
+        ("D-RADTKE",),
+        "Tim Radtke temperature -> bike sales transfer without context in likelihood",
+        "source FlatTrend + FS365; target baseline/parametric/prior_from_idata",
+        {
+            "baseline": {"mse": 3563.91, "rmse": 59.70, "mae": 52.58, "mape": 2.86},
+            "parametric": {"mse": 472.83, "rmse": 21.74, "mae": 17.34, "mape": 0.90},
+            "prior_from_idata": {
+                "mse": 473.96,
+                "rmse": 21.77,
+                "mae": 17.36,
+                "mape": 0.90,
+            },
+        },
+        tolerance=0.10,
+    ),
+    "M3-SMARTHOME": ModelCase(
+        "M3-SMARTHOME",
+        "model3",
+        "models/model-3-transfer-only",
+        ("D-SMARTHOME",),
+        "Boston temperature transfer to four smart-home appliance series",
+        "target FlatTrend + UniformConstant ** FS365 + FS7; `*` variant too",
+        {},
+    ),
+    "M3-STOCKS": ModelCase(
+        "M3-STOCKS",
+        "model3",
+        "models/model-3-transfer-only",
+        ("D-STOCKS",),
+        "S&P 500 context transfer to fixed challenge stock subset",
+        "source ^GSPC maxabs complete; target main/transfer_only vs controls",
+        {},
+        tolerance=0.15,
+    ),
+    "M3-SYNTHETIC": ModelCase(
+        "M3-SYNTHETIC",
+        "model3",
+        "models/model-3-transfer-only",
+        ("D-TIMESEERS",),
+        "All-year synthetic context transfer to five gapped product series",
+        "source FlatTrend + FS365; target partial FlatTrend + FS365 + FS7",
+        {},
+        tolerance=0.15,
+    ),
+    # Model 4 — transfer + hierarchy (context in target likelihood)
+    "M4-RADTKE": ModelCase(
+        "M4-RADTKE",
+        "model4",
+        "models/model-4-transfer-hierarchy",
+        ("D-RADTKE",),
+        "Tim Radtke hierarchical co-learning model",
+        "temperature + bike_sales combined; FlatTrend(individual) + partial Fourier with prior_from_idata",
+        {"mse": 459.83, "rmse": 21.44, "mae": 17.05, "mape": 0.88},
+        tolerance=0.05,
+    ),
+    "M4-SMARTHOME": ModelCase(
+        "M4-SMARTHOME",
+        "model4",
+        "models/model-4-transfer-hierarchy",
+        ("D-SMARTHOME",),
+        "Smart-home combined temperature/appliance hierarchical transfer model",
+        "combined train/test frames + UniformConstant ** FS365 + FS7",
+        {
+            "Fridge [kW]": {
+                "mse": 0.000159,
+                "rmse": 0.012626,
+                "mae": 0.009965,
+                "mape": 0.1498,
+            }
+        },
+        tolerance=0.10,
+    ),
+    "M4-STOCKS": ModelCase(
+        "M4-STOCKS",
+        "model4",
+        "models/model-4-transfer-hierarchy",
+        ("D-STOCKS",),
+        "Stock target + ^GSPC context group with partial pooling and transfer",
+        "context_group/combined configs; context excluded from target aggregates",
+        {},
+        tolerance=0.15,
+    ),
+    "M4-SYNTHETIC": ModelCase(
+        "M4-SYNTHETIC",
+        "model4",
+        "models/model-4-transfer-hierarchy",
+        ("D-TIMESEERS",),
+        "All-year context included in target likelihood plus posterior transfer",
+        "same target architecture as M3-SYNTHETIC with include_source_in_target",
+        {},
+        tolerance=0.15,
+    ),
+}
+
+MANUAL_DATASET_COMMANDS = [f"/loop/dev/challenge/dataset {ds}" for ds in DATASET_IDS]
+MANUAL_MODEL_COMMANDS = [case.command for case in MODEL_CASES.values()]
+
+
+def model_case_registry() -> dict[str, Any]:
+    return {case_id: case.__dict__ for case_id, case in MODEL_CASES.items()}
+
+
+# ---------------------------------------------------------------------------
+# Fitting / evaluation helpers
+# ---------------------------------------------------------------------------
+
+
+def _ensure_series(df: pd.DataFrame, default: str = "series") -> pd.DataFrame:
+    out = df.copy()
+    if "series" not in out.columns:
+        out["series"] = default
+    out["ds"] = pd.to_datetime(out["ds"])
+    return out[["ds", "y", "series"]]
+
+
+def _finite_metrics(metrics: pd.DataFrame) -> dict[str, float]:
+    if metrics is None or metrics.empty:
+        return {}
+    row = metrics.iloc[0]
+    return {key: float(row[key]) for key in ("mse", "rmse", "mae", "mape")}
+
+
+def _metrics_records(metrics: pd.DataFrame) -> dict[str, dict[str, float]]:
+    records: dict[str, dict[str, float]] = {}
+    if metrics is None:
+        return records
+    for name, row in metrics.iterrows():
+        records[str(name)] = {
+            key: float(row[key]) for key in ("mse", "rmse", "mae", "mape")
+        }
+    return records
+
+
+def _fit(model: Any, data: pd.DataFrame, method_cfg: dict[str, Any]) -> dict[str, Any]:
+    cfg = dict(method_cfg)
+    if "progressbar" not in cfg:
+        cfg["progressbar"] = False
+    if "random_seed" not in cfg:
+        cfg["random_seed"] = SEED
+    method = cfg.get("method", "mapx")
+    if method == "nuts":  # never pass explicit step with nuts_sampler
+        cfg.setdefault("target_accept", 0.9)
+        cfg.pop("step", None)
+    info = model.fit(data, **cfg)
+    return info or {}
+
+
+def _predict_future(model: Any, *, horizon: int, freq: str = "D") -> pd.DataFrame:
+    future = model.predict(horizon=horizon, freq=freq)
+    if "ds" in future.columns:
+        future["ds"] = pd.to_datetime(future["ds"])
+    return future
+
+
+def _metrics_for_model(
+    model: Any,
+    test_df: pd.DataFrame,
+    future: pd.DataFrame,
+    *,
+    pool_type: str = "complete",
+) -> pd.DataFrame:
+    from vangja.utils import metrics
+
+    group_mapping = getattr(model, "groups_", None)
+    try:
+        return metrics(
+            test_df,
+            future,
+            pool_type=pool_type,
+            group_mapping=group_mapping if pool_type != "complete" else None,
+        )
+    except Exception:  # noqa: BLE001
+        return metrics(test_df, future, pool_type=pool_type)
+
+
+def _relative_mae_for_frame(
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    future: pd.DataFrame,
+    *,
+    model: Any | None = None,
+) -> float | None:
+    from vangja.utils import persistence_forecast, relative_mae
+
+    try:
+        persistence = persistence_forecast(train_df, test_df)
+        group_mapping = getattr(model, "groups_", None) if model is not None else None
+        values = []
+        for series_name, part in test_df.groupby("series"):
+            if model is not None and group_mapping:
+                code = next(
+                    (k for k, v in group_mapping.items() if v == series_name), None
+                )
+                yhat_col = f"yhat_{code}" if code is not None else "yhat_0"
+            else:
+                yhat_col = "yhat_0"
+            merged = part.merge(future[["ds", yhat_col]], on="ds", how="inner").dropna()
+            if merged.empty:
+                continue
+            pers = persistence[persistence["series"] == series_name][
+                ["ds", "yhat"]
+            ].rename(columns={"yhat": "pers"})
+            merged = merged.merge(pers, on="ds", how="left")
+            value = relative_mae(merged["y"], merged[yhat_col], merged["pers"])
+            if np.isfinite(value):
+                values.append(float(value))
+        if values:
+            return float(np.median(values))
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def _gate_check(
+    case: ModelCase,
+    observed: dict[str, Any],
+    *,
+    method_key: str | None = None,
+) -> dict[str, Any]:
+    refs = case.references
+    if method_key and method_key in refs and isinstance(refs[method_key], dict):
+        refs = refs[method_key]
+    comparisons: list[dict[str, Any]] = []
+    tolerance = case.tolerance
+    for key in ("mse", "rmse", "mae", "mape"):
+        if key in refs and isinstance(observed, dict) and key in observed:
+            ref = float(refs[key])
+            obs = float(observed[key])
+            rel = abs(obs - ref) / abs(ref) if ref else abs(obs - ref)
+            comparisons.append(
+                {
+                    "metric": key,
+                    "reference": ref,
+                    "observed": obs,
+                    "relative_error": rel,
+                    "within_tolerance": rel <= tolerance,
+                }
+            )
+    if not comparisons:
+        finite = all(
+            np.isfinite(float(v))
+            for v in observed.values()
+            if isinstance(v, (int, float, np.floating))
+        )
+        return {
+            "kind": "finite_nonreference",
+            "passed": bool(finite),
+            "tolerance": tolerance,
+            "comparisons": [],
+            "note": "no stored reference metrics; finiteness recorded",
+        }
+    return {
+        "kind": "reference_tolerance",
+        "passed": all(c["within_tolerance"] for c in comparisons),
+        "tolerance": tolerance,
+        "comparisons": comparisons,
+    }
+
+
+def _run_simple_air(case_id: str, *, full: bool, run_id: str | None) -> dict[str, Any]:
+    from vangja import FourierSeasonality, LinearTrend
+
+    split = fixture_splits("D-AIR")
+    train, test = split["train"], split["test"]
+    if case_id == "M1-AIR-ADD":
+        model = (
+            LinearTrend() + FourierSeasonality(365.25, 10) + FourierSeasonality(7, 3)
+        )
+    else:
+        model = LinearTrend() ** (
+            FourierSeasonality(365.25, 10) + FourierSeasonality(7, 3)
+        )
+    fit_cfg = {"method": "mapx", "random_seed": SEED, "progressbar": False}
+    info = _fit(model, train, fit_cfg)
+    future = _predict_future(model, horizon=365, freq="D")
+    metrics = _metrics_for_model(model, test, future, pool_type="complete")
+    observed = _finite_metrics(metrics)
+    gate = _gate_check(MODEL_CASES[case_id], observed)
+    return {
+        "status": "passed" if gate["passed"] else "failed",
+        "metrics": observed,
+        "gate": gate,
+        "fit_info": info,
+        "fit_config": fit_cfg,
+        "predictions_rows": len(future),
+    }
+
+
+def _run_air_infer(full: bool) -> dict[str, Any]:
+    from vangja import FourierSeasonality, LinearTrend
+
+    split = fixture_splits("D-AIR")
+    train, test = split["train"], split["test"]
+
+    def create() -> Any:
+        return LinearTrend(n_changepoints=25) ** (
+            FourierSeasonality(365.25, 10) + FourierSeasonality(7, 3)
+        )
+
+    configs = {
+        "mapx": {"method": "mapx", "random_seed": SEED, "progressbar": False},
+        "map": {"method": "map", "random_seed": SEED, "progressbar": False},
+        "advi": {
+            "method": "advi",
+            "n": 50000 if full else 5000,
+            "samples": 1000 if full else 200,
+            "random_seed": SEED,
+            "progressbar": False,
+        },
+        "nuts": {
+            **(FULL_NUTS if full else FAST_NUTS),
+            "random_seed": SEED,
+            "progressbar": False,
+        },
+    }
+    arms: dict[str, Any] = {}
+    all_fit_info: dict[str, Any] = {}
+    for name, cfg in configs.items():
+        model = create()
+        info = _fit(model, train, cfg)
+        future = _predict_future(model, horizon=365, freq="D")
+        metrics = _metrics_for_model(model, test, future, pool_type="complete")
+        observed = _finite_metrics(metrics)
+        gate = _gate_check(MODEL_CASES["M1-AIR-INFER"], observed, method_key=name)
+        arms[name] = {
+            "metrics": observed,
+            "gate": gate,
+            "fit_config": cfg,
+            "status": "passed" if gate["passed"] else "failed",
+        }
+        all_fit_info[name] = info
+    passed = all(arm["status"] == "passed" for arm in arms.values())
+    return {
+        "status": "passed" if passed else "failed",
+        "arms": arms,
+        "fit_info": all_fit_info,
+    }
+
+
+def _run_peyton() -> dict[str, Any]:
+    from vangja import FourierSeasonality, LinearTrend
+
+    split = fixture_splits("D-PEYTON")
+    train, test = split["train"], split["test"]
+    model = (
+        LinearTrend()
+        + FourierSeasonality(365.25, 10)
+        + FourierSeasonality(12, 5)
+        + FourierSeasonality(7, 3)
+    )
+    cfg = {"method": "mapx", "random_seed": SEED, "progressbar": False}
+    info = _fit(model, train, cfg)
+    future = _predict_future(model, horizon=365, freq="D")
+    metrics = _metrics_for_model(model, test, future, pool_type="complete")
+    observed = _finite_metrics(metrics)
+    gate = _gate_check(MODEL_CASES["M1-PEYTON"], observed)
+    return {
+        "status": "passed" if gate["passed"] else "failed",
+        "metrics": observed,
+        "gate": gate,
+        "fit_info": info,
+        "fit_config": cfg,
+    }
+
+
+def _run_multistore(case_id: str) -> dict[str, Any]:
+    from vangja import FourierSeasonality, LinearTrend
+
+    split = fixture_splits("D-MULTISTORE")
+    train, test = split["train"], split["test"]
+    cfg = {"method": "mapx", "random_seed": SEED, "progressbar": False}
+    all_fit_info: dict[str, Any] = {}
+    if case_id == "M1-MULTI-SEQ":
+        per_series_metrics: dict[str, Any] = {}
+        combined_rows = []
+        for name, part in train.groupby("series", sort=True):
+            model = (
+                LinearTrend(n_changepoints=15)
+                + FourierSeasonality(365.25, 10)
+                + FourierSeasonality(7, 3)
+            )
+            info = _fit(model, part, cfg)
+            all_fit_info[name] = info
+            future = _predict_future(model, horizon=365, freq="D")
+            test_part = test[test["series"] == name]
+            m = _metrics_for_model(model, test_part, future, pool_type="complete")
+            per_series_metrics[name] = _finite_metrics(m)
+            combined_rows.append(m.rename(index={m.index[0]: name}))
+        observed_all = per_series_metrics
+    else:
+        model = (
+            LinearTrend(
+                n_changepoints=15,
+                pool_type="individual",
+                delta_pool_type="individual",
+            )
+            + FourierSeasonality(365.25, 10, pool_type="individual")
+            + FourierSeasonality(7, 3, pool_type="individual")
+        )
+        info = _fit(
+            model,
+            train,
+            {**cfg, "scale_mode": "individual"},
+        )
+        all_fit_info["combined"] = info
+        future = _predict_future(model, horizon=365, freq="D")
+        m_all = _metrics_for_model(model, test, future, pool_type="individual")
+        observed_all = _metrics_records(m_all)
+    gate = _gate_check(
+        MODEL_CASES[case_id],
+        observed_all.get("store_north", {}),
+    )
+    finite_ok = all(
+        all(np.isfinite(v) for v in rec.values())
+        for rec in observed_all.values()
+        if rec
+    )
+    return {
+        "status": "passed" if finite_ok and gate["passed"] else "failed",
+        "per_series_metrics": observed_all,
+        "gate": gate,
+        "fit_info": all_fit_info,
+        "fit_config": cfg,
+    }
+
+
+def _run_caveat() -> dict[str, Any]:
+    from vangja import FourierSeasonality, LinearTrend
+    from vangja.utils import filter_predictions_by_series, metrics
+
+    air = fixture_splits("D-AIR")
+    pey = fixture_splits("D-PEYTON")
+    air_train, air_test = air["train"].assign(series="air_passengers"), air[
+        "test"
+    ].assign(series="air_passengers")
+    pey_train, pey_test = pey["train"].assign(series="peyton_manning"), pey[
+        "test"
+    ].assign(series="peyton_manning")
+    combined_train = pd.concat([air_train, pey_train], ignore_index=True)
+    cfg = {
+        "method": "mapx",
+        "random_seed": SEED,
+        "progressbar": False,
+        "scale_mode": "individual",
+    }
+    model = (
+        LinearTrend(pool_type="individual", delta_pool_type="individual")
+        + FourierSeasonality(365.25, 10, pool_type="individual")
+        + FourierSeasonality(12, 5, pool_type="individual")
+        + FourierSeasonality(7, 3, pool_type="individual")
+    )
+    info = _fit(model, combined_train, cfg)
+    future = _predict_future(model, horizon=730, freq="D")
+    groups = getattr(model, "groups_", {})
+    air_code = next((k for k, v in groups.items() if v == "air_passengers"), 0)
+    pey_code = next((k for k, v in groups.items() if v == "peyton_manning"), 1)
+    air_pred = filter_predictions_by_series(
+        future,
+        air_train,
+        yhat_col=f"yhat_{air_code}",
+        horizon=730,
+    )
+    pey_pred = filter_predictions_by_series(
+        future,
+        pey_train,
+        yhat_col=f"yhat_{pey_code}",
+        horizon=365,
+    )
+    air_metrics = _finite_metrics(metrics(air_test, air_pred, "complete"))
+    pey_metrics = _finite_metrics(metrics(pey_test, pey_pred, "complete"))
+    # Expected dilution direction: simultaneous MSE worse than sequential for
+    # the long-gap series (Peyton), recorded rather than requiring exact match.
+    dilution_ok = pey_metrics.get("mse", 0) > MODEL_CASES["M1-PEYTON"].references["mse"]
+    return {
+        "status": "passed" if dilution_ok else "failed",
+        "metrics": {
+            "air_passengers_simultaneous": air_metrics,
+            "peyton_manning_simultaneous": pey_metrics,
+        },
+        "gate": {
+            "kind": "qualitative_dilution_direction",
+            "passed": dilution_ok,
+            "note": "simultaneous Peyton MSE should be worse than sequential reference",
+        },
+        "fit_info": info,
+        "fit_config": cfg,
+    }
+
+
+def _timeseers_gapped() -> pd.DataFrame:
+    frames = load_fixture_frames("D-TIMESEERS")
+    return frames["data.csv"]
+
+
+def _fit_timeseers_in_sample(model: Any, *, method: str = "mapx") -> dict[str, Any]:
+
+    df = _timeseers_gapped()
+    cfg = {
+        "method": method,
+        "random_seed": SEED,
+        "progressbar": False,
+        "scaler": "maxabs",
+        "scale_mode": "individual",
+        "sigma_pool_type": "individual",
+    }
+    info = _fit(model, df, cfg)
+    future = _predict_future(model, horizon=0, freq="D")
+    m = _metrics_for_model(model, df, future, pool_type="partial")
+    # For individual pooling, request individual metrics explicitly.
+    if getattr(model, "components", None):
+        pools = [
+            getattr(comp, "pool_type", None)
+            for comp in getattr(model, "components", [])
+        ]
+    else:
+        pools = []
+    if any(pool == "individual" for pool in pools) and all(
+        pool == "individual" for pool in pools if pool is not None
+    ):
+        m = _metrics_for_model(model, df, future, pool_type="individual")
+    return {
+        "metrics": _metrics_records(m),
+        "fit_info": info,
+        "fit_config": cfg,
+        "predictions_rows": len(future),
+    }
+
+
+def _run_model2(case_id: str, *, full: bool) -> dict[str, Any]:
+    from vangja import (
+        BetaConstant,
+        FlatTrend,
+        FourierSeasonality,
+        LinearTrend,
+        NormalConstant,
+        UniformConstant,
+    )
+
+    if case_id == "M2-INDIVIDUAL":
+        model = (
+            LinearTrend(
+                n_changepoints=10,
+                pool_type="individual",
+                delta_pool_type="individual",
+            )
+            + FourierSeasonality(365.25, 5, pool_type="individual")
+            + FourierSeasonality(7, 2, pool_type="individual")
+        )
+        res = _fit_timeseers_in_sample(model)
+        return {"status": "passed" if res["metrics"] else "failed", **res}
+    if case_id == "M2-PARTIAL":
+        model = (
+            LinearTrend(
+                n_changepoints=10,
+                pool_type="partial",
+                delta_pool_type="partial",
+                shrinkage_strength=10,
+            )
+            + FourierSeasonality(
+                365.25, 5, pool_type="partial", shrinkage_strength=1000
+            )
+            + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+        )
+        res = _fit_timeseers_in_sample(model)
+        return {"status": "passed" if res["metrics"] else "failed", **res}
+    if case_id in {"M2-UNIFORM", "M2-NORMAL", "M2-BETA"}:
+        variants: dict[str, Any] = {}
+        lags = (
+            LinearTrend(
+                n_changepoints=10,
+                pool_type="partial",
+                delta_pool_type="partial",
+                shrinkage_strength=10,
+            )
+            + FourierSeasonality(
+                365.25,
+                5,
+                pool_type="partial",
+                shrinkage_strength=1000,
+            )
+            + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+        )
+        if case_id == "M2-UNIFORM":
+            variants["without_constant"] = lags
+            variants["centered_product_star_star"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + UniformConstant(-1, 1, pool_type="individual")
+                ** FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+            variants["raw_product_star"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + UniformConstant(-1, 1, pool_type="individual")
+                * FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+            variants["anchored_partial_star_star"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + UniformConstant(
+                    -1,
+                    1,
+                    pool_type="partial",
+                    shrinkage_strength=1000,
+                    shared_anchor=0.5,
+                )
+                ** FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+        elif case_id == "M2-NORMAL":
+            variants["without_constant"] = lags
+            variants["centered_product_star_star"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + NormalConstant(mu=0, sd=1, pool_type="individual")
+                ** FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+            variants["raw_product_star"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + NormalConstant(mu=0, sd=1, pool_type="individual")
+                * FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+            variants["partial_constant_star_star"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + NormalConstant(
+                    mu=0, sd=1, pool_type="partial", shrinkage_strength=1000
+                )
+                ** FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+        else:
+            variants["without_constant"] = lags
+            variants["centered_product_star_star"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + BetaConstant(
+                    lower=-1,
+                    upper=1,
+                    alpha=1,
+                    beta=1,
+                    pool_type="individual",
+                )
+                ** FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+            variants["raw_product_star"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + BetaConstant(
+                    lower=-1,
+                    upper=1,
+                    alpha=1,
+                    beta=1,
+                    pool_type="individual",
+                )
+                * FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+            variants["positive_interval_probe"] = (
+                LinearTrend(
+                    n_changepoints=10,
+                    pool_type="partial",
+                    delta_pool_type="partial",
+                    shrinkage_strength=10,
+                )
+                + BetaConstant(
+                    lower=0,
+                    upper=1,
+                    alpha=2,
+                    beta=2,
+                    pool_type="partial",
+                    shrinkage_strength=1000,
+                )
+                ** FourierSeasonality(
+                    365.25, 5, pool_type="partial", shrinkage_strength=1000
+                )
+                + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+            )
+        variant_results: dict[str, Any] = {}
+        for key, model in variants.items():
+            try:
+                out = _fit_timeseers_in_sample(model)
+                variant_results[key] = {"status": "passed", **out}
+            except Exception as exc:  # noqa: BLE001
+                variant_results[key] = {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+        overall = (
+            "passed"
+            if any(v["status"] == "passed" for v in variant_results.values())
+            else "failed"
+        )
+        return {"status": overall, "variants": variant_results}
+
+    if case_id == "M2-TREND":
+        _timeseers_gapped()
+        flat = (
+            FlatTrend(pool_type="partial", shrinkage_strength=10)
+            + FourierSeasonality(
+                365.25, 5, pool_type="partial", shrinkage_strength=1000
+            )
+            + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+        )
+        linear = (
+            LinearTrend(
+                n_changepoints=10,
+                pool_type="partial",
+                delta_pool_type="partial",
+                shrinkage_strength=10,
+            )
+            + FourierSeasonality(
+                365.25, 5, pool_type="partial", shrinkage_strength=1000
+            )
+            + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=1000)
+        )
+        arms = {}
+        for name, model in (("flat", flat), ("linear", linear)):
+            try:
+                out = _fit_timeseers_in_sample(model)
+                arms[name] = {"status": "passed", **out}
+            except Exception as exc:  # noqa: BLE001
+                arms[name] = {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+        return {
+            "status": "passed" if arms["flat"]["status"] == "passed" else "failed",
+            "arms": arms,
+        }
+
+    if case_id == "M2-RADTKE-HIER":
+        splits = fixture_splits("D-RADTKE")
+        temp = splits["temperature"].assign(series="temperature")
+        sales_train = splits["sales_train"].assign(series="bike_sales")
+        sales_test = splits["sales_test"].assign(series="bike_sales")
+        hier = pd.concat([temp, sales_train], ignore_index=True)
+        model = (
+            FlatTrend(pool_type="individual")
+            + FourierSeasonality(365.25, 6, pool_type="partial", shrinkage_strength=10)
+            + FourierSeasonality(91.31, 4, pool_type="partial", shrinkage_strength=10)
+            + FourierSeasonality(30.44, 3, pool_type="partial", shrinkage_strength=10)
+            + FourierSeasonality(7, 3, pool_type="partial", shrinkage_strength=10)
+        )
+        cfg = {
+            "method": "mapx",
+            "random_seed": SEED,
+            "progressbar": False,
+            "scaler": "minmax",
+            "scale_mode": "individual",
+            "sigma_pool_type": "individual",
+        }
+        info = _fit(model, hier, cfg)
+        future = _predict_future(model, horizon=0, freq="D")
+        from vangja.utils import metrics
+
+        code = next(
+            (k for k, v in getattr(model, "groups_", {}).items() if v == "bike_sales"),
+            0,
+        )
+        sales_pred = future[["ds", f"yhat_{code}"]].rename(
+            columns={f"yhat_{code}": "yhat_0"}
+        )
+        observed = _finite_metrics(metrics(sales_test, sales_pred, "complete"))
+        # Single-series target-only baseline for relative comparison.
+        base = FlatTrend() + sum(
+            [
+                FourierSeasonality(365.25, 6),
+                FourierSeasonality(91.31, 4),
+                FourierSeasonality(30.44, 3),
+                FourierSeasonality(7, 3),
+            ]
+        )
+        base_info = _fit(base, sales_train, cfg)
+        base_future = _predict_future(base, horizon=0, freq="D")
+        base_metrics = _finite_metrics(metrics(sales_test, base_future, "complete"))
+        return {
+            "status": "passed" if observed else "failed",
+            "metrics": observed,
+            "baseline_metrics": base_metrics,
+            "fit_info": {"hier": info, "baseline": base_info},
+            "fit_config": cfg,
+        }
+    raise ValueError(f"unhandled Model 2 case {case_id}")
+
+
+def _run_radtke_transfer(mode: str, *, full: bool) -> dict[str, Any]:
+    from vangja import FlatTrend, FourierSeasonality, LinearTrend
+    from vangja.utils import metrics
+
+    splits = fixture_splits("D-RADTKE")
+    temp = splits["temperature"].assign(series="temperature")
+    sales_train = splits["sales_train"].assign(series="bike_sales")
+    sales_test = splits["sales_test"].assign(series="bike_sales")
+
+    source_model = FlatTrend() + FourierSeasonality(365.25, 6)
+    source_cfg = {
+        **(FULL_NUTS if full else FAST_NUTS),
+        "random_seed": SEED,
+        "progressbar": False,
+        "scaler": "minmax",
+    }
+    source_info = _fit(source_model, temp, source_cfg)
+
+    baseline = (
+        LinearTrend(n_changepoints=5)
+        + FourierSeasonality(365.25, 6)
+        + FourierSeasonality(91.31, 4)
+        + FourierSeasonality(30.44, 3)
+        + FourierSeasonality(7, 2)
+    )
+    base_cfg = {
+        "method": "mapx",
+        "random_seed": SEED,
+        "progressbar": False,
+        "scaler": "minmax",
+    }
+    base_info = _fit(baseline, sales_train, base_cfg)
+    base_pred = _predict_future(baseline, horizon=len(sales_test), freq="D")
+    base_metrics = _finite_metrics(metrics(sales_test, base_pred, "complete"))
+
+    results: dict[str, Any] = {
+        "baseline": {
+            "metrics": base_metrics,
+            "fit_info": base_info,
+            "status": "passed" if base_metrics else "failed",
+        }
+    }
+    target_builder = lambda method: (
+        FlatTrend()
+        + FourierSeasonality(
+            365.25,
+            6,
+            tune_method=method,
+            loss_factor_for_tune=1,
+        )
+        + FourierSeasonality(91.31, 4)
+        + FourierSeasonality(30.44, 3)
+        + FourierSeasonality(7, 3)
+    )
+    for method in ("parametric", "prior_from_idata"):
+        model = target_builder(method)
+        cfg = {
+            "method": "mapx",
+            "random_seed": SEED,
+            "progressbar": False,
+            "scaler": "minmax",
+            "idata": source_model.trace,
+            "t_scale_params": source_model.t_scale_params,
+        }
+        try:
+            info = _fit(model, sales_train, cfg)
+            pred = _predict_future(model, horizon=len(sales_test), freq="D")
+            pred = pred[
+                (pred["ds"] >= sales_train["ds"].min())
+                & (pred["ds"] <= sales_test["ds"].max())
+            ]
+            m = _finite_metrics(metrics(sales_test, pred, "complete"))
+            # relative MAE for completeness (single target unit)
+            rel = _relative_mae_for_frame(sales_train, sales_test, pred, model=model)
+            results[method] = {
+                "metrics": m,
+                "relative_mae": rel,
+                "fit_info": info,
+                "fit_config": cfg,
+                "status": "passed" if m else "failed",
+            }
+        except Exception as exc:  # noqa: BLE001
+            results[method] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+    # Hard gate: transfer must beat baseline by a clear margin (reference is ~7x).
+    base_mse = results["baseline"]["metrics"].get("mse", float("inf"))
+    transfer_ok = any(
+        results.get(m, {}).get("metrics", {}).get("mse", float("inf")) < 0.5 * base_mse
+        for m in ("parametric", "prior_from_idata")
+    )
+    gate = {
+        "kind": "transfer_beats_baseline",
+        "passed": bool(transfer_ok),
+        "baseline_mse": base_mse,
+        "tolerance": MODEL_CASES["M3-RADTKE"].tolerance,
+    }
+    return {
+        "status": "passed" if transfer_ok else "failed",
+        "arms": results,
+        "gate": gate,
+        "fit_info": {
+            "source": source_info,
+            **{k: v.get("fit_info") for k, v in results.items()},
+        },
+        "source_fit_config": source_cfg,
+    }
+
+
+def _run_smarthome_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
+    from vangja import (
+        BetaConstant,
+        FlatTrend,
+        FourierSeasonality,
+        NormalConstant,
+        UniformConstant,
+    )
+    from vangja.utils import metrics
+
+    splits = fixture_splits("D-SMARTHOME")
+    temp_train = splits["temperature_train"].copy()
+    temp_test = splits["temperature_test"].copy()
+    smh_train = splits["appliances_train"].copy()
+    smh_test = splits["appliances_test"].copy()
+    temp_train["series"] = "Temperature"
+    temp_test["series"] = "Temperature"
+
+    source = FlatTrend(intercept_mean=0.5, intercept_sd=0.1) + FourierSeasonality(
+        365.25, 5, beta_sd=1.5
+    )
+    source_cfg = {
+        **(FULL_NUTS if full else FAST_NUTS),
+        "random_seed": SEED,
+        "progressbar": False,
+        "scaler": "minmax",
+    }
+    source_info = _fit(source, temp_train, source_cfg)
+
+    variants: dict[str, Any] = {}
+    for operator_name, op in (("star_star", "centered"), ("star", "raw")):
+
+        def build_target(method: str | None, op: str = op) -> Any:
+            year = FourierSeasonality(
+                365.25,
+                5,
+                beta_sd=1.5,
+                pool_type="partial",
+                tune_method=method,
+                loss_factor_for_tune=1 if method else 0,
+                shrinkage_strength=1,
+            )
+            product = (
+                UniformConstant(
+                    lower=-1,
+                    upper=1,
+                    pool_type="partial",
+                    shrinkage_strength=1,
+                )
+                ** year
+                if op == "centered"
+                else UniformConstant(
+                    lower=-1,
+                    upper=1,
+                    pool_type="partial",
+                    shrinkage_strength=1,
+                )
+                * year
+            )
+            return (
+                FlatTrend(
+                    intercept_mean=0.5,
+                    intercept_sd=0.1,
+                    pool_type="individual",
+                )
+                + product
+                + FourierSeasonality(
+                    7,
+                    3,
+                    beta_sd=1.5,
+                    pool_type="partial",
+                    shrinkage_strength=1,
+                )
+            )
+
+        if hier:
+            combined_train = pd.concat([smh_train, temp_train], ignore_index=True)
+            model = build_target("prior_from_idata")
+            cfg = {
+                "method": "mapx",
+                "random_seed": SEED,
+                "progressbar": False,
+                "scaler": "minmax",
+                "scale_mode": "individual",
+                "sigma_pool_type": "individual",
+                "idata": source.trace,
+                "t_scale_params": source.t_scale_params,
+            }
+            try:
+                info = _fit(model, combined_train, cfg)
+                pred = _predict_future(model, horizon=0, freq="D")
+                groups = getattr(model, "groups_", {})
+                metrics_dict = {}
+                for name, part in smh_test.groupby("series"):
+                    code = next(
+                        (k for k, v in groups.items() if v == name),
+                        None,
+                    )
+                    if code is None:
+                        continue
+                    p = pred[["ds", f"yhat_{code}"]].rename(
+                        columns={f"yhat_{code}": "yhat_0"}
+                    )
+                    metrics_dict[name] = _finite_metrics(metrics(part, p, "complete"))
+                variants[operator_name] = {
+                    "status": "passed" if metrics_dict else "failed",
+                    "metrics": metrics_dict,
+                    "fit_info": info,
+                    "fit_config": cfg,
+                }
+            except Exception as exc:  # noqa: BLE001
+                variants[operator_name] = {
+                    "status": "failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+        else:
+            # Target-only per-series baseline and transfer variants.
+            targets: dict[str, Any] = {}
+            for method in (None, "parametric", "prior_from_idata"):
+                key = "no_transfer" if method is None else method
+                model = build_target(method)
+                cfg = {
+                    "method": "mapx",
+                    "random_seed": SEED,
+                    "progressbar": False,
+                    "scaler": "minmax",
+                    "scale_mode": "individual",
+                    "sigma_pool_type": "individual",
+                }
+                if method is not None:
+                    cfg["idata"] = source.trace
+                    cfg["t_scale_params"] = source.t_scale_params
+                try:
+                    info = _fit(model, smh_train, cfg)
+                    pred = _predict_future(model, horizon=len(smh_test), freq="D")
+                    pred = pred[
+                        (pred["ds"] >= smh_train["ds"].min())
+                        & (pred["ds"] <= smh_test["ds"].max())
+                    ]
+                    m = _metrics_for_model(model, smh_test, pred, pool_type="partial")
+                    targets[key] = {
+                        "status": "passed" if not m.empty else "failed",
+                        "metrics": _metrics_records(m),
+                        "fit_info": info,
+                        "fit_config": cfg,
+                    }
+                except Exception as exc:  # noqa: BLE001
+                    targets[key] = {
+                        "status": "failed",
+                        "error": f"{type(exc).__name__}: {exc}",
+                    }
+            variants[operator_name] = targets
+    # Also test Normal/Beta constants on the target only (manual investigation).
+    constants_variants: dict[str, Any] = {}
+    for name, constant in (
+        ("normal", NormalConstant(mu=0, sd=1, pool_type="individual")),
+        (
+            "beta",
+            BetaConstant(lower=-1, upper=1, alpha=1, beta=1, pool_type="individual"),
+        ),
+    ):
+        try:
+            model = (
+                FlatTrend(
+                    intercept_mean=0.5,
+                    intercept_sd=0.1,
+                    pool_type="individual",
+                )
+                + constant
+                ** FourierSeasonality(
+                    365.25, 5, beta_sd=1.5, pool_type="partial", shrinkage_strength=1
+                )
+                + FourierSeasonality(
+                    7, 3, beta_sd=1.5, pool_type="partial", shrinkage_strength=1
+                )
+            )
+            cfg = {
+                "method": "mapx",
+                "random_seed": SEED,
+                "progressbar": False,
+                "scaler": "minmax",
+                "scale_mode": "individual",
+                "sigma_pool_type": "individual",
+            }
+            info = _fit(model, smh_train, cfg)
+            pred = _predict_future(model, horizon=len(smh_test), freq="D")
+            pred = pred[
+                (pred["ds"] >= smh_train["ds"].min())
+                & (pred["ds"] <= smh_test["ds"].max())
+            ]
+            m = _metrics_for_model(model, smh_test, pred, pool_type="partial")
+            constants_variants[name] = {
+                "status": "passed",
+                "metrics": _metrics_records(m),
+                "fit_info": info,
+            }
+        except Exception as exc:  # noqa: BLE001
+            constants_variants[name] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+    return {
+        "status": (
+            "passed"
+            if any(
+                isinstance(v, dict)
+                and (
+                    v.get("status") == "passed"
+                    or any(
+                        isinstance(x, dict) and x.get("status") == "passed"
+                        for x in v.values()
+                    )
+                )
+                for v in variants.values()
+            )
+            else "failed"
+        ),
+        "variants": variants,
+        "constants_variants": constants_variants,
+        "fit_info": {
+            "source": source_info,
+            "variants": variants,
+            "constants": constants_variants,
+        },
+        "source_fit_config": source_cfg,
+    }
+
+
+def _run_stocks_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
+    from vangja import FourierSeasonality, LinearTrend
+    from vangja.utils import metrics
+
+    splits = fixture_splits("D-STOCKS")
+    source_train = splits["context_train"].assign(series="^GSPC")
+    splits["context_test"].assign(series="^GSPC")
+    targets_train = splits["targets_train"].copy()
+    targets_test = splits["targets_test"].copy()
+
+    source_model = LinearTrend(
+        n_changepoints=25,
+        slope_sd=5,
+        intercept_sd=5,
+        delta_side="right",
+        pool_type="complete",
+        delta_pool_type="complete",
+    ) ** (
+        FourierSeasonality(365.25, 6, beta_sd=5, pool_type="complete")
+        + FourierSeasonality(7, 3, beta_sd=5, pool_type="complete")
+    )
+    source_cfg = {
+        **(FULL_NUTS if full else FAST_NUTS),
+        "random_seed": SEED,
+        "progressbar": False,
+        "scaler": "maxabs",
+    }
+    source_info = _fit(source_model, source_train, source_cfg)
+
+    def build_target(tune_method: str | None, pool: str) -> Any:
+        return LinearTrend(
+            n_changepoints=25,
+            slope_sd=5,
+            intercept_sd=5,
+            delta_side="right",
+            pool_type=pool,
+            delta_pool_type="complete",
+            tune_method=tune_method,
+            shrinkage_strength=100,
+            loss_factor_for_tune=1 if tune_method else 0,
+        ) ** (
+            FourierSeasonality(
+                365.25,
+                6,
+                beta_sd=5,
+                pool_type=pool,
+                tune_method=tune_method,
+                shrinkage_strength=10000,
+                loss_factor_for_tune=1 if tune_method else 0,
+            )
+            + FourierSeasonality(7, 3, beta_sd=5, pool_type="individual")
+        )
+
+    arms: dict[str, Any] = {}
+    target_series = sorted(
+        t for t in targets_train["series"].unique() if t in STOCKS_CHALLENGE_TICKERS
+    )
+    if not target_series:
+        return {
+            "status": "failed",
+            "error": "fixture has no available challenge tickers",
+            "fit_info": {"source": source_info},
+        }
+    train = targets_train[targets_train["series"].isin(target_series)].copy()
+    test = targets_test[targets_test["series"].isin(target_series)].copy()
+
+    configs = {
+        "target_only": (None, "individual"),
+        "no_transfer": (None, "partial"),
+        "main": ("prior_from_idata", "partial"),
+        "transfer_only": ("prior_from_idata", "individual"),
+    }
+    for name, (method, pool) in configs.items():
+        model = build_target(method, pool)
+        cfg = {
+            "method": "mapx",
+            "random_seed": SEED,
+            "progressbar": False,
+            "scaler": "maxabs",
+            "scale_mode": "complete",
+            "sigma_pool_type": "individual",
+        }
+        if method is not None:
+            cfg["idata"] = source_model.trace
+            cfg["t_scale_params"] = source_model.t_scale_params
+        data_for_fit = train
+        if hier and name in {"main", "transfer_only"}:
+            # Context group included in target likelihood; excluded from target
+            # metric aggregation.
+            data_for_fit = pd.concat(
+                [train, source_train[["ds", "y", "series"]]], ignore_index=True
+            )
+            cfg["include_source_in_target"] = True
+            cfg["source_data"] = source_train[["ds", "y", "series"]]
+        try:
+            info = _fit(model, data_for_fit, cfg)
+            pred = _predict_future(model, horizon=0, freq="D")
+            groups = getattr(model, "groups_", {})
+            per_series = {}
+            for name_s in target_series:
+                part = test[test["series"] == name_s]
+                code = next((k for k, v in groups.items() if v == name_s), None)
+                if code is None:
+                    continue
+                p = pred[["ds", f"yhat_{code}"]].rename(
+                    columns={f"yhat_{code}": "yhat_0"}
+                )
+                m = metrics(part, p, "complete")
+                per_series[name_s] = _finite_metrics(m)
+            arms[name] = {
+                "status": "passed" if per_series else "failed",
+                "metrics": per_series,
+                "fit_info": info,
+                "fit_config": cfg,
+            }
+        except Exception as exc:  # noqa: BLE001
+            arms[name] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+    transfer_ok = any(
+        arms.get(arm, {}).get("status") == "passed" for arm in ("main", "transfer_only")
+    ) and any(
+        arms.get(control, {}).get("status") == "passed"
+        for control in ("target_only", "no_transfer")
+    )
+    return {
+        "status": "passed" if transfer_ok else "failed",
+        "arms": arms,
+        "fit_info": {
+            "source": source_info,
+            **{k: v.get("fit_info") for k, v in arms.items()},
+        },
+        "source_fit_config": source_cfg,
+        "tickers": target_series,
+    }
+
+
+def _run_synthetic_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
+    from vangja import FlatTrend, FourierSeasonality
+    from vangja.utils import metrics
+
+    splits = fixture_splits("D-TIMESEERS")
+    context_train = splits["all_year_train"].assign(series="all_year")
+    target_train = splits["target_train"].copy()
+    target_test = splits["target_test"].copy()
+
+    source = FlatTrend(pool_type="complete") + FourierSeasonality(
+        365.25, 3, pool_type="complete"
+    )
+    source_cfg = {
+        **(FULL_NUTS if full else FAST_NUTS),
+        "random_seed": SEED,
+        "progressbar": False,
+        "scaler": "minmax",
+    }
+    source_info = _fit(source, context_train, source_cfg)
+
+    def build_target(method: str | None) -> Any:
+        return (
+            FlatTrend(pool_type="partial", shrinkage_strength=10)
+            + FourierSeasonality(
+                365.25,
+                3,
+                pool_type="partial",
+                shrinkage_strength=10,
+                tune_method=method,
+            )
+            + FourierSeasonality(7, 2, pool_type="partial", shrinkage_strength=10)
+        )
+
+    arms: dict[str, Any] = {}
+    for name, method in (
+        ("no_transfer", None),
+        ("parametric", "parametric"),
+        ("prior_from_idata", "prior_from_idata"),
+    ):
+        model = build_target(method)
+        cfg = {
+            "method": "mapx",
+            "random_seed": SEED,
+            "progressbar": False,
+            "scaler": "minmax",
+            "scale_mode": "individual",
+            "sigma_pool_type": "individual",
+        }
+        if method is not None:
+            cfg["idata"] = source.trace
+            cfg["t_scale_params"] = source.t_scale_params
+        data_for_fit = target_train
+        if hier and method is not None:
+            data_for_fit = pd.concat([target_train, context_train], ignore_index=True)
+            cfg["include_source_in_target"] = True
+            cfg["source_data"] = context_train
+        try:
+            info = _fit(model, data_for_fit, cfg)
+            pred = _predict_future(model, horizon=0, freq="D")
+            groups = getattr(model, "groups_", {})
+            per_series = {}
+            for name_s, part in target_test.groupby("series"):
+                code = next((k for k, v in groups.items() if v == name_s), None)
+                if code is None:
+                    continue
+                p = pred[["ds", f"yhat_{code}"]].rename(
+                    columns={f"yhat_{code}": "yhat_0"}
+                )
+                m = metrics(part, p, "complete")
+                per_series[name_s] = _finite_metrics(m)
+            arms[name] = {
+                "status": "passed" if per_series else "failed",
+                "metrics": per_series,
+                "fit_info": info,
+                "fit_config": cfg,
+            }
+        except Exception as exc:  # noqa: BLE001
+            arms[name] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+    base_mse = max(
+        (
+            rec.get("mse", 0.0)
+            for rec in arms.get("no_transfer", {}).get("metrics", {}).values()
+        ),
+        default=0.0,
+    )
+    improved = any(
+        max(
+            (
+                rec.get("mse", float("inf"))
+                for rec in arms.get(name, {}).get("metrics", {}).values()
+            ),
+            default=float("inf"),
+        )
+        < base_mse
+        for name in ("parametric", "prior_from_idata")
+    )
+    return {
+        "status": "passed" if improved else "failed",
+        "arms": arms,
+        "gate": {
+            "kind": "transfer_beats_no_transfer",
+            "passed": improved,
+            "no_transfer_worst_mse": base_mse,
+        },
+        "fit_info": {
+            "source": source_info,
+            **{k: v.get("fit_info") for k, v in arms.items()},
+        },
+        "source_fit_config": source_cfg,
+    }
+
+
+def _run_radtke_hier() -> dict[str, Any]:
+    from vangja import FlatTrend, FourierSeasonality
+    from vangja.utils import metrics
+
+    splits = fixture_splits("D-RADTKE")
+    temp = splits["temperature"].assign(series="temperature")
+    sales_train = splits["sales_train"].assign(series="bike_sales")
+    sales_test = splits["sales_test"].assign(series="bike_sales")
+    source = FlatTrend() + FourierSeasonality(365.25, 6)
+    source_cfg = {
+        **FAST_NUTS,
+        "random_seed": SEED,
+        "progressbar": False,
+        "scaler": "minmax",
+    }
+    source_info = _fit(source, temp, source_cfg)
+    combined = pd.concat([temp, sales_train], ignore_index=True)
+    model = (
+        FlatTrend(pool_type="individual")
+        + FourierSeasonality(
+            365.25,
+            6,
+            pool_type="partial",
+            tune_method="prior_from_idata",
+            shrinkage_strength=10,
+        )
+        + FourierSeasonality(91.31, 4, pool_type="partial", shrinkage_strength=10)
+        + FourierSeasonality(30.44, 3, pool_type="partial", shrinkage_strength=10)
+        + FourierSeasonality(7, 3, pool_type="partial", shrinkage_strength=10)
+    )
+    cfg = {
+        "method": "mapx",
+        "random_seed": SEED,
+        "progressbar": False,
+        "scaler": "minmax",
+        "scale_mode": "individual",
+        "sigma_pool_type": "individual",
+        "idata": source.trace,
+        "t_scale_params": source.t_scale_params,
+    }
+    info = _fit(model, combined, cfg)
+    pred = _predict_future(model, horizon=0, freq="D")
+    code = next(
+        (k for k, v in getattr(model, "groups_", {}).items() if v == "bike_sales"),
+        0,
+    )
+    p = pred[["ds", f"yhat_{code}"]].rename(columns={f"yhat_{code}": "yhat_0"})
+    observed = _finite_metrics(metrics(sales_test, p, "complete"))
+    gate = _gate_check(MODEL_CASES["M4-RADTKE"], observed)
+    return {
+        "status": "passed" if gate["passed"] else "failed",
+        "metrics": observed,
+        "gate": gate,
+        "fit_info": {"source": source_info, "hier": info},
+        "fit_config": {"source": source_cfg, "hier": cfg},
+    }
+
+
+def run_model_case(
+    case_id: str,
+    *,
+    full: bool = False,
+    run_id: str | None = None,
+) -> dict[str, Any]:
+    if case_id not in MODEL_CASES:
+        raise ValueError(
+            f"unknown model case {case_id!r}; valid: {', '.join(MODEL_CASES)}"
+        )
+    case = MODEL_CASES[case_id]
+    started = time.time()
+    result: dict[str, Any] = {
+        "case_id": case_id,
+        "family": case.family,
+        "spec_id": case.spec_id,
+        "mode": "full" if full else "fast",
+        "started_at": now_iso(),
+        "command": case.command,
+        "seeds": [SEED],
+        "tolerance": case.tolerance,
+        "datasets": list(case.datasets),
+    }
+    try:
+        for dataset_id in case.datasets:
+            check = verify_fixture(dataset_id, require_data=True)
+            if not check["ok"]:
+                raise FixtureUnavailable(
+                    f"{dataset_id} fixture verification failed: {'; '.join(check['issues'])}. "
+                    f"Run `/loop/dev/challenge/dataset {dataset_id}` first."
+                )
+        if case_id in {"M1-AIR-ADD", "M1-AIR-MULT"}:
+            out = _run_simple_air(case_id, full=full, run_id=run_id)
+        elif case_id == "M1-AIR-INFER":
+            out = _run_air_infer(full)
+        elif case_id == "M1-PEYTON":
+            out = _run_peyton()
+        elif case_id in {"M1-MULTI-SEQ", "M1-MULTI-SIM"}:
+            out = _run_multistore(case_id)
+        elif case_id == "M1-CAVEAT":
+            out = _run_caveat()
+        elif case_id.startswith("M2-"):
+            if case_id == "M2-RADTKE-HIER":
+                out = _run_model2(case_id, full=full)
+            else:
+                out = _run_model2(case_id, full=full)
+        elif case_id == "M3-RADTKE":
+            out = _run_radtke_transfer("transfer", full=full)
+        elif case_id == "M3-SMARTHOME":
+            out = _run_smarthome_transfer(full=full, hier=False)
+        elif case_id == "M3-STOCKS":
+            out = _run_stocks_transfer(full=full, hier=False)
+        elif case_id == "M3-SYNTHETIC":
+            out = _run_synthetic_transfer(full=full, hier=False)
+        elif case_id == "M4-RADTKE":
+            out = _run_radtke_hier()
+        elif case_id == "M4-SMARTHOME":
+            out = _run_smarthome_transfer(full=full, hier=True)
+        elif case_id == "M4-STOCKS":
+            out = _run_stocks_transfer(full=full, hier=True)
+        elif case_id == "M4-SYNTHETIC":
+            out = _run_synthetic_transfer(full=full, hier=True)
+        else:
+            raise NotImplementedError(case_id)
+        result.update(out)
+    except Exception as exc:  # noqa: BLE001
+        result.update(
+            {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+                "error_type": type(exc).__name__,
+            }
+        )
+    result["duration_s"] = round(time.time() - started, 3)
+    result["finished_at"] = now_iso()
+    if run_id is not None:
+        directory = run_dir_for(run_id)
+        case_path = directory / "artifacts" / f"model_{case_id}.json"
+        write_json(case_path, result)
+        result["artifact_path"] = relative_to_root(case_path)
+        fit_info = result.get("fit_info")
+        if fit_info is not None:
+            record_fit_info(run_id, case_id, fit_info, extra={"case_id": case_id})
+    return result

@@ -28,7 +28,7 @@ advice belongs in `bayesian-workflow`.
 | Posteriors look identical to the source | `prior_from_idata` under mean-field ADVI gives a diagonal prior; not covariance evidence | for covariance claims fit the source with NUTS/MCMC (`fixed_case_studies/README.md` §3.9) |
 | Changepoint transfer ignored, no error | dispatch reads `tune_method` instead of `delta_tune_method` (historical F-6) | read `delta_tune_method` in every pooling mode (`linear_trend.py:229`, `:350`, `:662`); guard `tests/test_regularization.py::TestTransferDispatch::test_tune_method_differs_from_delta_tune_method` |
 | Trend regularisation pushes the wrong way / explodes | potential sign or form wrong; or "slope" meant the initial slope rather than the end-of-history slope | potential is `-loss·Σ(slope_g − slope_transferred)²` in all modes; transferred slope = `slope + Σδ` for `delta_side="left"`, raw `slope` for `"right"`; guard `TestTrendPotential*` and `TestSlopeTransfer*` |
-| Seasonality regularisation changes with sample size | missing `1/n_t` per-grid-point normalisation, or the `period > 2·n_obs` gate | one-sided cap `-loss·Σ_g min(0, (1/n_t)(‖f_old‖²−‖f_new,g‖²))`; guard `TestSeasonalPotential*` |
+| Seasonality regularisation changes with sample size | missing `1/n_t` per-grid-point normalisation, or the `period > 2·n_obs` gate | one-sided cap `+loss·Σ_g min(0, (1/n_t)(‖f_old‖²−‖f_new,g‖²))`; guard `TestSeasonalPotential*` |
 | `parametric` behaves like a mode/MAP | docstring or paper says MAP | it is posterior **mean/sd** matching (`flat_trend.py:141`, `fourier_seasonality.py:196`); fix the prose, not the code, unless the decision is deliberate |
 | Transfer "works" but target overfits a short series | `loss_factor_for_tune` left at 0 while the transferred prior is weak | raise the loss factor deliberately and record it in the frozen config; never tune it on the test horizon (protocol rule) |
 
@@ -38,9 +38,9 @@ advice belongs in `bayesian-workflow`.
 |---|---|---|
 | Same seed gives different draws | seed not threaded to every stochastic step (predictive sampling, MAP jitter, uncertainty sub-sampling) | pass `random_seed` to `fit()`; `fit()` forwards it to MAP/ADVI/NUTS and predictive sampling (`tests/test_time_series.py:546-634`) |
 | `TypeError`/dispatch error when using NUTS via nutpie | explicit `step` passed together with `nuts_sampler` | never pass both; `tests/test_time_series.py::test_nuts_uses_backend_sampler_without_explicit_step` |
-| `import numba` fails or `np.trapz`/`np.row_stack` AttributeError | dependency pins relaxed (`pymc[nutpie]~=6.2`, `numpy>=2.0,<2.5`, `numba>=0.66`) | restore the pins; check `pytensor.link.numba.dispatch` imports before relaxing (`python-packaging-and-environments`) |
+| `import numba` fails or `np.trapz`/`np.row_stack` AttributeError | dependency pins relaxed (`pymc[nutpie]~=6.5.1`, `pytensor~=3.4.1`, `numpy>=2.0,<2.6`, `numba>=0.68.1`) | restore the pins; check `pytensor.link.numba.dispatch` imports before relaxing (`python-packaging-and-environments`) |
 | `pt.constant` / `pt.as_tensor_variable` AttributeError on pytensor 3 | legacy API | `pt.tensor.as_tensor` |
-| ArviZ 1.x fixture construction fails (`to_dict` shape errors) | old flat-group assumptions | build with `az.InferenceData(xr.Dataset(), children={group: xr.DataTree(ds)})`; no `az.waic`, `az.compare` has no `ic` |
+| ArviZ 1.x fixture construction fails (`to_dict` shape errors) | old flat-group assumptions | build with `az.InferenceData(xr.Dataset(), children={group: xr.DataTree(ds)})`; no `az.waic` or `az.plot_posterior`, `az.compare` has no `ic` |
 | `series_order=3.0` raises deep in numpy | fractional order accepted then used as a shape | components coerce integral floats to int and raise a clear error on fractional orders (`fourier_seasonality.py:152-158`) |
 
 ## Data and evaluation

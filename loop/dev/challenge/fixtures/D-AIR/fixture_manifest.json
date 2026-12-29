@@ -1,0 +1,36 @@
+{
+  "dataset_id": "D-AIR",
+  "files": {
+    "data.csv": {
+      "columns": [
+        "ds",
+        "y"
+      ],
+      "date_max": "1960-12-01",
+      "date_min": "1949-01-01",
+      "path": "loop/dev/challenge/fixtures/D-AIR/data.csv",
+      "rows": 144,
+      "sha256": "9b87193cce5f3381a1fb66bc9400d70cbde4e3ced87bce8888e0ac45dd47ab4e"
+    }
+  },
+  "metadata": {
+    "columns": [
+      "ds",
+      "y"
+    ],
+    "recipe": "vangja.datasets.load_air_passengers() frozen snapshot",
+    "split": "train first 132 rows, test last 12 rows (1960)",
+    "title": "Air Passengers monthly totals",
+    "used_by": [
+      "M1-AIR-ADD",
+      "M1-AIR-MULT",
+      "M1-AIR-INFER"
+    ]
+  },
+  "prepared_at": "2026-12-29T17:41:40+00:00",
+  "schema_version": "challenge-fixture-1",
+  "seeds": [
+    42
+  ],
+  "source": "vangja.datasets.load_air_passengers() frozen snapshot"
+}

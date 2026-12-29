@@ -1,15 +1,22 @@
-# .pi — retained project resources
+# .pi — retained project resources and challenge-loop extension
 
-The automated research loop that previously lived here (orchestrator,
-extensions, agents, prompts, ledgers, model-pin config, HPC/audit runners) has
-been removed. What remains is the reusable, non-executing part:
+The earlier research loop was removed, then a self-contained challenge-loop
+implementation was added on top of the retained resources.
 
 | Path | What it is |
 |---|---|
+| `extensions/challenge-loop.js` | Pi extension registering the `/loop/dev/challenge/...` command family (`list`, `show`, `run`, `run_all`, `dataset`, `model`, `record`, `check`, `report`). Never commits or pushes. |
 | `skills/` | 15 project skills (research methodology, repo engineering, paper writing, auditing). Load the matching `SKILL.md` before that kind of work. |
 | `tests/skills/` | Offline `unittest` suite and fixtures for the skill scripts. |
 | `rubrics/` | Review/audit rubric trees kept as structured checklists (`SCHEMA.md`). |
 | `audit/_templates/` | Audit protocol, per-workstream briefs, verification/report/grade templates. |
+
+The challenge loop's normative specs, probes, fixtures, transcripts, library and
+generated run artifacts live under `loop/dev/challenge/` (see
+`02-challenge-loop-guide.md`). `run_all` is the single autonomous entry point
+and never runs dataset/model benchmark cases (those are manually started one at
+a time with `/loop/dev/challenge/dataset` and `/loop/dev/challenge/model`).
+No challenge command may create a git commit or push to a remote.
 
 Validate and test the retained skills from the repository root:
 
@@ -18,6 +25,3 @@ bash .pi/skills/validate_skills.sh
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover \
   -s .pi/tests/skills -t .pi/tests/skills -v
 ```
-
-There is no runner, state directory, or automatic pi extension here. Project
-skills are discovered by pi from `.pi/skills/` by convention.

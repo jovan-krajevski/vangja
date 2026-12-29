@@ -155,6 +155,15 @@ class FourierSeasonality(TimeSeriesModel):
 
         See the class docstring for full parameter descriptions.
         """
+        if (
+            isinstance(period, (bool, np.bool_))
+            or not isinstance(period, (int, float, np.integer, np.floating))
+            or not np.isfinite(period)
+            or float(period) <= 0
+        ):
+            raise ValueError(
+                f"FourierSeasonality requires a finite positive period; got {period!r}"
+            )
         self.period = period
         # ``series_order`` is a count (shape/``range()`` argument): integral
         # floats (e.g. 3.0 from a workflow that round-trips values through

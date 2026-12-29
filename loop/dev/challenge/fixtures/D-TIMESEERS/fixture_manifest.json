@@ -1,0 +1,107 @@
+{
+  "dataset_id": "D-TIMESEERS",
+  "extra": {
+    "clean_rows_by_series": {
+      "all_year": 730,
+      "summer_1": 730,
+      "summer_2": 730,
+      "summer_3": 730,
+      "winter_1": 730,
+      "winter_2": 730
+    },
+    "gapped_rows_by_series": {
+      "all_year": 730,
+      "summer_1": 292,
+      "summer_2": 146,
+      "summer_3": 146,
+      "winter_1": 146,
+      "winter_2": 292
+    },
+    "legacy_gap_recipe": "greedy remove_random_gaps with global np.random.seed(42)",
+    "legacy_generator": "generate_hierarchical_products"
+  },
+  "files": {
+    "data.csv": {
+      "columns": [
+        "ds",
+        "y",
+        "series"
+      ],
+      "date_max": "2019-12-31",
+      "date_min": "2018-01-01",
+      "path": "loop/dev/challenge/fixtures/D-TIMESEERS/data.csv",
+      "rows": 1752,
+      "rows_by_series": {
+        "all_year": 730,
+        "summer_1": 292,
+        "summer_2": 146,
+        "summer_3": 146,
+        "winter_1": 146,
+        "winter_2": 292
+      },
+      "series": [
+        "all_year",
+        "summer_1",
+        "summer_2",
+        "summer_3",
+        "winter_1",
+        "winter_2"
+      ],
+      "sha256": "be44ac1a89d79e6b59a7271d8ae8c5092959319249d43d12b27f5248c7b86693"
+    },
+    "data_clean.csv": {
+      "columns": [
+        "ds",
+        "y",
+        "series"
+      ],
+      "date_max": "2019-12-31",
+      "date_min": "2018-01-01",
+      "path": "loop/dev/challenge/fixtures/D-TIMESEERS/data_clean.csv",
+      "rows": 4380,
+      "rows_by_series": {
+        "all_year": 730,
+        "summer_1": 730,
+        "summer_2": 730,
+        "summer_3": 730,
+        "winter_1": 730,
+        "winter_2": 730
+      },
+      "series": [
+        "all_year",
+        "summer_1",
+        "summer_2",
+        "summer_3",
+        "winter_1",
+        "winter_2"
+      ],
+      "sha256": "1e191ff2ed4c76eaf399ba84627485f4b8d534445a94df74d4e2311abf688899"
+    }
+  },
+  "metadata": {
+    "columns": [
+      "ds",
+      "y",
+      "series"
+    ],
+    "recipe": "legacy generate_hierarchical_products(seed=42, include_all_year=True) + legacy remove_random_gaps recipe: np.random.seed(42), n_gaps=4, gap_fraction=0.2, except all_year",
+    "split": "in-sample/gap evaluation uses full fixture; transfer split origin 2019-01-01, context all_year rows < origin, target train rows from gapped fixture < origin, test clean rows >= origin",
+    "title": "Six hierarchical products with legacy random gaps",
+    "used_by": [
+      "M2-INDIVIDUAL",
+      "M2-PARTIAL",
+      "M2-UNIFORM",
+      "M2-NORMAL",
+      "M2-BETA",
+      "M2-TREND",
+      "M3-SYNTHETIC",
+      "M4-SYNTHETIC"
+    ]
+  },
+  "prepared_at": "2026-12-29T17:41:48+00:00",
+  "schema_version": "challenge-fixture-1",
+  "seeds": [
+    42
+  ],
+  "source": "legacy generate_hierarchical_products(seed=42, include_all_year=True) + legacy remove_random_gaps recipe: np.random.seed(42), n_gaps=4, gap_fraction=0.2, except all_year"
+}

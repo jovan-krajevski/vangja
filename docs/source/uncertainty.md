@@ -21,19 +21,20 @@ When the model is fitted with MCMC or VI, the `trace` object contains samples fr
 
 Given `N` posterior draws (across chains and draws):
 
-1. **Sub-sample** `S = min(uncertainty_samples, N)` draws uniformly at random (seed 42 for reproducibility).
+1. **Sub-sample** `S = min(uncertainty_samples, N)` draws uniformly at random using the fit `random_seed` (or `predict_uncertainty(random_seed=...)`; fallback 42 when the fit had no seed). Observation noise is drawn with the next seed.
 2. For each sampled draw index `(chain, draw)`:
    - Extract all parameter values into a dictionary `θ_s = {var: posterior[var][chain, draw]}`.
    - Create a fresh copy of the future DataFrame (to avoid side effects from component column writes).
    - Call `self._predict(future_copy, "mapx", θ_s, None)` — this reuses the existing `_predict_map` code path, treating each posterior draw as if it were a MAP point estimate.
    - Collect the resulting prediction array of shape `(n_groups, T)`.
 3. **Stack** all `S` prediction arrays into shape `(S, n_groups, T)`.
-4. For each group, compute pointwise quantiles:
+4. For each sampled draw and group, add observation noise `sigma_draw * eps` (with `eps ~ N(0,1)`) so the interval is for a new observation, not only the conditional mean.
+5. For each group, compute pointwise quantiles:
    - `yhat_lower = quantile(α/2)`
    - `yhat_upper = quantile(1 − α/2)`
    where `α = 1 − interval_width`.
-5. The point forecast (`yhat`) is computed separately using the standard `_predict()` (which averages over the posterior for MCMC).
-6. **Rescale** all values from the internal `[0, 1]` scale back to the original data scale using `y_min` and `y_max`.
+6. The point forecast (`yhat`) is computed separately using the standard `_predict()` (which averages over the posterior for MCMC).
+7. **Rescale** the `yhat`, `yhat_lower`, and `yhat_upper` columns back to the original data scale using the group's `y_min` and `y_max`. Component-specific diagnostic columns remain in the internal scaled space, consistently for every component type (the same contract as `predict()`).
 
 ### Why Reuse `_predict_map`?
 
@@ -79,8 +80,8 @@ where:
 - $\hat{y}(t)$ is the MAP point prediction
 - $z_{\alpha/2,\nu}$ is the Student-t quantile with $\nu = \max(n - 2, 1)$ degrees of freedom
 - $\hat{\sigma}$ is the calibrated noise estimate (see below)
-- $h$ is the forecast distance (days from end of training data, clamped to ≥ 0)
-- $n$ is the number of training observations
+- $h$ is the forecast distance for that group (days from that group's end of training data, clamped to ≥ 0)
+- $n$ is the number of training observations in that group
 
 #### Noise Estimation: $\hat{\sigma}$
 
@@ -114,7 +115,7 @@ We use Student-t quantiles instead of normal quantiles to account for the finite
 
 ### Per-Group Computation
 
-All quantities ($\sigma_{\text{fitted}}$, $\sigma_{\text{residual}}$, $n$) are computed per-group when `pool_type` results in multiple series. Each series gets its own uncertainty intervals calibrated to its own noise characteristics.
+All quantities ($\sigma_{\text{fitted}}$, $\sigma_{\text{residual}}$, $n$, and the group-specific training end date for $h$) are computed per-group when the model has multiple series. Each series gets its own uncertainty intervals calibrated to its own noise characteristics. If residual calibration fails, a `RuntimeWarning` is emitted and the fitted group sigma is used as the fallback.
 
 ### Advantages Over Prophet's Approach
 
@@ -174,6 +175,7 @@ model.plot(future)
 | `freq` | `"D"` | Frequency of forecast steps |
 | `uncertainty_samples` | 200 | Number of posterior draws for MCMC/VI. Ignored for MAP. |
 | `interval_width` | 0.95 | Width of prediction interval (e.g. 0.95 for 95%) |
+| `random_seed` | `None` | Seed for MCMC/VI subsampling and observation noise; defaults to the fit seed |
 
 ---
 

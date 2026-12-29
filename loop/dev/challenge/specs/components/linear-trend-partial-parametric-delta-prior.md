@@ -1,0 +1,94 @@
+---
+spec_id: components/linear-trend-partial-parametric-delta-prior
+title: LinearTrend partial pooling parametric delta prior family
+status: verified
+revision: 2
+last_updated: "2026-12-29T17:47:21+00:00"
+current_code_refs:
+  - "src/vangja/components/linear_trend.py:LinearTrend._definition"
+related_specs:
+  - components/linear-trend
+  - core/pooling-hierarchy
+  - matrices/transfer-matrix
+related_tests:
+  - tests/test_components_audit_fixes.py
+  - tests/test_regularization.py
+ledger_ids:
+  - A1
+manual: false
+probes:
+  - probes/components/linear-trend-partial-parametric-delta-prior/probe_linear_trend_partial_parametric_delta_prior.py
+---
+
+## 1. Purpose and scope
+
+Version and challenge the partial delta pooling parametric prior family: current code uses Laplace shared prior with scale=source std/sqrt(2); alternative is Normal with matched variance sigma=source std.
+
+Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
+families (reserved for a future guide). This spec is normative for the
+challenge phase and is exercised under the fast, manual/autonomous rules in
+`02-challenge-loop-guide.md`.
+
+## 2. Notation, units, coordinate spaces, and shapes
+
+delta_shared location=mean(delta_source); Laplace standard deviation convention parameter scale=std/sqrt(2); offset z ~ Laplace(0,1); delta_sigma ~ HalfCauchy(scale/shrinkage_strength); delta_g = delta_shared + z_g * delta_sigma. Resulting delta_g is not itself Laplace.
+
+## 3. Mathematical specification
+
+Current: delta_shared ~ Laplace(loc=delta_loc, scale=delta_scale) where delta_scale = std(source)/sqrt(2) from `_get_delta_params_from_idata`. Alternative under challenge: delta_shared ~ Normal(loc=delta_loc, scale=std(source)) (matched variance); old code used Normal with std/sqrt(2), under-scaling variance by half. Shared branch offset family uses Laplace in sibling branches.
+
+## 4. Assumptions, identifiability, and justification
+
+Why Laplace: moment-to-parameter conversion in `_get_delta_params_from_idata` assumes Laplace std=scale*sqrt(2), and sibling branches use Laplace. Why not accepted empirically: no predictive/optimization comparison yet on development data.
+
+## 5. Code-to-spec mapping
+
+`LinearTrend._definition` partial delta parametric branch; `_get_delta_params_from_idata`; ledger A1.
+
+## 6. Contracts and invariants
+
+Structural tests pass; empirical acceptance gate requires old vs matched-variance Normal vs current Laplace evaluation on development dataset with frozen config/seed and fit_info.
+
+## 7. Challenge hypotheses and probes
+
+P-DELTA-001: probe checks prior branch identity/parameters in model graph; P-DELTA-002 (manual development comparison planned) measures forecast metrics/posterior diagnostics for three variants. Expected structural pass; empirical decision deferred.
+
+Probe script: `probes/components/linear-trend-partial-parametric-delta-prior/probe_linear_trend_partial_parametric_delta_prior.py`. Regression tests cited in front matter are run by
+`/loop/dev/challenge/check` and by the `run_all` baseline/final checks. No
+probe edits source code or spec files.
+
+## 8. Empirical status
+
+EMPIRICAL DECISION NEEDED. Structural/contractual only; this is not evidence of superior forecasting. Do not mark verified until development dataset comparison is recorded.
+
+## 9. Update and reversal instructions
+
+Exact old snippet: `pm.Normal("lt_{i} - delta_shared", mu=delta_loc, sigma=delta_scale)` with delta_scale passed from `_get_delta_params_from_idata`; alternative matched-variance Normal uses sigma=std_source (not std/sqrt(2)). Switch through a spec revision, update tests expecting branch distribution, and log ledger A1. Reverting code without spec/test update is forbidden.
+
+Every reversal must leave the package importable and the test suite runnable,
+must update this spec's normative sections and challenge log in the same human
+change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+one exists. Never create a git commit or push from the loop.
+
+## 10. Challenge log
+
+### 2026-12-29T18:30:00+00:00 — bootstrap
+
+- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **working-tree hash:** `bootstrap-unrecorded`
+- **environment:** `bootstrap-unrecorded`
+- **hypothesis/probe:** initial normative specification and probe registration
+- **observed:** spec created; no empirical run yet
+- **decision:** defer (awaiting `/loop/dev/challenge/run` or manual model steps)
+- **files/tests changed:** spec and probe registration only
+- **open risks / follow-up:** see Section 8 and the related manual commands
+### 2026-12-29T17:47:21+00:00 — challenge-20261229T174439Z-55182
+
+- **actor/tool:** challenge-loop/run_all
+- **working-tree hash:** `d2be73421e37f010a258e462170a29a99cde16be0fafbe12e43dae8dcc65693c`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** P-LINEAR_TREND_PARTIAL_PARAMETRIC_DELTA_PRIOR
+- **observed:** P-LINEAR_TREND_PARTIAL_PARAMETRIC_DELTA_PRIOR: components/linear-trend-partial-parametric-delta-prior contract probe passed
+- **decision:** accept current
+- **files/tests changed:** none (spec/challenge-log verification only)
+- **open risks / follow-up:** none

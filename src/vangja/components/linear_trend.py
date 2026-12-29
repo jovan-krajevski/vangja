@@ -182,6 +182,18 @@ class LinearTrend(TimeSeriesModel):
                 f"n_changepoints must be an integer, got {n_changepoints!r}"
             )
         self.n_changepoints = int(n_changepoints)
+        if self.n_changepoints < 0:
+            raise ValueError(f"n_changepoints must be >= 0, got {n_changepoints!r}")
+        if not np.isfinite(changepoint_range) or not (
+            0 < float(changepoint_range) <= 1
+        ):
+            raise ValueError(
+                f"changepoint_range must be finite in (0, 1], got {changepoint_range!r}"
+            )
+        if delta_side not in ("left", "right"):
+            raise ValueError(
+                f"delta_side must be 'left' or 'right', got {delta_side!r}"
+            )
         self.changepoint_range = changepoint_range
         self.slope_mean = slope_mean
         self.slope_sd = slope_sd

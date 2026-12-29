@@ -1,0 +1,52 @@
+{
+  "dataset_id": "D-RADTKE",
+  "extra": {
+    "notebook_context_rows": 822,
+    "sales_rows": 822,
+    "strict_cutoff_context_rows": 106,
+    "temperature_values_unit": "Kelvin"
+  },
+  "files": {
+    "data.csv": {
+      "columns": [
+        "ds",
+        "y",
+        "series"
+      ],
+      "date_max": "2015-09-30",
+      "date_min": "2013-07-01",
+      "path": "loop/dev/challenge/fixtures/D-RADTKE/data.csv",
+      "rows": 1644,
+      "rows_by_series": {
+        "bike_sales": 822,
+        "temperature": 822
+      },
+      "series": [
+        "bike_sales",
+        "temperature"
+      ],
+      "sha256": "a41e663d82b5f23de579cf8feedd582eee291fcc3d5280d70a92ccadadf6d416"
+    }
+  },
+  "metadata": {
+    "columns": [
+      "ds",
+      "y",
+      "series"
+    ],
+    "recipe": "load_nyc_temperature() clipped to load_citi_bike_sales() range + load_citi_bike_sales(); temperature remains Kelvin (loader contract)",
+    "split": "sales train ds < 2013-10-15 (106), test ds >= 2013-10-15 (716); temperature full 822-day notebook-parity context (strict-cutoff variant recorded separately)",
+    "title": "NYC temperature + Citi Bike station 360 sales",
+    "used_by": [
+      "M2-RADTKE-HIER",
+      "M3-RADTKE",
+      "M4-RADTKE"
+    ]
+  },
+  "prepared_at": "2026-12-29T17:41:51+00:00",
+  "schema_version": "challenge-fixture-1",
+  "seeds": [
+    42
+  ],
+  "source": "load_nyc_temperature() clipped to load_citi_bike_sales() range + load_citi_bike_sales(); temperature remains Kelvin (loader contract)"
+}

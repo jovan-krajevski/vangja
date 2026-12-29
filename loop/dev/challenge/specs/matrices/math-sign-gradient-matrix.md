@@ -1,0 +1,96 @@
+---
+spec_id: matrices/math-sign-gradient-matrix
+title: Math sign and gradient matrix
+status: verified
+revision: 2
+last_updated: "2026-12-29T17:45:59+00:00"
+current_code_refs:
+  - "src/vangja/components/linear_trend.py:LinearTrend._definition"
+  - "src/vangja/components/fourier_seasonality.py:FourierSeasonality._definition"
+related_specs:
+  - core/transfer-regularization-potentials
+  - core/transfer-learning-provenance
+related_tests:
+  - tests/test_regularization.py
+  - tests/test_components_audit_fixes.py
+ledger_ids:
+  - A4
+  - CORE-9
+  - DOC-1
+manual: false
+probes:
+  - probes/matrices/math-sign-gradient-matrix/probe_math_sign_gradient_matrix.py
+---
+
+## 1. Purpose and scope
+
+Challenge every regularization potential (trend slope quadratic, Fourier one-sided energy cap), clipping/support boundaries and transfer slopes on left/right delta_side using finite differences against symbolic gradients.
+
+Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
+families (reserved for a future guide). This spec is normative for the
+challenge phase and is exercised under the fast, manual/autonomous rules in
+`02-challenge-loop-guide.md`.
+
+## 2. Notation, units, coordinate spaces, and shapes
+
+Potential values are added to log-posterior: trend potential = -loss * Σ_g (end_slope_g - transferred_slope_mean)^2 in all pooling modes; Fourier seasonal potential = loss * Σ_g λ_g * min(0, ||f_old||_g^2 - ||f_new,g||^2), λ_g=1/n_t if period > 2 n_obs,g else 0. Loss factor scales magnitude; gate suppresses zero/positive loss.
+
+## 3. Mathematical specification
+
+Finite-difference derivative of each compiled potential expression must equal pytensor symbolic gradient within tolerance (rtol ~1e-4 for smooth points). At equality the trend potential is 0 and gradient 0; Fourier potential is <=0 and derivative is zero when new energy <= old energy, penalizes growth above old energy with correct sign. Shift_for_tune should preserve energy of full-period grid.
+
+## 4. Assumptions, identifiability, and justification
+
+These are potentials subtracting from log-posterior, not normalized priors. Sign errors are silent and severe; boundary/clipping gradients may be subgradients. Use compiled deterministic test expressions rather than prose assumptions.
+
+## 5. Code-to-spec mapping
+
+`LinearTrend._definition` potential creation, `FourierSeasonality._definition` potential creation, `tests/test_regularization.py` helper `_compile_potential`; doc formula in `architecture.md` and component docstrings.
+
+## 6. Contracts and invariants
+
+Trend zero at match, negative quadratic away; Fourier cap one-sided and non-positive; λ gate uses strict period > 2*n_obs; delta_side changes transferred slope transform; finite-difference gradients match.
+
+## 7. Challenge hypotheses and probes
+
+P-MATH-001: probe compiles trend and Fourier potentials with synthetic source idata, evaluates signs, symmetry, group sums and finite-difference gradients; checks period gate. Expected: values follow equations within tolerance.
+
+Probe script: `probes/matrices/math-sign-gradient-matrix/probe_math_sign_gradient_matrix.py`. Regression tests cited in front matter are run by
+`/loop/dev/challenge/check` and by the `run_all` baseline/final checks. No
+probe edits source code or spec files.
+
+## 8. Empirical status
+
+Structural/contractual only; A4 shift_for_tune empirical value remains unverified until development dataset.
+
+## 9. Update and reversal instructions
+
+If sign/gradient fails, do not rationalize by changing prose: fix implementation or revert to ledger old/new snippets; update tests and spec. Reversal for Fourier docs-only DOC-1 is no code revert; for A4 shift see component spec.
+
+Every reversal must leave the package importable and the test suite runnable,
+must update this spec's normative sections and challenge log in the same human
+change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+one exists. Never create a git commit or push from the loop.
+
+## 10. Challenge log
+
+### 2026-12-29T18:30:00+00:00 — bootstrap
+
+- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **working-tree hash:** `bootstrap-unrecorded`
+- **environment:** `bootstrap-unrecorded`
+- **hypothesis/probe:** initial normative specification and probe registration
+- **observed:** spec created; no empirical run yet
+- **decision:** defer (awaiting `/loop/dev/challenge/run` or manual model steps)
+- **files/tests changed:** spec and probe registration only
+- **open risks / follow-up:** see Section 8 and the related manual commands
+### 2026-12-29T17:45:59+00:00 — challenge-20261229T174439Z-55182
+
+- **actor/tool:** challenge-loop/run_all
+- **working-tree hash:** `d2be73421e37f010a258e462170a29a99cde16be0fafbe12e43dae8dcc65693c`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** P-MATH_SIGN_GRADIENT_MATRIX
+- **observed:** P-MATH_SIGN_GRADIENT_MATRIX: matrices/math-sign-gradient-matrix contract probe passed
+- **decision:** accept current
+- **files/tests changed:** none (spec/challenge-log verification only)
+- **open risks / follow-up:** none

@@ -1,0 +1,54 @@
+{
+  "dataset_id": "D-MULTISTORE",
+  "extra": {
+    "legacy_generator": "generate_multi_store_data"
+  },
+  "files": {
+    "data.csv": {
+      "columns": [
+        "ds",
+        "y",
+        "series"
+      ],
+      "date_max": "2019-12-31",
+      "date_min": "2015-01-01",
+      "path": "loop/dev/challenge/fixtures/D-MULTISTORE/data.csv",
+      "rows": 9130,
+      "rows_by_series": {
+        "store_central": 1826,
+        "store_east": 1826,
+        "store_north": 1826,
+        "store_south": 1826,
+        "store_west": 1826
+      },
+      "series": [
+        "store_central",
+        "store_east",
+        "store_north",
+        "store_south",
+        "store_west"
+      ],
+      "sha256": "35a74e80913f7df1afc5610f97075d5ccacd52e01f46ec8368457189aa60831e"
+    }
+  },
+  "metadata": {
+    "columns": [
+      "ds",
+      "y",
+      "series"
+    ],
+    "recipe": "legacy notebook-era generate_multi_store_data(seed=42) copied into looplib.fixtures; current generator tested separately",
+    "split": "per series train [:-365] (1461), test last 365 days",
+    "title": "Five-store synthetic series (legacy generator)",
+    "used_by": [
+      "M1-MULTI-SEQ",
+      "M1-MULTI-SIM"
+    ]
+  },
+  "prepared_at": "2026-12-29T17:41:47+00:00",
+  "schema_version": "challenge-fixture-1",
+  "seeds": [
+    42
+  ],
+  "source": "legacy notebook-era generate_multi_store_data(seed=42) copied into looplib.fixtures; current generator tested separately"
+}

@@ -54,8 +54,9 @@ composite. Subclasses implement:
 3. `self.initvals = self._get_model_initvals()` then `get_initval(...)`
    (`time_series.py:242`, `:256`); initvals are data-derived heuristics
    (first/last slope, mean level), not priors.
-4. Dispatch on `method` (`types.py` `Method`): `mapx` → `pmx.find_MAP`
-   (JAX backend), `map` → `pm.find_MAP`; `advi`/`fullrank_advi`/`svgd`/`asvgd`
+4. Dispatch on `method` (`types.py` `Method`): `mapx` → `pm.find_MAP(..., backend="jax",
+   return_inferencedata=True, jitter=False)`, `map` → `pm.find_MAP(...,
+   return_inferencedata=True)`; `advi`/`fullrank_advi`/`svgd`/`asvgd`
    → variational; `nuts` → `pm.sample(nuts_sampler=...)`. `fit_info`
    (`time_series.py:404`) records method, seed, `target_accept`,
    versions, timestamps, and for `mapx` the optimizer diagnostics
@@ -125,7 +126,7 @@ The exact forms, tested in `tests/test_regularization.py`:
   `_get_skipped_deltas` `:272`).
 - **Seasonality** (`fourier_seasonality.py:288`, `:390`, `:482`; identical
   in every pooling mode): the **one-sided per-grid-point cap**
-  `-loss · Σ_g min(0, (1/n_t)·(‖f_old‖² − ‖f_new,g‖²))` — summed over group
+  `+loss · Σ_g min(0, (1/n_t)·(‖f_old‖² − ‖f_new,g‖²))` — summed over group
   `g` and the `period` grid points. It penalises only amplitude *growth*
   beyond the source, per grid point, so the normalisation is independent of
   `n_obs`; gated on `period > 2·n_obs` (below that the source has not seen a
