@@ -501,3 +501,54 @@ def test_constructor_validations_found_by_challenge_probes():
         LinearTrend(changepoint_range=0)
     with pytest.raises(ValueError):
         LinearTrend(changepoint_range=1.2)
+
+
+def test_write_json_sanitizes_datatree_dataframe_and_numpy(tmp_path):
+    import xarray as xr
+    from looplib.artifacts import read_json, sanitize_json_value, write_json
+
+    tree = xr.DataTree.from_dict(
+        {"posterior": xr.Dataset({"beta": ("draw", np.array([1.0, 2.0]))})}
+    )
+    frame = pd.DataFrame(
+        {"ds": pd.to_datetime(["2014-01-01", "2014-01-02"]), "series": ["a", "b"]}
+    )
+    payload = {
+        "fit_config": {
+            "idata": tree,
+            "source_data": frame,
+            "t_scale_params": {
+                "ds_min": pd.Timestamp("2014-01-01"),
+                "scale": np.float64(2.5),
+                "arr": np.array([1, 2]),
+            },
+        },
+        "metrics": {"mse": np.float64(1.25), "count": np.int64(4)},
+    }
+    path = tmp_path / "artifact.json"
+    write_json(path, payload)
+    loaded = read_json(path)
+    assert loaded["fit_config"]["idata"]["__type__"].endswith("DataTree")
+    assert loaded["fit_config"]["source_data"]["__type__"] == "pandas.DataFrame"
+    assert loaded["fit_config"]["source_data"]["series"] == ["a", "b"]
+    assert loaded["fit_config"]["t_scale_params"]["ds_min"].startswith("2014-01-01")
+    assert loaded["fit_config"]["t_scale_params"]["scale"] == 2.5
+    assert loaded["fit_config"]["t_scale_params"]["arr"] == [1, 2]
+    assert loaded["metrics"] == {"mse": 1.25, "count": 4}
+
+    # The in-memory sanitizer must produce the same JSON-safe shape so CLI
+    # commands and model results never carry raw xarray/pandas objects.
+    safe = sanitize_json_value(payload)
+    assert isinstance(safe["fit_config"]["idata"], dict)
+    assert isinstance(safe["fit_config"]["source_data"], dict)
+    json.dumps(safe)
+
+
+def test_forecast_horizon_covers_test_period_for_future_predictions():
+    from looplib.models import _forecast_horizon
+
+    train = pd.DataFrame({"ds": pd.to_datetime(["2018-01-01", "2018-01-10"])})
+    test = pd.DataFrame({"ds": pd.to_datetime(["2018-01-11", "2018-01-15"])})
+    assert _forecast_horizon(train, test) == 5
+    assert _forecast_horizon(train, train) == 0
+    assert _forecast_horizon(train.iloc[0:0], test) == 0

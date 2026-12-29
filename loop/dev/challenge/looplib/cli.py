@@ -20,7 +20,7 @@ import json
 import sys
 from typing import Any
 
-from .artifacts import load_top_state
+from .artifacts import json_default, load_top_state
 from .campaign import (
     campaign_step,
     initialize_campaign,
@@ -53,7 +53,7 @@ from .specs import (
 
 
 def _print_json(payload: Any) -> None:
-    print(json.dumps(payload, indent=2, sort_keys=True))
+    print(json.dumps(payload, indent=2, sort_keys=True, default=json_default))
 
 
 def _emit(text: str) -> None:

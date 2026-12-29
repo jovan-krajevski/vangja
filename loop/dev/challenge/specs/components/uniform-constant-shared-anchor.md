@@ -2,8 +2,8 @@
 spec_id: components/uniform-constant-shared-anchor
 title: UniformConstant shared_anchor investigation
 status: verified
-revision: 3
-last_updated: "2026-12-29T18:11:00+00:00"
+revision: 4
+last_updated: "2026-12-29T19:24:12+00:00"
 current_code_refs:
   - "src/vangja/components/uniform_constant.py:UniformConstant"
 related_specs:
@@ -15,6 +15,7 @@ related_tests:
 ledger_ids:
   - A7
   - A9
+  - A16
 manual: false
 probes:
   - probes/components/uniform-constant-shared-anchor/probe_uniform_constant_shared_anchor.py
@@ -31,23 +32,23 @@ challenge phase and is exercised under the fast, manual/autonomous rules in
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
-For partial anchored: c_shared=anchor fixed; c_sigma~HalfNormal((u-l)/4 / shrinkage_strength); offsets centered (sum offset=0) for n_groups>1; singleton keeps one free offset; c_g=clip(anchor + offset_g*c_sigma,l,u). Under ** product c_g*(1+f(t)) additively shifts level by c_g; under * c_g*f(t) scales only seasonal term.
+For partial anchored: c_shared=anchor fixed; c_sigma~HalfNormal(max((u-l)/4 / shrinkage_strength, (u-l)/10)); offsets centered (sum offset=0) for n_groups>1; singleton keeps one free offset; c_g=clip(anchor + offset_g*c_sigma,l,u). Under ** product c_g*(1+f(t)) additively shifts level by c_g; under * c_g*f(t) scales only seasonal term.
 
 ## 3. Mathematical specification
 
-Gauge between free multiplier and seasonal amplitude: raw product c*f is invariant under c→a c, f→f/a (up to sign); centered product c*(1+f) adds deterministic c to intercept/trend, so anchor moves gauge partly into intercept. Anchor can break exact scale symmetry but cannot remove all non-identifiability.
+Gauge between free multiplier and seasonal amplitude: raw product c*f is invariant under c→a c, f→f/a (up to sign); centered product c*(1+f) adds deterministic c to intercept/trend, so anchor moves gauge partly into intercept. Anchor can break exact scale symmetry but cannot remove all non-identifiability. The anchored group-deviation scale keeps a minimum floor of (u-l)/10: because the shared reference is deterministic, dividing the deviation scale linearly by a very large shrinkage_strength would shrink every group multiplier to the anchor and collapse anchored partial pooling into numerical complete pooling, defeating the signed group deviations the anchor is meant to preserve. The floor preserves ordinary shrinkage behavior when the range heuristic is above the floor and unbounded/default (u-l)/4/shrinkage elsewhere; unanchored partial and transfer branches are unchanged.
 
 ## 4. Assumptions, identifiability, and justification
 
-Anchor is a hard prior specification, not learned; only valid for partial pooling and no tune_method; empirical value may differ under ** vs * and with n_groups=1.
+Anchor is a hard prior specification, not learned; only valid for partial pooling and no tune_method; empirical value may differ under ** vs * and with n_groups=1. Under extreme shrinkage_strength the anchored group-deviation scale is floored at one tenth of the bounds range so signed group amplitudes remain identifiable rather than collapsing to the deterministic anchor.
 
 ## 5. Code-to-spec mapping
 
-`UniformConstant.__init__` validation, `_partial_definition` anchored branch, centering/singleton logic, initval skip; ledger A7/A9.
+`UniformConstant.__init__` validation, `_partial_definition` anchored branch (including c_sigma floor), centering/singleton logic, initval skip; ledger A7/A9/A16.
 
 ## 6. Contracts and invariants
 
-Anchor validation messages; centered offsets sum≈0 for multi-group; singleton offset free; clip support; finite fits under both operators; report explicit whether anchor improves metrics/identifiability.
+Anchor validation messages; centered offsets sum≈0 for multi-group; singleton offset free; anchored c_sigma scale = max((u-l)/4/shrinkage_strength, (u-l)/10); clip support; finite fits under both operators; report explicit whether anchor improves metrics/identifiability.
 
 ## 7. Challenge hypotheses and probes
 
@@ -59,11 +60,11 @@ probe edits source code or spec files.
 
 ## 8. Empirical status
 
-EMPIRICAL DECISION NEEDED. Structural only; not yet validated on development data.
+EMPIRICAL CANDIDATE (A16) applied in working tree. Structural probe passes; targeted M2-UNIFORM (D-TIMESEERS, fast mapx, seed 42, scaler=maxabs, scale_mode=individual, sigma_pool_type=individual) improved the anchored_partial_star_star variant: summer_2 MAE 76.672→74.204 (-3.22%), MSE 8947.39→8379.81 (-6.34%), RMSE 94.591→91.541 (-3.22%), MAPE -1.95%; winter_1 MAE 93.347→90.724 (-2.81%), MSE 12669.96→12226.41 (-3.50%), RMSE -1.77%, MAPE -2.63%; all other M2-UNIFORM anchored metrics stayed within +5% (worst +2.23% summer_1 MSE), unanchored/individual variants unchanged, 8 metrics improved >1%, 0 regressions. M4-SMARTHOME remains failed in the baseline due to engine artifact serialization (`TypeError: Object of type DataTree is not JSON serializable` from looplib/models.py fit_config idata); this failure is independent of UniformConstant and prevents empirical M4 comparison.
 
 ## 9. Update and reversal instructions
 
-If anchor behavior changes, update this spec and ledger A7/A9; reverting means restoring prior partial branch and tests. Do not add shared_anchor to other constants without separate spec/tests/ledger.
+If anchor behavior changes, update this spec and ledger A7/A9/A16; reverting A16 means restoring `c_sigma_scale = max((range_size / 4) / self.shrinkage_strength, 1e-6)` for the anchored branch (removing the `range_size / 10` floor), removing the floor regression test, and restoring sections 2/3/4/6/8. Do not add shared_anchor to other constants without separate spec/tests/ledger.
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
@@ -102,3 +103,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** accept current
 - **files/tests changed:** none (spec/challenge-log verification only)
 - **open risks / follow-up:** none
+### 2026-12-29T19:24:12+00:00 — E-0001-h-001-uniform-shared-anchor
+
+- **actor/tool:** worker candidate for H-001-uniform-shared-anchor
+- **working-tree hash:** `pre-experiment backup df3a1273a02296bae5f25412fef93ee0997801311de53e71e290762a42aefdcd` (candidate uncommitted)
+- **environment:** current uv environment (PyMC 6.5.1, ArviZ 1.4.0, NumPy 2.5.5)
+- **hypothesis/probe:** H-001; P-ANCHOR-001 plus targeted M2-UNIFORM
+- **observed:** Anchored partial c_sigma floor at (u-l)/10 improved M2-UNIFORM anchored_partial_star_star summer_2/winter_1 metrics (8 improvements >1%, worst non-improved delta +2.23%, 0 regressions); M4-SMARTHOME baseline remains failed from engine DataTree JSON serialization, so no M4 component signal.
+- **decision:** candidate pending targeted/guardrail evaluation
+- **files/tests changed:** `src/vangja/components/uniform_constant.py`, `tests/test_components_audit_fixes.py`, this spec, `loop/dev/challenge/specs/components/uniform-constant.md`, `BEHAVIOR_CHANGE_LEDGER.md`
+- **open risks / follow-up:** floor constant is empirical minimum-spread guard; M4-SMARTHOME artifact serialization must be fixed in the engine before its metrics can be compared.

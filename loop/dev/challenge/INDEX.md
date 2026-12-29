@@ -36,8 +36,8 @@ read as a compact status overview.  The loop never commits or pushes.
 | `components/linear-trend` | verified | 3 | no | 1 | ok |
 | `components/linear-trend-partial-parametric-delta-prior` | verified | 3 | no | 1 | ok |
 | `components/normal-constant` | verified | 3 | no | 1 | ok |
-| `components/uniform-constant` | verified | 3 | no | 1 | ok |
-| `components/uniform-constant-shared-anchor` | verified | 3 | no | 1 | ok |
+| `components/uniform-constant` | verified | 4 | no | 1 | ok |
+| `components/uniform-constant-shared-anchor` | verified | 4 | no | 1 | ok |
 | `datasets/canonical-fixtures` | verified | 3 | no | 1 | ok |
 | `datasets/loaders-and-caches` | verified | 3 | no | 1 | ok |
 | `datasets/synthetic-generators` | verified | 3 | no | 1 | ok |
@@ -49,10 +49,10 @@ read as a compact status overview.  The loop never commits or pushes.
 
 ## Latest run
 
-- run_id: `run-20261229T185819Z-72094`
+- run_id: `run-20261229T201926Z-78076`
 - status: `completed`
-- report: `loop/dev/challenge/reports/challenge_report_run-20261229T185819Z-72094.md`
-- summary: `loop/dev/challenge/reports/summary_run-20261229T185819Z-72094.json`
+- report: `loop/dev/challenge/reports/challenge_report_run-20261229T201926Z-78076.md`
+- summary: `loop/dev/challenge/reports/summary_run-20261229T201926Z-78076.json`
 
 ## Upstream lineage
 

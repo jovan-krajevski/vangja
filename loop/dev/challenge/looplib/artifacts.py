@@ -28,11 +28,101 @@ def now_iso() -> str:
     return _dt.datetime.now(_dt.UTC).replace(microsecond=0).isoformat()
 
 
+def json_default(value: Any) -> Any:
+    """Convert common scientific-Python objects into JSON-safe summaries.
+
+    Challenge artifacts deliberately embed fit configs and diagnostics.  Some
+    legitimately reference in-memory objects such as an ArviZ DataTree passed
+    as ``idata`` or a pandas DataFrame passed as ``source_data``.  Those objects
+    must never break artifact persistence; replace them with compact,
+    self-describing metadata rather than silently dropping the field.
+    """
+    module = type(value).__module__
+    name = type(value).__name__
+    if module.startswith("numpy"):
+        if hasattr(value, "item"):
+            try:
+                return value.item()
+            except (TypeError, ValueError):
+                pass
+        if hasattr(value, "tolist"):
+            try:
+                return value.tolist()
+            except (TypeError, ValueError):
+                pass
+    if module.startswith("pandas"):
+        if name == "DataFrame":
+            desc: dict[str, Any] = {
+                "__type__": "pandas.DataFrame",
+                "shape": [int(dim) for dim in value.shape],
+                "columns": [str(col) for col in value.columns],
+            }
+            if "series" in value.columns:
+                try:
+                    desc["series"] = sorted(
+                        str(item) for item in value["series"].unique()
+                    )
+                except Exception:  # noqa: BLE001
+                    desc["series_error"] = "unavailable"
+            return desc
+        if name == "Series":
+            return {
+                "__type__": "pandas.Series",
+                "length": len(value),
+                "name": str(getattr(value, "name", None)),
+            }
+        if hasattr(value, "isoformat"):
+            try:
+                return value.isoformat()
+            except Exception:  # noqa: BLE001
+                return str(value)
+    if module.startswith("xarray") or name in {"DataTree", "Dataset", "DataArray"}:
+        desc = {"__type__": f"{module}.{name}"}
+        groups = getattr(value, "groups", None)
+        if groups is not None:
+            try:
+                desc["groups"] = [str(group) for group in groups]
+            except Exception:  # noqa: BLE001
+                desc["groups_error"] = "unavailable"
+        return desc
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, (set, frozenset)):
+        return [json_default(item) for item in sorted(value, key=str)]
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    if hasattr(value, "isoformat"):
+        try:
+            return value.isoformat()
+        except Exception:  # noqa: BLE001
+            return str(value)
+    try:
+        rendered = repr(value)
+    except Exception:  # noqa: BLE001
+        rendered = "<unrepr-able>"
+    return {
+        "__type__": f"{module}.{name}",
+        "repr": rendered[:500],
+    }
+
+
+def sanitize_json_value(value: Any) -> Any:
+    """Return a recursively JSON-safe representation of ``value``."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, dict):
+        return {str(key): sanitize_json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [sanitize_json_value(item) for item in value]
+    return sanitize_json_value(json_default(value))
+
+
 def write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp")
     tmp.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        json.dumps(payload, indent=2, sort_keys=True, default=json_default) + "\n",
+        encoding="utf-8",
     )
     tmp.replace(path)
 

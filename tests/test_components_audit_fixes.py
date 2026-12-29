@@ -434,6 +434,39 @@ class TestUniformConstantPartialTransferScale:
             scale = _rv_scale(model.named_vars["uc_0 - c_sigma"])
         assert scale == pytest.approx((2.0 - 0.0) / 4 / 1)
 
+    def test_anchored_partial_c_sigma_has_tenth_range_floor(self):
+        uc = UniformConstant(
+            -1,
+            1,
+            pool_type="partial",
+            shared_anchor=0.5,
+            shrinkage_strength=1000,
+        )
+        with pm.Model() as model:
+            uc.definition(model, _multi_data(), {}, None, None)
+            scale = _rv_scale(model.named_vars["uc_0 - c_sigma"])
+        assert scale == pytest.approx((1.0 - (-1.0)) / 10)
+
+        # Ordinary shrinkage above the floor still follows range/4/shrinkage.
+        uc = UniformConstant(
+            -1,
+            1,
+            pool_type="partial",
+            shared_anchor=0.5,
+            shrinkage_strength=2,
+        )
+        with pm.Model() as model:
+            uc.definition(model, _multi_data(), {}, None, None)
+            scale = _rv_scale(model.named_vars["uc_0 - c_sigma"])
+        assert scale == pytest.approx((1.0 - (-1.0)) / 4 / 2)
+
+        # Unanchored partial pooling keeps the old extreme-shrinkage scale.
+        uc = UniformConstant(-1, 1, pool_type="partial", shrinkage_strength=1000)
+        with pm.Model() as model:
+            uc.definition(model, _multi_data(), {}, None, None)
+            scale = _rv_scale(model.named_vars["uc_0 - c_sigma"])
+        assert scale == pytest.approx((1.0 - (-1.0)) / 4 / 1000)
+
 
 # ---------------------------------------------------------------------------
 # F6: bounded constant prior_from_idata respects support

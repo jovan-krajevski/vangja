@@ -19,7 +19,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .artifacts import now_iso, record_fit_info, run_dir_for, write_json
+from .artifacts import (
+    now_iso,
+    record_fit_info,
+    run_dir_for,
+    sanitize_json_value,
+    write_json,
+)
 from .fixtures import (
     DATASET_IDS,
     STOCKS_CHALLENGE_TICKERS,
@@ -379,6 +385,23 @@ def _predict_future(model: Any, *, horizon: int, freq: str = "D") -> pd.DataFram
     if "ds" in future.columns:
         future["ds"] = pd.to_datetime(future["ds"])
     return future
+
+
+def _forecast_horizon(train_df: pd.DataFrame, test_df: pd.DataFrame) -> int:
+    """Calendar steps after ``train_df``'s last date needed to cover test.
+
+    Vangja's ``predict(horizon=N, freq="D")`` returns observed historical dates
+    plus N daily future dates.  Transfer/test evaluations need the future date
+    grid to reach the latest test timestamp, otherwise ``metrics`` cannot match
+    dates (implicitly returning no matching dates).
+    """
+    if train_df is None or test_df is None or train_df.empty or test_df.empty:
+        return 0
+    train_max = pd.to_datetime(train_df["ds"]).max()
+    test_max = pd.to_datetime(test_df["ds"]).max()
+    if pd.isna(train_max) or pd.isna(test_max) or test_max <= train_max:
+        return 0
+    return max(0, int((test_max - train_max).days))
 
 
 def _metrics_for_model(
@@ -1034,7 +1057,9 @@ def _run_model2(case_id: str, *, full: bool) -> dict[str, Any]:
             "sigma_pool_type": "individual",
         }
         info = _fit(model, hier, cfg)
-        future = _predict_future(model, horizon=0, freq="D")
+        future = _predict_future(
+            model, horizon=_forecast_horizon(hier, sales_test), freq="D"
+        )
         from vangja.utils import metrics
 
         code = next(
@@ -1055,7 +1080,9 @@ def _run_model2(case_id: str, *, full: bool) -> dict[str, Any]:
             ]
         )
         base_info = _fit(base, sales_train, cfg)
-        base_future = _predict_future(base, horizon=0, freq="D")
+        base_future = _predict_future(
+            base, horizon=_forecast_horizon(sales_train, sales_test), freq="D"
+        )
         base_metrics = _finite_metrics(metrics(sales_test, base_future, "complete"))
         return {
             "status": "passed" if observed else "failed",
@@ -1267,7 +1294,11 @@ def _run_smarthome_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
             }
             try:
                 info = _fit(model, combined_train, cfg)
-                pred = _predict_future(model, horizon=0, freq="D")
+                pred = _predict_future(
+                    model,
+                    horizon=_forecast_horizon(combined_train, smh_test),
+                    freq="D",
+                )
                 groups = getattr(model, "groups_", {})
                 metrics_dict = {}
                 for name, part in smh_test.groupby("series"):
@@ -1501,7 +1532,9 @@ def _run_stocks_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
             cfg["source_data"] = source_train[["ds", "y", "series"]]
         try:
             info = _fit(model, data_for_fit, cfg)
-            pred = _predict_future(model, horizon=0, freq="D")
+            pred = _predict_future(
+                model, horizon=_forecast_horizon(data_for_fit, test), freq="D"
+            )
             groups = getattr(model, "groups_", {})
             per_series = {}
             for name_s in target_series:
@@ -1601,7 +1634,9 @@ def _run_synthetic_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
             cfg["source_data"] = context_train
         try:
             info = _fit(model, data_for_fit, cfg)
-            pred = _predict_future(model, horizon=0, freq="D")
+            pred = _predict_future(
+                model, horizon=_forecast_horizon(data_for_fit, target_test), freq="D"
+            )
             groups = getattr(model, "groups_", {})
             per_series = {}
             for name_s, part in target_test.groupby("series"):
@@ -1699,7 +1734,9 @@ def _run_radtke_hier() -> dict[str, Any]:
         "t_scale_params": source.t_scale_params,
     }
     info = _fit(model, combined, cfg)
-    pred = _predict_future(model, horizon=0, freq="D")
+    pred = _predict_future(
+        model, horizon=_forecast_horizon(combined, sales_test), freq="D"
+    )
     code = next(
         (k for k, v in getattr(model, "groups_", {}).items() if v == "bike_sales"),
         0,
@@ -1791,11 +1828,12 @@ def run_model_case(
         )
     result["duration_s"] = round(time.time() - started, 3)
     result["finished_at"] = now_iso()
+    result = sanitize_json_value(result)
     if run_id is not None:
         directory = run_dir_for(run_id)
         case_path = directory / "artifacts" / f"model_{case_id}.json"
-        write_json(case_path, result)
         result["artifact_path"] = relative_to_root(case_path)
+        write_json(case_path, result)
         fit_info = result.get("fit_info")
         if fit_info is not None:
             record_fit_info(run_id, case_id, fit_info, extra={"case_id": case_id})
