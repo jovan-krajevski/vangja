@@ -211,11 +211,20 @@ async function runAllViaOrchestratorSubagent(pi, args, ctx) {
         context: "fresh",
         cwd: ctx.cwd,
         timeoutMs,
+        result: { kind: "text" },
       });
     });
     ctx.ui?.setStatus?.("challenge-loop", undefined);
     const status = response.status ?? "unknown";
-    const resultText = typeof response.result === "string" ? response.result : JSON.stringify(response.result ?? response);
+    const result = response.result;
+    const resultText =
+      typeof result === "string"
+        ? result
+        : result && result.kind === "text" && typeof result.text === "string"
+          ? result.text
+          : result && result.kind === "structured"
+            ? JSON.stringify(result.value)
+            : JSON.stringify(result ?? response);
     ctx.ui?.notify?.(
       `run_all orchestrator ${runId}: ${status}\n${trimForNotify(resultText)}`,
       status === "completed" ? "info" : "error",

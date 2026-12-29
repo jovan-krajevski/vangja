@@ -59,6 +59,7 @@ def test_extension_registers_full_command_family():
     ):
         assert f'name: "{command}"' in text
     assert "prompt-template:subagent:request" in text
+    assert 'result: { kind: "text" }' in text
     assert "noGitCommitOrPush" in text
     assert "git push" in text and "NEVER run git commit" in text
 

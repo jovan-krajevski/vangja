@@ -49,10 +49,10 @@ read as a compact status overview.  The loop never commits or pushes.
 
 ## Latest run
 
-- run_id: `challenge-20261229T174439Z-55182`
+- run_id: `run-20261229T180815Z-63026`
 - status: `completed`
-- report: `loop/dev/challenge/reports/challenge_report_challenge-20261229T174439Z-55182.md`
-- summary: `loop/dev/challenge/reports/summary_challenge-20261229T174439Z-55182.json`
+- report: `loop/dev/challenge/reports/challenge_report_run-20261229T180815Z-63026.md`
+- summary: `loop/dev/challenge/reports/summary_run-20261229T180815Z-63026.json`
 
 ## Upstream lineage
 
