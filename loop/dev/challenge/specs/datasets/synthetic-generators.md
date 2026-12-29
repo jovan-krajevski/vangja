@@ -2,8 +2,8 @@
 spec_id: datasets/synthetic-generators
 title: Synthetic generator determinism and calendar periods
 status: verified
-revision: 2
-last_updated: "2026-12-29T17:47:34+00:00"
+revision: 3
+last_updated: "2026-12-29T18:11:04+00:00"
 current_code_refs:
   - "src/vangja/datasets/synthetic.py:generate_multi_store_data"
   - "src/vangja/datasets/synthetic.py:generate_hierarchical_products"
@@ -89,6 +89,16 @@ one exists. Never create a git commit or push from the loop.
 
 - **actor/tool:** challenge-loop/run_all
 - **working-tree hash:** `d2be73421e37f010a258e462170a29a99cde16be0fafbe12e43dae8dcc65693c`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** P-SYNTHETIC_GENERATORS
+- **observed:** P-SYNTHETIC_GENERATORS: datasets/synthetic-generators contract probe passed
+- **decision:** accept current
+- **files/tests changed:** none (spec/challenge-log verification only)
+- **open risks / follow-up:** none
+### 2026-12-29T18:11:04+00:00 — challenge-20261229T180808Z-62934
+
+- **actor/tool:** challenge-loop/run_all
+- **working-tree hash:** `28c47d40fe30abc782d66c09c25d18455ede2ae3adbd4573a2211c5628113f56`
 - **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
 - **hypothesis/probe:** P-SYNTHETIC_GENERATORS
 - **observed:** P-SYNTHETIC_GENERATORS: datasets/synthetic-generators contract probe passed
