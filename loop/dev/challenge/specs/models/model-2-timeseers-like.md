@@ -27,7 +27,7 @@ ledger_ids:
   - M2-BETA
   - M2-TREND
   - M2-RADTKE-HIER
-manual: true
+manual: false
 probes:
   - probes/models/model-2-timeseers-like/probe_model_2_timeseers_like.py
 ---
@@ -58,7 +58,7 @@ Manual only; no configuration selection on test horizon, fast defaults; no commi
 
 ## 6. Contracts and invariants
 
-All listed cases individually manual; one split/origin seed42; metrics per series + summary; convergence/finite checks; failed variants recorded as failures/availability; no auto batching by run_all.
+All listed cases executed serially by run_all baseline/guardrail and experiments; one split/origin seed42; metrics per series + summary; convergence/finite checks; failed variants recorded as failures/availability; isolated model command available for reruns; results development-only.
 
 ## 7. Challenge hypotheses and probes
 

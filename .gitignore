@@ -195,3 +195,4 @@ loop/dev/challenge/reports/
 loop/dev/challenge/cache/
 loop/dev/challenge/state.json
 loop/dev/challenge/.orchestrator.lock
+loop/dev/challenge/campaigns/

@@ -2,9 +2,11 @@
  * Vangja challenge-loop Pi extension.
  *
  * Registers the /loop/dev/challenge/... command family described in
- * 02-challenge-loop-guide.md.  The extension never creates a git commit,
- * pushes, tags, or amends git history; all state and artifacts live under
- * loop/dev/challenge/.
+ * 02-challenge-loop-guide.md.  The extension orchestrates the autonomous
+ * development campaign and dispatches at most one serial worker/analyst
+ * subagent at a time through the Pi subagents extension event bridge.
+ * It never creates a git commit, pushes, tags, or amends git history.
+ * NEVER run git commit, git push, git tag, or git amend from this extension.
  */
 
 import fs from "node:fs";
@@ -47,6 +49,10 @@ const MODEL_CASE_IDS = [
 
 const REQUEST_EVENT = "prompt-template:subagent:request";
 const RESPONSE_EVENT = "prompt-template:subagent:response";
+const MAX_SUBAGENT_TIMEOUT_MS = 2_147_483_647;
+const MAX_CLI_TIMEOUT_MS = 2_000_000_000;
+
+let nodeCounter = 0;
 
 function cliPath(cwd) {
   return path.join(cwd, "loop", "dev", "challenge", "cli.py");
@@ -63,16 +69,24 @@ function trimForNotify(text, max = 3500) {
 }
 
 function parseJsonLoose(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return null;
   try {
-    return JSON.parse(String(text).trim());
-  } catch {
-    return null;
+    return JSON.parse(raw);
+  } catch {}
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start !== -1 && end > start) {
+    try {
+      return JSON.parse(raw.slice(start, end + 1));
+    } catch {}
   }
+  return null;
 }
 
 async function runCli(pi, cwd, args, options = {}) {
   const timeout = options.timeout;
-  const execOptions = { cwd, maxBuffer: 64 * 1024 * 1024 };
+  const execOptions = { cwd, maxBuffer: 128 * 1024 * 1024 };
   if (timeout !== undefined) execOptions.timeout = timeout;
   return await pi.exec("uv", ["run", "python", cliPath(cwd), ...args], execOptions);
 }
@@ -83,7 +97,10 @@ async function runCliAndNotify(pi, ctx, args, title) {
     const result = await runCli(pi, ctx.cwd, args);
     const ok = result.code === 0;
     const combined = [result.stdout?.trim(), result.stderr?.trim()].filter(Boolean).join("\n");
-    ctx.ui?.notify?.(`${title}: ${ok ? "ok" : `exit ${result.code}`}\n${trimForNotify(combined)}`, ok ? "info" : "error");
+    ctx.ui?.notify?.(
+      `${title}: ${ok ? "ok" : `exit ${result.code}`}\n${trimForNotify(combined)}`,
+      ok ? "info" : "error",
+    );
     try {
       pi.appendEntry?.("challenge-loop", {
         command: title,
@@ -118,7 +135,74 @@ function orchestratorAvailable(pi) {
   }
 }
 
-async function runAllViaOrchestratorSubagent(pi, args, ctx) {
+function extractDelegationText(response) {
+  const result = response?.result;
+  if (typeof result === "string") return result;
+  if (result && result.kind === "text" && typeof result.text === "string") return result.text;
+  if (result && result.kind === "structured") return JSON.stringify(result.value);
+  return JSON.stringify(result ?? response ?? {});
+}
+
+async function delegateSerialSubagent(pi, ctx, options) {
+  const {
+    ownerRunId,
+    experimentId,
+    role,
+    agent,
+    task,
+    timeoutMs,
+  } = options;
+  const requestId = makeRequestId();
+  nodeCounter += 1;
+  const nodeId = `exp-${experimentId}-${role}-${nodeCounter}`;
+  const boundedTimeout = Math.min(
+    Math.max(1000, Number(timeoutMs) || 60 * 60 * 1000),
+    MAX_SUBAGENT_TIMEOUT_MS,
+  );
+  const response = await new Promise((resolve, reject) => {
+    let timer;
+    let unsubscribe;
+    const done = (value) => {
+      clearTimeout(timer);
+      try {
+        unsubscribe?.();
+      } catch {}
+      resolve(value);
+    };
+    timer = setTimeout(() => {
+      try {
+        unsubscribe?.();
+      } catch {}
+      reject(new Error(`${role} subagent response timed out after ${boundedTimeout} ms`));
+    }, boundedTimeout);
+    unsubscribe = pi.events.on(RESPONSE_EVENT, (payload) => {
+      if (!payload || payload.requestId !== requestId) return;
+      if (payload.ownerRunId !== ownerRunId || payload.nodeId !== nodeId) return;
+      done(payload);
+    });
+    pi.events.emit(REQUEST_EVENT, {
+      requestId,
+      ownerRunId,
+      nodeId,
+      agent,
+      task,
+      context: "fresh",
+      cwd: ctx.cwd,
+      timeoutMs: boundedTimeout,
+      result: { kind: "text" },
+    });
+  });
+  return { response, text: extractDelegationText(response) };
+}
+
+function writeResultFile(cwd, resultPath, text) {
+  const target = path.resolve(cwd, resultPath);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, String(text ?? ""), "utf-8");
+  return target;
+}
+
+async function runAllCampaign(pi, args, ctx) {
   const lockPath = path.join(challengeDir(ctx.cwd), ".orchestrator.lock");
   fs.mkdirSync(path.dirname(lockPath), { recursive: true });
   let lockFd;
@@ -131,7 +215,7 @@ async function runAllViaOrchestratorSubagent(pi, args, ctx) {
           pid: process.pid,
           startedAt: new Date().toISOString(),
           command: "run_all",
-          note: "single active orchestrator lock",
+          note: "single active campaign orchestrator lock",
         },
         null,
         2,
@@ -139,112 +223,161 @@ async function runAllViaOrchestratorSubagent(pi, args, ctx) {
     );
   } catch {
     ctx.ui?.notify?.(
-      "A challenge-loop run_all orchestrator is already active (lock: loop/dev/challenge/.orchestrator.lock). Wait for it to finish before starting another.",
+      "A challenge-loop run_all campaign orchestrator is already active (lock: loop/dev/challenge/.orchestrator.lock). Wait for it to finish before starting another.",
       "error",
     );
-    return;
+    return { code: 1, stdout: "", stderr: "already active" };
   }
 
+  const sanitizedArgs = args.filter((arg) => arg !== "--json");
   try {
-    const stateResult = await runCli(pi, ctx.cwd, ["state", "--json"], { timeout: 60_000 });
-    const top = parseJsonLoose(stateResult.stdout) ?? {};
-    let runId;
-    if (args.includes("--fresh")) {
-      runId = `challenge-${new Date().toISOString().replace(/[-:.]/g, "").slice(0, 15)}Z-${process.pid}`;
-    } else if (
-      top.run_id &&
-      top.mode === "run_all" &&
-      !["completed", "completed_with_blocked", "failed_preflight"].includes(top.status)
-    ) {
-      runId = top.run_id;
-    } else if (top.run_id && top.mode === "run_all" && !args.includes("--fresh")) {
-      // Completed run_all: resume returns the existing terminal state/report idempotently.
-      runId = top.run_id;
-    } else {
-      runId = `challenge-${new Date().toISOString().replace(/[-:.]/g, "").slice(0, 15)}Z-${process.pid}`;
-    }
-    const hasRunIdArg = args.some((arg) => arg === "--run-id" || arg.startsWith("--run-id="));
-    const cliArgs = ["run-all", "--json", ...(hasRunIdArg ? [] : ["--run-id", runId]), ...args];
-    // Avoid duplicate --fresh passing through to CLI (CLI accepts --fresh).
-    const task = [
-      "You are the single bounded-context orchestrator for the Vangja challenge loop run_all job.",
-      "Follow loop/dev/challenge/orchestrator_instructions.md exactly.",
-      "Do not ask questions, do not edit source files yourself, and NEVER run git commit, git push, git tag, or git amend.",
-      "Execute this command from the repository root using bash, wait for completion, and return ONLY its final compact JSON receipt (or a concise failure receipt):",
-      "",
-      `uv run python loop/dev/challenge/cli.py ${cliArgs.map((a) => JSON.stringify(a)).join(" ")}`,
-      "",
-      "Do not read full logs, notebooks, or full transcripts. Return only status, run_id, report_path, summary_path, pending_manual_commands, findings count, and changed_files count.",
-    ].join("\n");
-
     if (!orchestratorAvailable(pi)) {
-      // Environment without the subagents extension: perform the deterministic
-      // serial job directly rather than hanging or asking the user.
-      const fallback = await runCli(pi, ctx.cwd, cliArgs);
-      ctx.ui?.notify?.(trimForNotify(fallback.stdout || fallback.stderr || "run_all finished"), fallback.code === 0 ? "info" : "error");
+      // Fallback for environments without the subagents extension: drive the
+      // deterministic engine with optional external worker/analyst hooks.
+      const fallback = await runCli(
+        pi,
+        ctx.cwd,
+        ["run-all", "--json", ...sanitizedArgs],
+        { timeout: MAX_CLI_TIMEOUT_MS },
+      );
+      ctx.ui?.notify?.(
+        trimForNotify(fallback.stdout || fallback.stderr || "run_all finished"),
+        fallback.code === 0 ? "info" : "error",
+      );
       return fallback;
     }
 
-    const requestId = makeRequestId();
-    const ownerRunId = runId;
-    const nodeId = "challenge-orchestrator";
-    const response = await new Promise((resolve, reject) => {
-      const timeoutMs = 24 * 60 * 60 * 1000;
-      let timer = setTimeout(() => {
-        unsubscribe?.();
-        reject(new Error("orchestrator subagent response timed out"));
-      }, timeoutMs);
-      const unsubscribe = pi.events.on(RESPONSE_EVENT, (payload) => {
-        if (!payload || payload.requestId !== requestId) return;
-        if (payload.ownerRunId !== ownerRunId || payload.nodeId !== nodeId) return;
-        clearTimeout(timer);
-        unsubscribe?.();
-        resolve(payload);
-      });
-      ctx.ui?.setStatus?.("challenge-loop", `run_all orchestrator ${runId} running...`);
-      pi.events.emit(REQUEST_EVENT, {
-        requestId,
-        ownerRunId,
-        nodeId,
-        agent: "worker",
-        task,
-        context: "fresh",
-        cwd: ctx.cwd,
-        timeoutMs,
-        result: { kind: "text" },
-      });
-    });
-    ctx.ui?.setStatus?.("challenge-loop", undefined);
-    const status = response.status ?? "unknown";
-    const result = response.result;
-    const resultText =
-      typeof result === "string"
-        ? result
-        : result && result.kind === "text" && typeof result.text === "string"
-          ? result.text
-          : result && result.kind === "structured"
-            ? JSON.stringify(result.value)
-            : JSON.stringify(result ?? response);
-    ctx.ui?.notify?.(
-      `run_all orchestrator ${runId}: ${status}\n${trimForNotify(resultText)}`,
-      status === "completed" ? "info" : "error",
+    const initResult = await runCli(
+      pi,
+      ctx.cwd,
+      ["campaign-init", "--json", ...sanitizedArgs],
+      { timeout: 120_000 },
     );
-    try {
-      pi.appendEntry?.("challenge-loop", {
-        command: "run_all",
-        runId,
-        orchestratorStatus: status,
-        resultPreview: String(resultText).slice(-4000),
-        noGitCommitOrPush: true,
-      });
-    } catch {}
-    return { code: status === "completed" ? 0 : 1, stdout: resultText, stderr: "" };
+    const initPayload = parseJsonLoose(initResult.stdout);
+    if (initResult.code !== 0 || !initPayload?.campaign_id) {
+      const msg = `campaign-init failed: ${trimForNotify(initResult.stderr || initResult.stdout)}`;
+      ctx.ui?.notify?.(msg, "error");
+      return { code: initResult.code || 2, stdout: initResult.stdout ?? "", stderr: msg };
+    }
+    const campaignId = String(initPayload.campaign_id);
+    const terminal = new Set(["completed", "completed_with_blocked", "failed_preflight"]);
+    if (terminal.has(String(initPayload.status))) {
+      const text = JSON.stringify(initPayload);
+      ctx.ui?.notify?.(`campaign ${campaignId}: ${initPayload.status}\n${trimForNotify(text)}`, "info");
+      return { code: initPayload.status === "failed_preflight" ? 2 : 0, stdout: text, stderr: "" };
+    }
+
+    while (true) {
+      ctx.ui?.setStatus?.("challenge-loop", `campaign ${campaignId}: running`);
+      const stepResult = await runCli(
+        pi,
+        ctx.cwd,
+        ["campaign-step", "--run-id", campaignId, "--json"],
+        { timeout: MAX_CLI_TIMEOUT_MS },
+      );
+      const action = parseJsonLoose(stepResult.stdout);
+      if (stepResult.code !== 0 || !action) {
+        const msg = `campaign-step failed: ${trimForNotify(stepResult.stderr || stepResult.stdout)}`;
+        ctx.ui?.notify?.(msg, "error");
+        return { code: stepResult.code || 2, stdout: stepResult.stdout ?? "", stderr: msg };
+      }
+      if (action.action === "done") {
+        const summary = [
+          `campaign ${action.campaign_id}: ${action.status}`,
+          `experiments=${action.experiments_completed ?? 0}, accepted=${action.accepted_experiments ?? 0}`,
+          `pending=${action.hypotheses_pending ?? 0}, needs_human_review=${action.needs_human_review ?? 0}`,
+          `report=${action.report_path}`,
+          `summary=${action.summary_path}`,
+        ].join("\n");
+        ctx.ui?.setStatus?.("challenge-loop", undefined);
+        ctx.ui?.notify?.(trimForNotify(summary), action.status === "failed_preflight" ? "error" : "info");
+        try {
+          pi.appendEntry?.("challenge-loop", {
+            command: "run_all",
+            campaignId,
+            campaignStatus: action.status,
+            resultPreview: summary,
+            noGitCommitOrPush: true,
+          });
+        } catch {}
+        return { code: action.status === "failed_preflight" ? 2 : 0, stdout: JSON.stringify(action), stderr: "" };
+      }
+      if (action.action === "worker" || action.action === "analyst") {
+        const role = action.action;
+        const agent = role === "worker" ? "worker" : "reviewer";
+        const expId = String(action.experiment_id);
+        ctx.ui?.setStatus?.(
+          "challenge-loop",
+          `campaign ${campaignId}: ${role} for ${expId} (${action.hypothesis_id})`,
+        );
+        let responseStatus = "failed";
+        let resultText = "";
+        try {
+          const delegated = await delegateSerialSubagent(pi, ctx, {
+            ownerRunId: campaignId,
+            experimentId: expId,
+            role,
+            agent,
+            task: action.prompt || `Read ${action.prompt_path} and perform the ${role} task.`,
+            timeoutMs: action.timeout_ms,
+          });
+          responseStatus = String(delegated.response?.status ?? "failed");
+          if (responseStatus !== "completed") {
+            resultText = JSON.stringify({
+              status: role === "worker" ? "failed" : "reject",
+              verdict: role === "analyst" ? "reject" : undefined,
+              summary: `${agent} subagent status=${responseStatus}`,
+              error: delegated.response?.error ?? "",
+            });
+          } else {
+            resultText = delegated.text;
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          responseStatus = "failed";
+          resultText = JSON.stringify({
+            status: role === "worker" ? "failed" : "reject",
+            verdict: role === "analyst" ? "reject" : undefined,
+            summary: message,
+            error: message,
+          });
+        }
+        writeResultFile(ctx.cwd, action.result_path, resultText);
+        const submitArgs = [
+          "campaign-submit",
+          "--run-id",
+          campaignId,
+          "--experiment-id",
+          expId,
+          "--role",
+          role,
+          "--result-path",
+          action.result_path,
+          "--status",
+          responseStatus === "completed" ? "completed" : "failed",
+          "--json",
+        ];
+        const submitResult = await runCli(pi, ctx.cwd, submitArgs, { timeout: 120_000 });
+        if (submitResult.code !== 0) {
+          const msg = `campaign-submit failed: ${trimForNotify(submitResult.stderr || submitResult.stdout)}`;
+          ctx.ui?.notify?.(msg, "error");
+          return { code: submitResult.code || 2, stdout: submitResult.stdout ?? "", stderr: msg };
+        }
+        continue;
+      }
+      if (action.action === "continue") {
+        continue;
+      }
+      const msg = `unexpected campaign action: ${JSON.stringify(action).slice(0, 1000)}`;
+      ctx.ui?.notify?.(msg, "error");
+      return { code: 2, stdout: JSON.stringify(action), stderr: msg };
+    }
   } catch (error) {
-    ctx.ui?.setStatus?.("challenge-loop", undefined);
     const message = error instanceof Error ? error.message : String(error);
-    ctx.ui?.notify?.(`run_all orchestrator failed: ${message}`, "error");
+    ctx.ui?.notify?.(`run_all campaign failed: ${message}`, "error");
     return { code: 2, stdout: "", stderr: message };
   } finally {
+    ctx.ui?.setStatus?.("challenge-loop", undefined);
     try {
       if (lockFd !== undefined) fs.closeSync(lockFd);
     } catch {}
@@ -281,7 +414,7 @@ export default function challengeLoopExtension(pi) {
   const commands = [
     {
       name: "loop/dev/challenge/list",
-      description: "List challenge specs, statuses and validation findings",
+      description: "List challenge specs, statuses, open hypotheses and validation findings",
       handler: async (args, ctx) => {
         const parts = String(args ?? "").trim().split(/\s+/).filter(Boolean);
         await runCliAndNotify(pi, ctx, ["list", ...parts], "/loop/dev/challenge/list");
@@ -316,16 +449,22 @@ export default function challengeLoopExtension(pi) {
     },
     {
       name: "loop/dev/challenge/run_all",
-      description: "Autonomous serial package/spec challenge run; never runs dataset/model benchmarks or git commit/push",
+      description: "Autonomous long-running development campaign: probes, all four model families, hypotheses and experiments; no commits/pushes",
       handler: async (args, ctx) => {
         const parts = String(args ?? "").trim().split(/\s+/).filter(Boolean);
-        await runAllViaOrchestratorSubagent(pi, parts, ctx);
+        await runAllCampaign(pi, parts, ctx);
       },
-      getArgumentCompletions: simpleCompletions(["--fresh", "--json"]),
+      getArgumentCompletions: simpleCompletions([
+        "--fresh",
+        "--hours",
+        "--until",
+        "--max-experiments",
+        "--json",
+      ]),
     },
     {
       name: "loop/dev/challenge/dataset",
-      description: "Manually start one dataset fixture step (single dataset only; never batches models; never commits or pushes)",
+      description: "Isolated development dataset/fixture check (one dataset only; never commits or pushes)",
       handler: async (args, ctx) => {
         const parts = String(args ?? "").trim().split(/\s+/).filter(Boolean);
         if (!parts.length) {
@@ -338,7 +477,7 @@ export default function challengeLoopExtension(pi) {
     },
     {
       name: "loop/dev/challenge/model",
-      description: "Manually start one model case (fast single-split default; --full for notebook-scale; never commits or pushes)",
+      description: "Isolated development model case run (fast single-split default; --full for notebook-scale; no commits/pushes)",
       handler: async (args, ctx) => {
         const parts = String(args ?? "").trim().split(/\s+/).filter(Boolean);
         if (!parts.length) {
@@ -381,7 +520,7 @@ export default function challengeLoopExtension(pi) {
     },
     {
       name: "loop/dev/challenge/report",
-      description: "Generate a human-readable challenge status report",
+      description: "Generate a development-only challenge/campaign status report",
       handler: async (args, ctx) => {
         const parts = String(args ?? "").trim().split(/\s+/).filter(Boolean);
         await runCliAndNotify(pi, ctx, ["report", ...parts], "/loop/dev/challenge/report");

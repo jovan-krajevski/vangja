@@ -21,6 +21,11 @@ import sys
 from typing import Any
 
 from .artifacts import load_top_state
+from .campaign import (
+    campaign_step,
+    initialize_campaign,
+    submit_campaign_result,
+)
 from .fixtures import (
     DATASET_IDS,
     fixture_status_table,
@@ -123,13 +128,25 @@ def cmd_run_all(args: argparse.Namespace) -> int:
         run_id=args.run_id,
         resume=not args.fresh,
         max_attempts=args.max_attempts,
+        hours=args.hours,
+        until=args.until,
+        max_experiments=args.max_experiments,
+        fresh=args.fresh,
     )
     payload = {
-        "run_id": state.get("run_id"),
+        "run_id": state.get("run_id") or state.get("campaign_id"),
+        "campaign_id": state.get("campaign_id") or state.get("run_id"),
         "status": state.get("status"),
+        "stage": state.get("stage"),
         "report_path": state.get("report_path"),
         "summary_path": state.get("summary_path"),
-        "pending_manual_commands": state.get("pending_manual_commands", []),
+        "finish_reason": state.get("finish_reason"),
+        "experiments_completed": state.get("experiments_completed", 0),
+        "accepted_experiments": state.get("accepted_experiments", 0),
+        "hypotheses_pending": state.get(
+            "hypotheses_pending", state.get("pending_hypotheses", 0)
+        ),
+        "needs_human_review": state.get("needs_human_review", 0),
         "findings": state.get("findings", []),
         "changed_files": state.get("changed_files", []),
         "queue": [
@@ -146,19 +163,92 @@ def cmd_run_all(args: argparse.Namespace) -> int:
         _print_json(payload)
     else:
         _emit(
-            f"run_all {payload['run_id']}: {payload['status']}\n"
+            f"run_all {payload['campaign_id']}: {payload['status']}\n"
             f"report: {payload['report_path']}\n"
             f"summary: {payload['summary_path']}"
         )
-        if payload["pending_manual_commands"]:
-            _emit("\nPending manual dataset/model commands:")
-            for command in payload["pending_manual_commands"]:
-                _emit(f"  {command}")
-    if state.get("status") == "completed":
+    if state.get("status") in {
+        "completed",
+        "completed_with_blocked",
+        "paused_budget",
+        "paused_checkpoint",
+    }:
         return 0
     if state.get("status") == "failed_preflight":
         return 2
     return 1
+
+
+def cmd_campaign_init(args: argparse.Namespace) -> int:
+    campaign = initialize_campaign(
+        args.run_id,
+        fresh=args.fresh,
+        hours=args.hours,
+        until=args.until,
+        max_experiments=args.max_experiments,
+        max_attempts=args.max_attempts,
+    )
+    payload = {
+        "campaign_id": campaign.get("campaign_id"),
+        "run_id": campaign.get("campaign_id"),
+        "status": campaign.get("status"),
+        "stage": campaign.get("stage"),
+        "budget": campaign.get("budget"),
+        "experiments_completed": campaign.get("experiments_completed", 0),
+        "accepted_experiments": campaign.get("accepted_experiments", 0),
+        "report_path": campaign.get("report_path"),
+        "summary_path": campaign.get("summary_path"),
+    }
+    if args.json:
+        _print_json(payload)
+    else:
+        _emit(
+            f"campaign {payload['campaign_id']}: {payload['status']} ({payload['stage']})"
+        )
+    return 0
+
+
+def cmd_campaign_step(args: argparse.Namespace) -> int:
+    payload = campaign_step(args.run_id)
+    if args.json:
+        _print_json(payload)
+    else:
+        action = payload.get("action")
+        if action == "done":
+            _emit(
+                f"campaign {payload.get('campaign_id')}: {payload.get('status')} — {payload.get('report_path')}"
+            )
+        elif action in {"worker", "analyst"}:
+            _emit(
+                f"action={action} experiment={payload.get('experiment_id')} "
+                f"prompt={payload.get('prompt_path')} result={payload.get('result_path')}"
+            )
+        else:
+            _emit(json.dumps(payload, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_campaign_submit(args: argparse.Namespace) -> int:
+    campaign = submit_campaign_result(
+        args.run_id,
+        args.experiment_id,
+        args.role,
+        args.result_path,
+        status=args.status,
+    )
+    payload = {
+        "campaign_id": campaign.get("campaign_id"),
+        "run_id": campaign.get("campaign_id"),
+        "status": campaign.get("status"),
+        "stage": campaign.get("stage"),
+        "experiment_id": args.experiment_id,
+        "role": args.role,
+    }
+    if args.json:
+        _print_json(payload)
+    else:
+        _emit(f"submitted {args.role} for {args.experiment_id}")
+    return 0
 
 
 def cmd_dataset(args: argparse.Namespace) -> int:
@@ -339,12 +429,52 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_run)
 
-    p = sub.add_parser("run_all", aliases=["run-all"], help="Autonomous run_all")
+    p = sub.add_parser(
+        "run_all",
+        aliases=["run-all"],
+        help="Autonomous development campaign",
+    )
     p.add_argument("--run-id", default=None)
     p.add_argument("--fresh", action="store_true")
     p.add_argument("--max-attempts", type=int, default=3)
+    p.add_argument("--hours", type=float, default=None)
+    p.add_argument("--until", default=None)
+    p.add_argument("--max-experiments", type=int, default=None)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_run_all)
+
+    p = sub.add_parser(
+        "campaign-init",
+        help="Initialize or resume the autonomous development campaign",
+    )
+    p.add_argument("--run-id", default=None)
+    p.add_argument("--fresh", action="store_true")
+    p.add_argument("--hours", type=float, default=None)
+    p.add_argument("--until", default=None)
+    p.add_argument("--max-experiments", type=int, default=None)
+    p.add_argument("--max-attempts", type=int, default=3)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_campaign_init)
+
+    p = sub.add_parser(
+        "campaign-step",
+        help="Execute deterministic campaign work until the next worker/analyst/done action",
+    )
+    p.add_argument("--run-id", required=True)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_campaign_step)
+
+    p = sub.add_parser(
+        "campaign-submit",
+        help="Record a serial worker/analyst result file and advance the campaign",
+    )
+    p.add_argument("--run-id", required=True)
+    p.add_argument("--experiment-id", required=True)
+    p.add_argument("--role", choices=["worker", "analyst"], required=True)
+    p.add_argument("--result-path", required=True)
+    p.add_argument("--status", default="completed")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_campaign_submit)
 
     p = sub.add_parser("dataset", help="Manually start one dataset fixture step")
     p.add_argument("dataset_id")

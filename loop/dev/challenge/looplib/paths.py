@@ -32,6 +32,7 @@ SPECS = CHALLENGE / "specs"
 PROBES = CHALLENGE / "probes"
 FIXTURES = CHALLENGE / "fixtures"
 RUNS = CHALLENGE / "runs"
+CAMPAIGNS = CHALLENGE / "campaigns"
 REPORTS = CHALLENGE / "reports"
 CACHE = CHALLENGE / "cache"
 TRANSCRIPTS = CHALLENGE / "transcripts"
@@ -56,6 +57,16 @@ SPEC_STATUSES = {
     "blocked",
 }
 
+CAMPAIGN_TERMINAL_STATUSES = {
+    "completed",
+    "completed_with_blocked",
+    "failed_preflight",
+}
+CAMPAIGN_PAUSED_STATUSES = {"paused_budget", "paused_checkpoint"}
+CAMPAIGN_ACTIVE_STATUSES = {"running"}
+DEFAULT_CAMPAIGN_HOURS = 48.0
+IMPROVEMENT_MARGIN = 0.01
+
 SPEC_AREA_ORDER = (
     "matrices",
     "core",
@@ -71,6 +82,7 @@ def ensure_directories() -> None:
         PROBES,
         FIXTURES,
         RUNS,
+        CAMPAIGNS,
         REPORTS,
         CACHE,
     ):

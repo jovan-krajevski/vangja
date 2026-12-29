@@ -1,4 +1,4 @@
-"""Autonomous run_all state machine and manual-step handlers (no git writes)."""
+"""Challenge-loop campaign wrapper, isolated step handlers and CLI helpers (no git writes)."""
 
 from __future__ import annotations
 
@@ -579,67 +579,28 @@ def run_all(
     *,
     run_id: str | None = None,
     resume: bool = True,
-    max_attempts: int = MAX_ATTEMPTS,
+    max_attempts: int = 3,
+    hours: float | None = None,
+    until: str | None = None,
+    max_experiments: int | None = None,
+    fresh: bool = False,
 ) -> dict[str, Any]:
-    global MAX_ATTEMPTS
-    MAX_ATTEMPTS = max(1, int(max_attempts))
-    if run_id and resume:
-        existing = load_run_state(run_id)
-        if (
-            existing
-            and existing.get("status")
-            not in {
-                "completed",
-                "completed_with_blocked",
-                "failed_preflight",
-            }
-            or existing
-        ):
-            state = existing
-        else:
-            _, state = initialize_run(run_id=run_id, mode="run_all", command="run_all")
-    else:
-        # Reuse an unfinished active run from top-level state for idempotency.
-        top = load_top_state()
-        active = top.get("run_id")
-        active_state = load_run_state(active) if active else {}
-        if (
-            resume
-            and active_state
-            and active_state.get("mode") == "run_all"
-            and active_state.get("status")
-            not in {"completed", "completed_with_blocked", "failed_preflight"}
-        ):
-            run_id, state = active, active_state
-        else:
-            run_id, state = initialize_run(
-                run_id=run_id,
-                mode="run_all",
-                command="run_all",
-                resume=False,
-            )
-    assert run_id is not None
-    state["run_id"] = run_id
-    # If preflight previously failed, resume can retry preflight only on a fresh
-    # run; a completed report is returned as-is.
-    if state.get("status") in {
-        "completed",
-        "completed_with_blocked",
-        "failed_preflight",
-    } and state.get("report_path"):
-        return state
-    state["status"] = "running"
-    update_run_artifacts(run_id, state)
-    _preflight_stage(run_id, state)
-    if state.get("status") == "failed_preflight":
-        return state
-    if not state.get("fixture_verification"):
-        _fixture_stage(run_id, state)
-    if not state.get("baseline_tests"):
-        _baseline_tests_stage(run_id, state)
-    _spec_stage(run_id, state)
-    _final_stage(run_id, state)
-    return state
+    """Run or resume the autonomous development campaign.
+
+    The detailed long-running state machine lives in :mod:`looplib.campaign`;
+    this wrapper preserves the orchestrator entry point used by the CLI.
+    """
+    from .campaign import run_all as campaign_run_all
+
+    return campaign_run_all(
+        run_id=run_id,
+        resume=resume,
+        max_attempts=max_attempts,
+        hours=hours,
+        until=until,
+        max_experiments=max_experiments,
+        fresh=fresh,
+    )
 
 
 def run_single_spec(
@@ -756,7 +717,7 @@ def dataset_step(dataset_id: str, *, probe_id: str | None = None) -> dict[str, A
             "one_split_or_origin": True,
             "stock_subset": "STOCKS_CHALLENGE_TICKERS",
             "seed": 42,
-            "manual_only": True,
+            "development_only": True,
         },
     }
     try:
@@ -971,10 +932,12 @@ def next_step(run_id: str | None = None) -> dict[str, Any]:
     return {
         "done": False,
         "run_id": state.get("run_id"),
-        "kind": "finalize",
+        "kind": "campaign",
         "instruction": (
-            "Run `uv run python loop/dev/challenge/cli.py run-all "
-            f"--run-id {state.get('run_id')}` to finish and write the report."
+            "Continue the autonomous campaign through "
+            "`uv run python loop/dev/challenge/cli.py campaign-step "
+            f"--run-id {state.get('run_id')} --json`; initialize first with "
+            "`campaign-init` if needed."
         ),
     }
 
@@ -986,9 +949,9 @@ def worker_command_template(run_id: str) -> str:
         "no_git_commit_or_push": True,
         "serial_rule": "dispatch at most one worker at a time and wait",
         "steps": [
-            "preflight: verify environment and state via cli.py preflight --run-id <id>",
-            "execute: run cli.py run-all --run-id <id> (autonomous, zero prompts)",
-            "verify: check report exists and state.status is terminal",
+            "init: cli.py campaign-init --run-id <id> (development campaign)",
+            "step: loop cli.py campaign-step --run-id <id> --json until action=done, dispatching worker/analyst actions serially through Pi subagents",
+            "verify: check report exists and campaign state status is terminal or clean budget pause",
         ],
     }
     path = directory / "worker_command_template.json"

@@ -22,7 +22,7 @@ ledger_ids:
   - M2-BETA
   - M3-SMARTHOME
   - M4-SMARTHOME
-manual: true
+manual: false
 probes:
   - probes/models/constant-operator-shared-anchor-investigation/probe_constant_operator_shared_anchor_investigation.py
 ---
@@ -41,7 +41,7 @@ For Uniform/Normal/Beta constants run matched ** vs * on same dataset/split/conf
 
 ## 3. Mathematical specification
 
-Canonical convention for vangja must be chosen and documented; reference notebook metrics compared using same operator that produced notebook run; ** parity remains required challenge variant where notebook likely used *. Findings/decisions recorded in relevant component/model specs. Manual-only investigations; not silently run in run_all.
+Canonical convention for vangja must be chosen and documented; reference notebook metrics compared using same operator that produced notebook run; ** parity remains required challenge variant where notebook likely used *. Findings/decisions recorded in relevant component/model specs. Mandatory run_all campaign investigations executed on development datasets with both `**` and `*`, anchored/unanchored and Normal/Uniform/Beta variants; results record improvement/regression and are development-only.
 
 ## 4. Assumptions, identifiability, and justification
 

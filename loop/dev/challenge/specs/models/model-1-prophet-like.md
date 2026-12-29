@@ -26,13 +26,13 @@ ledger_ids:
   - M1-MULTI-SEQ
   - M1-MULTI-SIM
   - M1-CAVEAT
-manual: true
+manual: false
 probes:
   - probes/models/model-1-prophet-like/probe_model_1_prophet_like.py
 ---
 ## 1. Purpose and scope
 
-Define the Prophet-like basis gate: LinearTrend/FlatTrend + Fourier seasonality only, no constants/hierarchy/transfer; manual-only cases with exact splits, configs, references and tolerances.
+Define the Prophet-like basis gate: LinearTrend/FlatTrend + Fourier seasonality only, no constants/hierarchy/transfer; development campaign cases with exact splits, configs, references and tolerances.
 
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
@@ -57,7 +57,7 @@ Basis gate: if Model 1 fails beyond tolerance after a package change, the automa
 
 ## 6. Contracts and invariants
 
-Manual-only; run_all never executes this spec; one split/origin only; explicit random_seed/target_accept; fit_info recorded; failures explicit in artifacts/state; no commits/pushes; reference tolerance gate recorded.
+Executed by run_all baseline/guardrail and isolated model command; one split/origin only; explicit random_seed/target_accept; fit_info recorded; failures explicit in artifacts/state; no commits/pushes; reference tolerance gate recorded; results development-only.
 
 ## 7. Challenge hypotheses and probes
 
@@ -69,7 +69,7 @@ probe edits source code or spec files.
 
 ## 8. Empirical status
 
-Manual model benchmarks required; not run by run_all. Structural probe only until manual outputs recorded.
+Development campaign model runs required (baseline, targeted experiments, four-family guardrail). Structural probe alone is not empirical evidence; outputs are development-only.
 
 ## 9. Update and reversal instructions
 

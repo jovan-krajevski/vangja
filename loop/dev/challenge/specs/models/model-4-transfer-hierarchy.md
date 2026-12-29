@@ -22,7 +22,7 @@ ledger_ids:
   - M4-SMARTHOME
   - M4-STOCKS
   - M4-SYNTHETIC
-manual: true
+manual: false
 probes:
   - probes/models/model-4-transfer-hierarchy/probe_model_4_transfer_hierarchy.py
 ---
@@ -45,7 +45,7 @@ Context group enters likelihood and partial pooling but is always excluded from 
 
 ## 4. Assumptions, identifiability, and justification
 
-Manual-only fast config; dataset availability/failures explicit; no commit/push. Reference tolerances ±5% Radtke, ±10% smart home, stocks no regression beyond tolerance, synthetic improvement/recorded.
+Development campaign fast config; dataset availability/failures explicit; no commit/push. Reference tolerances ±5% Radtke, ±10% smart home, stocks no regression beyond tolerance, synthetic improvement/recorded; results development-only.
 
 ## 5. Code-to-spec mapping
 
@@ -53,7 +53,7 @@ Manual-only fast config; dataset availability/failures explicit; no commit/push.
 
 ## 6. Contracts and invariants
 
-Manual-only; context group excluded from aggregate; include_source_in_target vs manual concat equivalence recorded; no silent drops; fast seeds/target_accept; fit_info/hashes recorded; no commits/pushes.
+Executed by run_all baseline/guardrail and experiments; context group excluded from aggregate; include_source_in_target vs manual concat equivalence recorded; no silent drops; fast seeds/target_accept; fit_info/hashes recorded; no commits/pushes; results development-only.
 
 ## 7. Challenge hypotheses and probes
 

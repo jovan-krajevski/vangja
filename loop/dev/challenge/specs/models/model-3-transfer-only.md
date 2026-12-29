@@ -24,7 +24,7 @@ ledger_ids:
   - M3-SMARTHOME
   - M3-STOCKS
   - M3-SYNTHETIC
-manual: true
+manual: false
 probes:
   - probes/models/model-3-transfer-only/probe_model_3_transfer_only.py
 ---
@@ -55,7 +55,7 @@ No covariance claims from ADVI; transfer learning assumes related context season
 
 ## 6. Contracts and invariants
 
-Manual-only; no run_all invocation; seed42 target_accept0.9 no step with nuts_sampler; fit_info/hashes/seed/environment recorded; context excluded; availability/dropped tickers recorded; failing arms explicit; no commits/pushes.
+Executed by run_all baseline/guardrail and experiments; seed42 target_accept0.9 no step with nuts_sampler; fit_info/hashes/seed/environment recorded; context excluded; availability/dropped tickers recorded; failing arms explicit; no commits/pushes; results development-only.
 
 ## 7. Challenge hypotheses and probes
 

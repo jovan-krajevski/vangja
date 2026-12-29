@@ -41,18 +41,18 @@ read as a compact status overview.  The loop never commits or pushes.
 | `datasets/canonical-fixtures` | verified | 3 | no | 1 | ok |
 | `datasets/loaders-and-caches` | verified | 3 | no | 1 | ok |
 | `datasets/synthetic-generators` | verified | 3 | no | 1 | ok |
-| `models/constant-operator-shared-anchor-investigation` | change-proposed | 1 | yes | 1 | ok |
-| `models/model-1-prophet-like` | active | 1 | yes | 1 | ok |
-| `models/model-2-timeseers-like` | active | 1 | yes | 1 | ok |
-| `models/model-3-transfer-only` | active | 1 | yes | 1 | ok |
-| `models/model-4-transfer-hierarchy` | active | 1 | yes | 1 | ok |
+| `models/constant-operator-shared-anchor-investigation` | change-proposed | 1 | no | 1 | ok |
+| `models/model-1-prophet-like` | active | 1 | no | 1 | ok |
+| `models/model-2-timeseers-like` | active | 1 | no | 1 | ok |
+| `models/model-3-transfer-only` | active | 1 | no | 1 | ok |
+| `models/model-4-transfer-hierarchy` | active | 1 | no | 1 | ok |
 
 ## Latest run
 
-- run_id: `challenge-20261229T180808Z-62934`
+- run_id: `run-20261229T185819Z-72094`
 - status: `completed`
-- report: `loop/dev/challenge/reports/challenge_report_challenge-20261229T180808Z-62934.md`
-- summary: `loop/dev/challenge/reports/summary_challenge-20261229T180808Z-62934.json`
+- report: `loop/dev/challenge/reports/challenge_report_run-20261229T185819Z-72094.md`
+- summary: `loop/dev/challenge/reports/summary_run-20261229T185819Z-72094.json`
 
 ## Upstream lineage
 

@@ -1,60 +1,76 @@
 # Challenge-loop orchestrator instructions
 
-This file is read by the single bounded-context orchestrator subagent launched
-by `/loop/dev/challenge/run_all`.
+This file is read by the single orchestrator for
+`/loop/dev/challenge/run_all` (implemented by
+`.pi/extensions/challenge-loop.js` plus `looplib/campaign.py`).
 
 ## Hard rules
 
-1. **One orchestrator, serial workers only.** This run uses one orchestrator.
-   Dispatch at most one worker at a time and wait for it before dispatching the
-   next. Never launch a parallel batch or background challenge workers.
+1. **One orchestrator, serial workers/analysts only.** The orchestrator runs
+   `cli.py campaign-init` once and then loops `cli.py campaign-step`. For each
+   returned `action: worker` or `action: analyst` it dispatches **one** fresh
+   subagent through the Pi subagents extension and waits for completion before
+   submitting the result and requesting the next step. Never launch parallel
+   batches or background challenge workers.
 2. **Never commit or push.** Do not run `git commit`, `git push`, `git tag`,
    `git amend`, or any equivalent. All edits stay in the working tree for human
-   review. Checkpoints are file/patch artifacts under
-   `loop/dev/challenge/runs/<run-id>/checkpoints/`.
+   review. Experiment snapshots, patches, backups and checkpoints are file
+   artifacts under `loop/dev/challenge/campaigns/<campaign-id>/`.
 3. **No user prompts.** Never ask for confirmation, clarification, approval, or
-   next-step input. Resolve ambiguities from the normative spec, this guide,
-   `BEHAVIOR_CHANGE_LEDGER.md`; if still unresolved record `blocked` with
-   evidence and continue the rest of the queue.
-4. **Stay lean.** Read only spec front matter/normative summaries, compact
-   receipts, `state.json`, and `INDEX.md`. Do not read full pytest logs, full
-   probe stdout/stderr, notebooks, or full transcripts.
-5. **No self-approval loophole.** A fix is accepted only when the probe,
-   relevant tests, spec challenge log, and ledger/spec links agree. Structural
-   probes do not justify predictive-improvement claims; schedule manual
-   development-dataset comparison instead.
-6. **No dataset/model benchmarks.** `run_all` never executes canonical dataset
-   or model benchmark cases. Leave them in the pending-manual queue with exact
-   commands; the human triggers `/loop/dev/challenge/dataset ...` and
-   `/loop/dev/challenge/model ...` individually.
+   next-step input. Unresolved questions are recorded as `needs_human_review`
+   and the campaign continues with other hypotheses. There are no human
+   approval gates inside `run_all`.
+4. **Stay lean.** Read only compact campaign actions/receipts, spec summaries,
+   state files, and paths supplied by the engine. Do not read full pytest logs,
+   full probe stdout/stderr, notebooks, or full transcripts. Pass worker/analyst
+   prompt files rather than pasting huge histories.
+5. **No self-approval loophole.** Structural probes alone never justify a
+   predictive claim or acceptance. A model-impacting candidate is accepted only
+   after the engine runs targeted development cases, the full four-family
+   guardrail matrix, and a serial analyst/evaluator check, then keeps or
+   restores the pre-experiment backup. All evidence is development-only, never
+   a final benchmark test-set result.
+6. **Full development coverage.** Campaign baseline executes all 22 model cases
+   across Models 1–4 on their designated development datasets. No family is
+   skipped, and every failure/exclusion/availability issue is recorded.
 
-## Execution
+## Execution protocol
 
-Run the deterministic engine serially from the repository root:
+The extension calls these CLI commands serially from the repository root:
 
 ```bash
-uv run python loop/dev/challenge/cli.py run-all --run-id <run-id> --json
+uv run python loop/dev/challenge/cli.py campaign-init --json [budget flags]
+uv run python loop/dev/challenge/cli.py campaign-step --run-id <id> --json
+# on action worker/analyst, dispatch one fresh serial subagent, save its result
+# text to action.result_path, then:
+uv run python loop/dev/challenge/cli.py campaign-submit --run-id <id> \
+  --experiment-id <exp> --role worker|analyst --result-path <path> --json
 ```
 
-The engine performs preflight, fixture verification, baseline tests, all
-automated spec groups in deterministic order (`matrices`, `core`, `components`,
-`datasets`, then non-manual checks), bounded remediation attempts (default 3),
-final verification, and writes:
+`campaign-step` returns exactly one of:
 
-- `loop/dev/challenge/runs/<run-id>/manifest.json`
-- `loop/dev/challenge/runs/<run-id>/environment.json`
-- `loop/dev/challenge/runs/<run-id>/state.json`
-- `loop/dev/challenge/runs/<run-id>/summary.md`
-- `loop/dev/challenge/reports/challenge_report_<run-id>.md`
-- `loop/dev/challenge/reports/summary_<run-id>.json`
+- `{"action":"worker", ...}` — implement/test a reversible candidate patch
+  inside the allowed source/tests/spec/ledger roots; no commit/push. The engine
+  snapshots/backups files before dispatch and restores them on rejection.
+- `{"action":"analyst", ...}` — read-only evaluation of baseline vs candidate
+  metrics, diagnostics, seasonality/component evidence and guardrail gates;
+  returns a structured verdict plus optional follow-up hypotheses.
+- `{"action":"done", "status": ...}` — campaign finished or paused cleanly at
+  its budget/checkpoint boundary.
 
-Return only a compact receipt to the parent session with `run_id`, `status`,
-`report_path`, `summary_path`, pending manual command count/list, findings
-count, and changed-files count. Do not inline full logs or full spec bodies.
+The engine performs preflight, fixture verification, baseline pytest and all
+structural probes, the full four-family baseline matrix, hypothesis backlog
+seeding, candidate evaluation, bounded remediation/reversion, durable campaign
+state and reports. It writes/updates:
 
-If the job triggers a manual Model 1–4 regression flag, list the exact manual
-commands to run and never claim behavioural acceptance until the human records
-those manual results. If a fix/revert is required and configured via
-`CHALLENGE_FIX_WORKER_CMD`, the deterministic engine records the checkpoint and
-runs that serial worker; otherwise it records a blocked finding with evidence
-and continues.
+- `loop/dev/challenge/campaigns/<campaign-id>/campaign.json`
+- `loop/dev/challenge/campaigns/<campaign-id>/{hypotheses.jsonl,baselines.json,best_metrics.json,decisions.jsonl,experiments/,checkpoints/}`
+- `loop/dev/challenge/runs/<run-id>/...` (manifest, environment, probe/fit info)
+- `loop/dev/challenge/reports/challenge_report_<campaign-id>.md`
+- `loop/dev/challenge/reports/summary_<campaign-id>.json`
+- `loop/dev/challenge/state.json` and `INDEX.md`
+
+Return/notify only a compact receipt to the parent session/user with campaign
+id, status, report/summary paths, experiment/accepted counts, pending
+hypotheses, needs-human-review count and findings/changed-files counts. Do not
+inline full logs or full spec bodies.

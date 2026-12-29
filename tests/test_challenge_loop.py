@@ -1,8 +1,9 @@
 """Tests for the self-contained challenge loop and its package guards.
 
-These tests cover the loop specification/registry contract, CLI/run artifacts,
-canonical fixture metadata, manual-vs-automatic separation, extension command
-registration and the constructor-validation fix exposed by the loop probe.
+These tests cover the constant/view specification contract, campaign state
+machine, baseline matrix, candidate backup/rollback/acceptance flow, extension
+command/delegation protocol, canonical fixture metadata and the
+constructor-validation fix exposed by the loop probe.
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ CHALLENGE = ROOT / "loop" / "dev" / "challenge"
 if str(CHALLENGE) not in sys.path:
     sys.path.insert(0, str(CHALLENGE))
 
+from looplib import campaign as campaign_mod
+from looplib import report as report_mod
 from looplib.fixtures import (
     DATASET_IDS,
     DATASET_METADATA,
@@ -62,6 +65,15 @@ def test_extension_registers_full_command_family():
     assert 'result: { kind: "text" }' in text
     assert "noGitCommitOrPush" in text
     assert "git push" in text and "NEVER run git commit" in text
+    for token in (
+        "campaign-init",
+        "campaign-step",
+        "campaign-submit",
+        "delegateSerialSubagent",
+        'action.action === "worker"',
+        'agent = role === "worker" ? "worker" : "reviewer"',
+    ):
+        assert token in text, token
 
 
 def test_spec_registry_is_valid_and_covers_four_families():
@@ -158,21 +170,29 @@ def test_run_single_lightweight_spec_writes_artifacts_without_committing():
     assert head_before == head_after
 
 
-def test_manual_model_and_dataset_queue_is_excluded_from_run_all_plan():
+def test_canonical_model_cases_are_registered_for_development_campaign():
     assert set(DATASET_IDS) == set(DATASET_METADATA)
     assert len(STOCKS_CHALLENGE_TICKERS) == 8
     assert len(MANUAL_DATASET_COMMANDS) == len(DATASET_IDS)
     assert len(MANUAL_MODEL_COMMANDS) == len(MODEL_CASES)
+    assert len(MODEL_CASES) == 22
+    assert {case.family for case in MODEL_CASES.values()} == {
+        "model1",
+        "model2",
+        "model3",
+        "model4",
+    }
     for case_id, case in MODEL_CASES.items():
         assert case.family in {"model1", "model2", "model3", "model4"}
         assert case.command == f"/loop/dev/challenge/model {case_id}"
         assert case.datasets
+        assert all(dataset_id in DATASET_IDS for dataset_id in case.datasets)
     registry = model_case_registry()
     assert "M1-AIR-ADD" in registry and "M4-SYNTHETIC" in registry
-    # Model specs are manual and thus never queued by run_all's non-manual filter.
-    specs = discover_specs()
-    model_specs = [spec for spec in specs if spec.area == "models"]
-    assert model_specs and all(spec.manual for spec in model_specs)
+    # Model specs are part of the campaign; manual flag is an isolated-command
+    # hint only, not an exclusion from run_all.
+    model_specs = [spec for spec in discover_specs() if spec.area == "models"]
+    assert model_specs
 
 
 def test_legacy_fixture_counts_match_guide():
@@ -217,6 +237,253 @@ def test_top_level_state_is_pointer_only_and_reports_no_git_write():
     state = json.loads(STATE_JSON.read_text())
     assert state.get("schema_version") == "challenge-loop-state-1"
     assert "report_path" in state
+
+
+def test_metric_extraction_and_comparison_contracts():
+    result = {
+        "status": "passed",
+        "metrics": {"mse": 10.0, "rmse": 3.0, "mae": 2.0},
+        "arms": {
+            "parametric": {"metrics": {"series_a": {"mse": 5.0, "mae": 1.0}}},
+        },
+        "fit_info": {"ignored": {"mse": 999.0}},
+    }
+    metrics = campaign_mod._extract_metrics(result)
+    assert metrics["mse"] == 10.0
+    assert metrics["arms.parametric.metrics.series_a.mse"] == 5.0
+    assert "fit_info.ignored.mse" not in metrics
+
+    baseline = {"case": {"status": "passed", "metrics": {"mse": 10.0, "mae": 2.0}}}
+    improved = {"status": "passed", "metrics": {"mse": 9.0, "mae": 1.9}}
+    cmp_ok = campaign_mod._compare_metrics(baseline, {"case": improved}, ["case"])
+    assert cmp_ok["has_improvement"] is True
+    assert cmp_ok["has_regression"] is False
+
+    regressed = {"status": "passed", "metrics": {"mse": 11.0, "mae": 2.0}}
+    cmp_bad = campaign_mod._compare_metrics(baseline, {"case": regressed}, ["case"])
+    assert cmp_bad["has_regression"] is True
+
+
+def _patch_campaign_for_tmp(monkeypatch, tmp_path, *, runner):
+    """Isolate campaign filesystem/state/model side effects in tmp_path."""
+    import looplib.models as models_mod
+
+    root = tmp_path / "repo"
+    (root / "src" / "vangja").mkdir(parents=True)
+    (root / "src" / "vangja" / "component.py").write_text(
+        "VALUE = 1\n", encoding="utf-8"
+    )
+    (root / "BEHAVIOR_CHANGE_LEDGER.md").write_text("# Ledger\n", encoding="utf-8")
+    reports = tmp_path / "reports"
+    monkeypatch.setattr(campaign_mod, "ROOT", root)
+    monkeypatch.setattr(campaign_mod, "CAMPAIGNS", tmp_path / "campaigns")
+    monkeypatch.setattr(
+        campaign_mod, "BACKUP_ROOTS", ("src/vangja", "BEHAVIOR_CHANGE_LEDGER.md")
+    )
+    monkeypatch.setattr(campaign_mod, "ensure_directories", lambda: None)
+    monkeypatch.setattr(campaign_mod, "_sync_run_state", lambda campaign: None)
+    monkeypatch.setattr(
+        campaign_mod, "git_metadata", lambda: {"working_tree_hash": "fakehash"}
+    )
+    monkeypatch.setattr(
+        campaign_mod, "environment_fingerprint", lambda: {"python": "test"}
+    )
+    monkeypatch.setattr(
+        campaign_mod,
+        "initialize_run",
+        lambda **kwargs: (kwargs.get("run_id"), {"status": "running"}),
+    )
+    monkeypatch.setattr(campaign_mod, "preflight_checks", lambda: {"all_ok": True})
+    monkeypatch.setattr(
+        campaign_mod,
+        "verify_fixture",
+        lambda dataset_id, require_data=True: {
+            "dataset_id": dataset_id,
+            "ok": True,
+            "issues": [],
+        },
+    )
+    monkeypatch.setattr(campaign_mod, "discover_specs", list)
+    monkeypatch.setattr(
+        campaign_mod,
+        "_run_log",
+        lambda cmd, *, log_path, timeout=1800, env=None: {
+            "cmd": cmd,
+            "returncode": 0,
+            "timed_out": False,
+            "duration_s": 0.0,
+            "log_path": str(log_path),
+        },
+    )
+    monkeypatch.setattr(
+        campaign_mod, "attach_manifest_data_hashes", lambda *a, **k: None
+    )
+    monkeypatch.setattr(campaign_mod, "_patch_text", lambda: "candidate patch")
+    monkeypatch.setattr(
+        campaign_mod,
+        "_structural_checks",
+        lambda campaign, hypothesis, exp_dir: {
+            "cmd": [],
+            "returncode": 0,
+            "log_path": str(exp_dir / "structural_tests.json"),
+            "test_files": [],
+        },
+    )
+    monkeypatch.setattr(
+        campaign_mod,
+        "_append_spec_log_for_experiment",
+        lambda *args, **kwargs: None,
+    )
+    monkeypatch.setattr(models_mod, "run_model_case", runner)
+    monkeypatch.setattr(report_mod, "REPORTS", reports)
+    import looplib.paths as paths_mod
+
+    monkeypatch.setattr(paths_mod, "INDEX_MD", tmp_path / "INDEX.md")
+    return root, reports
+
+
+def _fake_runner_factory(root, *, improvement_on_marker=True):
+    calls = []
+
+    def runner(case_id, *, full=False, run_id=None):
+        calls.append(case_id)
+        marker = root / "src" / "vangja" / "candidate.py"
+        base = 10.0
+        value = base - 3.0 if marker.exists() else base
+        if not improvement_on_marker and marker.exists():
+            value = base + 3.0
+        result = {
+            "case_id": case_id,
+            "status": "passed",
+            "metrics": {"mse": value, "rmse": value**0.5, "mae": value / 2},
+            "fit_info": {"case": case_id},
+        }
+        return result
+
+    return runner, calls
+
+
+def test_campaign_baseline_runs_all_22_cases_and_pauses(monkeypatch, tmp_path):
+    root, reports = _patch_campaign_for_tmp(monkeypatch, tmp_path, runner=None)
+    runner, calls = _fake_runner_factory(root)
+    import looplib.models as models_mod
+
+    monkeypatch.setattr(models_mod, "run_model_case", runner)
+    campaign = campaign_mod.initialize_campaign(
+        "campaign-test-baseline", fresh=True, max_experiments=0
+    )
+    assert campaign["stage"] == "preflight"
+    result = campaign_mod.campaign_step("campaign-test-baseline")
+    assert result["action"] == "done"
+    assert result["status"] == "paused_budget"
+    assert len(calls) == 22
+    saved = campaign_mod.load_campaign("campaign-test-baseline")
+    assert len(saved["baselines"]["cases"]) == 22
+    assert set(saved["baselines"]["cases"]) == set(MODEL_CASES)
+    assert len(saved["hypotheses"]) >= 8
+    report_text = (reports / "challenge_report_campaign-test-baseline.md").read_text()
+    assert "Development-only notice" in report_text
+    assert "not** final benchmark" in report_text
+    assert "M1-AIR-ADD" in report_text and "M4-SYNTHETIC" in report_text
+    assert (reports / "summary_campaign-test-baseline.json").exists()
+
+
+def test_campaign_worker_candidate_reject_and_accept_flow(monkeypatch, tmp_path):
+    root, _ = _patch_campaign_for_tmp(monkeypatch, tmp_path, runner=None)
+    runner, _ = _fake_runner_factory(root, improvement_on_marker=True)
+    import looplib.models as models_mod
+
+    monkeypatch.setattr(models_mod, "run_model_case", runner)
+    cid = "campaign-test-accept"
+    campaign_mod.initialize_campaign(cid, fresh=True, max_experiments=1)
+    action = campaign_mod.campaign_step(cid)
+    assert action["action"] == "worker"
+    assert action["hypothesis_id"] == "H-001-uniform-shared-anchor"
+    # Worker implements a candidate marker file and returns its receipt.
+    (root / "src" / "vangja" / "candidate.py").write_text(
+        "VALUE = 2\n", encoding="utf-8"
+    )
+    worker_result_path = root / action["result_path"]
+    worker_result_path.parent.mkdir(parents=True, exist_ok=True)
+    worker_result_path.write_text(
+        json.dumps({"status": "completed", "summary": "candidate added"}),
+        encoding="utf-8",
+    )
+    campaign_mod.submit_campaign_result(
+        cid,
+        action["experiment_id"],
+        "worker",
+        str(worker_result_path),
+        status="completed",
+    )
+    analyst_action = campaign_mod.campaign_step(cid)
+    assert analyst_action["action"] == "analyst"
+    analyst_result_path = root / analyst_action["result_path"]
+    analyst_result_path.write_text(
+        json.dumps(
+            {
+                "verdict": "accept",
+                "rationale": "development metrics improved",
+                "follow_up_hypotheses": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    campaign_mod.submit_campaign_result(
+        cid,
+        analyst_action["experiment_id"],
+        "analyst",
+        str(analyst_result_path),
+        status="completed",
+    )
+    done = campaign_mod.campaign_step(cid)
+    assert done["action"] == "done"
+    assert done["status"] == "paused_budget"
+    assert (root / "src" / "vangja" / "candidate.py").exists()
+    saved = campaign_mod.load_campaign(cid)
+    assert saved["accepted_experiments"] == 1
+    assert saved["best_metrics"]["cases"]["M1-AIR-ADD"]["metrics"]["mse"] == 7.0
+    assert (
+        tmp_path
+        / "campaigns"
+        / cid
+        / "experiments"
+        / analyst_action["experiment_id"]
+        / "decision.json"
+    ).exists()
+
+
+def test_campaign_rejected_candidate_restores_backup(monkeypatch, tmp_path):
+    root, _ = _patch_campaign_for_tmp(monkeypatch, tmp_path, runner=None)
+    runner, _ = _fake_runner_factory(root, improvement_on_marker=False)
+    import looplib.models as models_mod
+
+    monkeypatch.setattr(models_mod, "run_model_case", runner)
+    cid = "campaign-test-reject"
+    campaign_mod.initialize_campaign(cid, fresh=True, max_experiments=1)
+    action = campaign_mod.campaign_step(cid)
+    assert action["action"] == "worker"
+    marker = root / "src" / "vangja" / "candidate.py"
+    marker.write_text("VALUE = 99\n", encoding="utf-8")
+    result_path = root / action["result_path"]
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    result_path.write_text(
+        json.dumps({"status": "completed", "summary": "bad candidate"}),
+        encoding="utf-8",
+    )
+    campaign_mod.submit_campaign_result(
+        cid, action["experiment_id"], "worker", str(result_path), status="completed"
+    )
+    done = campaign_mod.campaign_step(cid)
+    assert done["action"] == "done"
+    assert not marker.exists()
+    saved = campaign_mod.load_campaign(cid)
+    assert saved["accepted_experiments"] == 0
+    assert any(d.get("decision") == "reject" for d in saved.get("decisions", []))
+    exp_dir = tmp_path / "campaigns" / cid / "experiments" / action["experiment_id"]
+    decision = json.loads((exp_dir / "decision.json").read_text())
+    assert decision["decision"] == "reject"
+    assert (root / "src" / "vangja" / "component.py").read_text() == "VALUE = 1\n"
 
 
 def test_constructor_validations_found_by_challenge_probes():

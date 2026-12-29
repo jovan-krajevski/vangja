@@ -93,6 +93,7 @@ def git_metadata() -> dict[str, Any]:
                     # own evidence.
                     volatile_roots = {
                         "runs",
+                        "campaigns",
                         "reports",
                         "cache",
                         "__pycache__",
@@ -318,6 +319,13 @@ def write_run_state(run_id: str, state: dict[str, Any]) -> None:
         "findings": state.get("findings", []),
         "report_path": state.get("report_path"),
         "summary_path": state.get("summary_path"),
+        "campaign_id": state.get("campaign_id"),
+        "campaign_path": state.get("campaign_path"),
+        "campaign_status": state.get("campaign_status"),
+        "experiments_completed": state.get("experiments_completed", 0),
+        "accepted_experiments": state.get("accepted_experiments", 0),
+        "pending_hypotheses": state.get("pending_hypotheses", 0),
+        "needs_human_review": state.get("needs_human_review", 0),
     }
     write_json(STATE_JSON, top)
 
@@ -391,6 +399,13 @@ def initialize_run(
         "current_step": None,
         "manual_queue": [],
         "pending_manual_commands": [],
+        "campaign_id": run_id if mode == "run_all" else None,
+        "campaign_path": None,
+        "campaign_status": None,
+        "experiments_completed": 0,
+        "accepted_experiments": 0,
+        "pending_hypotheses": 0,
+        "needs_human_review": 0,
         "changed_files": [],
         "reversions": [],
         "findings": [],
@@ -503,7 +518,7 @@ def write_summary_markdown(run_id: str, state: dict[str, Any]) -> Path:
                 f"- **{finding.get('severity', 'info')}** `{finding.get('spec_id', '?')}`: "
                 f"{finding.get('message', '')}"
             )
-    lines.extend(["", "## Pending manual dataset/model steps", ""])
+    lines.extend(["", "## Dataset/model development steps", ""])
     pending = state.get("pending_manual_commands", [])
     if not pending:
         lines.append("None recorded.")

@@ -1,11 +1,13 @@
-"""Canonical model families, fast/full configurations and manual case runners.
+"""Canonical model families, fast/full configurations and development case runners.
 
-Every dataset/model case is individually triggered by the manual command
-``/loop/dev/challenge/model <case-id> [--full]``.  ``run_all`` never executes
-this module's fitting functions; it only lists the cases as pending manual
-steps.  Fast mode follows §0.1.6.1 of the challenge-loop guide: one split,
-fast inference (MAP/MAPX; small NUTS source when posterior transfer is needed),
-deterministic seed 42, and the fixed stock subset only.
+Every case is executed by the autonomous ``run_all`` development campaign
+(baseline matrix, targeted experiments and four-family guardrail battery) and
+can also be rerun individually with ``/loop/dev/challenge/model <case-id>``.
+All results on the datasets in this module are development-only, never final
+benchmark/test-set claims. Fast mode follows §0.1.6.1 of the challenge-loop
+guide: one split/origin, fast inference (MAP/MAPX; small NUTS source when
+posterior transfer is needed), deterministic seed 42, and the fixed stock
+subset only.
 """
 
 from __future__ import annotations
@@ -319,6 +321,8 @@ MODEL_CASES: dict[str, ModelCase] = {
 
 MANUAL_DATASET_COMMANDS = [f"/loop/dev/challenge/dataset {ds}" for ds in DATASET_IDS]
 MANUAL_MODEL_COMMANDS = [case.command for case in MODEL_CASES.values()]
+DATASET_COMMANDS = MANUAL_DATASET_COMMANDS
+MODEL_COMMANDS = MANUAL_MODEL_COMMANDS
 
 
 def model_case_registry() -> dict[str, Any]:

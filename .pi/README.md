@@ -13,10 +13,13 @@ implementation was added on top of the retained resources.
 
 The challenge loop's normative specs, probes, fixtures, transcripts, library and
 generated run artifacts live under `loop/dev/challenge/` (see
-`02-challenge-loop-guide.md`). `run_all` is the single autonomous entry point
-and never runs dataset/model benchmark cases (those are manually started one at
-a time with `/loop/dev/challenge/dataset` and `/loop/dev/challenge/model`).
-No challenge command may create a git commit or push to a remote.
+`02-challenge-loop-guide.md`). `run_all` is the single autonomous development-campaign entry point and runs
+the full four-model-family development baseline, structural probes and
+hypothesis experiments on the development datasets; isolated dataset/model
+reruns remain available with `/loop/dev/challenge/dataset` and
+`/loop/dev/challenge/model`. All current metrics are development-only, never
+final benchmark test-set results. No challenge command may create a git commit
+or push to a remote.
 
 Validate and test the retained skills from the repository root:
 

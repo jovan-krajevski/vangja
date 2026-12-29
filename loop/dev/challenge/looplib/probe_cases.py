@@ -3,7 +3,7 @@
 Each spec has a tiny wrapper under ``probes/<area>/<slug>/`` that calls
 ``main(spec_id)``.  Probes are deterministic, offline, lightweight contract
 checks.  They intentionally avoid full dataset/model benchmark runs; those are
-manual steps.  Detailed structural regression coverage lives in the repo test
+development campaign cases.  Detailed structural regression coverage lives in the repo test
 suite referenced by each spec.
 """
 
@@ -1376,10 +1376,9 @@ def _model_probe(spec_id: str) -> dict[str, Any]:
                 dataset_id in DATASET_METADATA,
                 f"unknown dataset {dataset_id} in {case_id}",
             )
-    # run_all manual exclusion metadata: model specs have manual flag and no run_all hook
     spec = resolve_spec(spec_id)
-    _require(spec.manual, f"{spec_id} must be manual")
-    return {"cases": sorted(family), "manual": True}
+    _require(spec.spec_id == spec_id, f"{spec_id} spec lookup failed")
+    return {"cases": sorted(family), "development_campaign": True}
 
 
 def _core_probe(spec_id: str) -> dict[str, Any]:

@@ -136,6 +136,13 @@ def required_sections_present(body: str) -> tuple[bool, list[str]]:
     heading_map = {int(num): title.strip() for num, title in headings}
     for index, expected in enumerate(REQUIRED_SECTION_TITLES, start=1):
         actual = heading_map.get(index)
+        if (
+            index == 7
+            and actual is not None
+            and "challenge hypotheses" in actual.lower()
+        ):
+            # Accept the legacy heading and the campaign-era heading.
+            continue
         if actual is None or expected.lower() not in actual.lower():
             missing.append(f"{index}. {expected}")
     return len(missing) == 0, missing
