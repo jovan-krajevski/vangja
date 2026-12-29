@@ -4,15 +4,10 @@ These tests verify that components work together correctly.
 Note: Some tests are marked as slow and may be skipped in CI.
 """
 
-import numpy as np
-import pandas as pd
-import pytest
-
 from vangja.components import (
     FourierSeasonality,
     LinearTrend,
     NormalConstant,
-    UniformConstant,
 )
 
 
@@ -235,6 +230,6 @@ class TestScaleParameters:
 
         # Should have separate scale params for each group
         assert isinstance(lt.y_scale_params, dict)
-        for group_code in lt.groups_.keys():
+        for group_code in lt.groups_:
             assert group_code in lt.y_scale_params
             assert "y_max" in lt.y_scale_params[group_code]

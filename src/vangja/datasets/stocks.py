@@ -75,7 +75,9 @@ def _safe_ticker_filename(ticker: str) -> str:
     Returns
     -------
     str
-        Filename-safe string.
+        Filename-safe string. Distinct tickers can collide under this
+        lossy mapping; callers that write per-ticker cache files validate
+        collisions before downloading.
     """
     return ticker.replace("^", "_").replace("/", "_").replace(".", "_")
 
@@ -106,7 +108,25 @@ def _download_stock_data(
         DataFrame with columns: ``ds`` (datetime), ``ticker`` (str),
         ``Open``, ``High``, ``Low``, ``Close``, ``Volume`` (float),
         and ``typical_price`` (float).
+
+    Raises
+    ------
+    ValueError
+        If two distinct requested tickers map to the same cache filename
+        (e.g. ``BRK.B`` and ``BRK/B`` both map to ``BRK_B.csv``).
     """
+    filename_owners: dict[str, str] = {}
+    collisions: list[str] = []
+    for ticker in tickers:
+        filename = _safe_ticker_filename(ticker)
+        owner = filename_owners.get(filename)
+        if owner is not None and owner != ticker:
+            collisions.append(f"{owner!r} and {ticker!r} both map to {filename!r}.csv")
+        else:
+            filename_owners[filename] = ticker
+    if collisions:
+        raise ValueError("ticker cache filename collision: " + "; ".join(collisions))
+
     try:
         import yfinance as yf
     except ImportError as e:
@@ -391,11 +411,13 @@ def _fetch_sp500_wiki_tables(
     # Select tables by content, not position: the live page layout changes
     # (e.g. a navbox was once parsed as the "second table").
     const_candidates = [
-        t for t in tables
+        t
+        for t in tables
         if _table_has_columns(t, ["symbol", "security", "date added"], require_all=True)
     ]
     changes_candidates = [
-        t for t in tables
+        t
+        for t in tables
         if _table_has_columns(t, ["added", "removed"], require_all=True)
         and not _table_has_columns(t, ["vte"], require_all=False)
     ]

@@ -68,20 +68,27 @@ class FourierSeasonality(TimeSeriesModel):
         Controls hierarchical shrinkage. Higher values pull individual
         series parameters more strongly toward the shared pattern.
     shift_for_tune : bool, default=False
-        If True, learn a time shift parameter during transfer learning
-        to align seasonal patterns across time series.
+        If True and a transfer prior is active (parametric or
+        prior_from_idata), learn a time shift parameter ``fs_{i} - shift``
+        with prior ``Normal(0, period / 4)`` to align seasonal patterns
+        across time series. The shift is scalar for complete pooling and a
+        length-``n_groups`` vector for partial/individual pooling. No shift
+        parameter is created when no transfer prior is active.
     loss_factor_for_tune : float, default=0
         Regularization factor for transfer learning. Adds a one-sided
         amplitude cap for each series whose history is shorter than half
         the period:
 
-        ``-loss_factor * sum_g min(0, (1/n_t) * (||f_old||^2 - ||f_new,g||^2))``
+        ``loss_factor * sum_g min(0, (1/n_t) * (||f_old||^2 - ||f_new,g||^2))``
 
         where ``f`` is the seasonal curve evaluated on a grid of ``n_t``
         points covering one full period and ``f_old`` is the curve implied
-        by the transferred coefficients. The ``1/n_t`` normalization makes
-        the penalty independent of the grid density, and it is identical
-        across all pooling modes. ``0`` disables regularization.
+        by the transferred coefficients. Since ``min(0, old - new) <= 0``, a
+        larger-amplitude ``f_new`` receives a negative potential (a penalty)
+        while a smaller-amplitude curve is unpenalized. The ``1/n_t``
+        normalization makes the penalty independent of the grid density, and
+        it is identical across all pooling modes. ``0`` disables
+        regularization.
 
     Attributes
     ----------
@@ -171,29 +178,28 @@ class FourierSeasonality(TimeSeriesModel):
 
     def _fourier_series(self, data: pd.DataFrame, shift=None):
         # convert to days since epoch
-        t = (data["ds"] - pd.Timestamp("1970-01-01")).dt.days.values.astype(float)
+        t = (data["ds"] - pd.Timestamp("1970-01-01")).dt.days.to_numpy(dtype=float)
         if shift is not None:
-            t += shift
+            t = t + shift
 
         x_T = t * np.pi * 2
-        fourier_components = np.empty((data["ds"].shape[0], 2 * self.series_order))
-        if shift is not None and type(shift) is not np.ndarray:
-            fourier_components = pt.as_tensor_variable(fourier_components)
-
-        for i in range(self.series_order):
-            c = x_T * (i + 1) / self.period
-            if type(fourier_components) is np.ndarray:
+        if isinstance(x_T, np.ndarray):
+            fourier_components = np.empty((data["ds"].shape[0], 2 * self.series_order))
+            for i in range(self.series_order):
+                c = x_T * (i + 1) / self.period
+                # Column order is [sin_1, cos_1, sin_2, cos_2, ...], shared by
+                # the numpy path (training/regression grids) and the symbolic
+                # path (tensor shift in shifted training definitions).
                 fourier_components[:, 2 * i] = np.sin(c)
                 fourier_components[:, (2 * i) + 1] = np.cos(c)
-            else:
-                fourier_components = pt.set_subtensor(
-                    fourier_components[:, 2 * i], np.sin(c)
-                )
-                fourier_components = pt.set_subtensor(
-                    fourier_components[:, (2 * i) + 1], np.cos(c)
-                )
+            return fourier_components
 
-        return fourier_components
+        columns = []
+        for i in range(self.series_order):
+            c = x_T * (i + 1) / self.period
+            columns.append(pt.sin(c))
+            columns.append(pt.cos(c))
+        return pt.stack(columns, axis=1)
 
     def _get_beta_params_from_idata(self, idata: az.InferenceData):
         """
@@ -286,7 +292,6 @@ class FourierSeasonality(TimeSeriesModel):
             priors.
         """
         with model:
-            x = self._fourier_series(data)
             beta_key = f"fs_{self.model_idx} - beta"
 
             transferred_beta_mean = None
@@ -305,13 +310,24 @@ class FourierSeasonality(TimeSeriesModel):
                 and self.tune_method == "prior_from_idata"
                 and f"prior_{beta_key}" in priors
             ):
-                beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
                 beta = pm.Deterministic(beta_key, priors[f"prior_{beta_key}"])
-                transferred_beta_mean = beta_mean
+                if idata is not None and beta_key in idata["posterior"]:
+                    beta_mean, _ = self._get_beta_params_from_idata(idata)
+                    transferred_beta_mean = beta_mean
             else:
                 beta = pm.Normal(
                     beta_key, self.beta_mean, self.beta_sd, shape=2 * self.series_order
                 )
+
+            if self.shift_for_tune and transferred_beta_mean is not None:
+                shift = pm.Normal(
+                    f"fs_{self.model_idx} - shift",
+                    mu=0,
+                    sigma=self.period / 4,
+                )
+                x = self._fourier_series(data, shift)
+            else:
+                x = self._fourier_series(data)
 
             if transferred_beta_mean is not None:
                 reg_ds = pd.DataFrame(
@@ -321,6 +337,9 @@ class FourierSeasonality(TimeSeriesModel):
                         )
                     }
                 )
+                # The regression grid stays unshifted: over a full period the
+                # Fourier energy ||f||^2 is invariant to a phase/time shift, so
+                # the amplitude cap does not need the learned shift.
                 reg_x = self._fourier_series(reg_ds)
                 old = pm.math.sum(reg_x * transferred_beta_mean, axis=1)
                 new = pm.math.sum(reg_x * beta, axis=1)
@@ -370,7 +389,6 @@ class FourierSeasonality(TimeSeriesModel):
             priors.
         """
         with model:
-            x = self._fourier_series(data)
             beta_key = f"fs_{self.model_idx} - beta"
 
             beta_sd = self.beta_sd
@@ -393,11 +411,12 @@ class FourierSeasonality(TimeSeriesModel):
                 and self.tune_method == "prior_from_idata"
                 and f"prior_{beta_key}" in priors
             ):
-                beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
                 beta_shared = pm.Deterministic(
                     f"fs_{self.model_idx} - beta_shared", priors[f"prior_{beta_key}"]
                 )
-                transferred_beta_mean = beta_mean
+                if idata is not None and beta_key in idata["posterior"]:
+                    beta_mean, beta_sd = self._get_beta_params_from_idata(idata)
+                    transferred_beta_mean = beta_mean
             else:
                 beta_shared = pm.Normal(
                     f"fs_{self.model_idx} - beta_shared",
@@ -422,6 +441,17 @@ class FourierSeasonality(TimeSeriesModel):
                 beta_shared + beta_z_offset * beta_sigma,
             )
 
+            if self.shift_for_tune and transferred_beta_mean is not None:
+                shift = pm.Normal(
+                    f"fs_{self.model_idx} - shift",
+                    mu=0,
+                    sigma=self.period / 4,
+                    shape=self.n_groups,
+                )
+                x = self._fourier_series(data, shift[self.group])
+            else:
+                x = self._fourier_series(data)
+
             if transferred_beta_mean is not None:
                 reg_ds = pd.DataFrame(
                     {
@@ -430,6 +460,8 @@ class FourierSeasonality(TimeSeriesModel):
                         )
                     }
                 )
+                # Full-period Fourier energy is phase-invariant, so the
+                # regression grid stays unshifted even when a shift is learned.
                 reg_x = self._fourier_series(reg_ds)
                 old = pm.math.sum(reg_x * transferred_beta_mean, axis=1)
                 new = pm.math.dot(beta, reg_x.T)
@@ -487,7 +519,6 @@ class FourierSeasonality(TimeSeriesModel):
             priors.
         """
         with model:
-            x = self._fourier_series(data)
             beta_key = f"fs_{self.model_idx} - beta"
 
             transferred_beta_mean = None
@@ -529,6 +560,17 @@ class FourierSeasonality(TimeSeriesModel):
                     shape=(self.n_groups, 2 * self.series_order),
                 )
 
+            if self.shift_for_tune and transferred_beta_mean is not None:
+                shift = pm.Normal(
+                    f"fs_{self.model_idx} - shift",
+                    mu=0,
+                    sigma=self.period / 4,
+                    shape=self.n_groups,
+                )
+                x = self._fourier_series(data, shift[self.group])
+            else:
+                x = self._fourier_series(data)
+
             if transferred_beta_mean is not None:
                 reg_ds = pd.DataFrame(
                     {
@@ -537,6 +579,8 @@ class FourierSeasonality(TimeSeriesModel):
                         )
                     }
                 )
+                # Full-period Fourier energy is phase-invariant, so the
+                # regression grid stays unshifted even when a shift is learned.
                 reg_x = self._fourier_series(reg_ds)
                 old = pm.math.sum(reg_x * transferred_beta_mean, axis=1)
                 new = pm.math.dot(beta, reg_x.T)
@@ -630,7 +674,7 @@ class FourierSeasonality(TimeSeriesModel):
     def _predict_map(self, future, map_approx):
         forecasts = []
         self._predict_columns = {}
-        for group_code in self.groups_.keys():
+        for group_code in self.groups_:
             beta_key = f"fs_{self.model_idx} - beta"
             if beta_key in map_approx:
                 beta = map_approx[beta_key]
@@ -652,23 +696,44 @@ class FourierSeasonality(TimeSeriesModel):
                     beta = beta.reshape(-1)[group_code]
             else:
                 beta = beta.reshape(2 * self.series_order)
+            shift_key = f"fs_{self.model_idx} - shift"
+            shift = None
+            if shift_key in map_approx:
+                shift_value = np.asarray(map_approx[shift_key], dtype=float)
+                if self.pool_type != "complete":
+                    if shift_value.ndim == 0:
+                        shift = float(shift_value)
+                    elif shift_value.size == 1:
+                        shift = float(shift_value.reshape(-1)[0])
+                    else:
+                        shift = float(shift_value.reshape(-1)[group_code])
+                else:
+                    shift = float(shift_value.reshape(-1)[0])
             forecasts.append(
-                self._det_seasonality_posterior(beta, self._fourier_series(future))
+                self._det_seasonality_posterior(
+                    beta, self._fourier_series(future, shift)
+                )
             )
             self._predict_columns[f"fs_{self.model_idx}_{group_code}"] = forecasts[-1]
 
         return np.vstack(forecasts)
 
     def _predict_mcmc(self, future, trace):
-        shift = trace["posterior"].get(f"fs_{self.model_idx} - shift", None)
-        if shift is not None:
-            shift = shift.mean()
+        shift_key = f"fs_{self.model_idx} - shift"
+        shift_samples = None
+        if shift_key in trace["posterior"]:
+            shift_arr = np.asarray(
+                trace["posterior"][shift_key].to_numpy(), dtype=float
+            )
+            shift_samples = (
+                shift_arr.mean(axis=(0, 1)) if shift_arr.ndim >= 3 else shift_arr.mean()
+            )
 
         beta_key = f"fs_{self.model_idx} - beta"
 
         forecasts = []
         self._predict_columns = {}
-        for group_code in self.groups_.keys():
+        for group_code in self.groups_:
             # Get beta, averaging over chains and draws
             if beta_key in trace["posterior"]:
                 beta = trace["posterior"][beta_key].to_numpy().mean(axis=(0, 1))
@@ -680,6 +745,17 @@ class FourierSeasonality(TimeSeriesModel):
             # Handle per-group parameters
             if self.pool_type != "complete":
                 beta = beta[group_code]
+
+            shift = None
+            if shift_samples is not None:
+                if self.pool_type != "complete":
+                    shift_arr = np.asarray(shift_samples, dtype=float)
+                    if shift_arr.ndim == 0 or shift_arr.size == 1:
+                        shift = float(shift_arr.reshape(-1)[0])
+                    else:
+                        shift = float(shift_arr.reshape(-1)[group_code])
+                else:
+                    shift = float(np.asarray(shift_samples, dtype=float).reshape(-1)[0])
 
             forecast = self._det_seasonality_posterior(
                 beta, self._fourier_series(future, shift)

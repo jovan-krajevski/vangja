@@ -7,14 +7,12 @@ tested here because they download from external URLs.
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from vangja.datasets.synthetic import (
     _fourier_series,
     generate_hierarchical_products,
     generate_multi_store_data,
 )
-
 
 # ---------------------------------------------------------------------------
 # _fourier_series

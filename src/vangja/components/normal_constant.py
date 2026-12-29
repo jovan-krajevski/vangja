@@ -233,7 +233,11 @@ class NormalConstant(TimeSeriesModel):
                 and self.tune_method == "prior_from_idata"
                 and f"prior_{c_key}" in priors
             ):
-                mu, sd = self._get_params_from_idata(idata)
+                # The source moments only set the hierarchy scale; when the
+                # caller supplies priors without idata, keep the component's
+                # own sd as the fallback instead of dereferencing idata.
+                if idata is not None and c_key in idata["posterior"]:
+                    _, sd = self._get_params_from_idata(idata)
                 c_shared = pm.Deterministic(
                     f"nc_{self.model_idx} - c_shared", priors[f"prior_{c_key}"]
                 )
@@ -398,10 +402,20 @@ class NormalConstant(TimeSeriesModel):
         self._predict_columns = {}
         c_key = f"nc_{self.model_idx} - c"
 
-        for group_code in self.groups_.keys():
-            c_value = map_approx[c_key]
+        for group_code in self.groups_:
+            c_value = np.asarray(map_approx[c_key], dtype=float)
+            # find_MAP squeezes singleton dims: handle scalar/1-d arrays from
+            # single-group partial or individual fits as well as per-group
+            # vectors for multi-series panels.
             if self.pool_type != "complete":
-                c_value = c_value[group_code]
+                if c_value.ndim == 0:
+                    c_value = float(c_value)
+                elif c_value.size == 1:
+                    c_value = float(c_value.reshape(-1)[0])
+                else:
+                    c_value = float(c_value.reshape(-1)[group_code])
+            else:
+                c_value = float(c_value.reshape(-1)[0])
 
             forecast = np.ones(len(future)) * c_value
             forecasts.append(forecast)
@@ -431,12 +445,17 @@ class NormalConstant(TimeSeriesModel):
         self._predict_columns = {}
         c_key = f"nc_{self.model_idx} - c"
 
-        for group_code in self.groups_.keys():
-            c_samples = trace["posterior"][c_key].to_numpy()
+        for group_code in self.groups_:
+            c_samples = np.asarray(trace["posterior"][c_key].to_numpy(), dtype=float)
 
-            if self.pool_type != "complete":
-                c_value = c_samples[:, :, group_code].mean()
+            if (
+                self.pool_type != "complete"
+                and c_samples.ndim >= 3
+                and c_samples.shape[-1] > 1
+            ):
+                c_value = c_samples[..., group_code].mean()
             else:
+                # Complete pooling or a squeezed singleton group.
                 c_value = c_samples.mean()
 
             forecast = np.ones(len(future)) * c_value
@@ -495,6 +514,40 @@ class NormalConstant(TimeSeriesModel):
         model_idxs["nc"] = model_idxs.get("nc", 0)
         self.model_idx = model_idxs["nc"]
         model_idxs["nc"] += 1
+
+    def _get_marginal_prior_vars(self) -> list[str]:
+        """Source-posterior variable read by ``tune_method='parametric'``."""
+        if self.tune_method != "parametric":
+            return []
+        return [f"nc_{self.model_idx} - c"]
+
+    def _get_marginal_prior_params(self, idata: az.InferenceData) -> dict[str, dict]:
+        """Marginal moments used by the parametric prior, including overrides."""
+        c_key = f"nc_{self.model_idx} - c"
+        if self.tune_method != "parametric" or c_key not in idata["posterior"]:
+            return {}
+        mu, sd = self._get_params_from_idata(idata)
+        overrides = [
+            name
+            for name in ("override_mu_for_tune", "override_sd_for_tune")
+            if getattr(self, name) is not None
+        ]
+        return {
+            c_key: {
+                "source_variable": c_key,
+                "prior_family": "normal",
+                "mean": mu,
+                "sd": sd,
+                "transform": (
+                    "normal(loc=mean(c) or override_mu_for_tune, "
+                    "scale=std(c) or override_sd_for_tune)"
+                ),
+                "sd_convention": "posterior standard deviation (numpy std, ddof=0)",
+                "broadcast_over_groups": self.pool_type != "complete",
+                "override_applied": bool(overrides),
+                "override_fields": overrides,
+            }
+        }
 
     def _get_prior_var_names(self) -> list[str]:
         if self.tune_method != "prior_from_idata":

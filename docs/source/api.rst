@@ -122,6 +122,16 @@ metrics
 
 .. autofunction:: vangja.utils.metrics
 
+relative_mae
+~~~~~~~~~~~~
+
+.. autofunction:: vangja.utils.relative_mae
+
+persistence_forecast
+~~~~~~~~~~~~~~~~~~~~
+
+.. autofunction:: vangja.utils.persistence_forecast
+
 remove_random_gaps
 ~~~~~~~~~~~~~~~~~~
 
@@ -232,6 +242,11 @@ get_sp500_tickers_for_range
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. autofunction:: vangja.datasets.get_sp500_tickers_for_range
+
+get_sp500_tickers_at_date
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. autofunction:: vangja.datasets.get_sp500_tickers_at_date
 
 Types
 -----

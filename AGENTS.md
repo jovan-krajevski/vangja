@@ -43,7 +43,7 @@ HPC: `case_studies/singularity*.def`, `case_studies/submit_ablation*.slurm`.
 
 ## Vangja/PyMC gotchas
 
-- Dependencies are pinned deliberately: `pymc[nutpie]~=6.2`, `numpy>=2.0,<2.5`, `numba>=0.66`. Do not relax without checking `pytensor.link.numba.dispatch` imports.
+- Dependencies are pinned deliberately: `pymc[nutpie]~=6.5.1`, `pytensor~=3.4.1`, `numpy>=2.0,<2.6`, `numba>=0.68.1`. Do not relax without checking `pytensor.link.numba.dispatch` imports.
 - ArviZ 1.x is DataTree-based: build fixtures with `az.InferenceData(xr.Dataset(), children={group: xr.DataTree(ds)})`; no `az.waic`, `az.compare` has no `ic`.
 - pytensor 3: use `pt.tensor.as_tensor` (no `pt.constant`/`pt.as_tensor_variable`).
 - PyMC variable names must not contain commas, brackets or dots: `{type}_{i} - {param}` only. Never encode priors/config in names.

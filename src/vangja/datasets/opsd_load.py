@@ -9,19 +9,94 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
+import tempfile
 import urllib.parse
 import urllib.request
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from next_loop.registry import DatasetSpec
-from next_loop.common import read_json, utc_now, write_json_atomic
-from next_loop.workflow_state import sha256_file
+
+@dataclass(frozen=True)
+class DatasetSpec:
+    """Minimal dataset metadata required by :class:`OPSDAdapter`."""
+
+    dataset_id: str
+    slug: str
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def read_json(path: Path, default: Any = None) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return default
+
+
+def write_json_atomic(path: Path, payload: Any) -> None:
+    """Write JSON via a temp file in the same directory and atomic rename."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = json.dumps(payload, indent=2, sort_keys=False, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        tmp_path.replace(path)
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _peer_country(code: str, eligible_codes: Iterable[str]) -> str | None:
+    """Return the geographically nearest eligible country capital."""
+    others = sorted(c for c in eligible_codes if c != code)
+    if not others:
+        return None
+    if code in CAPS:
+        _, lat, lon = CAPS[code]
+        best = None
+        best_d = float("inf")
+        for other in others:
+            if other not in CAPS:
+                continue
+            _, lat2, lon2 = CAPS[other]
+            d = math.hypot(
+                (lat - lat2) * 111.0,
+                (lon - lon2) * 111.0 * math.cos(math.radians((lat + lat2) / 2)),
+            )
+            if d < best_d:
+                best, best_d = other, d
+        if best is not None:
+            return best
+    return others[0]
+
 
 OPSD_URL = (
     "https://data.open-power-system-data.org/time_series/2019-06-05/"
@@ -112,24 +187,35 @@ class OPSDAdapter:
         except ValueError:
             rel = str(path)
         files = self._provenance.setdefault("files", {})
-        if rel not in files or not isinstance(files[rel], dict):
+        existing = files.get(rel)
+        if not isinstance(existing, dict):
+            existing = None
+        stat = path.stat()
+        current_sha = sha256_file(path)
+        if (
+            existing is None
+            or existing.get("bytes") != stat.st_size
+            or existing.get("mtime_ns") != stat.st_mtime_ns
+            or existing.get("sha256") != current_sha
+        ):
             files[rel] = {
                 "source": source,
                 "licence": licence,
                 "retrieved_at": utc_now(),
-                "bytes": path.stat().st_size,
+                "bytes": stat.st_size,
+                "mtime_ns": stat.st_mtime_ns,
+                "sha256": current_sha,
             }
-        elif files[rel].get("bytes") != path.stat().st_size or "sha256" not in files[rel]:
+        else:
             files[rel].update(
                 {
                     "source": source,
                     "licence": licence,
-                    "retrieved_at": utc_now(),
-                    "bytes": path.stat().st_size,
+                    "bytes": stat.st_size,
+                    "mtime_ns": stat.st_mtime_ns,
+                    "sha256": current_sha,
                 }
             )
-        if "sha256" not in files[rel]:
-            files[rel]["sha256"] = sha256_file(path)
         write_json_atomic(self.provenance_path, self._provenance)
 
     def _download(self, url: str, target: Path) -> None:
@@ -140,7 +226,10 @@ class OPSDAdapter:
         )
         tmp = target.with_suffix(target.suffix + ".part")
         try:
-            with urllib.request.urlopen(request, timeout=180) as response, tmp.open("wb") as out:
+            with (
+                urllib.request.urlopen(request, timeout=180) as response,
+                tmp.open("wb") as out,
+            ):
                 while True:
                     chunk = response.read(1 << 20)
                     if not chunk:
@@ -168,13 +257,19 @@ class OPSDAdapter:
         self._record_file(self.csv_path, OPSD_URL, OPSD_LICENCE)
         return self.csv_path
 
-    def ensure_nasa_csv(self, code: str, start: pd.Timestamp, end: pd.Timestamp) -> Path:
+    def ensure_nasa_csv(
+        self, code: str, start: pd.Timestamp, end: pd.Timestamp
+    ) -> Path:
         if code not in CAPS:
-            raise KeyError(f"unknown OPSD country code {code!r}; no capital coordinates")
+            raise KeyError(
+                f"unknown OPSD country code {code!r}; no capital coordinates"
+            )
         self.nasa_dir.mkdir(parents=True, exist_ok=True)
         target = self.nasa_dir / f"{code}_{start:%Y%m%d}_{end:%Y%m%d}.csv"
         if target.is_file():
-            self._record_file(target, NASA_DAILY_URL, "NASA POWER public data (attribute)")
+            self._record_file(
+                target, NASA_DAILY_URL, "NASA POWER public data (attribute)"
+            )
             return target
         city, lat, lon = CAPS[code]
         query = urllib.parse.urlencode(
@@ -189,7 +284,11 @@ class OPSDAdapter:
             }
         )
         self._download(f"{NASA_DAILY_URL}?{query}", target)
-        self._record_file(target, f"{NASA_DAILY_URL} ({city}, lat={lat}, lon={lon})", "NASA POWER public data (attribute)")
+        self._record_file(
+            target,
+            f"{NASA_DAILY_URL} ({city}, lat={lat}, lon={lon})",
+            "NASA POWER public data (attribute)",
+        )
         return target
 
     # ------------------------------------------------------------------
@@ -266,7 +365,7 @@ class OPSDAdapter:
             date_str = ts_chunk["cet_cest_timestamp"].astype(str).str[:10]
             allowed = (date_str <= cutoff_str).to_numpy()
             if allowed.all():
-                prefix_rows += int(len(ts_chunk))
+                prefix_rows += len(ts_chunk)
                 continue
             # OPSD is chronological; take the leading allowed rows in this
             # chunk, then stop.  If future rows are interspersed (unexpected),
@@ -292,7 +391,9 @@ class OPSDAdapter:
         raw["local_date"] = self._local_date_series(raw["cet_cest_timestamp"])
         if len(raw):
             assert pd.Timestamp(raw["local_date"].max()) <= cutoff
-        raw = raw.loc[(raw["local_date"] >= start) & (raw["local_date"] <= cutoff)].copy()
+        raw = raw.loc[
+            (raw["local_date"] >= start) & (raw["local_date"] <= cutoff)
+        ].copy()
         targets: dict[str, pd.DataFrame] = {}
         sources: dict[str, str] = {}
         for code in want:
@@ -339,9 +440,12 @@ class OPSDAdapter:
         df.columns = [str(c).strip() for c in df.columns]
         required = {"YEAR", "MO", "DY", "T2M"}
         if not required.issubset(df.columns):
-            raise ValueError(f"unexpected NASA POWER CSV header in {path}: {list(df.columns)}")
+            raise ValueError(
+                f"unexpected NASA POWER CSV header in {path}: {list(df.columns)}"
+            )
         df["ds"] = pd.to_datetime(
-            dict(year=df["YEAR"], month=df["MO"], day=df["DY"]), errors="coerce"
+            {"year": df["YEAR"], "month": df["MO"], "day": df["DY"]},
+            errors="coerce",
         )
         df["y"] = pd.to_numeric(df["T2M"], errors="coerce")
         df.loc[df["y"] <= -900, "y"] = np.nan
@@ -378,7 +482,7 @@ class OPSDAdapter:
         eligible: list[str] = []
         excluded: dict[str, str] = {}
         for code in sorted(targets):
-            n = int(len(targets[code]))
+            n = len(targets[code])
             if n >= min_train_days:
                 eligible.append(code)
             else:
@@ -406,18 +510,25 @@ class OPSDAdapter:
         if arm == "context_S":
             own = all_targets[code].copy()
             own["ds"] = pd.to_datetime(own["ds"])
-            own = own[(own["ds"] >= start) & (own["ds"] <= end)].copy().reset_index(drop=True)
+            own = (
+                own[(own["ds"] >= start) & (own["ds"] <= end)]
+                .copy()
+                .reset_index(drop=True)
+            )
             if len(own) < 730:
                 raise ValueError(f"temporal-self context_n={len(own)} (<730)")
             return own[["ds", "y"]]
         if arm == "context_P":
-            from next_loop.audit import _peer_country
             peer = _peer_country(code, sorted(eligible_codes))
             if peer is None:
                 raise ValueError("no eligible peer country")
             peer_df = all_targets[peer].copy()
             peer_df["ds"] = pd.to_datetime(peer_df["ds"])
-            out = peer_df[(peer_df["ds"] >= start) & (peer_df["ds"] <= end)].dropna().reset_index(drop=True)
+            out = (
+                peer_df[(peer_df["ds"] >= start) & (peer_df["ds"] <= end)]
+                .dropna()
+                .reset_index(drop=True)
+            )
             if len(out) < 730:
                 raise ValueError(f"peer {peer} context_n={len(out)} (<730)")
             return out[["ds", "y"]]
@@ -434,7 +545,9 @@ class OPSDAdapter:
             if not pieces:
                 raise ValueError("no aggregate context series available")
             agg = pd.concat(pieces, axis=1).mean(axis=1).dropna()
-            out = pd.DataFrame({"ds": agg.index, "y": agg.to_numpy(dtype=float)}).reset_index(drop=True)
+            out = pd.DataFrame(
+                {"ds": agg.index, "y": agg.to_numpy(dtype=float)}
+            ).reset_index(drop=True)
             if len(out) < 730:
                 raise ValueError(f"aggregate context_n={len(out)} (<730)")
             return out

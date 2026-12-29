@@ -1,12 +1,12 @@
 """Tests for vangja.time_series module."""
 
+from unittest.mock import patch
+
+import arviz as az
 import numpy as np
 import pandas as pd
 import pymc as pm
 import pytest
-from unittest.mock import patch
-
-import arviz as az
 
 from vangja.components import (
     FlatTrend,
@@ -16,10 +16,8 @@ from vangja.components import (
 )
 from vangja.time_series import (
     AdditiveTimeSeries,
-    CombinedTimeSeries,
     MultiplicativeTimeSeries,
     SimpleMultiplicativeTimeSeries,
-    TimeSeriesModel,
     _drop_dense_hess_inv,
     _mcmc_diagnostics,
 )
@@ -58,7 +56,6 @@ class TestTimeSeriesModelScaling:
     def test_process_data_maxabs_scaler(self, sample_data):
         """Test maxabs scaling."""
         lt = LinearTrend()
-        original_max = sample_data["y"].abs().max()
         lt._process_data(sample_data.copy(), "maxabs", "complete", None)
 
         assert lt.y_scale_params["scaler"] == "maxabs"
@@ -547,7 +544,7 @@ class TestFitSeedsAndSamplerDispatch:
 
     def test_mapx_receives_random_seed(self, small_data):
         with patch(
-            "vangja.time_series.pmx.find_MAP", return_value=_fake_map_result()
+            "vangja.time_series.pm.find_MAP", return_value=_fake_map_result()
         ) as mock_map:
             model = FlatTrend()
             model.fit(small_data, method="mapx", random_seed=42, progressbar=False)
@@ -563,7 +560,7 @@ class TestFitSeedsAndSamplerDispatch:
             model.fit(small_data, method="nuts", map_starts=2, progressbar=False)
 
         with patch(
-            "vangja.time_series.pmx.find_MAP", return_value=_fake_map_result()
+            "vangja.time_series.pm.find_MAP", return_value=_fake_map_result()
         ) as mock_map:
             model = FlatTrend()
             model.fit(small_data, method="mapx", random_seed=42, progressbar=False)
@@ -652,9 +649,7 @@ class TestFitSeedsAndSamplerDispatch:
 
     def test_advi_receives_random_seed(self, small_data):
         fake = _fake_approx()
-        with patch(
-            "vangja.time_series.pm.fit", return_value=fake
-        ) as mock_fit:
+        with patch("vangja.time_series.pm.fit", return_value=fake) as mock_fit:
             model = FlatTrend()
             model.fit(
                 small_data,
@@ -753,7 +748,7 @@ class TestIncludeSourceInTarget:
 
 
 def _fake_map_result():
-    """Minimal InferenceData-like return for pmx.find_MAP."""
+    """Minimal InferenceData-like return for pm.find_MAP."""
     return az.from_dict(
         {
             "posterior": {
@@ -809,9 +804,7 @@ class TestMcmcDiagnosticsInFitInfo:
         assert diag["n_params_ess_bulk_below_400"] >= 0
         assert diag["n_divergences"] == 0
         assert diag["max_tree_depth"] == 4
-        assert diag["min_bfmi"] == pytest.approx(
-            float(az.bfmi(trace)["energy"].min())
-        )
+        assert diag["min_bfmi"] == pytest.approx(float(az.bfmi(trace)["energy"].min()))
 
     @pytest.mark.parametrize("n_chains", [2, 3])
     def test_bfmi_matches_arviz_for_known_energy(self, n_chains):
@@ -827,13 +820,10 @@ class TestMcmcDiagnosticsInFitInfo:
             }
         )
         diag = _mcmc_diagnostics(trace)
-        assert diag["min_bfmi"] == pytest.approx(
-            float(az.bfmi(trace)["energy"].min())
-        )
+        assert diag["min_bfmi"] == pytest.approx(float(az.bfmi(trace)["energy"].min()))
 
     def test_real_nutpie_trace_records_non_null_diagnostics(self):
         """A real nutpie trace (2 chains) must populate every gate field."""
-        rng = np.random.default_rng(0)
         dates = pd.date_range("2020-01-01", periods=30)
         data = pd.DataFrame(
             {"ds": dates, "y": np.sin(2 * np.pi * np.arange(30) / 7), "series": "s"}
@@ -864,15 +854,12 @@ class TestMcmcDiagnosticsInFitInfo:
         )
 
     def test_diagnostics_failure_is_recorded_not_silent(self):
-        trace = az.from_dict(
-            {"posterior": {"a": np.zeros((2, 4))}}
-        )
+        trace = az.from_dict({"posterior": {"a": np.zeros((2, 4))}})
         dates = pd.date_range("2020-01-01", periods=30)
-        data = pd.DataFrame(
-            {"ds": dates, "y": np.zeros(30), "series": "s"}
-        )
-        with patch("vangja.time_series.pm.sample", return_value=trace), patch(
-            "vangja.time_series.az.summary", side_effect=RuntimeError("boom")
+        data = pd.DataFrame({"ds": dates, "y": np.ones(30), "series": "s"})
+        with (
+            patch("vangja.time_series.pm.sample", return_value=trace),
+            patch("vangja.time_series.az.summary", side_effect=RuntimeError("boom")),
         ):
             model = FlatTrend()
             model.fit(
@@ -929,12 +916,8 @@ class TestMcmcDiagnosticsInFitInfo:
 
     def test_map_fit_does_not_record_mcmc_diagnostics(self):
         dates = pd.date_range("2020-01-01", periods=30)
-        data = pd.DataFrame(
-            {"ds": dates, "y": np.zeros(30), "series": "s"}
-        )
-        with patch(
-            "vangja.time_series.pmx.find_MAP", return_value=_fake_map_result()
-        ):
+        data = pd.DataFrame({"ds": dates, "y": np.ones(30), "series": "s"})
+        with patch("vangja.time_series.pm.find_MAP", return_value=_fake_map_result()):
             model = FlatTrend()
             model.fit(data, method="mapx", progressbar=False)
         assert "mcmc_diagnostics" not in model.fit_info
@@ -947,9 +930,7 @@ class TestMapOptimizerDiagnostics:
         from scipy.optimize import OptimizeResult
         from scipy.sparse.linalg import LinearOperator
 
-        operator = LinearOperator(
-            (4, 4), matvec=lambda v: v, rmatvec=lambda v: v
-        )
+        operator = LinearOperator((4, 4), matvec=lambda v: v, rmatvec=lambda v: v)
         result = OptimizeResult(x=np.zeros(4), fun=1.0, hess_inv=operator)
 
         out = _drop_dense_hess_inv(result)

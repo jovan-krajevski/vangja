@@ -3,8 +3,22 @@ import matplotlib
 matplotlib.use("Agg")
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.abspath("../../src"))
+
+# Prefer a bundled pandoc binary (from the optional pypandoc-binary package)
+# when no system pandoc is on PATH, so `uv run sphinx-build` works locally.
+try:
+    import pypandoc
+
+    _pandoc = Path(pypandoc.get_pandoc_path())
+    if _pandoc.is_file():
+        os.environ["PATH"] = (
+            str(_pandoc.parent) + os.pathsep + os.environ.get("PATH", "")
+        )
+except Exception:
+    pass
 # Configuration file for the Sphinx documentation builder.
 #
 # For the full list of built-in configuration values, see the documentation:
@@ -15,7 +29,12 @@ sys.path.insert(0, os.path.abspath("../../src"))
 
 project = "vangja"
 author = "Jovan Krajevski, Biljana Tojtovska Ribarski"
-release = "0.2.0"
+try:
+    from importlib.metadata import version as _pkg_version
+
+    release = _pkg_version("vangja")
+except Exception:
+    release = "0.2.4"
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -36,7 +55,7 @@ source_suffix = {
     ".md": "markdown",
 }
 
-templates_path = ["_templates"]
+templates_path = []
 exclude_patterns = []
 
 # -- Options for autodoc -----------------------------------------------------
@@ -47,6 +66,8 @@ autodoc_default_options = {
     "undoc-members": True,
     "show-inheritance": True,
 }
+# Inherited component attributes are documented on the base class once.
+autodoc_inherit_docstrings = False
 
 # Don't show the full module path in class names
 add_module_names = False
@@ -86,7 +107,7 @@ nbsphinx_execute_arguments = [
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 html_theme = "sphinx_book_theme"
-html_static_path = ["_static"]
+html_static_path = []
 
 html_theme_options = {
     "repository_url": "https://github.com/jovan-krajevski/vangja",

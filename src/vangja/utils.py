@@ -27,6 +27,7 @@ plot_prior_predictive
     Plot prior predictive samples against observed data.
 """
 
+import inspect
 import itertools
 
 import arviz as az
@@ -34,6 +35,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from scipy import stats
+from scipy.special import logsumexp
 from sklearn.metrics import (
     mean_absolute_error,
     mean_absolute_percentage_error,
@@ -45,13 +47,17 @@ from vangja.types import PoolType
 
 
 def remove_random_gaps(
-    df: pd.DataFrame, n_gaps: int = 4, gap_fraction: float = 0.2
+    df: pd.DataFrame,
+    n_gaps: int = 4,
+    gap_fraction: float = 0.2,
+    random_state: int | np.random.Generator | None = None,
 ) -> pd.DataFrame:
     """Remove random continuous intervals (gaps) from a time series DataFrame.
 
-    Creates realistic missing-data scenarios by removing ``n_gaps``
+    Creates realistic missing-data scenarios by removing exactly ``n_gaps``
     non-overlapping contiguous blocks from the data. Each block removes
-    approximately ``gap_fraction`` of the total data points.
+    ``int(len(df) * gap_fraction)`` rows, guaranteed by placing the gaps via a
+    stars-and-bars partition of the rows that remain.
 
     Parameters
     ----------
@@ -61,6 +67,10 @@ def remove_random_gaps(
         Number of contiguous intervals to remove.
     gap_fraction : float, default 0.2
         Fraction of total data points removed per gap.
+    random_state : int, np.random.Generator or None, default None
+        Seed or generator for gap placement. When ``None`` the legacy global
+        ``numpy.random`` state is used; when given, a local generator is used
+        without mutating global NumPy random state.
 
     Returns
     -------
@@ -71,7 +81,8 @@ def remove_random_gaps(
     Raises
     ------
     ValueError
-        If the total number of points to remove exceeds the length of the
+        If ``gap_fraction`` rounds to fewer than one row per gap, or if the
+        total number of points to remove is at least the length of the
         DataFrame.
 
     Examples
@@ -87,6 +98,13 @@ def remove_random_gaps(
     """
     n = len(df)
     gap_size = int(n * gap_fraction)
+
+    if gap_size < 1:
+        raise ValueError(
+            f"Cannot remove gaps: gap_fraction={gap_fraction} yields "
+            f"gap_size={gap_size} for data with {n} rows."
+        )
+
     total_gap_size = n_gaps * gap_size
 
     if total_gap_size >= n:
@@ -94,23 +112,50 @@ def remove_random_gaps(
             f"Cannot remove {n_gaps} gaps of {gap_fraction * 100}% each from data"
         )
 
-    # Generate non-overlapping gap start positions
-    available_indices = list(range(n - gap_size))
-    gap_starts = []
+    if n_gaps == 0:
+        return df.copy().reset_index(drop=True)
 
+    if random_state is None:
+        rng = np.random
+    elif isinstance(random_state, np.random.Generator):
+        rng = random_state
+    else:
+        rng = np.random.default_rng(random_state)
+
+    def _random_composition(total: int, parts: int) -> list[int]:
+        """Split ``total`` into ``parts`` non-negative random integers."""
+        if parts == 1:
+            return [int(total)]
+        bars = np.sort(rng.choice(total + parts - 1, size=parts - 1, replace=False))
+        chunks: list[int] = []
+        previous = -1
+        for bar in bars:
+            bar_int = int(bar)
+            chunks.append(bar_int - previous - 1)
+            previous = bar_int
+        chunks.append(int(total + parts - 2 - previous))
+        return chunks
+
+    remaining = n - total_gap_size
+    if remaining >= n_gaps - 1:
+        # Reserve one kept row between adjacent gaps so the n_gaps blocks
+        # remain distinct contiguous runs whenever the data allows it.
+        free_rows = remaining - (n_gaps - 1)
+        allocations = _random_composition(free_rows, n_gaps + 1)
+        separator = 1
+    else:
+        allocations = _random_composition(remaining, n_gaps + 1)
+        separator = 0
+
+    gap_starts: list[int] = []
+    cursor = 0
     for i in range(n_gaps):
-        if not available_indices:
-            break
-        start = np.random.choice(available_indices)
-        gap_starts.append(start)
-        # Remove indices that would overlap with this gap
-        available_indices = [
-            idx
-            for idx in available_indices
-            if idx >= start + gap_size or idx + gap_size <= start
-        ]
+        cursor += allocations[i]
+        if i > 0:
+            cursor += separator
+        gap_starts.append(cursor)
+        cursor += gap_size
 
-    # Create mask for rows to keep
     keep_mask = np.ones(n, dtype=bool)
     for start in gap_starts:
         keep_mask[start : start + gap_size] = False
@@ -161,16 +206,19 @@ def get_group_definition(
     >>> print(mapping)
     {0: 'A', 1: 'B'}
     """
+    if len(data) == 0:
+        raise ValueError("Cannot determine group definition from an empty DataFrame.")
+
     pool_cols = "series"
     if pool_type == "complete":
         group = np.zeros(len(data), dtype="int")
         group_mapping = {0: data.iloc[0][pool_cols]}
         n_groups = 1
     else:
-        data[pool_cols] = pd.Categorical(data[pool_cols])
-        group = data[pool_cols].cat.codes.values
-        group_mapping = dict(enumerate(data[pool_cols].cat.categories))
-        n_groups = data[pool_cols].nunique()
+        codes, uniques = pd.factorize(data[pool_cols], sort=True)
+        group = np.asarray(codes, dtype=int)
+        group_mapping = {i: name for i, name in enumerate(uniques)}
+        n_groups = len(group_mapping)
 
     return group, n_groups, group_mapping
 
@@ -232,7 +280,10 @@ def filter_predictions_by_series(
 
 
 def metrics(
-    y_true: pd.DataFrame, future: pd.DataFrame, pool_type: PoolType = "complete"
+    y_true: pd.DataFrame,
+    future: pd.DataFrame,
+    pool_type: PoolType = "complete",
+    group_mapping: dict[int, str] | None = None,
 ) -> pd.DataFrame:
     """Calculate evaluation metrics for time series predictions.
 
@@ -253,6 +304,16 @@ def metrics(
     pool_type : PoolType
         Type of pooling performed when sampling. Used to determine group
         assignments in y_true.
+    group_mapping : dict[int, str] or None, default None
+        Optional explicit mapping from group code to series name (for example
+        the model's ``group_mapping``/``groups_``). When provided, predictions
+        are aligned to truth rows by series name using ``yhat_{group_code}``,
+        so subset or non-contiguous group codes are scored correctly. When
+        omitted, ``y_true`` defines the groups; for partial/individual pooling
+        the number of ``yhat_<code>`` columns must match the number of unique
+        series in ``y_true``. For complete pooling with multiple series, each
+        series is evaluated against the shared ``yhat_0`` column and receives
+        its own row.
 
     Returns
     -------
@@ -294,18 +355,19 @@ def metrics(
         "mae": {},
         "mape": {},
     }
-    test_group, _, test_groups_ = get_group_definition(processed_y_true, pool_type)
-    for group_code, group_name in test_groups_.items():
-        group_idx = test_group == group_code
-        y_true_group = processed_y_true[group_idx][["ds", "y"]]
 
-        # Merge predictions with test data on ds to correctly align dates
-        merged = y_true_group.merge(
-            future[["ds", f"yhat_{group_code}"]],
+    def _record(group_code: int, group_name: str, group_rows: pd.DataFrame) -> None:
+        yhat_col = f"yhat_{group_code}"
+        if yhat_col not in future.columns:
+            raise ValueError(
+                f"Predictions are missing column '{yhat_col}' required for "
+                f"series '{group_name}'."
+            )
+        merged = group_rows[["ds", "y"]].merge(
+            future[["ds", yhat_col]],
             on="ds",
             how="inner",
         )
-
         if len(merged) == 0:
             raise ValueError(
                 f"No matching dates found between test data and predictions for "
@@ -313,11 +375,43 @@ def metrics(
             )
 
         y = merged["y"]
-        yhat = merged[f"yhat_{group_code}"]
+        yhat = merged[yhat_col]
         metrics_dict["mse"][group_name] = mean_squared_error(y, yhat)
         metrics_dict["rmse"][group_name] = root_mean_squared_error(y, yhat)
         metrics_dict["mae"][group_name] = mean_absolute_error(y, yhat)
         metrics_dict["mape"][group_name] = mean_absolute_percentage_error(y, yhat)
+
+    if group_mapping is not None:
+        for group_code, group_name in group_mapping.items():
+            group_rows = processed_y_true[processed_y_true["series"] == group_name]
+            if group_rows.empty:
+                continue
+            _record(group_code, group_name, group_rows)
+    elif pool_type == "complete":
+        for group_name in pd.unique(processed_y_true["series"]):
+            group_rows = processed_y_true[processed_y_true["series"] == group_name]
+            _record(0, group_name, group_rows)
+    else:
+        if pool_type in ("partial", "individual"):
+            yhat_cols = [
+                col
+                for col in future.columns
+                if isinstance(col, str)
+                and col.startswith("yhat_")
+                and col[len("yhat_") :].isdigit()
+            ]
+            n_series = processed_y_true["series"].nunique()
+            if len(yhat_cols) != n_series:
+                raise ValueError(
+                    f"Number of yhat_<code> columns ({len(yhat_cols)}) does not "
+                    f"match the number of unique series in y_true ({n_series}). "
+                    "Pass group_mapping to align predictions by series name."
+                )
+        test_group, _, test_groups_ = get_group_definition(processed_y_true, pool_type)
+        for group_code, group_name in test_groups_.items():
+            group_idx = test_group == group_code
+            group_rows = processed_y_true[group_idx]
+            _record(group_code, group_name, group_rows)
 
     return pd.DataFrame(metrics_dict)
 
@@ -426,6 +520,95 @@ def persistence_forecast(train_df: pd.DataFrame, test_df: pd.DataFrame) -> pd.Da
     return pd.concat(rows, ignore_index=True)
 
 
+def _select_observation_dim(data_array, name: str) -> str:
+    """Identify the observation dimension of a log-likelihood DataArray."""
+    dims = list(data_array.dims)
+    sample_names = {"chain", "draw", "sample"}
+    candidates = [dim for dim in dims if str(dim).lower() not in sample_names]
+    if not candidates:
+        raise ValueError(
+            f"Model {name!r} log_likelihood variable has no non-sample "
+            f"observation dimension (dims={dims})."
+        )
+    if len(candidates) == 1:
+        return candidates[0]
+    preferred = [
+        dim
+        for dim in candidates
+        if "obs" in str(dim).lower() or "y" in str(dim).lower()
+    ]
+    if len(preferred) == 1:
+        return preferred[0]
+    if preferred:
+        candidates = preferred
+    raise ValueError(
+        f"Could not uniquely identify the observation dimension of model "
+        f"{name!r} log_likelihood (candidates={candidates}, dims={dims})."
+    )
+
+
+def _pointwise_log_likelihood(idt, name: str) -> np.ndarray:
+    """Return a ``(n_samples, n_obs)`` pointwise log-likelihood matrix."""
+    if not hasattr(idt, "log_likelihood"):
+        raise ValueError(
+            f"Model '{name}' is missing the log_likelihood group; "
+            "call model.compute_log_likelihood() before comparing models."
+        )
+    ll_group = idt.log_likelihood
+    if not ll_group.data_vars:
+        raise ValueError(f"Model '{name}' has an empty log_likelihood group.")
+
+    arrays: list[np.ndarray] = []
+    expected_shape: tuple[int, int] | None = None
+    for var_name in ll_group.data_vars:
+        data_array = ll_group[var_name]
+        obs_dim = _select_observation_dim(data_array, f"{name}.{var_name}")
+        obs_axis = list(data_array.dims).index(obs_dim)
+        values = np.asarray(data_array.values)
+        moved = np.moveaxis(values, obs_axis, -1)
+        n_samples = int(np.prod(moved.shape[:-1])) if moved.ndim > 1 else 1
+        pointwise = moved.reshape(n_samples, moved.shape[-1])
+        if expected_shape is None:
+            expected_shape = pointwise.shape
+        elif pointwise.shape != expected_shape:
+            raise ValueError(
+                f"Model '{name}' log_likelihood variables have incompatible "
+                f"pointwise shapes: expected {expected_shape}, got "
+                f"{pointwise.shape} for variable '{var_name}'."
+            )
+        arrays.append(pointwise)
+
+    if len(arrays) == 1:
+        return arrays[0]
+    return np.sum(np.stack(arrays, axis=0), axis=0)
+
+
+def _waic_from_log_likelihood(
+    idata, name: str = "<model>"
+) -> tuple[float, float, float]:
+    """Compute ``(elpd_waic, p_waic, waic)`` stably from an InferenceData.
+
+    This helper is self-contained so other modules (e.g. ``time_series``) can
+    mirror the same numerically stable WAIC definition: lppd uses
+    ``scipy.special.logsumexp`` instead of ``log(mean(exp(...)))``, multiple
+    ``log_likelihood`` variables with compatible pointwise shapes are summed,
+    and the observation dimension is identified by name rather than position.
+    """
+    pointwise = _pointwise_log_likelihood(idata, name)
+    n_samples = int(pointwise.shape[0])
+    if n_samples < 2:
+        raise ValueError(
+            f"Model '{name}' has {n_samples} log-likelihood sample(s); "
+            "WAIC requires at least 2 draws for the p_waic variance term."
+        )
+    lppd_i = logsumexp(pointwise, axis=0) - np.log(n_samples)
+    lppd = float(np.nansum(lppd_i))
+    p_waic = float(np.nansum(np.var(pointwise, axis=0, ddof=1)))
+    elpd_waic = lppd - p_waic
+    waic = -2.0 * elpd_waic
+    return elpd_waic, p_waic, waic
+
+
 def _compare_waic_table(resolved: dict[str, az.InferenceData]) -> pd.DataFrame:
     """Compute a WAIC comparison table for arviz >= 1.x (which removed ``ic``).
 
@@ -438,8 +621,8 @@ def _compare_waic_table(resolved: dict[str, az.InferenceData]) -> pd.DataFrame:
     ----------
     resolved : dict[str, az.InferenceData]
         Mapping of model names to InferenceData objects. Each must contain a
-        ``log_likelihood`` group with at least one data variable whose
-        trailing dimension is the observation dimension.
+        ``log_likelihood`` group with one or more data variables that share a
+        compatible pointwise shape ``(n_samples, n_obs)``.
 
     Returns
     -------
@@ -449,24 +632,7 @@ def _compare_waic_table(resolved: dict[str, az.InferenceData]) -> pd.DataFrame:
     """
     rows: list[dict] = []
     for name, idt in resolved.items():
-        if not hasattr(idt, "log_likelihood"):
-            raise ValueError(
-                f"Model '{name}' is missing the log_likelihood group; "
-                "call model.compute_log_likelihood() before comparing models."
-            )
-        ll_group = idt.log_likelihood
-        if not ll_group.data_vars:
-            raise ValueError(f"Model '{name}' has an empty log_likelihood group.")
-        # Use the first data variable in the log_likelihood group
-        ll = ll_group[list(ll_group.data_vars)[0]].values
-        # Pointwise log-likelihood: shape (..., n_obs)
-        pointwise = ll.reshape(-1, ll.shape[-1])
-        with np.errstate(divide="ignore"):
-            lppd_i = np.log(np.exp(pointwise).mean(axis=0))
-        lppd = float(np.nansum(lppd_i))
-        p_waic = float(np.nansum(pointwise.var(axis=0, ddof=1)))
-        elpd_waic = lppd - p_waic
-        waic = -2.0 * elpd_waic
+        elpd_waic, p_waic, waic = _waic_from_log_likelihood(idt, name)
         rows.append(
             {
                 "name": name,
@@ -486,6 +652,20 @@ def _compare_waic_table(resolved: dict[str, az.InferenceData]) -> pd.DataFrame:
     table["rank"] = table["waic"].rank(method="min").astype(int)
     table = table.set_index("name")
     return table.sort_values("waic")
+
+
+def _az_compare_accepts_ic() -> bool:
+    """Return whether the installed ``az.compare`` accepts an ``ic`` keyword."""
+    try:
+        parameters = inspect.signature(az.compare).parameters
+    except (TypeError, ValueError):
+        return False
+    if "ic" in parameters:
+        return True
+    return any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    )
 
 
 def compare_models(
@@ -532,18 +712,123 @@ def compare_models(
                 "Fit with an MCMC or VI method."
             )
 
+    supports_ic = _az_compare_accepts_ic()
     if ic == "waic":
-        try:
+        if supports_ic:
             return az.compare(resolved, ic=ic)  # type: ignore[call-arg]
-        except TypeError:
-            # arviz >= 1.x dropped the ic argument and az.waic
-            return _compare_waic_table(resolved)
+        # arviz >= 1.x dropped the ic argument and az.waic
+        return _compare_waic_table(resolved)
     if ic == "loo":
-        try:
+        if supports_ic:
             return az.compare(resolved, ic=ic)  # type: ignore[call-arg]
-        except TypeError:
-            return az.compare(resolved)  # type: ignore[arg-type]
+        return az.compare(resolved)  # type: ignore[arg-type]
     raise ValueError(f"Unknown information criterion '{ic}'. Use 'loo' or 'waic'.")
+
+
+def _identify_obs_dim(data_array, context: str = "predictive") -> str:
+    """Identify the observation dimension of a predictive DataArray by name."""
+    dims = list(data_array.dims)
+    sample_dim_names = {"chain", "draw", "sample"}
+    candidates = [dim for dim in dims if str(dim).lower() not in sample_dim_names]
+    if not candidates:
+        raise ValueError(
+            f"Could not identify an observation dimension in {context} "
+            f"(dims={dims}); expected a non-chain/draw dimension."
+        )
+    if len(candidates) == 1:
+        return candidates[0]
+    preferred = [
+        dim
+        for dim in candidates
+        if "obs" in str(dim).lower() or "y" in str(dim).lower()
+    ]
+    if len(preferred) == 1:
+        return preferred[0]
+    if preferred:
+        candidates = preferred
+    raise ValueError(
+        f"Could not uniquely identify an observation dimension in {context}: "
+        f"candidates={candidates}, dims={dims}."
+    )
+
+
+def _prepare_predictive_selection(pp, series_idx, group, context: str):
+    """Validate series/group arguments and subset a predictive group."""
+    if (series_idx is None) != (group is None):
+        raise ValueError(
+            "series_idx and group must be provided together or both omitted."
+        )
+    obs_dim = _identify_obs_dim(pp["obs"], context)
+    if series_idx is None:
+        return pp, obs_dim, None, None, None
+
+    group_arr = np.asarray(group)
+    if pp.sizes.get(obs_dim) != len(group_arr):
+        raise ValueError(
+            f"Observation dimension '{obs_dim}' of {context} has length "
+            f"{pp.sizes.get(obs_dim)}, but group has length {len(group_arr)}."
+        )
+    mask = group_arr == series_idx
+    if not np.any(mask):
+        raise ValueError(
+            f"series_idx {series_idx} is not present in the provided group array."
+        )
+    idx = np.flatnonzero(mask)
+    return pp.isel({obs_dim: idx}), obs_dim, group_arr, mask, idx
+
+
+def _extract_obs_matrix(pp, obs_dim: str) -> np.ndarray:
+    """Flatten predictive sample dims and keep the observation axis last."""
+    obs_da = pp["obs"]
+    values = np.asarray(obs_da.values)
+    obs_axis = list(obs_da.dims).index(obs_dim)
+    moved = np.moveaxis(values, obs_axis, -1)
+    return moved.reshape(-1, moved.shape[-1])
+
+
+def _align_x_axis(t, group_arr, group_mask, selected_len: int) -> np.ndarray:
+    """Align an optional x-axis array with the selected observations."""
+    if t is None:
+        return np.arange(selected_len)
+    t_arr = np.asarray(t)
+    if group_arr is not None:
+        if len(t_arr) == len(group_arr):
+            return t_arr[group_mask]
+        if len(t_arr) == selected_len:
+            return t_arr
+        raise ValueError(
+            f"t has length {len(t_arr)} but must match the group length "
+            f"({len(group_arr)}) or the selected series length ({selected_len})."
+        )
+    if len(t_arr) != selected_len:
+        raise ValueError(
+            f"t has length {len(t_arr)} but the predictive data has "
+            f"{selected_len} observations."
+        )
+    return t_arr
+
+
+def _select_observed_data(
+    data: pd.DataFrame, group_arr, group_mask, selected_len: int
+) -> pd.DataFrame:
+    """Align observed data with the selected predictive observations."""
+    data_series = data
+    if group_arr is not None:
+        if len(data) == len(group_arr):
+            data_series = data[group_mask]
+        elif len(data) == selected_len:
+            data_series = data
+        else:
+            raise ValueError(
+                f"data has length {len(data)} but must match the group length "
+                f"({len(group_arr)}) or the selected series length ({selected_len})."
+            )
+    if len(data_series) != selected_len:
+        raise ValueError(
+            f"Observed data has {len(data_series)} points but the predictive "
+            f"data has {selected_len} observations."
+        )
+    return data_series
 
 
 def prior_predictive_coverage(
@@ -603,21 +888,9 @@ def prior_predictive_coverage(
     >>> print(f"{coverage * 100:.1f}% of prior samples are within [-2, 2]")
     """
     pp = prior_predictive.prior_predictive
-    if series_idx is not None and group is not None:
-        # Find the observation dimension (the one aligned with group)
-        obs_dim = next(
-            (dim for dim, size in pp.sizes.items() if size == len(group)), None
-        )
-        if obs_dim is None:
-            raise ValueError(
-                "Could not find an observation dimension matching group length."
-            )
-
-        # Indices where group == series_idx
-        idx_group = [i for i, g in enumerate(group) if g == series_idx]
-
-        # Subset prior_predictive to only those positions
-        pp = pp.isel({obs_dim: idx_group})
+    pp, _, _, _, _ = _prepare_predictive_selection(
+        pp, series_idx, group, "prior predictive"
+    )
 
     obs = pp["obs"].values
     mask = (obs >= low) & (obs <= high)
@@ -705,27 +978,11 @@ def plot_prior_predictive(
         _, ax = plt.subplots(figsize=(14, 5))
 
     pp = prior_predictive.prior_predictive
-    if series_idx is not None and group is not None:
-        # Find the observation dimension (the one aligned with smart_home_model.group)
-        obs_dim = next(
-            (dim for dim, size in pp.sizes.items() if size == len(group)), None
-        )
-        if obs_dim is None:
-            raise ValueError(
-                "Could not find an observation dimension matching group length."
-            )
-
-        # Indices where group == series_idx
-        idx_group = [i for i, g in enumerate(group) if g == series_idx]
-
-        # Subset prior_predictive to only those positions
-        pp = pp.isel({obs_dim: idx_group})
-
-    obs = pp["obs"].values
-    # shape: (chains, draws, n_obs)
-    obs_flat = obs.reshape(-1, obs.shape[-1])
-
-    x_axis = np.arange(obs_flat.shape[1]) if t is None else t
+    pp, obs_dim, group_arr, group_mask, _ = _prepare_predictive_selection(
+        pp, series_idx, group, "prior predictive"
+    )
+    obs_flat = _extract_obs_matrix(pp, obs_dim)
+    x_axis = _align_x_axis(t, group_arr, group_mask, obs_flat.shape[1])
 
     # HDI band
     if show_hdi:
@@ -749,11 +1006,9 @@ def plot_prior_predictive(
         ax.plot(x_axis, obs_flat[i], color="C0", alpha=0.1, lw=0.5)
 
     if data is not None:
-        data_series = data
-        if series_idx is not None and group is not None:
-            # Filter data to the specified series
-            data_series = data[group == series_idx]
-
+        data_series = _select_observed_data(
+            data, group_arr, group_mask, obs_flat.shape[1]
+        )
         ax.plot(
             x_axis, data_series["y"].values, color="C1", lw=2, label="Observed data"
         )
@@ -842,26 +1097,11 @@ def plot_posterior_predictive(
         _, ax = plt.subplots(figsize=(14, 5))
 
     pp = posterior_predictive.posterior_predictive
-    if series_idx is not None and group is not None:
-        # Find the observation dimension (the one aligned with group)
-        obs_dim = next(
-            (dim for dim, size in pp.sizes.items() if size == len(group)), None
-        )
-        if obs_dim is None:
-            raise ValueError(
-                "Could not find an observation dimension matching group length."
-            )
-
-        # Indices where group == series_idx
-        idx_group = [i for i, g in enumerate(group) if g == series_idx]
-
-        # Subset posterior_predictive to only those positions
-        pp = pp.isel({obs_dim: idx_group})
-
-    obs = pp["obs"].values
-    obs_flat = obs.reshape(-1, obs.shape[-1])
-
-    x_axis = np.arange(obs_flat.shape[1]) if t is None else t
+    pp, obs_dim, group_arr, group_mask, _ = _prepare_predictive_selection(
+        pp, series_idx, group, "posterior predictive"
+    )
+    obs_flat = _extract_obs_matrix(pp, obs_dim)
+    x_axis = _align_x_axis(t, group_arr, group_mask, obs_flat.shape[1])
 
     # HDI band
     if show_hdi:
@@ -885,11 +1125,9 @@ def plot_posterior_predictive(
         ax.plot(x_axis, obs_flat[i], color="C0", alpha=0.1, lw=0.5)
 
     if data is not None:
-        data_series = data
-        if series_idx is not None and group is not None:
-            # Filter data to the specified series
-            data_series = data[group == series_idx]
-
+        data_series = _select_observed_data(
+            data, group_arr, group_mask, obs_flat.shape[1]
+        )
         ax.plot(
             x_axis, data_series["y"].values, color="C1", lw=2, label="Observed data"
         )
@@ -960,8 +1198,27 @@ def plot_prior_posterior(
     ...     },
     ... )
     """
+    if not prior_params:
+        raise ValueError("prior_params must contain at least one prior specification.")
     if var_names is None:
         var_names = list(prior_params.keys())
+    if len(var_names) == 0:
+        raise ValueError("var_names must contain at least one variable name.")
+
+    supported_dists = {"normal", "halfnormal", "laplace"}
+    for var in var_names:
+        if var not in prior_params:
+            raise ValueError(
+                f"No prior specification found for variable '{var}' in prior_params."
+            )
+        spec = prior_params[var]
+        dist_name = str(spec.get("dist", "")).lower()
+        if dist_name not in supported_dists:
+            raise ValueError(
+                f"Unsupported prior distribution '{spec.get('dist')}' for "
+                f"variable '{var}'. Supported distributions are "
+                "'normal', 'halfnormal', and 'laplace'."
+            )
 
     n = len(var_names)
     ncols = min(3, n)
@@ -973,10 +1230,16 @@ def plot_prior_posterior(
 
     for i, var in enumerate(var_names):
         ax = axes.flat[i]
-        # Posterior
-        post_samples = trace.posterior[var].values.flatten()
+        # Posterior samples: drop non-finite values defensively
+        post_samples = np.asarray(trace.posterior[var].values).flatten()
+        finite_samples = post_samples[np.isfinite(post_samples)]
+        if finite_samples.size == 0:
+            plt.close(fig)
+            raise ValueError(
+                f"Posterior samples for variable '{var}' contain no finite values."
+            )
         ax.hist(
-            post_samples,
+            finite_samples,
             bins=50,
             density=True,
             alpha=0.5,
@@ -986,7 +1249,7 @@ def plot_prior_posterior(
 
         # Prior
         p = prior_params[var]
-        x = np.linspace(post_samples.min() - 1, post_samples.max() + 1, 300)
+        x = np.linspace(finite_samples.min() - 1, finite_samples.max() + 1, 300)
         dist_name = str(p["dist"]).lower()
         if dist_name == "normal":
             pdf = stats.norm.pdf(x, loc=p.get("mu", 0), scale=p.get("sigma", 1))
@@ -995,7 +1258,12 @@ def plot_prior_posterior(
         elif dist_name == "laplace":
             pdf = stats.laplace.pdf(x, loc=p.get("mu", 0), scale=p.get("b", 1))
         else:
-            pdf = np.zeros_like(x)
+            plt.close(fig)
+            raise ValueError(
+                f"Unsupported prior distribution '{p['dist']}' for variable "
+                f"'{var}'. Supported distributions are 'normal', 'halfnormal', "
+                "and 'laplace'."
+            )
 
         ax.plot(x, pdf, "C3-", lw=2, label="Prior")
         ax.set_title(var, fontsize=9)
@@ -1017,6 +1285,8 @@ def prior_sensitivity_analysis(
     fit_kwargs: dict | None = None,
     metric_data: pd.DataFrame | None = None,
     horizon: int = 0,
+    freq: str = "D",
+    pool_type: PoolType = "complete",
 ) -> pd.DataFrame:
     """Run prior sensitivity analysis by fitting a model under varied priors.
 
@@ -1041,12 +1311,23 @@ def prior_sensitivity_analysis(
         configuration.
     horizon : int, default 0
         Forecast horizon used when computing metrics.
+    freq : str, default "D"
+        Frequency passed to ``model.predict(..., freq=freq)`` when computing
+        metrics. Set this to the data frequency for non-daily series.
+    pool_type : PoolType, default "complete"
+        Pooling type passed to :func:`metrics`.
 
     Returns
     -------
     pd.DataFrame
         One row per configuration with the varied parameter values and, if
         ``metric_data`` is provided, the resulting forecast metrics.
+
+    Raises
+    ------
+    ValueError
+        Metric computation errors are not swallowed; any mismatch between
+        predictions and ``metric_data`` propagates from :func:`metrics`.
 
     Examples
     --------
@@ -1074,14 +1355,10 @@ def prior_sensitivity_analysis(
         row = dict(kw)
 
         if metric_data is not None:
-            pred = model.predict(horizon=horizon, freq="D")
-            try:
-                m = metrics(metric_data, pred, pool_type="complete")
-                for col in m.columns:
-                    row[col] = m.iloc[0][col]
-            except Exception:
-                for col in ["mse", "rmse", "mae", "mape"]:
-                    row[col] = np.nan
+            pred = model.predict(horizon=horizon, freq=freq)
+            m = metrics(metric_data, pred, pool_type=pool_type)
+            for col in m.columns:
+                row[col] = m.iloc[0][col]
 
         rows.append(row)
 

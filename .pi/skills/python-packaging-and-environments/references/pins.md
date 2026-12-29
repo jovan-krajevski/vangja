@@ -9,12 +9,15 @@ relax a pin to make a local install succeed; find the interaction that breaks.
 | Requirement | Pin | Why |
 |---|---|---|
 | Python | `>=3.12` | uses modern typing syntax; the container builds 3.13 |
-| PyMC | `pymc[nutpie]~=6.2` | PyMC 6 line; nutpie is the NUTS backend used by the fixed case studies. Every reported NUTS fit must state this version (`fit_info` records it) |
-| PyMC extras | `pymc-extras~=0.14.0` | `pmx.find_MAP` (JAX backend) is the default `mapx` method; the transfer MVN prior uses its DataTree helpers |
-| BlackJAX | `blackjax~=1.6.2` | alternative NUTS backend; keep aligned with pymc-extras |
-| scikit-learn | `scikit-learn~=1.9.0` | preprocessing/metrics used by the package and case studies |
-| numba | `>=0.66.0` | transitive via preliz. `0.63.0b1` crashes on import with `numpy>=2.0` (`np.trapz` removed); `<=0.66` crashes with `numpy>=2.5` (`np.row_stack` removed); pytensor caps numba at `<=0.66` |
-| numpy | `>=2.0,<2.5` | the other half of the numba triangle. The `windows`/`numba` combination is the reason the upper bound exists; do not widen it without re-running the numba dispatch import |
+| PyMC | `pymc[nutpie]~=6.5.1` | PyMC 6.5 line; nutpie is the NUTS backend used by the fixed case studies. Every reported NUTS fit must state this version (`fit_info` records it). `mapx` uses `pymc.find_MAP(backend="jax")`. |
+| PyTensor | `pytensor~=3.4.1` | pinned with PyMC 6.5; pytensor caps numba at `<=0.68.1` |
+| PyMC extras | `pymc-extras~=0.20.0` | transfer MVN prior uses its DataTree helpers (`pmx.find_MAP` is deprecated; `mapx` calls `pymc.find_MAP`) |
+| BlackJAX | `blackjax~=1.7.1` | pinned for compatibility; the `blackjax` NUTS backend is not supported by vangja |
+| scikit-learn | `scikit-learn~=1.10.0` | preprocessing/metrics used by the package and case studies |
+| JAX | `jax>=0.9.0` | `mapx` JAX backend and numpyro NUTS backend (currently 0.12.2 in the lock) |
+| NumPyro | `numpyro>=0.23.0` | optional-but-advertised NUTS backend (`nuts_sampler="numpyro"`) |
+| numba | `>=0.68.1` | transitive via preliz. `0.63.0b1` crashes on import with `numpy>=2.0` (`np.trapz` removed); numba 0.68.1 requires `numpy<2.6`; pytensor 3.4.1 caps numba at `<=0.68.1` |
+| numpy | `>=2.0,<2.6` | the other half of the numba triangle (numba 0.68.1 requires `<2.6`). Do not widen without re-running the numba dispatch import |
 
 ## Extras
 
@@ -22,8 +25,8 @@ relax a pin to make a local install succeed; find the interaction that breaks.
 |---|---|---|
 | `datasets` | `pyreadr`, `yfinance`, `lxml`, `kagglehub`, `requests` | `01_fetch_data.py`, loaders that download (never at run time) |
 | `test` | `pytest`, `pytest-cov` | `uv run pytest` |
-| `docs` | `sphinx`, `sphinx-book-theme`, `myst-parser`, `nbsphinx`, `pandoc`, `ipykernel` | `cd docs && make html` |
-| `dev` | `vangja[test,docs]`, `ruff` | local formatting/lint |
+| `docs` | `sphinx>=9.1` (9.2 requires Python>=3.13 while the package supports 3.12), `sphinx-book-theme`, `myst-parser`, `nbsphinx`, `pandoc`, `ipykernel` | `cd docs && make html` (system `pandoc` binary is still needed by nbsphinx) |
+| `dev` | `vangja[test,docs]`, `ruff` | local lint/format |
 | `reproducibility` | `vangja[datasets]`, `statsmodels`, `matplotlib`, `seaborn` | classical baselines and report scripts |
 
 `uv sync --frozen --extra test --extra datasets` is the experiment environment;

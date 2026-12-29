@@ -374,6 +374,32 @@ class FlatTrend(TimeSeriesModel):
         self.model_idx = model_idxs["ft"]
         model_idxs["ft"] += 1
 
+    def _get_marginal_prior_vars(self) -> list[str]:
+        """Source-posterior variable read by ``tune_method='parametric'``."""
+        if self.tune_method != "parametric":
+            return []
+        return [f"ft_{self.model_idx} - intercept"]
+
+    def _get_marginal_prior_params(self, idata: az.InferenceData) -> dict[str, dict]:
+        """Marginal moments used by the parametric prior."""
+        key = f"ft_{self.model_idx} - intercept"
+        if self.tune_method != "parametric" or key not in idata["posterior"]:
+            return {}
+        mu, sd = self._get_params_from_idata(idata)
+        return {
+            key: {
+                "source_variable": key,
+                "prior_family": "normal",
+                "mean": mu,
+                "sd": sd,
+                "transform": "normal(loc=mean(intercept), scale=std(intercept))",
+                "sd_convention": "posterior standard deviation (numpy std, ddof=0)",
+                "broadcast_over_groups": self.pool_type != "complete",
+                "override_applied": False,
+                "override_fields": [],
+            }
+        }
+
     def _get_prior_var_names(self) -> list[str]:
         if self.tune_method != "prior_from_idata":
             return []
@@ -392,14 +418,15 @@ class FlatTrend(TimeSeriesModel):
         Returns
         -------
         dict
-            Initial values mapping model variables to their starting values.
+            Initial values keyed by model variable name.
         """
         intercepts = []
-        for key in sorted(self.groups_.keys()):
+        for key in sorted(self.groups_):
             intercepts.append(initvals.get(f"intercept_{key}", 0))
 
         result = {}
-        intercept_var = model.named_vars[f"ft_{self.model_idx} - intercept"]
+        intercept_name = f"ft_{self.model_idx} - intercept"
+        intercept_var = model.named_vars[intercept_name]
 
         # Only set initvals for free RVs (skip Deterministic from prior_from_idata)
         if intercept_var in model.free_RVs:
@@ -407,10 +434,12 @@ class FlatTrend(TimeSeriesModel):
             # partial-free) pooling creates a shape-(n_groups,) variable, so
             # the initval must be an array even when n_groups == 1 (a scalar
             # initval for a vector variable breaks ADVI's start handling).
+            # Keys are string names: name-keyed overrides are unambiguous for
+            # pymc.find_MAP and keep initvals consistent across starts.
             if self.pool_type == "complete":
-                result[intercept_var] = intercepts[0] or 0
+                result[intercept_name] = intercepts[0] or 0
             else:
-                result[intercept_var] = np.array([i or 0 for i in intercepts])
+                result[intercept_name] = np.array([i or 0 for i in intercepts])
 
         return result
 
@@ -435,7 +464,7 @@ class FlatTrend(TimeSeriesModel):
         """
         forecasts = []
         self._predict_columns = {}
-        for group_code in self.groups_.keys():
+        for group_code in self.groups_:
             intercept = np.asarray(
                 map_approx[f"ft_{self.model_idx} - intercept"], dtype=float
             )
@@ -481,7 +510,7 @@ class FlatTrend(TimeSeriesModel):
         """
         forecasts = []
         self._predict_columns = {}
-        for group_code in self.groups_.keys():
+        for group_code in self.groups_:
             intercept_samples = trace["posterior"][
                 f"ft_{self.model_idx} - intercept"
             ].to_numpy()

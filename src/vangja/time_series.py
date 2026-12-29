@@ -114,14 +114,10 @@ def map_start_seed(base_seed: int, start_index: int) -> int:
 def _named_initvals(initvals: dict) -> dict:
     """Copy an initval dict keyed by PyMC variable *name*.
 
-    The historical single-start path passes the dict returned by
-    ``get_initval``, whose keys are free-RV objects.  ``pmx.find_MAP`` calls
-    ``freeze_dims_and_data``, which clones the model; RV-object keys from the
-    unfrozen model no longer match the frozen clones and are silently dropped
-    by ``make_initial_point_fn``.  That behaviour is preserved for start 0
-    (the reproduction path), but a perturbed start must actually reach the
-    optimizer, so starts 1..N are passed name-keyed copies of the same values.
-    ``_initval_key_name`` keeps string keys (e.g. ``sigma``) unchanged.
+    ``get_initval`` may return free-RV objects (and components may already use
+    string names).  Normalising to names gives every MAP start the same
+    coordinate space and makes the initval digest independent of object
+    identity.  ``pymc.find_MAP`` accepts these name-keyed overrides directly.
     """
     out: dict = {}
     for key, value in initvals.items():
@@ -133,12 +129,10 @@ def _named_initvals(initvals: dict) -> dict:
 def _default_initvals(model: pm.Model) -> dict:
     """Name-keyed initial point of every free RV (transformed value space).
 
-    This is start 0's *effective* initial point for these models: the frozen
-    analytic dict is RV-object-keyed and is dropped by the freeze inside
-    ``pmx.find_MAP`` (see ``_named_initvals``).  Starts 1..N perturb this
-    point, so they start in the same region as the delivered MAP rather than
-    in the analytic-value region that the pilot showed to be far outside the
-    optimizer budget.
+    Diagnostic helper: ``model.initial_point()`` in PyMC's transformed value
+    space (for example ``sigma_log__``).  Multi-start perturbed starts are
+    built from the analytic :func:`_named_initvals` point instead, in the
+    same coordinate space as start 0.
     """
     point = model.initial_point()
     names = {var.name for var in model.continuous_value_vars}
@@ -152,13 +146,11 @@ def _default_initvals(model: pm.Model) -> dict:
 
 
 def perturb_map_initvals(initvals: dict, seed: int) -> dict:
-    """Declared seeded perturbation of the effective start-0 initial point.
+    """Declared seeded perturbation of a name-keyed analytic initval point.
 
-    Every entry receives additive ``Normal(0, 0.1)`` jitter in the transformed
-    value space that ``pmx.find_MAP`` optimizes in (``model.initial_point()``
-    returns transformed value variables, e.g. ``sigma_log__``), so positive
-    parameters stay in their support without a special case.  The dict keys
-    are preserved (starts 1..N are passed name-keyed).
+    Every entry receives additive ``Normal(0, 0.1)`` jitter in the same
+    primitive coordinate space as the start-0 analytic initvals.  The dict
+    keys are preserved (starts 1..N are passed name-keyed).
     """
     rng = np.random.default_rng(int(seed))
     out: dict = {}
@@ -242,7 +234,8 @@ def _map_diagnostics_from_result(map_result) -> dict | None:
                 diag[f"{key}_l2"] = float(np.linalg.norm(arr))
                 diag[f"{key}_shape"] = list(arr.shape)
         return diag
-    except Exception:  # pragma: no cover - diagnostics never break a fit
+    except Exception:  # noqa: BLE001
+        # Diagnostics must never break a fit.
         return None
 
 
@@ -254,7 +247,7 @@ def _map_start_record(
     diag: dict | None,
     warnings_seen: list[str] | None = None,
     x_vector: np.ndarray | None = None,
-    initval_origin: str = "frozen_analytic_dict",
+    initval_origin: str = "analytic_dict",
 ) -> dict:
     """One serialisable per-start record for ``fit_info['map_multistart']``.
 
@@ -298,19 +291,58 @@ def _map_start_record(
 def _drop_dense_hess_inv(result):
     """Drop L-BFGS-B's low-rank inverse-Hessian from a MAP OptimizeResult.
 
-    ``pymc_extras`` turns every attribute of the scipy result into an xarray
-    DataArray, materializing an n-by-n ``LinearOperator`` as a dense matrix.
-    That conversion is quadratic in the parameter count and was the memory
-    peak that OOM-killed the individual-pooling stocks cells.  The value is a
-    low-rank approximation of the inverse Hessian, not a posterior covariance;
-    vangja only reports its norm.  Setting it to ``None`` keeps the optimizer
-    result truthful (the attribute is absent) and changes no MAP point.
+    Legacy compatibility helper retained for callers/tests that built MAP
+    results through older pymc-extras versions, which materialized an n-by-n
+    ``LinearOperator`` as a dense matrix.  Current ``pymc.find_MAP`` (6.5+)
+    already serializes the L-BFGS inverse Hessian as compact ``hess_inv_sk`` /
+    ``hess_inv_yk`` vector pairs; applying this helper is therefore harmless
+    and changes no MAP point.
     """
     from scipy.sparse.linalg import LinearOperator
 
     if isinstance(result.get("hess_inv"), LinearOperator):
         result["hess_inv"] = None
     return result
+
+
+def _pointwise_log_likelihood(ll_group):
+    """Return a ``(n_draws, n_obs)`` pointwise log-likelihood matrix.
+
+    Supports a single or multiple ``log_likelihood`` data variables.  The
+    observation dimension(s) are every dimension other than ``chain`` /
+    ``draw``; sample dimensions are flattened and, if a log-likelihood group
+    has several variables (for example independent observation blocks), their
+    pointwise values are summed observation-by-observation.
+    """
+    data_vars = list(ll_group.data_vars)
+    if not data_vars:
+        raise ValueError(
+            "WAIC requires the log_likelihood group; "
+            "call model.compute_log_likelihood() first."
+        )
+    blocks: list[np.ndarray] = []
+    for name in data_vars:
+        da = ll_group[name]
+        dims = list(da.dims)
+        sample_dims = [d for d in dims if d in ("chain", "draw")]
+        obs_dims = [d for d in dims if d not in sample_dims]
+        if not obs_dims:
+            raise ValueError(
+                f"log_likelihood variable {name!r} has no observation dimension"
+            )
+        ordered = da.transpose(*(sample_dims + obs_dims))
+        values = np.asarray(ordered.values, dtype=float)
+        n_sample = (
+            int(np.prod([da.sizes[d] for d in sample_dims])) if sample_dims else 1
+        )
+        blocks.append(values.reshape(n_sample, -1))
+    first_shape = blocks[0].shape
+    if any(block.shape != first_shape for block in blocks[1:]):
+        raise ValueError(
+            "log_likelihood data variables have incompatible sample/observation "
+            f"shapes: {[block.shape for block in blocks]}"
+        )
+    return np.sum(blocks, axis=0)
 
 
 # Project thresholds (see .pi/skills/bayesian-workflow/references/thresholds.md).
@@ -338,7 +370,7 @@ def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
     out: dict = {
         "n_chains": int(trace.posterior.sizes["chain"]),
         "n_draws": int(trace.posterior.sizes["draw"]),
-        "n_params": int(len(summary)),
+        "n_params": len(summary),
         "rhat_defined": False,
         "max_r_hat": None,
         "min_ess_bulk": None,
@@ -366,9 +398,7 @@ def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
                 )
                 if target == "max_r_hat":
                     out["rhat_defined"] = True
-                    out["n_params_r_hat_above_1.01"] = int(
-                        (finite > R_HAT_LIMIT).sum()
-                    )
+                    out["n_params_r_hat_above_1.01"] = int((finite > R_HAT_LIMIT).sum())
                 elif target == "min_ess_bulk":
                     out["n_params_ess_bulk_below_400"] = int(
                         (finite < ESS_BULK_LIMIT).sum()
@@ -521,6 +551,29 @@ class TimeSeriesModel:
             },
         )
 
+    @staticmethod
+    def _validate_y_scale(
+        y_params: YScaleParams, group_name: str | None = None
+    ) -> None:
+        """Validate that a target scaling denominator is usable and finite."""
+        label = f" for series {group_name!r}" if group_name is not None else ""
+        y_min = float(y_params["y_min"])
+        y_max = float(y_params["y_max"])
+        if not (np.isfinite(y_min) and np.isfinite(y_max)):
+            raise ValueError(f"Non-finite y scaling parameters{label}")
+        scaler = y_params["scaler"]
+        if scaler == "maxabs":
+            if not y_max > 0:
+                raise ValueError(
+                    f"maxabs scaling requires at least one nonzero y value{label}; "
+                    f"got max(abs(y))={y_max}"
+                )
+        elif not y_max > y_min:
+            raise ValueError(
+                f"minmax scaling requires non-constant y values{label}; "
+                f"got y_min={y_min}, y_max={y_max}"
+            )
+
     def _process_data(
         self,
         data: pd.DataFrame,
@@ -542,64 +595,104 @@ class TimeSeriesModel:
         t_scale_params: TScaleParams | None
             Whether to override scale parameters for ds (predictor).
         """
-        self.data = data.reset_index(drop=True).dropna()
-        self.data["ds"] = pd.to_datetime(self.data["ds"])
-        self.data["t"] = 0.0
-        self.data["y"] = self.data["y"].astype(float)
-        if "series" not in self.data.columns:
-            self.data["series"] = "series"
+        if scaler not in ("maxabs", "minmax"):
+            raise ValueError(
+                f"Unsupported scaler {scaler!r}; choose 'maxabs' or 'minmax'"
+            )
+        if scale_mode not in ("complete", "individual"):
+            raise ValueError(
+                f"Unsupported scale_mode {scale_mode!r}; choose 'complete' or 'individual'"
+            )
+        missing_cols = {"ds", "y"} - set(data.columns)
+        if missing_cols:
+            raise ValueError(
+                f"Data must contain columns {sorted(missing_cols)}; got {list(data.columns)}"
+            )
 
-        self.data.sort_values("ds", inplace=True)
+        raw_n = len(data)
+        subset = ["ds", "y"] + (["series"] if "series" in data.columns else [])
+        df = data.reset_index(drop=True).dropna(subset=subset).copy()
+        self.n_dropped_rows = int(raw_n - len(df))
+        if df.empty:
+            raise ValueError(
+                "No valid rows remain after dropping missing ds/y/series values"
+            )
+
+        df["ds"] = pd.to_datetime(df["ds"])
+        if "y" not in df.columns:
+            raise ValueError("Data must contain a 'y' column")
+        try:
+            df["y"] = df["y"].astype(float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Column 'y' must be numeric") from exc
+        if "series" not in df.columns:
+            df["series"] = "series"
+        df["t"] = 0.0
+
+        df = df.sort_values("ds").reset_index(drop=True)
+        self.data = df
 
         self.group, self.n_groups, self.groups_ = get_group_definition(
             self.data, "partial"
         )
 
-        if scale_mode == "individual":
-            self.t_scale_params, _ = self._get_scale_params(
-                self.data, scaler, t_scale_params
-            )
-            self.y_scale_params = {}
-
-            for group_code, group_name in self.groups_.items():
-                _, y_params = self._get_scale_params(
-                    self.data[self.data["series"] == group_name], scaler, t_scale_params
-                )
-
-                self.data.loc[self.data["series"] == group_name, "t"] = (
-                    self.data.loc[self.data["series"] == group_name, "ds"]
-                    - self.t_scale_params["ds_min"]
-                ) / (self.t_scale_params["ds_max"] - self.t_scale_params["ds_min"])
-                self.data.loc[self.data["series"] == group_name, "y"] = (
-                    self.data.loc[self.data["series"] == group_name, "y"]
-                    - y_params["y_min"]
-                ) / (y_params["y_max"] - y_params["y_min"])
-
-                self.y_scale_params[group_code] = y_params
-
-            return
-
-        self.t_scale_params, self.y_scale_params = self._get_scale_params(
+        self.t_scale_params, _ = self._get_scale_params(
             self.data, scaler, t_scale_params
         )
-        self.data["t"] = (self.data["ds"] - self.t_scale_params["ds_min"]) / (
-            self.t_scale_params["ds_max"] - self.t_scale_params["ds_min"]
-        )
-        self.data["y"] = (self.data["y"] - self.y_scale_params["y_min"]) / (
-            self.y_scale_params["y_max"] - self.y_scale_params["y_min"]
+        ds_min = pd.Timestamp(self.t_scale_params["ds_min"])
+        ds_max = pd.Timestamp(self.t_scale_params["ds_max"])
+        if not (ds_max > ds_min):
+            raise ValueError(
+                "Time scaling requires at least two distinct timestamps; "
+                f"got ds_min={ds_min!r}, ds_max={ds_max!r}"
+            )
+
+        if scale_mode == "individual":
+            self.y_scale_params = {}
+            for group_code, group_name in self.groups_.items():
+                group_mask = self.data["series"] == group_name
+                _, y_params = self._get_scale_params(
+                    self.data[group_mask], scaler, self.t_scale_params
+                )
+                self._validate_y_scale(y_params, str(group_name))
+                self.data.loc[group_mask, "t"] = (
+                    self.data.loc[group_mask, "ds"] - ds_min
+                ) / (ds_max - ds_min)
+                self.data.loc[group_mask, "y"] = (
+                    self.data.loc[group_mask, "y"] - y_params["y_min"]
+                ) / (y_params["y_max"] - y_params["y_min"])
+                self.y_scale_params[group_code] = y_params
+            return
+
+        _, y_params = self._get_scale_params(self.data, scaler, self.t_scale_params)
+        self._validate_y_scale(y_params)
+        self.y_scale_params = y_params
+        self.data["t"] = (self.data["ds"] - ds_min) / (ds_max - ds_min)
+        self.data["y"] = (self.data["y"] - y_params["y_min"]) / (
+            y_params["y_max"] - y_params["y_min"]
         )
 
     def _get_model_initvals(self) -> dict[str, float]:
         """Calculate initvals based on data."""
         initvals: dict[str, float] = {"sigma": 1.0}
-        for key in self.groups_.keys():
-            series: pd.DataFrame = self.data[self.group == key]
-            i0, i1 = series["ds"].idxmin(), series["ds"].idxmax()
-            T = series["t"].loc[i1] - series["t"].loc[i0]
-            slope = (series["y"].loc[i1] - series["y"].loc[i0]) / T
-            intercept = series["y"].loc[i0] - slope * series["t"].loc[i0]
-            initvals[f"slope_{key}"] = slope
-            initvals[f"intercept_{key}"] = intercept
+        for key in sorted(self.groups_):
+            series: pd.DataFrame = self.data[self.group == key].sort_values("ds")
+            y0 = float(series["y"].iloc[0])
+            y1 = float(series["y"].iloc[-1])
+            t0 = float(series["t"].iloc[0])
+            t1 = float(series["t"].iloc[-1])
+            T = t1 - t0
+            if not np.isfinite(T) or abs(T) <= 1e-12:
+                slope = 0.0
+                intercept = y0
+            else:
+                slope = (y1 - y0) / T
+                intercept = y0 - slope * t0
+                if not (np.isfinite(slope) and np.isfinite(intercept)):
+                    slope = 0.0
+                    intercept = y0
+            initvals[f"slope_{key}"] = float(slope)
+            initvals[f"intercept_{key}"] = float(intercept)
 
         return initvals
 
@@ -689,22 +782,20 @@ class TimeSeriesModel:
             when using MAP inference.
         map_starts: int
             Number of MAP starts for ``method="mapx"`` (default 1).  ``1`` keeps
-            the historical single-start behaviour exactly: the analytic
-            data-derived initvals, the caller's ``random_seed``, and a
-            ``fit_info["map_diagnostics"]`` block with the same keys/values; no
-            ``map_multistart`` key is added.  ``N > 1`` runs ``N`` deterministic
-            starts: start 0 uses the analytic initvals and the fit seed (the
-            reproduction check, exactly as a single-start fit passes them);
-            starts 1..N-1 use a seeded perturbation of the same values keyed
-            by variable *name* so the perturbation survives
-            ``freeze_dims_and_data`` and actually reaches the optimizer (see
-            ``fixed_case_studies/map_multistart/MULTISTART.md``).  Every start is
-            recorded in ``fit_info["map_multistart"]``; the delivered MAP point
-            is the start with the lowest finite final objective (ties to the
-            lower index) and ``fit_info["map_diagnostics"]`` describes it.  The
-            per-start posterior points stay in ``self.map_starts_approx`` for
-            diagnostics; the best point is ``self.map_approx``.  ``N > 1``
-            requires an integer ``random_seed`` and ``method="mapx"``.
+            the historical single-start behaviour: the analytic data-derived
+            initvals, the caller's ``random_seed``, and a
+            ``fit_info["map_diagnostics"]`` block; no ``map_multistart`` key is
+            added.  ``N > 1`` runs ``N`` deterministic starts: start 0 uses the
+            name-keyed analytic initvals and the fit seed; starts 1..N-1 use a
+            seeded ``Normal(0, 0.1)`` perturbation of that same analytic point
+            (see ``fixed_case_studies/map_multistart/MULTISTART.md``).  Every
+            start is recorded in ``fit_info["map_multistart"]``; the delivered
+            MAP point is the start with the lowest finite final objective (ties
+            to the lower index) and ``fit_info["map_diagnostics"]`` describes
+            it.  The per-start posterior points stay in
+            ``self.map_starts_approx`` for diagnostics; the best point is
+            ``self.map_approx``.  ``N > 1`` requires an integer ``random_seed``
+            and ``method="mapx"``.
         n: int
             The number of iterations to be used for the VI methods.
         samples: int
@@ -726,15 +817,18 @@ class TimeSeriesModel:
             the model should specify how idata should be used to set its parameters'
             priors.
         random_seed: int | np.random.Generator | None
-            Seed (or generator) for all stochastic inference steps: MAP jitter,
-            variational inference, MCMC sampling, posterior/prior predictive
-            sampling, and the MCMC uncertainty sub-sampling in
-            :meth:`predict_uncertainty`. Passing the same seed reproduces the
-            same fit to numerical tolerance.
+            Seed (or generator) for all stochastic inference steps:
+            variational inference, MAP initialization, MCMC sampling,
+            posterior/prior predictive sampling, and the MCMC uncertainty
+            sub-sampling in :meth:`predict_uncertainty`.  A
+            ``np.random.Generator`` is resolved once to a concrete integer seed
+            recorded in ``fit_info["random_seed"]`` and used consistently for
+            the whole fit. Passing the same seed reproduces the same fit to
+            numerical tolerance.
         target_accept: float | None
             Target acceptance rate for NUTS (e.g. 0.9). Only used when
             ``method="nuts"``; forwarded to the NUTS sampler through
-            ``nuts_sampler_kwargs``. ``None`` keeps the backend default.
+            ``nuts={"target_accept": ...}``. ``None`` keeps the backend default.
         include_source_in_target: bool
             If True and ``source_data`` is provided, the source series is
             appended to the training data as an additional group (named
@@ -753,6 +847,19 @@ class TimeSeriesModel:
                     "include_source_in_target=True requires source_data "
                     "(the long context series with columns 'ds' and 'y')."
                 )
+            if not {"ds", "y"}.issubset(source_data.columns):
+                raise ValueError(
+                    "source_data must contain columns 'ds' and 'y'; got "
+                    f"{list(source_data.columns)}"
+                )
+            if (
+                "series" in data.columns
+                and (data["series"].astype(str) == "source").any()
+            ):
+                raise ValueError(
+                    "include_source_in_target=True reserves the series name "
+                    "'source', which is already present in the target data"
+                )
             source_df = source_data[["ds", "y"]].dropna().copy()
             source_df["series"] = "source"
             # Append the source series before data processing so it shares
@@ -766,17 +873,20 @@ class TimeSeriesModel:
                 target_df["series"] = "series"
                 data = pd.concat([target_df, source_df], ignore_index=True)
 
+        if sigma_pool_type not in ("complete", "partial", "individual"):
+            raise ValueError(
+                f"Unsupported sigma_pool_type {sigma_pool_type!r}; choose "
+                "'complete', 'partial' or 'individual'"
+            )
+
         self._process_data(data, scaler, scale_mode, t_scale_params)
 
         supported_samplers = ("pymc", "nutpie", "numpyro")
         if nuts_sampler not in supported_samplers:
             raise ValueError(
                 f"Unsupported nuts_sampler {nuts_sampler!r}; choose one of "
-                f"{supported_samplers}. The 'blackjax' backend is not supported: "
-                "PyMC 6.4's blackjax wrapper is incompatible with blackjax>=1.5 "
-                "(the progress_bar module became a context manager), and on the "
-                "reference hardware it was slower than nutpie anyway. Use "
-                "'nutpie' on CPU or 'numpyro' for a GPU run."
+                f"{supported_samplers}. The 'blackjax' backend is not supported "
+                "by vangja: use 'nutpie' on CPU or 'numpyro' for a GPU run."
             )
         if target_accept is not None and not (0 < target_accept < 1):
             raise ValueError("target_accept must be in (0, 1)")
@@ -793,20 +903,42 @@ class TimeSeriesModel:
                 f"method={method!r}"
             )
 
-        self.random_seed = random_seed
+        if isinstance(random_seed, np.random.Generator):
+            resolved_seed: int | None = int(random_seed.integers(0, 2**31 - 1))
+        elif isinstance(random_seed, np.integer):
+            resolved_seed = int(random_seed)
+        else:
+            resolved_seed = random_seed
+
+        self.random_seed = resolved_seed
         self.target_accept = target_accept
         self.fit_info: dict = {
             "method": method,
-            "random_seed": (
-                random_seed.integers(0, 2**32 - 1)
-                if isinstance(random_seed, np.random.Generator)
-                else random_seed
-            ),
+            "random_seed": resolved_seed,
             "target_accept": target_accept,
             "include_source_in_target": include_source_in_target,
+            "scaler": scaler,
+            "scale_mode": scale_mode,
+            "t_scale_params": {
+                "ds_min": pd.Timestamp(self.t_scale_params["ds_min"]).isoformat(),
+                "ds_max": pd.Timestamp(self.t_scale_params["ds_max"]).isoformat(),
+            },
+            "optimization_method": optimization_method,
+            "maxiter": int(maxiter),
+            "n": int(n),
+            "samples": int(samples),
+            "tune": int(tune),
+            "chains": int(chains),
+            "cores": int(cores),
+            "nuts_sampler": nuts_sampler,
+            "sigma_sd": float(sigma_sd),
+            "sigma_pool_type": sigma_pool_type,
+            "sigma_shrinkage_strength": float(sigma_shrinkage_strength),
+            "n_dropped_rows": int(getattr(self, "n_dropped_rows", 0)),
         }
         try:
             import importlib.metadata as _im
+            from datetime import UTC as _UTC
             from datetime import datetime as _dt
 
             for _pkg in ("vangja", "pymc", "arviz", "numpy", "pandas", "pytensor"):
@@ -814,8 +946,8 @@ class TimeSeriesModel:
                     self.fit_info[f"{_pkg}_version"] = _im.version(_pkg)
                 except _im.PackageNotFoundError:
                     self.fit_info[f"{_pkg}_version"] = None
-            self.fit_info["fit_started_at"] = _dt.now().isoformat()
-        except Exception:  # pragma: no cover - provenance must never break a fit
+            self.fit_info["fit_started_at"] = _dt.now(_UTC).isoformat()
+        except Exception:  # noqa: BLE001, S110  # pragma: no cover
             pass
 
         self.model = pm.Model()
@@ -875,127 +1007,105 @@ class TimeSeriesModel:
                 # GTX 1650 (fixed_case_studies/DEVICE_BENCHMARK.md). Default to
                 # CPU unless the caller explicitly asks for another platform.
                 os.environ.setdefault("JAX_PLATFORMS", "cpu")
-                # pymc_extras serializes the whole scipy OptimizeResult into an
-                # xarray dataset.  L-BFGS-B's ``hess_inv`` is an n-by-n
-                # LinearOperator, and pymc_extras materializes it densely (an
-                # n-by-n identity plus an n-by-n matvec column stack).  At the
-                # stocks development scale (n ~ 18k parameters for individual
-                # pooling) that alone is >5 GB and OOM-kills the run, for a
-                # diagnostic that vangja only reports as a Frobenius norm.
-                # Drop the low-rank optimizer byproduct; the MAP point and the
-                # convergence diagnostics (fun/jac/nit/status/message) are
-                # unchanged.
-                from pymc_extras.inference.laplace_approx import find_map as _pmx_find_map
-
-                _pmx_minimize = _pmx_find_map.minimize
-
-                def _minimize_without_dense_hess_inv(*args, **kwargs):
-                    return _drop_dense_hess_inv(_pmx_minimize(*args, **kwargs))
-
-                _pmx_find_map.minimize = _minimize_without_dense_hess_inv
-                try:
-                    if map_starts == 1:
-                        start_specs = [
-                            (initval_dict, random_seed, "frozen_analytic_dict")
-                        ]
-                    else:
-                        base_seed = self.fit_info["random_seed"]
-                        if base_seed is None:
-                            raise ValueError(
-                                "map_starts > 1 requires a non-None random_seed "
-                                "so every start is reproducible"
-                            )
-                        start_specs = [
+                named_start = _named_initvals(initval_dict)
+                if map_starts == 1:
+                    start_specs = [(named_start, resolved_seed, "analytic_dict")]
+                else:
+                    base_seed = resolved_seed
+                    if base_seed is None:
+                        raise ValueError(
+                            "map_starts > 1 requires a non-None random_seed "
+                            "so every start is reproducible"
+                        )
+                    start_specs = [
+                        (
+                            named_start,
+                            base_seed,
+                            "analytic_dict",
+                        )
+                    ]
+                    for start_index in range(1, map_starts):
+                        start_seed = map_start_seed(base_seed, start_index)
+                        start_specs.append(
                             (
-                                initval_dict,
-                                base_seed,
-                                "frozen_analytic_dict",
-                            )
-                        ]
-                        default_point = _default_initvals(self.model)
-                        for start_index in range(1, map_starts):
-                            start_seed = map_start_seed(base_seed, start_index)
-                            start_specs.append(
-                                (
-                                    perturb_map_initvals(default_point, start_seed),
-                                    start_seed,
-                                    "default_point_perturbed",
-                                )
-                            )
-
-                    per_start_approx: list[dict] = []
-                    per_start_diag: list[dict | None] = []
-                    start_records: list[dict] = []
-                    best_index = None
-                    best_fun = None
-                    best_approx = None
-                    best_diag = None
-                    for start_index, (
-                        start_initvals,
-                        start_seed,
-                        initval_origin,
-                    ) in enumerate(start_specs):
-                        map_kwargs = {
-                            "method": optimization_method,
-                            "use_grad": True,
-                            "initvals": start_initvals,
-                            "progressbar": progressbar,
-                            "random_seed": start_seed,
-                            "gradient_backend": "jax",
-                            "compile_kwargs": {"mode": "JAX"},
-                            "options": {"maxiter": maxiter},
-                        }
-                        if map_starts == 1:
-                            # Exact historical path: no warning capture, so a
-                            # caller's warning filters / -W error still see
-                            # whatever find_MAP emits in a single-start fit.
-                            map_result = pmx.find_MAP(**map_kwargs)
-                            caught = []
-                        else:
-                            with warnings.catch_warnings(record=True) as caught:
-                                warnings.simplefilter("always")
-                                map_result = pmx.find_MAP(**map_kwargs)
-                        # Convert InferenceData to dict format for consistent access
-                        approx = {
-                            var: map_result.posterior[var].values.squeeze()
-                            for var in map_result.posterior.data_vars
-                        }
-                        # Keep the raw optimizer result for MAP diagnostics
-                        # (termination status, objective, gradient norm, ...).
-                        diag = _map_diagnostics_from_result(map_result)
-                        try:
-                            x_vector = np.asarray(
-                                map_result["optimizer_result"]["x"].values,
-                                dtype=float,
-                            ).ravel(order="C")
-                        except (KeyError, TypeError, ValueError, AttributeError):
-                            x_vector = None
-                        start_records.append(
-                            _map_start_record(
-                                start_index,
+                                perturb_map_initvals(named_start, start_seed),
                                 start_seed,
-                                start_initvals,
-                                approx,
-                                diag,
-                                [f"{w.category.__name__}: {w.message}" for w in caught],
-                                x_vector=x_vector,
-                                initval_origin=initval_origin,
+                                "analytic_point_perturbed",
                             )
                         )
-                        per_start_approx.append(approx)
-                        per_start_diag.append(diag)
-                        fun = (diag or {}).get("fun")
-                        if (
-                            fun is not None
-                            and np.isfinite(fun)
-                            and (best_fun is None or fun < best_fun)
-                        ):
-                            best_index = start_index
-                            best_fun = fun
-                            best_approx = approx
-                            best_diag = diag
-                finally:
-                    _pmx_find_map.minimize = _pmx_minimize
+
+                per_start_approx: list[dict] = []
+                per_start_diag: list[dict | None] = []
+                start_records: list[dict] = []
+                best_index = None
+                best_fun = None
+                best_approx = None
+                best_diag = None
+                for start_index, (
+                    start_initvals,
+                    start_seed,
+                    initval_origin,
+                ) in enumerate(start_specs):
+                    map_kwargs = {
+                        "method": optimization_method,
+                        "use_grad": True,
+                        "initvals": start_initvals,
+                        "progressbar": progressbar,
+                        "random_seed": start_seed,
+                        "backend": "jax",
+                        "jitter": False,
+                        "return_inferencedata": True,
+                        "options": {"maxiter": maxiter},
+                    }
+                    if map_starts == 1:
+                        # Exact historical path: no warning capture, so a
+                        # caller's warning filters / -W error still see
+                        # whatever find_MAP emits in a single-start fit.
+                        map_result = pm.find_MAP(**map_kwargs)
+                        caught = []
+                    else:
+                        with warnings.catch_warnings(record=True) as caught:
+                            warnings.simplefilter("always")
+                            map_result = pm.find_MAP(**map_kwargs)
+                    # Convert InferenceData to dict format for consistent access
+                    approx = {
+                        var: map_result.posterior[var].values.squeeze()
+                        for var in map_result.posterior.data_vars
+                    }
+                    # Keep the raw optimizer result for MAP diagnostics
+                    # (termination status, objective, gradient norm, ...).
+                    diag = _map_diagnostics_from_result(map_result)
+                    try:
+                        x_vector = np.asarray(
+                            map_result["optimizer_result"]["x"].values,
+                            dtype=float,
+                        ).ravel(order="C")
+                    except (KeyError, TypeError, ValueError, AttributeError):
+                        x_vector = None
+                    start_records.append(
+                        _map_start_record(
+                            start_index,
+                            start_seed,
+                            start_initvals,
+                            approx,
+                            diag,
+                            [f"{w.category.__name__}: {w.message}" for w in caught],
+                            x_vector=x_vector,
+                            initval_origin=initval_origin,
+                        )
+                    )
+                    per_start_approx.append(approx)
+                    per_start_diag.append(diag)
+                    fun = (diag or {}).get("fun")
+                    if (
+                        fun is not None
+                        and np.isfinite(fun)
+                        and (best_fun is None or fun < best_fun)
+                    ):
+                        best_index = start_index
+                        best_fun = fun
+                        best_approx = approx
+                        best_diag = diag
                 if best_index is None:
                     if map_starts == 1:
                         # Historical single-start behaviour: deliver the one
@@ -1017,21 +1127,33 @@ class TimeSeriesModel:
                     self.fit_info["map_starts"] = map_starts
                     self.fit_info["map_selected_start"] = int(best_index)
             elif self.method == "map":
-                self.map_approx = pm.find_MAP(
-                    start=initval_dict,
+                map_result = pm.find_MAP(
+                    initvals=_named_initvals(initval_dict),
                     method=optimization_method,
                     progressbar=progressbar,
-                    maxeval=maxiter,
+                    random_seed=resolved_seed,
+                    jitter=False,
+                    return_inferencedata=True,
+                    options={"maxiter": maxiter},
+                )
+                self.map_approx = {
+                    var: map_result.posterior[var].values.squeeze()
+                    for var in map_result.posterior.data_vars
+                }
+                self.fit_info["map_diagnostics"] = _map_diagnostics_from_result(
+                    map_result
                 )
             elif self.method in ["fullrank_advi", "advi", "svgd", "asvgd"]:
                 approx = pm.fit(
                     n,
                     method=self.method,
                     start=initval_dict if self.method != "asvgd" else None,
-                    random_seed=random_seed,
+                    random_seed=resolved_seed,
                     progressbar=progressbar,
                 )
-                self.trace = approx.sample(draws=self.samples, random_seed=random_seed)
+                self.trace = approx.sample(
+                    draws=self.samples, random_seed=resolved_seed
+                )
             elif self.method in ["nuts", "metropolis", "demetropolisz"]:
                 if self.method == "nuts":
                     # Use the backend NUTS sampler; never pass an explicit
@@ -1047,7 +1169,7 @@ class TimeSeriesModel:
                         cores=cores,
                         nuts_sampler=nuts_sampler,
                         initvals=initval_dict,
-                        random_seed=random_seed,
+                        random_seed=resolved_seed,
                         progressbar=progressbar,
                         **sample_kwargs,
                     )
@@ -1064,7 +1186,7 @@ class TimeSeriesModel:
                         cores=cores,
                         step=step,
                         initvals=initval_dict,
-                        random_seed=random_seed,
+                        random_seed=resolved_seed,
                         progressbar=progressbar,
                     )
             else:
@@ -1078,10 +1200,11 @@ class TimeSeriesModel:
         ):
             try:
                 self.fit_info["mcmc_diagnostics"] = _mcmc_diagnostics(self.trace)
-            except Exception as exc:  # diagnostics never break a fit, but say so
+            except Exception as exc:  # noqa: BLE001  # diagnostics never break a fit
                 self.fit_info["mcmc_diagnostics"] = {
                     "error": f"{type(exc).__name__}: {exc}"
                 }
+        return self.fit_info
 
     def _make_future_df(self, horizon: int, freq: FreqStr = "D"):
         """
@@ -1094,30 +1217,35 @@ class TimeSeriesModel:
         freq: FreqStr
             The distance between the forecasting steps.
         """
-        future = pd.DataFrame(
-            {
-                "ds": pd.DatetimeIndex(
-                    np.hstack(
-                        (
-                            pd.date_range(
-                                self.t_scale_params["ds_min"],
-                                self.t_scale_params["ds_max"],
-                                freq="D",
-                            ).to_numpy(),
-                            pd.date_range(
-                                self.t_scale_params["ds_max"],
-                                self.t_scale_params["ds_max"]
-                                + pd.Timedelta(horizon, freq),
-                                inclusive="right",
-                            ).to_numpy(),
-                        )
-                    )
-                )
-            }
-        )
-        future["t"] = (future["ds"] - self.t_scale_params["ds_min"]) / (
-            self.t_scale_params["ds_max"] - self.t_scale_params["ds_min"]
-        )
+        if isinstance(horizon, bool) or not isinstance(horizon, (int, np.integer)):
+            raise TypeError("horizon must be an integer >= 0")
+        horizon = int(horizon)
+        if horizon < 0:
+            raise ValueError("horizon must be >= 0")
+        ds_min = pd.Timestamp(self.t_scale_params["ds_min"])
+        ds_max = pd.Timestamp(self.t_scale_params["ds_max"])
+        try:
+            offset = pd.tseries.frequencies.to_offset(freq)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Unsupported pandas frequency {freq!r}") from exc
+
+        if hasattr(self, "data") and len(self.data):
+            hist = list(pd.DatetimeIndex(pd.to_datetime(self.data["ds"]).unique()))
+            hist = sorted(hist)
+        else:
+            try:
+                hist = list(pd.date_range(ds_min, ds_max, freq=freq))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Unsupported pandas frequency {freq!r}") from exc
+        if not hist or hist[0] != ds_min:
+            hist.insert(0, ds_min)
+        if hist[-1] != ds_max:
+            hist.append(ds_max)
+        future_dates = [ds_max + (i + 1) * offset for i in range(horizon)]
+        all_dates = pd.DatetimeIndex(hist + future_dates)
+        all_dates = all_dates.drop_duplicates().sort_values()
+        future = pd.DataFrame({"ds": all_dates})
+        future["t"] = (future["ds"] - ds_min) / (ds_max - ds_min)
         return future
 
     def predict(self, horizon: int, freq: FreqStr = "D"):
@@ -1130,30 +1258,43 @@ class TimeSeriesModel:
             The number of steps in the future that we are forecasting.
         freq: FreqStr
             The distance between the forecasting steps.
+
+        Returns
+        -------
+        pd.DataFrame
+            Historical and future dates with the inverse-scaled total
+            prediction(s) ``yhat_<group>`` in original target units.
+            Component-specific columns (``ft_*``, ``lt_*``, ``fs_*``,
+            ``uc_*``, ``nc_*``, ``bc_*``) are diagnostic contributions in the
+            model's internal scaled space, consistently for every component
+            type.
         """
         future = self._make_future_df(horizon, freq)
         forecasts = self._predict(future, self.method, self.map_approx, self.trace)
         # TODO come up with a better way to check this
         is_individual = "scaler" not in self.y_scale_params
 
-        # Collect component columns set during _predict
+        # Collect component columns set during _predict. They stay in the
+        # internal scaled space; only the folded yhat columns are inverse
+        # scaled so component columns are comparable across component types
+        # and valid for both additive and multiplicative compositions.
         new_cols = self._collect_predict_columns()
 
         for group_code in range(forecasts.shape[0]):
             y_min, y_max = self._get_y_bounds(group_code, is_individual)
             scale = y_max - y_min
-
             new_cols[f"yhat_{group_code}"] = forecasts[group_code] * scale + y_min
 
-            for model_type, model_cnt in self.model_idxs.items():
-                if model_type.startswith("lt") is False:
-                    continue
-                for model_idx in range(model_cnt):
-                    component = f"{model_type}_{model_idx}_{group_code}"
-                    if component in new_cols:
-                        new_cols[component] = new_cols[component] * scale + y_min
-
         return pd.concat([future, pd.DataFrame(new_cols, index=future.index)], axis=1)
+
+    def _forecast_group_masks(self, n_forecast_groups: int) -> dict[int, np.ndarray]:
+        """Boolean row masks for each forecast group in ``self.data``."""
+        n_rows = len(self.data)
+        if n_forecast_groups == self.n_groups:
+            return {g: self.group == g for g in range(n_forecast_groups)}
+        if n_forecast_groups == 1:
+            return {0: np.ones(n_rows, dtype=bool)}
+        return {g: self.group == g for g in range(n_forecast_groups)}
 
     def predict_uncertainty(
         self,
@@ -1161,6 +1302,7 @@ class TimeSeriesModel:
         freq: FreqStr = "D",
         uncertainty_samples: int = 200,
         interval_width: float = 0.95,
+        random_seed: int | np.random.Generator | None = None,
     ) -> pd.DataFrame:
         """Predict with uncertainty intervals.
 
@@ -1176,7 +1318,8 @@ class TimeSeriesModel:
         2. In-sample residuals are used to calibrate the noise estimate.
         3. A forecast-distance scaling factor ``sqrt(1 + h/n)`` widens
            the intervals for predictions further from the training data,
-           reflecting increasing epistemic uncertainty.
+           reflecting increasing epistemic uncertainty.  ``h`` and ``n`` are
+           computed per forecast group.
 
         Parameters
         ----------
@@ -1188,23 +1331,47 @@ class TimeSeriesModel:
             Number of posterior draws to use for interval estimation.
             Only used for MCMC/VI methods.
         interval_width : float, default 0.95
-            Width of the prediction interval (e.g. 0.95 for 95%% interval).
+            Width of the prediction interval (e.g. 0.95 for 95% interval).
+        random_seed : int or np.random.Generator or None, default None
+            Seed for the MCMC/VI posterior-draw subsampling and observation
+            noise.  ``None`` defaults to the seed stored by :meth:`fit`
+            (falling back to 42 when the fit had no seed).
 
         Returns
         -------
         pd.DataFrame
             The future DataFrame with columns ``yhat_<group>``,
             ``yhat_lower_<group>``, and ``yhat_upper_<group>`` for each group.
+            ``yhat_*`` and interval columns are in original target units;
+            component-specific diagnostic columns remain in the model's
+            internal scaled space, consistently with :meth:`predict`.
 
         Notes
         -----
         See ``uncertainty.md`` for a detailed description of the approaches.
         """
+        if interval_width is None or not (0.0 < float(interval_width) < 1.0):
+            raise ValueError("interval_width must be in (0, 1)")
+        if (
+            isinstance(uncertainty_samples, bool)
+            or not isinstance(uncertainty_samples, (int, np.integer))
+            or int(uncertainty_samples) < 1
+        ):
+            raise ValueError("uncertainty_samples must be an integer >= 1")
         future = self._make_future_df(horizon, freq)
         is_individual = "scaler" not in self.y_scale_params
-        alpha = 1.0 - interval_width
+        alpha = 1.0 - float(interval_width)
         lower_q = alpha / 2.0
         upper_q = 1.0 - alpha / 2.0
+
+        if isinstance(random_seed, np.random.Generator):
+            seed_base = int(random_seed.integers(0, 2**31 - 1))
+        elif isinstance(random_seed, np.integer):
+            seed_base = int(random_seed)
+        elif random_seed is None:
+            seed_base = int(self.random_seed) if self.random_seed is not None else 42
+        else:
+            seed_base = int(random_seed)
 
         # Collect all new columns here, then concat at the end
         new_cols: dict[str, np.ndarray] = {}
@@ -1215,10 +1382,10 @@ class TimeSeriesModel:
             n_chains = posterior.dims["chain"]
             n_draws = posterior.dims["draw"]
             total_draws = n_chains * n_draws
-            n_samples = min(uncertainty_samples, total_draws)
+            n_samples = min(int(uncertainty_samples), total_draws)
 
-            # Sub-sample draw indices
-            rng = np.random.default_rng(42)
+            # Sub-sample draw indices using the resolved seed.
+            rng = np.random.default_rng(seed_base)
             flat_indices = rng.choice(total_draws, size=n_samples, replace=False)
             chain_indices = flat_indices % n_chains
             draw_indices = flat_indices // n_chains
@@ -1244,7 +1411,7 @@ class TimeSeriesModel:
             sigma_values = (
                 posterior["sigma"].values if "sigma" in posterior.data_vars else None
             )
-            noise_rng = np.random.default_rng(43)
+            noise_rng = np.random.default_rng(seed_base + 1)
 
             # Point forecast from mean
             forecasts = self._predict(future, self.method, self.map_approx, self.trace)
@@ -1287,13 +1454,23 @@ class TimeSeriesModel:
             new_cols.update(self._collect_predict_columns())
 
             # Get fitted sigma from map_approx
-            sigma_scaled = self._get_map_sigma()
+            sigma_scaled = np.asarray(self._get_map_sigma(), dtype=float).reshape(-1)
 
-            # Compute in-sample residuals for calibration
-            residual_stds = self._compute_residual_stds(is_individual)
+            # Compute in-sample residuals for calibration; failures are
+            # surfaced as a warning and fall back to fitted sigma.
+            try:
+                residual_stds = self._compute_residual_stds(is_individual)
+            except Exception as exc:  # noqa: BLE001  # pragma: no cover - defensive
+                warnings.warn(
+                    "In-sample residual calibration failed; using fitted sigma "
+                    f"for MAP uncertainty ({type(exc).__name__}: {exc})",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
+                residual_stds = {}
 
-            # Number of training observations per group
-            n_train = len(self.data)
+            group_masks = self._forecast_group_masks(forecasts.shape[0])
+            global_ds_max = pd.Timestamp(self.t_scale_params["ds_max"])
 
             for group_code in range(forecasts.shape[0]):
                 y_min, y_max = self._get_y_bounds(group_code, is_individual)
@@ -1302,46 +1479,45 @@ class TimeSeriesModel:
                 yhat = forecasts[group_code] * scale + y_min
                 new_cols[f"yhat_{group_code}"] = yhat
 
+                mask = group_masks.get(group_code)
+                if mask is not None and np.any(mask):
+                    n_train_group = int(np.sum(mask))
+                    group_ds_max = pd.Timestamp(self.data.loc[mask, "ds"].max())
+                else:
+                    n_train_group = len(self.data)
+                    group_ds_max = global_ds_max
+                n_train_group = max(n_train_group, 1)
+
+                sigma_default = (
+                    float(sigma_scaled[group_code])
+                    if sigma_scaled.size > 1 and group_code < sigma_scaled.size
+                    else float(sigma_scaled[0])
+                )
                 # Noise estimate: use the larger of fitted sigma and residual std
                 noise_scaled = max(
-                    (
-                        sigma_scaled[group_code]
-                        if len(sigma_scaled) > 1
-                        else sigma_scaled[0]
-                    ),
-                    residual_stds.get(group_code, sigma_scaled[0]),
+                    sigma_default,
+                    float(residual_stds.get(group_code, sigma_default)),
                 )
 
                 # Forecast-distance scaling: uncertainty grows for predictions
-                # further from the training data
-                ds_max = pd.Timestamp(self.t_scale_params["ds_max"])
+                # further from this group's training data
                 forecast_distances = np.maximum(
-                    (future["ds"] - ds_max).dt.days.values, 0
+                    (future["ds"] - group_ds_max).dt.days.values, 0
                 ).astype(float)
-                distance_scaling = np.sqrt(1.0 + forecast_distances / max(n_train, 1))
+                distance_scaling = np.sqrt(
+                    1.0 + forecast_distances / max(n_train_group, 1)
+                )
 
                 # Convert from Student-t quantile for small samples
                 from scipy import stats as sp_stats
 
-                dof = max(n_train - 2, 1)
+                dof = max(n_train_group - 2, 1)
                 z = sp_stats.t.ppf(upper_q, dof)
 
                 half_width = z * noise_scaled * distance_scaling * scale
 
                 new_cols[f"yhat_lower_{group_code}"] = yhat - half_width
                 new_cols[f"yhat_upper_{group_code}"] = yhat + half_width
-
-        # Rescale trend component columns (same as predict)
-        for group_code in range(forecasts.shape[0]):
-            y_min, y_max = self._get_y_bounds(group_code, is_individual)
-            scale = y_max - y_min
-            for model_type, model_cnt in self.model_idxs.items():
-                if not model_type.startswith("lt"):
-                    continue
-                for model_idx in range(model_cnt):
-                    component = f"{model_type}_{model_idx}_{group_code}"
-                    if component in new_cols:
-                        new_cols[component] = new_cols[component] * scale + y_min
 
         return pd.concat([future, pd.DataFrame(new_cols, index=future.index)], axis=1)
 
@@ -1379,20 +1555,19 @@ class TimeSeriesModel:
             Mapping from group_code to residual standard deviation (scaled).
         """
         result: dict[int, float] = {}
-        try:
-            # Predict on training data
-            future_train = self.data[["ds", "t"]].copy()
-            in_sample = self._predict(
-                future_train, self.method, self.map_approx, self.trace
-            )
-            for group_code in range(in_sample.shape[0]):
-                group_mask = self.group == group_code
-                y_true = self.data.loc[group_mask, "y"].values
-                y_pred = in_sample[group_code][group_mask]
-                residuals = y_true - y_pred
-                result[group_code] = float(np.std(residuals))
-        except Exception:
-            pass
+        future_train = self.data[["ds", "t"]].copy()
+        in_sample = self._predict(
+            future_train, self.method, self.map_approx, self.trace
+        )
+        group_masks = self._forecast_group_masks(in_sample.shape[0])
+        for group_code in range(in_sample.shape[0]):
+            mask = group_masks.get(group_code)
+            if mask is None or not np.any(mask):
+                mask = np.ones(len(self.data), dtype=bool)
+            y_true = self.data.loc[mask, "y"].values
+            y_pred = in_sample[group_code][mask]
+            residuals = y_true - y_pred
+            result[group_code] = float(np.std(residuals))
         return result
 
     def _predict(
@@ -1593,8 +1768,9 @@ class TimeSeriesModel:
         """
         if not hasattr(self, "model"):
             raise RuntimeError("Model must be fit before sampling prior predictive.")
+        seed = random_seed if random_seed is not None else self.random_seed
         with self.model:
-            return pm.sample_prior_predictive(draws=samples, random_seed=random_seed)
+            return pm.sample_prior_predictive(draws=samples, random_seed=seed)
 
     def sample_posterior_predictive(
         self, random_seed: int | None = None
@@ -1723,12 +1899,15 @@ class TimeSeriesModel:
     def plot_posterior(self, var_names: list[str] | None = None, **kwargs):
         """Plot posterior density for model parameters.
 
+        ArviZ 1.x removed ``az.plot_posterior``; this wrapper uses
+        ``az.plot_dist`` with ``group="posterior"``.
+
         Parameters
         ----------
         var_names : list[str] or None, default None
             Variables to include.
         **kwargs
-            Forwarded to ``az.plot_posterior``.
+            Forwarded to ``az.plot_dist``.
 
         Returns
         -------
@@ -1736,7 +1915,9 @@ class TimeSeriesModel:
         """
         if self.trace is None:
             raise ValueError("Posterior plots require posterior samples.")
-        return az.plot_posterior(self.trace, var_names=var_names, **kwargs)
+        return az.plot_dist(
+            self.trace, var_names=var_names, group="posterior", **kwargs
+        )
 
     def summary(self, var_names: list[str] | None = None) -> pd.DataFrame:
         """Return a formatted posterior summary table.
@@ -1758,11 +1939,13 @@ class TimeSeriesModel:
         if self.map_approx is not None:
             rows = {}
             for k, v in self.map_approx.items():
-                val = np.atleast_1d(v)
-                if val.ndim == 0:
-                    rows[k] = {"map_estimate": float(val)}
+                if str(k).endswith("_log__") or str(k).endswith("__"):
+                    continue  # internal transformed variables
+                arr = np.asarray(v)
+                if arr.ndim == 0 or arr.size == 1:
+                    rows[k] = {"map_estimate": float(arr.reshape(-1)[0])}
                 else:
-                    for i, vi in enumerate(val.flat):
+                    for i, vi in enumerate(arr.flat):
                         rows[f"{k}[{i}]"] = {"map_estimate": float(vi)}
             return pd.DataFrame(rows).T
         raise ValueError("Model has not been fit yet.")
@@ -1819,16 +2002,21 @@ class TimeSeriesModel:
                 "WAIC requires the log_likelihood group; "
                 "call model.compute_log_likelihood() first."
             )
-        ll = ll_group[list(ll_group.data_vars)[0]].values
-        pointwise = ll.reshape(-1, ll.shape[-1])
-        with np.errstate(divide="ignore", invalid="ignore"):
-            lppd_i = np.log(np.nanmean(np.exp(pointwise), axis=0))
-        p_waic_i = np.nanvar(pointwise, axis=0, ddof=1)
+        pointwise = _pointwise_log_likelihood(ll_group)
+        n_draws = pointwise.shape[0]
+        if n_draws < 2:
+            raise ValueError(
+                "WAIC requires at least two posterior draws to estimate p_waic"
+            )
+        from scipy.special import logsumexp
+
+        lppd_i = logsumexp(pointwise, axis=0) - np.log(n_draws)
+        p_waic_i = np.var(pointwise, axis=0, ddof=1)
         waic_i = -2.0 * lppd_i + 2.0 * p_waic_i
-        waic = float(np.nansum(waic_i))
-        elpd_waic = float(np.nansum(lppd_i - p_waic_i))
-        p_waic = float(np.nansum(p_waic_i))
-        se = float(np.sqrt(len(waic_i)) * np.nanstd(waic_i))
+        waic = float(np.sum(waic_i))
+        elpd_waic = float(np.sum(lppd_i - p_waic_i))
+        p_waic = float(np.sum(p_waic_i))
+        se = float(np.sqrt(len(waic_i)) * np.std(waic_i))
 
         from collections import namedtuple
 
@@ -2058,6 +2246,15 @@ class TimeSeriesModel:
         """
         return {}
 
+    def _get_marginal_digest_source_vars(self, idata) -> list[str]:
+        """Source variables whose draws enter the marginal-transfer digest.
+
+        Defaults to the declared marginal variables.  Components whose
+        parametric transform depends on additional source variables override
+        this so the provenance digest changes whenever those inputs change.
+        """
+        return self._get_marginal_prior_vars()
+
     def individual_prior_from_idata_vars(self) -> list[str]:
         """Names of ``prior_from_idata`` variables using individual pooling.
 
@@ -2160,8 +2357,17 @@ class TimeSeriesModel:
                 }
         if not variables:
             return {**empty, "declared": declared, "dropped": dropped}
+        digest_vars: list[str] = []
+        for leaf in leaves:
+            hook = getattr(leaf, "_get_marginal_digest_source_vars", None)
+            candidates = (
+                hook(idata) if callable(hook) else leaf._get_marginal_prior_vars()
+            )
+            for var in candidates:
+                if var not in digest_vars:
+                    digest_vars.append(var)
         blocks: list[np.ndarray] = []
-        for var in declared:
+        for var in digest_vars:
             if var not in available:
                 continue
             values = np.asarray(idata["posterior"][var].values, dtype=np.float64)
@@ -2173,6 +2379,7 @@ class TimeSeriesModel:
             "variables": variables,
             "declared": declared,
             "dropped": dropped,
+            "digest_variables": digest_vars,
             "n_draws": int(joint.shape[0]),
             "source_draws_sha256": hashlib.sha256(
                 np.ascontiguousarray(joint, dtype=np.float64).tobytes()
@@ -2192,7 +2399,7 @@ class TimeSeriesModel:
         model_idxs : dict[str, int]
             Mutable counter dict, same semantics as in ``definition``.
         """
-        pass  # Leaf components override this.
+        # Leaf components override this.
 
     def needs_priors(self, *args, **kwargs):
         return False
@@ -2316,7 +2523,7 @@ class CombinedTimeSeries(TimeSeriesModel):
             self.right._assign_model_idx(model_idxs)
 
     def _get_leaf_components(self) -> list["TimeSeriesModel"]:
-        leaves: list["TimeSeriesModel"] = []
+        leaves: list[TimeSeriesModel] = []
         if not (type(self.left) is int or type(self.left) is float):
             leaves.extend(self.left._get_leaf_components())
         if not (type(self.right) is int or type(self.right) is float):

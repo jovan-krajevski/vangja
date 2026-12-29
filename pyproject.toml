@@ -14,15 +14,18 @@ classifiers = [
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
- "pymc[nutpie]~=6.2",
- "scikit-learn~=1.9.0",
- "pymc-extras~=0.14.0",
- "blackjax~=1.6.2",
+ "pymc[nutpie]~=6.5.1",
+ "pytensor~=3.4.1",
+ "scikit-learn~=1.10.0",
+ "pymc-extras~=0.20.0",
+ "blackjax~=1.7.1",
+ "jax>=0.9.0",
+ "numpyro>=0.23.0",
  # numba is a transitive dependency (via preliz); 0.63.0b1 crashes on import
- # with numpy>=2.0 (np.trapz) and <=0.66 crash with numpy>=2.5 (np.row_stack).
- # pytensor caps numba at <=0.66, so pin numba>=0.66 and numpy<2.5.
- "numba>=0.66.0",
- "numpy>=2.0,<2.5",
+ # with numpy>=2.0 (np.trapz). numba 0.68.1 still requires numpy<2.6, and
+ # pytensor 3.4.1 caps numba at <=0.68.1; keep the triangle consistent.
+ "numba>=0.68.1",
+ "numpy>=2.0,<2.6",
 ]
 
 [project.urls]
@@ -31,32 +34,34 @@ Documentation = "https://vangja.readthedocs.io"
 
 [project.optional-dependencies]
 datasets = [
-    "pyreadr>=0.5.6",
-    "yfinance>=1.6.0",
-    "lxml>=6.1.2",
-    "kagglehub>=1.0.2",
-    "requests>=2.31.0",
+    "pyreadr>=0.5.9",
+    "yfinance>=1.9.0",
+    "lxml>=6.2.1",
+    "kagglehub>=1.0.4",
+    "requests>=2.34.2",
 ]
 test = [
-    "pytest>=9.1.1",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
 ]
 docs = [
     "sphinx>=9.1.0",
     "sphinx-book-theme>=1.4.0",
-    "myst-parser>=5.1.0",
+    "myst-parser>=5.2.1",
     "nbsphinx>=0.9.8",
     "pandoc>=2.4",
-    "ipykernel>=7.3.0",
+    "pypandoc-binary>=1.17",
+    "ipykernel>=7.4.0",
 ]
 dev = [
     "vangja[test,docs]",
-    "ruff>=0.16.5",
+    "ruff>=0.17.8",
+    "black>=26.12.0",
 ]
 reproducibility = [
     "vangja[datasets]",
-    "statsmodels>=0.14.6",
-    "matplotlib>=3.11.1",
+    "statsmodels>=0.15.0",
+    "matplotlib>=3.11.2",
     "seaborn>=0.13.2",
 ]
 

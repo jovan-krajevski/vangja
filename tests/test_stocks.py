@@ -4,13 +4,13 @@ All external calls (yfinance, pd.read_html) are mocked so that tests
 run offline and deterministically.
 """
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from vangja.datasets.loaders import load_stock_data
 from vangja.datasets.stocks import (
     _compute_typical_price,
     _download_stock_data,
@@ -21,8 +21,6 @@ from vangja.datasets.stocks import (
     _safe_ticker_filename,
     get_sp500_tickers_for_range,
 )
-from vangja.datasets.loaders import load_stock_data
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -196,7 +194,7 @@ class TestDownloadStockData:
         return patch.dict("sys.modules", {"yfinance": mock_yf}), mock_yf
 
     def test_single_ticker(self, sample_ohlcv):
-        ctx, mock_yf = self._mock_yf(sample_ohlcv)
+        ctx, _ = self._mock_yf(sample_ohlcv)
         with ctx:
             result = _download_stock_data(["AAPL"])
 
@@ -821,7 +819,6 @@ class TestLoadStockData:
             # Interpolated calendar rows must lie between the first and last
             # observed trading day of the series within the split.
             first_obs = frame["ds"].min()
-            last_obs = frame["ds"].max()
             expected_start = (
                 data["ds"].min()
                 if frame is train
@@ -920,7 +917,7 @@ class TestLoadStockData:
             "vangja.datasets.stocks._download_stock_data",
             return_value=data,
         ):
-            train, test = load_stock_data(
+            train, _test = load_stock_data(
                 tickers=["AAPL", "MSFT"],
                 split_date="2020-01-15",
                 window_size=30,

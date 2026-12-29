@@ -115,6 +115,15 @@ class BetaConstant(TimeSeriesModel):
         shrinkage_strength : float, default=1
             Shrinkage between groups for hierarchical modeling.
         """
+        if (
+            not np.isfinite(lower)
+            or not np.isfinite(upper)
+            or float(lower) >= float(upper)
+        ):
+            raise ValueError(
+                f"BetaConstant requires finite lower < upper; got "
+                f"lower={lower!r}, upper={upper!r}"
+            )
         self.lower = lower
         self.upper = upper
         self.alpha = alpha
@@ -152,6 +161,23 @@ class BetaConstant(TimeSeriesModel):
         beta = max(0.1, (1 - mean) * common)
 
         return alpha, beta
+
+    @staticmethod
+    def _beta_sd(alpha: float, beta: float) -> float:
+        """Standard deviation of a Beta(alpha, beta) distribution."""
+        alpha = max(float(alpha), 1e-6)
+        beta = max(float(beta), 1e-6)
+        total = alpha + beta
+        return float(np.sqrt(alpha * beta / (total**2 * (total + 1.0))))
+
+    def _source_beta_sd(self, idata: az.InferenceData | None) -> float | None:
+        """Source posterior sd in Beta-space, or ``None`` when unavailable."""
+        c_key = f"bc_{self.model_idx} - c"
+        if idata is None or c_key not in idata["posterior"]:
+            return None
+        samples = idata["posterior"][c_key].to_numpy()
+        beta_samples = (samples - self.lower) / (self.upper - self.lower)
+        return float(np.std(beta_samples))
 
     def _complete_definition(
         self,
@@ -196,10 +222,16 @@ class BetaConstant(TimeSeriesModel):
                 and self.tune_method == "prior_from_idata"
                 and f"prior_{c_key}" in priors
             ):
-                # Convert from scaled back to beta space
+                # Convert from scaled back to beta space and keep the mapped
+                # deterministic inside the Beta support.
                 beta_rv = pm.Deterministic(
                     beta_key,
-                    (priors[f"prior_{c_key}"] - self.lower) / (self.upper - self.lower),
+                    pm.math.clip(
+                        (priors[f"prior_{c_key}"] - self.lower)
+                        / (self.upper - self.lower),
+                        0.001,
+                        0.999,
+                    ),
                 )
             else:
                 beta_rv = pm.Beta(beta_key, alpha=self.alpha, beta=self.beta)
@@ -240,6 +272,7 @@ class BetaConstant(TimeSeriesModel):
         with model:
             c_key = f"bc_{self.model_idx} - c"
             beta_key = f"bc_{self.model_idx} - beta"
+            source_beta_sd = None
 
             if (
                 idata is not None
@@ -250,6 +283,7 @@ class BetaConstant(TimeSeriesModel):
                 mu_beta = pm.Beta(
                     f"bc_{self.model_idx} - mu_beta", alpha=alpha, beta=beta
                 )
+                source_beta_sd = self._source_beta_sd(idata)
             elif (
                 priors is not None
                 and self.tune_method == "prior_from_idata"
@@ -257,17 +291,29 @@ class BetaConstant(TimeSeriesModel):
             ):
                 mu_beta = pm.Deterministic(
                     f"bc_{self.model_idx} - mu_beta",
-                    (priors[f"prior_{c_key}"] - self.lower) / (self.upper - self.lower),
+                    pm.math.clip(
+                        (priors[f"prior_{c_key}"] - self.lower)
+                        / (self.upper - self.lower),
+                        0.001,
+                        0.999,
+                    ),
                 )
+                source_beta_sd = self._source_beta_sd(idata)
             else:
                 mu_beta = pm.Beta(
                     f"bc_{self.model_idx} - mu_beta", alpha=self.alpha, beta=self.beta
                 )
 
+            if source_beta_sd is None:
+                source_beta_sd = self._beta_sd(self.alpha, self.beta)
+            beta_sigma_scale = max(
+                float(source_beta_sd) / self.shrinkage_strength, 1e-6
+            )
+
             # Hierarchical structure with offset
             beta_sigma = pm.HalfNormal(
                 f"bc_{self.model_idx} - beta_sigma",
-                sigma=0.1 / self.shrinkage_strength,
+                sigma=beta_sigma_scale,
             )
             beta_offset = pm.Normal(
                 f"bc_{self.model_idx} - beta_offset",
@@ -320,10 +366,7 @@ class BetaConstant(TimeSeriesModel):
                 idata is not None
                 and self.tune_method == "parametric"
                 and c_key in idata["posterior"]
-            ):
-                alpha, beta = self._get_params_from_idata(idata)
-                beta_rv = pm.Beta(beta_key, alpha=alpha, beta=beta, shape=self.n_groups)
-            elif (
+            ) or (
                 idata is not None
                 and priors is not None
                 and self.tune_method == "prior_from_idata"
@@ -428,10 +471,20 @@ class BetaConstant(TimeSeriesModel):
         self._predict_columns = {}
         c_key = f"bc_{self.model_idx} - c"
 
-        for group_code in self.groups_.keys():
-            c_value = map_approx[c_key]
+        for group_code in self.groups_:
+            c_value = np.asarray(map_approx[c_key], dtype=float)
+            # find_MAP squeezes singleton dims: handle scalar/1-d arrays from
+            # single-group partial or individual fits as well as per-group
+            # vectors for multi-series panels.
             if self.pool_type != "complete":
-                c_value = c_value[group_code]
+                if c_value.ndim == 0:
+                    c_value = float(c_value)
+                elif c_value.size == 1:
+                    c_value = float(c_value.reshape(-1)[0])
+                else:
+                    c_value = float(c_value.reshape(-1)[group_code])
+            else:
+                c_value = float(c_value.reshape(-1)[0])
 
             forecast = np.ones(len(future)) * c_value
             forecasts.append(forecast)
@@ -461,12 +514,17 @@ class BetaConstant(TimeSeriesModel):
         self._predict_columns = {}
         c_key = f"bc_{self.model_idx} - c"
 
-        for group_code in self.groups_.keys():
-            c_samples = trace["posterior"][c_key].to_numpy()
+        for group_code in self.groups_:
+            c_samples = np.asarray(trace["posterior"][c_key].to_numpy(), dtype=float)
 
-            if self.pool_type != "complete":
-                c_value = c_samples[:, :, group_code].mean()
+            if (
+                self.pool_type != "complete"
+                and c_samples.ndim >= 3
+                and c_samples.shape[-1] > 1
+            ):
+                c_value = c_samples[..., group_code].mean()
             else:
+                # Complete pooling or a squeezed singleton group.
                 c_value = c_samples.mean()
 
             forecast = np.ones(len(future)) * c_value
@@ -529,6 +587,41 @@ class BetaConstant(TimeSeriesModel):
         model_idxs["bc"] = model_idxs.get("bc", 0)
         self.model_idx = model_idxs["bc"]
         model_idxs["bc"] += 1
+
+    def _get_marginal_prior_vars(self) -> list[str]:
+        """Source-posterior variable read by ``tune_method='parametric'``."""
+        if self.tune_method != "parametric":
+            return []
+        return [f"bc_{self.model_idx} - c"]
+
+    def _get_marginal_prior_params(self, idata: az.InferenceData) -> dict[str, dict]:
+        """Beta moments and fitted alpha/beta used by the parametric prior."""
+        c_key = f"bc_{self.model_idx} - c"
+        if self.tune_method != "parametric" or c_key not in idata["posterior"]:
+            return {}
+        alpha, beta = self._get_params_from_idata(idata)
+        beta_mean = float(alpha / (alpha + beta))
+        beta_sd = self._beta_sd(alpha, beta)
+        return {
+            c_key: {
+                "source_variable": c_key,
+                "prior_family": "beta",
+                "mean": beta_mean,
+                "sd": beta_sd,
+                "alpha": float(alpha),
+                "beta": float(beta),
+                "transform": (
+                    "beta(alpha, beta) method-of-moments from "
+                    "(c - lower) / (upper - lower)"
+                ),
+                "sd_convention": (
+                    "Beta-space standard deviation derived from fitted alpha/beta"
+                ),
+                "broadcast_over_groups": self.pool_type != "complete",
+                "override_applied": False,
+                "override_fields": [],
+            }
+        }
 
     def _get_prior_var_names(self) -> list[str]:
         if self.tune_method != "prior_from_idata":

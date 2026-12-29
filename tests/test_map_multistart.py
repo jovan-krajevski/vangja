@@ -3,7 +3,7 @@
 The library contract (``fit(..., map_starts=N)``):
 
 - ``N == 1`` is today's single-start behaviour, byte-for-byte: one
-  ``pmx.find_MAP`` call with the analytic initvals and the caller's seed, a
+  ``pm.find_MAP`` call with the analytic initvals and the caller's seed, a
   ``map_diagnostics`` block with the same keys/values, and **no**
   ``map_multistart`` key;
 - ``N > 1`` runs exactly ``N`` deterministic seeded starts, records every
@@ -19,14 +19,12 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pymc as pm
 import pytest
 import xarray as xr
 
 from vangja.components import FlatTrend
 from vangja.time_series import (
     MAP_MULTISTART_ADD_SD,
-    _default_initvals,
     map_parameter_vector,
     map_start_seed,
 )
@@ -111,7 +109,7 @@ def _install_fake_find_map(monkeypatch, results: list[_FakeMapResult]) -> list[d
         calls.append(kwargs)
         return results[len(calls) - 1]
 
-    monkeypatch.setattr("vangja.time_series.pmx.find_MAP", fake_find_map)
+    monkeypatch.setattr("vangja.time_series.pm.find_MAP", fake_find_map)
     return calls
 
 
@@ -145,7 +143,7 @@ class TestSingleStartUnchanged:
             warnings.warn("caller must see this", UserWarning)
             return _fake_result(1.0)
 
-        monkeypatch.setattr("vangja.time_series.pmx.find_MAP", fake_find_map)
+        monkeypatch.setattr("vangja.time_series.pm.find_MAP", fake_find_map)
         with pytest.warns(UserWarning, match="caller must see this"):
             FlatTrend().fit(
                 _small_data(), method="mapx", random_seed=1, progressbar=False
@@ -224,8 +222,8 @@ class TestMultiStart:
             "warnings",
         }
         assert required <= set(records[0])
-        assert records[0]["initval_origin"] == "frozen_analytic_dict"
-        assert records[1]["initval_origin"] == "default_point_perturbed"
+        assert records[0]["initval_origin"] == "analytic_dict"
+        assert records[1]["initval_origin"] == "analytic_point_perturbed"
 
     def test_selects_best_finite_objective_and_records_each_point(self, monkeypatch):
         _install_fake_find_map(
@@ -295,24 +293,18 @@ class TestMultiStart:
         captured = []
 
         def spy(**kwargs):
-            captured.append(
-                {
-                    "initvals": kwargs["initvals"],
-                    "default": _default_initvals(pm.modelcontext(None)),
-                }
-            )
+            captured.append({"initvals": kwargs["initvals"]})
             return _fake_result(1.0)
 
-        monkeypatch.setattr("vangja.time_series.pmx.find_MAP", spy)
+        monkeypatch.setattr("vangja.time_series.pm.find_MAP", spy)
         FlatTrend().fit(
             _small_data(), method="mapx", random_seed=8, map_starts=3, progressbar=False
         )
         assert len(captured) == 3
-        base = captured[0]["default"]
+        base = captured[0]["initvals"]
         perturbed_1 = captured[1]["initvals"]
         perturbed_2 = captured[2]["initvals"]
-        # Starts 1..N perturb the effective (default) start-0 point and are
-        # name-keyed so the perturbation survives freeze_dims_and_data.
+        # Starts 1..N perturb the same name-keyed analytic point as start 0.
         assert set(perturbed_1) == set(base)
         assert all(isinstance(key, str) for key in perturbed_1)
         for name, value in base.items():
@@ -329,27 +321,33 @@ class TestMultiStart:
     def test_starts_actually_reach_the_optimizer_initial_point(self, monkeypatch):
         """Regression: RV-keyed perturbed initvals used to be dropped.
 
-        pmx.find_MAP freezes/clones the model before building the initial
-        point, so a dict keyed by RV objects of the unfrozen model is silently
-        ignored. This reproduces the exact freeze + initial-point call inside
-        find_MAP and asserts that start 0 and start 1 produce different
-        initial vectors (without paying for a real optimization).
+        pymc.find_MAP builds the initial point from the supplied overrides and
+        reports it through the initial-point machinery. This reproduces that
+        call and asserts that start 0 and start 1 produce different initial
+        vectors (without paying for a real optimization).
         """
         import pymc as pm
-        from pymc.model.transform.optimization import freeze_dims_and_data
-        from pymc_extras.inference.laplace_approx.find_map import _make_initial_point
+        from pymc.initial_point import make_initial_point_fns_per_chain
 
         initial_points = []
 
         def spy(**kwargs):
-            frozen = freeze_dims_and_data(pm.modelcontext(None))
-            point = _make_initial_point(
-                frozen, kwargs["initvals"], kwargs["random_seed"], set()
+            model = pm.modelcontext(None)
+            [ipfn] = make_initial_point_fns_per_chain(
+                model=model,
+                overrides=kwargs["initvals"],
+                jitter_rvs=set(),
+                chains=1,
             )
-            initial_points.append(np.asarray(point.data, dtype=float))
+            point = ipfn(int(kwargs["random_seed"]))
+            initial_points.append(
+                np.concatenate(
+                    [np.asarray(value, dtype=float).ravel() for value in point.values()]
+                )
+            )
             return _fake_result(1.0)
 
-        monkeypatch.setattr("vangja.time_series.pmx.find_MAP", spy)
+        monkeypatch.setattr("vangja.time_series.pm.find_MAP", spy)
         FlatTrend().fit(
             _small_data(),
             method="mapx",
@@ -391,7 +389,7 @@ class TestMultiStart:
             warnings.warn("optimizer grumbled", RuntimeWarning)
             return _fake_result(1.0)
 
-        monkeypatch.setattr("vangja.time_series.pmx.find_MAP", fake_find_map)
+        monkeypatch.setattr("vangja.time_series.pm.find_MAP", fake_find_map)
         model = FlatTrend()
         model.fit(
             _small_data(), method="mapx", random_seed=1, map_starts=2, progressbar=False

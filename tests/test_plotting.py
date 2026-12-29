@@ -71,7 +71,7 @@ class TestPlotBasicFunctionality:
         try:
             model.plot(future, series="test_series")
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"plot() raised an unexpected exception: {e}")
 
     def test_plot_with_y_true(self, simple_data, test_data):
@@ -84,7 +84,7 @@ class TestPlotBasicFunctionality:
         try:
             model.plot(future, series="test_series", y_true=test_data)
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"plot() with y_true raised an unexpected exception: {e}")
 
     def test_plot_invalid_series_raises_error(self, simple_data):
@@ -119,7 +119,7 @@ class TestPlotMultiSeries:
             plt.close("all")
             model.plot(future, series="series_b")
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"plot() for multi-series raised an unexpected exception: {e}")
 
     def test_plot_multi_series_complete_scaling(self, multi_series_data):
@@ -136,7 +136,7 @@ class TestPlotMultiSeries:
         try:
             model.plot(future, series="series_a")
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"plot() raised an unexpected exception: {e}")
 
 
@@ -154,7 +154,7 @@ class TestPlotCombinedModels:
         try:
             model.plot(future, series="test_series")
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(
                 f"plot() for additive model raised an unexpected exception: {e}"
             )
@@ -170,7 +170,7 @@ class TestPlotCombinedModels:
         try:
             model.plot(future, series="test_series")
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(
                 f"plot() for multiplicative model raised an unexpected exception: {e}"
             )
@@ -186,7 +186,7 @@ class TestPlotCombinedModels:
         try:
             model.plot(future, series="test_series")
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(
                 f"plot() with NormalConstant raised an unexpected exception: {e}"
             )
@@ -207,7 +207,7 @@ class TestComponentPlotMethods:
         try:
             model._plot(plot_params, future, model.data, model.y_scale_params, None, 0)
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"LinearTrend._plot raised an unexpected exception: {e}")
 
         assert plot_params["idx"] == 1  # Should increment
@@ -234,7 +234,7 @@ class TestComponentPlotMethods:
                 "",
             )
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"FourierSeasonality._plot raised an unexpected exception: {e}")
 
     def test_normal_constant_plot_method(self, simple_data):
@@ -252,7 +252,7 @@ class TestComponentPlotMethods:
                 plot_params, future, full_model.data, full_model.y_scale_params, None, 0
             )
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"NormalConstant._plot raised an unexpected exception: {e}")
 
         assert plot_params["idx"] == 1
@@ -272,7 +272,7 @@ class TestComponentPlotMethods:
                 plot_params, future, full_model.data, full_model.y_scale_params, None, 0
             )
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"UniformConstant._plot raised an unexpected exception: {e}")
 
         assert plot_params["idx"] == 1
@@ -292,7 +292,7 @@ class TestComponentPlotMethods:
                 plot_params, future, full_model.data, full_model.y_scale_params, None, 0
             )
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(f"BetaConstant._plot raised an unexpected exception: {e}")
 
         assert plot_params["idx"] == 1
@@ -343,7 +343,7 @@ class TestPlotScaleParams:
         try:
             model.plot(future, series="series_a")
             plt.close("all")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             pytest.fail(
                 f"plot() with individual scaling raised an unexpected exception: {e}"
             )
@@ -378,8 +378,6 @@ class TestPlotCleanup:
 
     def test_plot_does_not_leave_figures_open(self, simple_data):
         """Test that plot method handles figure cleanup."""
-        initial_figures = len(plt.get_fignums())
-
         model = LinearTrend(n_changepoints=5, pool_type="complete")
         model.fit(simple_data, method="mapx", progressbar=False)
         future = model.predict(horizon=30, freq="D")

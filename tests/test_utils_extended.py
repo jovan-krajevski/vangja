@@ -5,7 +5,6 @@ and plotting utilities that were not covered in the original test suite.
 """
 
 import matplotlib
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
@@ -17,7 +16,6 @@ from vangja.utils import (
     metrics,
     remove_random_gaps,
 )
-
 
 # ---------------------------------------------------------------------------
 # remove_random_gaps

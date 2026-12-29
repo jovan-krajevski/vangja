@@ -58,9 +58,13 @@ def generate_multi_store_data(
     end_date : str, default "2019-12-31"
         End date for the time series
     freq : str, default "D"
-        Frequency of the time series (e.g., "D" for daily)
+        Frequency of the time series (e.g., "D" for daily). Trend and
+        seasonal periods are computed from calendar-day offsets, so the
+        physical periods remain yearly (365.25 days) and weekly (7 days)
+        for any frequency.
     seed : int or None, default 42
-        Random seed for reproducibility. Set to None for random data.
+        Random seed for reproducibility (uses a local NumPy Generator and
+        does not mutate the global RNG). Set to None for random data.
 
     Returns
     -------
@@ -84,10 +88,13 @@ def generate_multi_store_data(
     >>> print(f"Number of stores: {df['series'].nunique()}")
     >>> print(f"Stores: {df['series'].unique().tolist()}")
     """
-    if seed is not None:
-        np.random.seed(seed)
+    rng = np.random.default_rng(seed)
 
     dates = pd.date_range(start=start_date, end=end_date, freq=freq)
+    if len(dates):
+        t_days = np.asarray((dates - dates[0]) / pd.Timedelta(days=1), dtype=float)
+    else:
+        t_days = np.array([], dtype=float)
 
     # Store parameters
     store_params = [
@@ -136,19 +143,18 @@ def generate_multi_store_data(
     all_series = []
     for params in store_params:
         n = len(dates)
-        t = np.arange(n)
 
-        # Linear trend
-        trend = params["trend_intercept"] + params["trend_slope"] * t / 365
+        # Linear trend (per calendar day)
+        trend = params["trend_intercept"] + params["trend_slope"] * t_days / 365
 
-        # Yearly seasonality (period = 365.25 days)
-        yearly = params["yearly_amplitude"] * np.sin(2 * np.pi * t / 365.25)
+        # Yearly seasonality (period = 365.25 calendar days)
+        yearly = params["yearly_amplitude"] * np.sin(2 * np.pi * t_days / 365.25)
 
-        # Weekly seasonality (period = 7 days)
-        weekly = params["weekly_amplitude"] * np.sin(2 * np.pi * t / 7)
+        # Weekly seasonality (period = 7 calendar days)
+        weekly = params["weekly_amplitude"] * np.sin(2 * np.pi * t_days / 7)
 
         # Random noise
-        noise = np.random.randn(n) * params["noise_std"]
+        noise = rng.standard_normal(n) * params["noise_std"]
 
         y = trend + yearly + weekly + noise
 
@@ -197,11 +203,14 @@ def generate_hierarchical_products(
     end_date : str, default "2019-12-31"
         End date for the time series
     freq : str, default "D"
-        Frequency of the time series (e.g., "D" for daily)
+        Frequency of the time series (e.g., "D" for daily). Seasonal periods
+        are computed from calendar-day offsets (yearly 365.25 days, weekly
+        7 days), independent of the row frequency.
     n_changepoints : int, default 8
         Number of potential changepoints in the trend
     seed : int or None, default 42
-        Random seed for reproducibility. Set to None for random data.
+        Random seed for reproducibility (uses a local NumPy Generator and
+        does not mutate the global RNG). Set to None for random data.
     include_all_year : bool, default False
         If True, include an "all_year" product with minimal seasonality.
         This creates 6 series total instead of 5.
@@ -257,19 +266,12 @@ def generate_hierarchical_products(
     To model products with opposite seasonality directions, use
     UniformConstant(-1, 1) as a scaling factor in the model composition.
     """
-    if seed is not None:
-        np.random.seed(seed)
+    rng = np.random.default_rng(seed)
 
     dates = pd.date_range(start=start_date, end=end_date, freq=freq)
-    n_days = len(dates)
-    t_normalized = np.linspace(0, 1, n_days)
 
     # Shared changepoint times (evenly spaced in first 80% of data)
     changepoint_times = np.linspace(0, 0.8, n_changepoints)
-
-    # Number of Fourier components
-    n_yearly_components = 3
-    n_weekly_components = 2
 
     # Define seasonal patterns for summer and winter product groups
     # Summer products peak in summer (positive first Fourier component)
@@ -286,8 +288,8 @@ def generate_hierarchical_products(
         "summer_1": {
             "k": 0.5,
             "m": 5000,
-            "delta": np.random.laplace(0, 0.3, n_changepoints) * 2,
-            "yearly_beta": yearly_summer_beta * (1.0 + np.random.randn(6) * 0.1),
+            "delta": rng.laplace(0, 0.3, n_changepoints) * 2,
+            "yearly_beta": yearly_summer_beta * (1.0 + rng.standard_normal(6) * 0.1),
             "weekly_beta": weekly_base_beta * 1.2,
             "noise_std": 150,
             "group": "summer",
@@ -295,8 +297,8 @@ def generate_hierarchical_products(
         "summer_2": {
             "k": 0.3,
             "m": 3000,
-            "delta": np.random.laplace(0, 0.3, n_changepoints) * 1.5,
-            "yearly_beta": yearly_summer_beta * (1.1 + np.random.randn(6) * 0.1),
+            "delta": rng.laplace(0, 0.3, n_changepoints) * 1.5,
+            "yearly_beta": yearly_summer_beta * (1.1 + rng.standard_normal(6) * 0.1),
             "weekly_beta": weekly_base_beta * 0.8,
             "noise_std": 100,
             "group": "summer",
@@ -304,8 +306,8 @@ def generate_hierarchical_products(
         "summer_3": {
             "k": 0.8,
             "m": 7000,
-            "delta": np.random.laplace(0, 0.3, n_changepoints) * 2.5,
-            "yearly_beta": yearly_summer_beta * (0.9 + np.random.randn(6) * 0.1),
+            "delta": rng.laplace(0, 0.3, n_changepoints) * 2.5,
+            "yearly_beta": yearly_summer_beta * (0.9 + rng.standard_normal(6) * 0.1),
             "weekly_beta": weekly_base_beta * 1.0,
             "noise_std": 200,
             "group": "summer",
@@ -314,8 +316,8 @@ def generate_hierarchical_products(
         "winter_1": {
             "k": 0.4,
             "m": 4000,
-            "delta": np.random.laplace(0, 0.3, n_changepoints) * 1.8,
-            "yearly_beta": yearly_winter_beta * (1.0 + np.random.randn(6) * 0.1),
+            "delta": rng.laplace(0, 0.3, n_changepoints) * 1.8,
+            "yearly_beta": yearly_winter_beta * (1.0 + rng.standard_normal(6) * 0.1),
             "weekly_beta": weekly_base_beta * 0.9,
             "noise_std": 120,
             "group": "winter",
@@ -323,8 +325,8 @@ def generate_hierarchical_products(
         "winter_2": {
             "k": 0.6,
             "m": 6000,
-            "delta": np.random.laplace(0, 0.3, n_changepoints) * 2.2,
-            "yearly_beta": yearly_winter_beta * (0.95 + np.random.randn(6) * 0.1),
+            "delta": rng.laplace(0, 0.3, n_changepoints) * 2.2,
+            "yearly_beta": yearly_winter_beta * (0.95 + rng.standard_normal(6) * 0.1),
             "weekly_beta": weekly_base_beta * 1.1,
             "noise_std": 180,
             "group": "winter",
@@ -336,7 +338,7 @@ def generate_hierarchical_products(
         product_params["all_year"] = {
             "k": 0.5,
             "m": 4500,
-            "delta": np.random.laplace(0, 0.3, n_changepoints) * 1.5,
+            "delta": rng.laplace(0, 0.3, n_changepoints) * 1.5,
             "yearly_beta": yearly_summer_beta * 0.1,  # Minimal yearly seasonality
             "weekly_beta": weekly_base_beta * 1.0,
             "noise_std": 100,
@@ -356,7 +358,12 @@ def generate_hierarchical_products(
     ) -> pd.DataFrame:
         """Generate a single time series with trend, seasonality, and noise."""
         n = len(dates)
-        t = np.linspace(0, 1, n)
+        if n:
+            t_days = np.asarray((dates - dates[0]) / pd.Timedelta(days=1), dtype=float)
+        else:
+            t_days = np.array([], dtype=float)
+        span = t_days[-1] if n and t_days[-1] > 0 else 1.0
+        t = t_days / span
 
         # Piecewise linear trend with changepoints
         A = (t[:, None] > changepoint_times) * 1
@@ -365,14 +372,14 @@ def generate_hierarchical_products(
         offset = m + A @ gamma
         trend = growth * t + offset
 
-        # Yearly seasonality (using Fourier series)
+        # Yearly seasonality (using Fourier series in calendar days)
         n_yearly = len(yearly_beta) // 2
-        yearly_fourier = _fourier_series(t, 365.25 / n, n_yearly)
+        yearly_fourier = _fourier_series(t_days, 365.25, n_yearly)
         yearly_seasonality = yearly_fourier @ yearly_beta
 
-        # Weekly seasonality (using Fourier series)
+        # Weekly seasonality (using Fourier series in calendar days)
         n_weekly = len(weekly_beta) // 2
-        weekly_fourier = _fourier_series(t, 7 / n, n_weekly)
+        weekly_fourier = _fourier_series(t_days, 7.0, n_weekly)
         weekly_seasonality = weekly_fourier @ weekly_beta
 
         # Combine components
@@ -380,7 +387,7 @@ def generate_hierarchical_products(
             trend
             + yearly_seasonality
             + weekly_seasonality
-            + np.random.randn(n) * noise_std
+            + rng.standard_normal(n) * noise_std
         )
 
         return pd.DataFrame({"ds": dates, "y": y, "series": name})

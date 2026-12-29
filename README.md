@@ -116,6 +116,9 @@ LinearTrend(
     pool_type="complete",  # Pooling: "complete", "partial", or "individual"
     delta_pool_type="complete",  # Separate pooling strategy for changepoints
     tune_method=None,  # Transfer learning: "parametric" or "prior_from_idata"
+    delta_tune_method=None,  # Independent transfer method for changepoint deltas
+    shrinkage_strength=100,  # Partial-pooling shrinkage strength
+    loss_factor_for_tune=0,  # Transfer regularisation strength
 )
 ```
 
@@ -142,6 +145,9 @@ FourierSeasonality(
     beta_sd=10,  # Prior std for Fourier coefficients
     pool_type="complete",  # Pooling: "complete", "partial", or "individual"
     tune_method=None,  # Transfer learning: "parametric" or "prior_from_idata"
+    shrinkage_strength=1,  # Partial-pooling shrinkage strength
+    shift_for_tune=False,  # Learn a phase shift when transferring
+    loss_factor_for_tune=0,  # Seasonal transfer regularisation strength
 )
 ```
 
@@ -152,9 +158,12 @@ A constant term with a Normal prior, useful for baseline offsets.
 ```python
 NormalConstant(
     mu=0,  # Prior mean
-    sigma=1,  # Prior standard deviation
+    sd=1,  # Prior standard deviation
     pool_type="complete",  # Pooling: "complete", "partial", or "individual"
     tune_method=None,  # Transfer learning: "parametric" or "prior_from_idata"
+    override_mu_for_tune=None,  # Optional transfer-time mean override
+    override_sd_for_tune=None,  # Optional transfer-time sd override
+    shrinkage_strength=1,  # Partial-pooling shrinkage strength
 )
 ```
 
@@ -164,10 +173,13 @@ A constant term with a Uniform prior.
 
 ```python
 UniformConstant(
-    lower=0,  # Lower bound
-    upper=1,  # Upper bound
+    lower=-1,  # Lower bound (required)
+    upper=1,  # Upper bound (required, must be > lower)
     pool_type="complete",  # Pooling: "complete", "partial", or "individual"
     tune_method=None,  # Transfer learning: "parametric" or "prior_from_idata"
+    shrinkage_strength=1,  # Partial-pooling shrinkage strength
+    shared_anchor=None,  # Optional fixed shared anchor for partial pooling
+    initial_value=None,  # Optional deterministic starting value
 )
 ```
 
@@ -181,6 +193,7 @@ FlatTrend(
     intercept_sd=5,  # Prior std for intercept
     pool_type="complete",  # Pooling: "complete", "partial", or "individual"
     tune_method=None,  # Transfer learning: "parametric" or "prior_from_idata"
+    shrinkage_strength=100,  # Partial-pooling shrinkage strength
 )
 ```
 
@@ -190,12 +203,13 @@ A constant term with a scaled Beta prior, bounded between [lower, upper].
 
 ```python
 BetaConstant(
-    lower=0,  # Lower bound for scaling
-    upper=1,  # Upper bound for scaling
-    alpha=2,  # Beta distribution alpha parameter
-    beta=2,  # Beta distribution beta parameter
+    lower=0,  # Lower bound for scaling (required)
+    upper=1,  # Upper bound for scaling (required, must be > lower)
+    alpha=0.5,  # Beta distribution alpha parameter
+    beta=0.5,  # Beta distribution beta parameter
     pool_type="complete",  # Pooling: "complete", "partial", or "individual"
     tune_method=None,  # Transfer learning: "parametric" or "prior_from_idata"
+    shrinkage_strength=1,  # Partial-pooling shrinkage strength
 )
 ```
 
@@ -255,7 +269,7 @@ There are two tuning methods available:
 
 ##### 1. Parametric Transfer (`"parametric"`)
 
-Uses the posterior mean (you can also set the mode, or any other value that you need) and standard deviation from the fitted model to set new priors while keeping the same distribution form:
+Uses the posterior mean and standard deviation from the fitted model to set independent new priors while keeping the same distribution family (posterior-moment matching; correlations are not preserved):
 
 ```python
 # Step 1: Fit on long time series
@@ -269,7 +283,11 @@ base_model.fit(long_time_series, method="nuts", samples=1000, chains=4)
 target_model = LinearTrend(tune_method="parametric") + FourierSeasonality(
     365.25, 10, tune_method="parametric"
 )
-target_model.fit(short_time_series, idata=base_model.trace)
+target_model.fit(
+    short_time_series,
+    t_scale_params=base_model.t_scale_params,
+    idata=base_model.trace,
+)
 
 # Step 3: Forecast with confidence
 predictions = target_model.predict(
@@ -290,7 +308,11 @@ base_model.fit(long_time_series, method="nuts", samples=1000, chains=4)
 target_model = LinearTrend(tune_method="prior_from_idata") + FourierSeasonality(
     365.25, 10, tune_method="prior_from_idata"
 )
-target_model.fit(short_time_series, idata=base_model.trace)
+target_model.fit(
+    short_time_series,
+    t_scale_params=base_model.t_scale_params,
+    idata=base_model.trace,
+)
 ```
 
 This method captures parameter dependencies (e.g., correlation between trend slope and seasonality amplitude) that the parametric method ignores.
@@ -322,7 +344,11 @@ target_model = LinearTrend(
 ) + FourierSeasonality(365.25, 10, pool_type="complete", tune_method="parametric")
 
 # Fit targets using posterior from context as priors
-target_model.fit(target_data, idata=base_model.trace)
+target_model.fit(
+    target_data,
+    t_scale_params=base_model.t_scale_params,
+    idata=base_model.trace,
+)
 predictions = target_model.predict(horizon=365)
 ```
 
@@ -393,7 +419,7 @@ Vangja supports multiple inference methods:
 
 ```python
 # MAP estimation (fast, recommended for quick results)
-model.fit(data, method="mapx")  # Uses JAX backend via pymc-extras
+model.fit(data, method="mapx")  # Uses PyMC find_MAP with the JAX backend
 
 # Full Bayesian inference with MCMC
 model.fit(data, method="nuts", samples=1000, chains=4)

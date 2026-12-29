@@ -63,7 +63,7 @@ vangja.datasets : Dataset loading and generation.
 
 from importlib.metadata import version
 
-from vangja import datasets, utils
+from vangja import datasets, types, utils
 from vangja.components import (
     BetaConstant,
     FlatTrend,
@@ -72,16 +72,29 @@ from vangja.components import (
     NormalConstant,
     UniformConstant,
 )
+from vangja.time_series import (
+    AdditiveTimeSeries,
+    CombinedTimeSeries,
+    MultiplicativeTimeSeries,
+    SimpleMultiplicativeTimeSeries,
+    TimeSeriesModel,
+)
 
 __version__ = version("vangja")
 
 __all__ = [
-    "LinearTrend",
+    "AdditiveTimeSeries",
+    "BetaConstant",
+    "CombinedTimeSeries",
     "FlatTrend",
     "FourierSeasonality",
-    "UniformConstant",
-    "BetaConstant",
+    "LinearTrend",
+    "MultiplicativeTimeSeries",
     "NormalConstant",
-    "utils",
+    "SimpleMultiplicativeTimeSeries",
+    "TimeSeriesModel",
+    "UniformConstant",
     "datasets",
+    "types",
+    "utils",
 ]

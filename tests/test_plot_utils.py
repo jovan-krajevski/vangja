@@ -26,7 +26,6 @@ from vangja.utils import (
     prior_predictive_coverage,
 )
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
@@ -66,7 +65,7 @@ def _make_trace_idata(var_dict: dict | None = None):
     for name, values in var_dict.items():
         data_vars[name] = (["chain", "draw"], values)
 
-    n_chains, n_draws = list(var_dict.values())[0].shape
+    n_chains, n_draws = next(iter(var_dict.values())).shape
     posterior = xr.Dataset(
         data_vars,
         coords={
@@ -159,7 +158,7 @@ class TestPlotPriorPredictive:
         plt.close("all")
 
     def test_with_provided_axes(self, prior_idata):
-        fig, ax_in = plt.subplots()
+        _fig, ax_in = plt.subplots()
         ax_out = plot_prior_predictive(prior_idata, ax=ax_in)
         assert ax_out is ax_in
         plt.close("all")
@@ -265,7 +264,7 @@ class TestPlotPosteriorPredictive:
         plt.close("all")
 
     def test_with_provided_axes(self, posterior_idata):
-        fig, ax_in = plt.subplots()
+        _fig, ax_in = plt.subplots()
         ax_out = plot_posterior_predictive(posterior_idata, ax=ax_in)
         assert ax_out is ax_in
         plt.close("all")
@@ -405,11 +404,11 @@ class TestPlotPriorPosterior:
         assert isinstance(fig, plt.Figure)
         plt.close("all")
 
-    def test_unknown_dist_does_not_raise(self):
+    def test_unknown_dist_raises(self):
         trace = _make_trace_idata({"x": np.random.randn(1, 200)})
         prior_params = {"x": {"dist": "unknown_dist"}}
-        fig = plot_prior_posterior(trace, prior_params)
-        assert isinstance(fig, plt.Figure)
+        with pytest.raises(ValueError, match="Unsupported prior distribution"):
+            plot_prior_posterior(trace, prior_params)
         plt.close("all")
 
     def test_custom_figsize(self, trace):
@@ -469,7 +468,7 @@ class TestCompareModels:
         try:
             result = compare_models({"m1": idata1, "m2": idata2}, ic="loo")
             assert isinstance(result, pd.DataFrame)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             # az.compare may raise about data shape, but not about missing trace
             assert "does not have posterior samples" not in str(e)
 
@@ -483,5 +482,5 @@ class TestCompareModels:
         try:
             result = compare_models({"m1": FakeModel(), "m2": FakeModel()})
             assert isinstance(result, pd.DataFrame)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             assert "does not have posterior samples" not in str(e)

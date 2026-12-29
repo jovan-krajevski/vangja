@@ -18,6 +18,7 @@ deterministic.
 """
 
 import hashlib
+import itertools
 import math
 
 import arviz as az
@@ -30,7 +31,6 @@ import pytest
 
 from vangja.components.fourier_seasonality import FourierSeasonality
 from vangja.components.linear_trend import LinearTrend
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -145,7 +145,7 @@ class TestTrendRegularization:
             )
             values = [f(0.5 + d) for d in (0.0, 1.0, 2.0, 3.0)]
         assert values[0] == pytest.approx(0.0, abs=1e-6)
-        for closer, farther in zip(values[:-1], values[1:]):
+        for closer, farther in itertools.pairwise(values):
             assert farther < closer
 
     def test_complete_correct_gradient_direction(self):
@@ -318,14 +318,14 @@ class TestSeasonalRegularizationScale:
 
     def test_gate_inactive_when_history_covers_half_period(self):
         """No penalty when every series has at least half a period of data."""
-        fs, f = self._compile("complete", _single_data(n=40))  # 60 <= 2*40
+        _fs, f = self._compile("complete", _single_data(n=40))  # 60 <= 2*40
         new_beta = 2.0 * self.BETA_MEAN
         assert f(new_beta) == pytest.approx(0.0, abs=1e-6)
 
     def test_scale_independent_of_sample_size(self):
         """Same penalty for different training sizes (both below the gate)."""
         fs_small, f_small = self._compile("complete", _single_data(n=10))
-        fs_large, f_large = self._compile("complete", _single_data(n=25))
+        _fs_large, f_large = self._compile("complete", _single_data(n=25))
         new_beta = 2.0 * self.BETA_MEAN
         assert f_small(new_beta) == pytest.approx(f_large(new_beta))
         assert f_small(new_beta) == pytest.approx(
@@ -518,9 +518,7 @@ class TestPriorFromIdataLeftSlopeTransfer:
     @staticmethod
     def _expected_digest(blocks):
         flat = [
-            np.asarray(block, dtype=float).reshape(
-                block.shape[0] * block.shape[1], -1
-            )
+            np.asarray(block, dtype=float).reshape(block.shape[0] * block.shape[1], -1)
             for block in blocks
         ]
         joint = np.concatenate(flat, axis=1)
@@ -554,9 +552,7 @@ class TestPriorFromIdataLeftSlopeTransfer:
         if delta_tune_method == "prior_from_idata":
             expected_keys.append("lt_0 - delta")
             blocks.append(delta)
-        assert summary["mapping"] == {
-            var: f"prior_{var}" for var in expected_keys
-        }
+        assert summary["mapping"] == {var: f"prior_{var}" for var in expected_keys}
         assert summary["source_draws_sha256"] == self._expected_digest(blocks)
         # The caller's source posterior is not mutated.
         assert np.array_equal(idata["posterior"]["lt_0 - slope"].to_numpy(), slope)
@@ -631,9 +627,7 @@ class TestPriorFromIdataLeftSlopeTransfer:
         recorded = target.transfer_prior_info
         expected_slope = (slope + delta.sum(axis=-1)).reshape(-1)
         rec_slope = recorded["variables"]["lt_0 - slope"]
-        assert np.asarray(rec_slope["mean"])[0] == pytest.approx(
-            expected_slope.mean()
-        )
+        assert np.asarray(rec_slope["mean"])[0] == pytest.approx(expected_slope.mean())
         assert np.asarray(rec_slope["sd"])[0] == pytest.approx(
             np.sqrt(np.var(expected_slope, ddof=1))
         )
@@ -749,9 +743,7 @@ class TestMissingTransferSourceVariablesOtherComponents:
         )
         with pm.Model() as model:
             fs.definition(model, data, {}, priors=None, idata=idata)
-            rv_name = (
-                "fs_0 - beta_shared" if pool_type == "partial" else "fs_0 - beta"
-            )
+            rv_name = "fs_0 - beta_shared" if pool_type == "partial" else "fs_0 - beta"
             assert model.named_vars[rv_name] in model.free_RVs
             assert "fs_0 - beta - loss" not in model.named_vars
 

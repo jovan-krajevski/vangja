@@ -49,10 +49,10 @@ from vangja.components.normal_constant import NormalConstant
 from vangja.components.uniform_constant import UniformConstant
 
 __all__ = [
-    "LinearTrend",
+    "BetaConstant",
     "FlatTrend",
     "FourierSeasonality",
-    "UniformConstant",
-    "BetaConstant",
+    "LinearTrend",
     "NormalConstant",
+    "UniformConstant",
 ]

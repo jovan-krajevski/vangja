@@ -28,12 +28,15 @@ TScaleParams
     Parameters for t (time) scaling.
 """
 
+from datetime import datetime
 from typing import Literal, TypedDict
+
+import pandas as pd
 
 Scaler = Literal["maxabs", "minmax"]
 """Scaling method for the target variable y.
 
-- "maxabs": Scale by absolute maximum. y_scaled = y / max(|y|)
+- "maxabs": Scale by absolute maximum. y_scaled = y / max(abs(y))
 - "minmax": Scale to [0, 1]. y_scaled = (y - min(y)) / (max(y) - min(y))
 """
 
@@ -55,7 +58,7 @@ class YScaleParams(TypedDict):
     y_min : float
         The minimum value of y before scaling (0 for maxabs).
     y_max : float
-        The maximum value of y (or max(|y|) for maxabs) before scaling.
+        The maximum value of y (or max(abs(y)) for maxabs) before scaling.
     """
 
     scaler: Scaler
@@ -70,14 +73,14 @@ class TScaleParams(TypedDict):
 
     Attributes
     ----------
-    ds_min : float
+    ds_min : datetime | pd.Timestamp
         The minimum datetime value in the dataset.
-    ds_max : float
+    ds_max : datetime | pd.Timestamp
         The maximum datetime value in the dataset.
     """
 
-    ds_min: float
-    ds_max: float
+    ds_min: datetime | pd.Timestamp
+    ds_max: datetime | pd.Timestamp
 
 
 Method = Literal[
@@ -94,7 +97,7 @@ Method = Literal[
 """Bayesian inference methods.
 
 Point estimates:
-- "mapx": Maximum a posteriori using pymc-extras (recommended, uses JAX).
+- "mapx": Maximum a posteriori using PyMC find_MAP with the JAX backend (recommended).
 - "map": Maximum a posteriori using PyMC.
 
 Variational inference:
@@ -150,40 +153,40 @@ NutsSampler = Literal["pymc", "nutpie", "numpyro"]
 - "nutpie": Fast Rust-based sampler.
 - "numpyro": JAX-based sampler from NumPyro (the GPU-capable option).
 
-``"blackjax"`` is deliberately not supported: PyMC 6.4's blackjax wrapper is
-incompatible with blackjax>=1.5, and the backend was slower than nutpie in the
-device benchmark. See ``fixed_case_studies/DEVICE_BENCHMARK.md``.
+``"blackjax"`` is deliberately not supported by vangja; use ``"nutpie"`` on
+CPU or ``"numpyro"`` for a GPU run. See
+``fixed_case_studies/DEVICE_BENCHMARK.md``.
 """
 
 FreqStr = Literal[
-    "Y",
-    "M",
-    "W",
     "D",
     "h",
-    "m",
+    "min",
     "s",
     "ms",
     "us",
     "ns",
-    "ps",
-    "minute",
-    "second",
-    "millisecond",
-    "microsecond",
-    "nanosecond",
-    "picosecond",
+    "W",
+    "ME",
+    "YE",
+    "QE",
+    "MS",
+    "YS",
+    "QS",
+    "B",
 ]
-"""Frequency strings for pandas date ranges.
+"""Pandas offset aliases accepted by Vangja forecast steps (pandas 3.x).
 
 Common values:
-- "Y": Year
-- "M": Month
-- "W": Week
-- "D": Day
-- "h": Hour
-- "m" or "minute": Minute
-- "s" or "second": Second
+- "D": calendar day
+- "h": hour
+- "min": minute
+- "s", "ms", "us", "ns": second/millisecond/microsecond/nanosecond
+- "W": week (anchored, default Sunday)
+- "ME", "MS": month end / month start
+- "YE", "YS": year end / year start
+- "QE", "QS": quarter end / quarter start
+- "B": business day
 """
 
 TuneMethod = Literal["parametric", "prior_from_idata"]

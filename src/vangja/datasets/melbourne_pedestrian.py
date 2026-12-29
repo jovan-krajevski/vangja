@@ -8,6 +8,7 @@ The loop reads the compact normalized cache documented in
 downloaded Monash TSF archive and NASA POWER JSON into that cache; it is run
 once during data preparation and never at model runtime.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -20,13 +21,18 @@ import numpy as np
 import pandas as pd
 
 from .generic_cache import load_context as _load_context
-from .generic_cache import load_contexts, load_targets, load_training_targets as _load_training_targets
+from .generic_cache import (
+    load_contexts,
+    load_targets,
+)
+from .generic_cache import load_training_targets as _load_training_targets
 
 SLUG = "melbourne_pedestrian"
 TITLE = "Melbourne pedestrian counts"
 SOURCE_HINT = "City of Melbourne pedestrian counts (Monash Zenodo 4656626) + NASA POWER Melbourne T2M"
 SHARED_CONTEXT = True
 ZENODO_DOI = "10.5281/zenodo.4656626"
+PRIMARY_START = "2009-05-01"
 PRIMARY_END = "2019-12-31"
 MIN_VALID_HOURS_PER_DAY = 18
 COMFORT_CENTER_C = 20.0
@@ -89,15 +95,25 @@ def aggregate_daily_counts(
     *,
     min_valid_hours: int = MIN_VALID_HOURS_PER_DAY,
     end: str | pd.Timestamp = PRIMARY_END,
+    start_bound: str | pd.Timestamp | None = None,
 ) -> pd.DataFrame:
-    """Aggregate hourly counts to local calendar-day totals (>=18 valid hours)."""
+    """Aggregate hourly counts to local calendar-day totals (>=18 valid hours).
+
+    ``start_bound`` is the inclusive lower calendar-day bound. ``None`` uses
+    :data:`PRIMARY_START` (2009-05-01).
+    """
+    lower = PRIMARY_START if start_bound is None else start_bound
     dates = pd.date_range(start=start.floor("h"), periods=len(values), freq="h")
     frame = pd.DataFrame({"ds": dates, "y": values.to_numpy(dtype=float)})
     frame["date"] = frame["ds"].dt.normalize()
     daily = frame.groupby("date").agg(y=("y", "sum"), n_valid=("y", "count"))
     daily = daily[daily["n_valid"] >= int(min_valid_hours)]
-    daily = daily[(daily.index <= pd.Timestamp(end)) & (daily.index >= pd.Timestamp("2009-05-01"))]
-    return pd.DataFrame({"ds": daily.index.strftime("%Y-%m-%d"), "y": daily["y"].astype(float).round(6)})
+    daily = daily[
+        (daily.index <= pd.Timestamp(end)) & (daily.index >= pd.Timestamp(lower))
+    ]
+    return pd.DataFrame(
+        {"ds": daily.index.strftime("%Y-%m-%d"), "y": daily["y"].astype(float).round(6)}
+    )
 
 
 def _parse_nasa_t2m(path: Path, variable: str = "T2M") -> pd.DataFrame:
@@ -113,7 +129,9 @@ def _parse_nasa_t2m(path: Path, variable: str = "T2M") -> pd.DataFrame:
         if val <= -900:  # NASA missing/fill sentinel
             continue
         rows.append({"ds": pd.Timestamp(key).strftime("%Y-%m-%d"), "y": val})
-    df = pd.DataFrame(rows).sort_values("ds").reset_index(drop=True)
+    df = (
+        pd.DataFrame(rows, columns=["ds", "y"]).sort_values("ds").reset_index(drop=True)
+    )
     return df
 
 
@@ -124,6 +142,7 @@ def build_normalized_cache(
     *,
     min_valid_hours: int = MIN_VALID_HOURS_PER_DAY,
     end: str | pd.Timestamp = PRIMARY_END,
+    start_bound: str | pd.Timestamp | None = None,
     context_variable: str = "T2M",
     context_label: str | None = None,
     context_transform: str = "none",
@@ -132,27 +151,16 @@ def build_normalized_cache(
     """Write normalized targets.csv, context.csv and provenance.json.
 
     The canonical A7 design uses raw daily T2M and raw counts with no transform.
-    The Gaussian comfort-index context transform remains available when
-    ``context_transform="comfort_gaussian"`` is requested explicitly.
+    Requested transforms are applied before writing: ``context_transform``
+    supports ``none`` and ``comfort_gaussian``; ``target_transform`` supports
+    ``none`` and ``log1p``.
     """
-    cache_dir = Path(cache_dir)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    parsed = parse_tsf_series(raw_zip)
-    target_frames = []
-    units_summary: dict[str, Any] = {}
-    for name in sorted(parsed, key=lambda s: int(s[1:])):
-        start, values = parsed[name]
-        daily = aggregate_daily_counts(start, values, min_valid_hours=min_valid_hours, end=end)
-        target_frames.append(daily.assign(series=name))
-        units_summary[name] = {
-            "start": str(daily["ds"].min()) if len(daily) else None,
-            "end": str(daily["ds"].max()) if len(daily) else None,
-            "days": int(len(daily)),
-        }
-    targets = pd.concat(target_frames, ignore_index=True)[["series", "ds", "y"]]
-    targets.to_csv(cache_dir / "targets.csv", index=False)
-    context = _parse_nasa_t2m(raw_nasa_json, variable=context_variable)
-    context.to_csv(cache_dir / "context.csv", index=False)
+    if target_transform in {"none", ""}:
+        target_transform_name = "none"
+    elif target_transform == "log1p":
+        target_transform_name = "log1p"
+    else:
+        raise ValueError(f"unsupported target_transform {target_transform!r}")
     if context_transform in {"none", ""}:
         context_transform_cfg: dict[str, Any] = {"name": "none"}
     elif context_transform in {"comfort_gaussian", "gaussian_comfort"}:
@@ -163,13 +171,51 @@ def build_normalized_cache(
         }
     else:
         raise ValueError(f"unsupported context_transform {context_transform!r}")
+
+    lower = PRIMARY_START if start_bound is None else start_bound
+    cache_dir = Path(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    parsed = parse_tsf_series(raw_zip)
+    target_frames = []
+    units_summary: dict[str, Any] = {}
+    for name in sorted(parsed, key=lambda s: int(s[1:])):
+        start, values = parsed[name]
+        daily = aggregate_daily_counts(
+            start,
+            values,
+            min_valid_hours=min_valid_hours,
+            end=end,
+            start_bound=lower,
+        )
+        if target_transform_name == "log1p" and len(daily):
+            daily = daily.copy()
+            daily["y"] = np.log1p(np.maximum(daily["y"].to_numpy(dtype=float), 0.0))
+        target_frames.append(daily.assign(series=name))
+        units_summary[name] = {
+            "start": str(daily["ds"].min()) if len(daily) else None,
+            "end": str(daily["ds"].max()) if len(daily) else None,
+            "days": len(daily),
+        }
+    targets = pd.concat(target_frames, ignore_index=True)[["series", "ds", "y"]]
+    targets.to_csv(cache_dir / "targets.csv", index=False)
+    context = _parse_nasa_t2m(raw_nasa_json, variable=context_variable)
+    if context_transform_cfg["name"] == "comfort_gaussian" and len(context):
+        context = context.copy()
+        context["y"] = comfort_index(
+            context["y"],
+            center_c=context_transform_cfg["center_c"],
+            width_c=context_transform_cfg["width_c"],
+        )
+    context.to_csv(cache_dir / "context.csv", index=False)
     metadata = {
         "shared_context": True,
         "context_transform": context_transform_cfg,
-        "target_transform": target_transform,
+        "target_transform": target_transform_name,
         "all_units": [f"T{i}" for i in range(1, len(parsed) + 1)],
         "empty_units": [
-            name for name, info in units_summary.items() if int(info.get("days", 0)) == 0
+            name
+            for name, info in units_summary.items()
+            if int(info.get("days", 0)) == 0
         ],
         "source": {
             "targets": f"Zenodo 4656626 ({ZENODO_DOI}) pedestrian_counts_dataset.zip -> pedestrian_counts_dataset.tsf",
@@ -180,10 +226,13 @@ def build_normalized_cache(
             "unit": "local calendar-day total of hourly counts",
             "timestamp_interpretation": "TSF start timestamp + consecutive hourly values",
             "min_valid_hours_per_day": int(min_valid_hours),
+            "primary_start": str(pd.Timestamp(lower).date()),
             "primary_end": str(pd.Timestamp(end).date()),
         },
     }
-    (cache_dir / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    (cache_dir / "metadata.json").write_text(
+        json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+    )
     provenance = {
         "schema": "vangja-melbourne-cache-provenance/1",
         "source_urls": {
@@ -200,19 +249,23 @@ def build_normalized_cache(
         },
         "context_variable": context_variable,
         "n_series": len(parsed),
-        "n_target_rows": int(len(targets)),
-        "n_context_rows": int(len(context)),
+        "n_target_rows": len(targets),
+        "n_context_rows": len(context),
         "units": units_summary,
         "aggregation": metadata["aggregation"],
         "context_transform": metadata["context_transform"],
         "target_transform": metadata["target_transform"],
     }
-    (cache_dir / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+    (cache_dir / "provenance.json").write_text(
+        json.dumps(provenance, indent=2) + "\n", encoding="utf-8"
+    )
     return provenance
 
 
 def load_training_targets(origin, *, train_days: int = 91, units=None, cache_dir=None):
-    return _load_training_targets(SLUG, origin, train_days=train_days, units=units, cache_dir=cache_dir)
+    return _load_training_targets(
+        SLUG, origin, train_days=train_days, units=units, cache_dir=cache_dir
+    )
 
 
 def load_context(code, origin, *, cache_dir=None):
@@ -220,8 +273,20 @@ def load_context(code, origin, *, cache_dir=None):
 
 
 __all__ = [
-    "SLUG", "TITLE", "SOURCE_HINT", "SHARED_CONTEXT",
-    "COMFORT_CENTER_C", "COMFORT_WIDTH_C", "comfort_index",
-    "parse_tsf_series", "aggregate_daily_counts", "build_normalized_cache",
-    "load_targets", "load_contexts", "load_training_targets", "load_context",
+    "COMFORT_CENTER_C",
+    "COMFORT_WIDTH_C",
+    "PRIMARY_END",
+    "PRIMARY_START",
+    "SHARED_CONTEXT",
+    "SLUG",
+    "SOURCE_HINT",
+    "TITLE",
+    "aggregate_daily_counts",
+    "build_normalized_cache",
+    "comfort_index",
+    "load_context",
+    "load_contexts",
+    "load_targets",
+    "load_training_targets",
+    "parse_tsf_series",
 ]

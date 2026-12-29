@@ -52,8 +52,11 @@ class UniformConstant(TimeSeriesModel):
         free to move, including across zero so different groups can learn
         different signed amplitudes. This breaks the scale/sign gauge between
         a free multiplier and a free Fourier shape in raw multiplicative
-        compositions such as ``UniformConstant * FourierSeasonality``. Cannot
-        be combined with ``pool_type != "partial"`` or ``tune_method``.
+        compositions such as ``UniformConstant * FourierSeasonality``. Group
+        offsets are mean-centered when there are multiple groups; with a
+        single group centering is skipped so the sole group can still deviate
+        from the anchor. Cannot be combined with ``pool_type != "partial"``
+        or ``tune_method``.
     initial_value : float | None, default=None
         Optional override for the deterministic nonzero interior initial
         value of a free Uniform parameter. When omitted, the starting value is
@@ -122,7 +125,11 @@ class UniformConstant(TimeSeriesModel):
             Optional deterministic nonzero interior starting value for free
             ``Uniform`` variables. Must lie within ``[lower, upper]``.
         """
-        if not np.isfinite(lower) or not np.isfinite(upper) or float(lower) >= float(upper):
+        if (
+            not np.isfinite(lower)
+            or not np.isfinite(upper)
+            or float(lower) >= float(upper)
+        ):
             raise ValueError(
                 f"UniformConstant requires finite lower < upper; got lower={lower!r}, upper={upper!r}"
             )
@@ -232,7 +239,12 @@ class UniformConstant(TimeSeriesModel):
                 and self.tune_method == "prior_from_idata"
                 and f"prior_{c_key}" in priors
             ):
-                c = pm.Deterministic(c_key, priors[f"prior_{c_key}"])
+                # The source MVN approximation has unbounded support; clip
+                # the mapped deterministic back to the declared bounds.
+                c = pm.Deterministic(
+                    c_key,
+                    pm.math.clip(priors[f"prior_{c_key}"], self.lower, self.upper),
+                )
             else:
                 c = pm.Uniform(c_key, lower=self.lower, upper=self.upper)
 
@@ -267,6 +279,7 @@ class UniformConstant(TimeSeriesModel):
         """
         with model:
             c_key = f"uc_{self.model_idx} - c"
+            source_sd = None
 
             if self.shared_anchor is not None:
                 # Anchored hierarchical multiplier: the shared reference is
@@ -282,6 +295,7 @@ class UniformConstant(TimeSeriesModel):
                 and c_key in idata["posterior"]
             ):
                 mu, sd = self._get_params_from_idata(idata)
+                source_sd = sd
                 c_shared = pm.TruncatedNormal(
                     f"uc_{self.model_idx} - c_shared",
                     mu=mu,
@@ -294,8 +308,11 @@ class UniformConstant(TimeSeriesModel):
                 and self.tune_method == "prior_from_idata"
                 and f"prior_{c_key}" in priors
             ):
+                if idata is not None and c_key in idata["posterior"]:
+                    _, source_sd = self._get_params_from_idata(idata)
                 c_shared = pm.Deterministic(
-                    f"uc_{self.model_idx} - c_shared", priors[f"prior_{c_key}"]
+                    f"uc_{self.model_idx} - c_shared",
+                    pm.math.clip(priors[f"prior_{c_key}"], self.lower, self.upper),
                 )
             else:
                 c_shared = pm.Uniform(
@@ -304,11 +321,17 @@ class UniformConstant(TimeSeriesModel):
                     upper=self.upper,
                 )
 
-            # For partial pooling, use a hierarchical structure
+            # For partial pooling, use a hierarchical structure. Under transfer
+            # the group scale follows the source posterior sd / shrinkage;
+            # untuned fits fall back to the range heuristic.
             range_size = self.upper - self.lower
+            if source_sd is not None:
+                c_sigma_scale = max(float(source_sd) / self.shrinkage_strength, 1e-6)
+            else:
+                c_sigma_scale = max((range_size / 4) / self.shrinkage_strength, 1e-6)
             c_sigma = pm.HalfNormal(
                 f"uc_{self.model_idx} - c_sigma",
-                sigma=(range_size / 4) / self.shrinkage_strength,
+                sigma=c_sigma_scale,
             )
             c_offset = pm.Normal(
                 f"uc_{self.model_idx} - c_offset",
@@ -316,12 +339,14 @@ class UniformConstant(TimeSeriesModel):
                 sigma=1,
                 shape=self.n_groups,
             )
-            if self.shared_anchor is not None:
+            if self.shared_anchor is not None and self.n_groups > 1:
                 # Keep the shared reference genuinely fixed by centering group
                 # deviations: the mean group multiplier stays at the anchor
                 # while group deviations remain signed and can cross zero.
                 # Without centering, all offsets can drift together and
-                # approximately undo the anchor.
+                # approximately undo the anchor. With a single group centering
+                # would force its deviation to zero, so skip it there and let
+                # the sole group deviate from the anchor.
                 c_offset = c_offset - pm.math.mean(c_offset)
             # Clip to bounds
             c_raw = c_shared + c_offset * c_sigma
@@ -475,10 +500,11 @@ class UniformConstant(TimeSeriesModel):
     def _get_initval(self, initvals: dict[str, float], model: pm.Model) -> dict:
         """Return deterministic nonzero starts for free Uniform parameters.
 
-        ``pmx.find_MAP`` freezes the model before optimizing, so name-keyed
-        entries are used instead of unfrozen RV objects. The zero default for
-        a symmetric Uniform such as ``[-1, 1]`` is a zero-gradient saddle when
-        this component multiplies a zero-initialised Fourier component.
+        Name-keyed entries are used so the override is unambiguous for
+        ``pymc.find_MAP`` (which accepts variable names directly). The zero
+        default for a symmetric Uniform such as ``[-1, 1]`` is a
+        zero-gradient saddle when this component multiplies a zero-initialised
+        Fourier component.
         """
         if self.pool_type == "partial" and self.shared_anchor is not None:
             # c_shared is deterministic; group offsets start at zero so each
@@ -529,7 +555,7 @@ class UniformConstant(TimeSeriesModel):
         self._predict_columns = {}
         c_key = f"uc_{self.model_idx} - c"
 
-        for group_code in self.groups_.keys():
+        for group_code in self.groups_:
             c_value = np.asarray(map_approx[c_key], dtype=float)
             # find_MAP squeezes singleton dims: handle scalar/1-d arrays from
             # single-group partial or individual fits as well as per-group
@@ -572,7 +598,7 @@ class UniformConstant(TimeSeriesModel):
         self._predict_columns = {}
         c_key = f"uc_{self.model_idx} - c"
 
-        for group_code in self.groups_.keys():
+        for group_code in self.groups_:
             c_samples = trace["posterior"][c_key].to_numpy()
 
             if self.pool_type != "complete":
@@ -638,6 +664,37 @@ class UniformConstant(TimeSeriesModel):
         model_idxs["uc"] = model_idxs.get("uc", 0)
         self.model_idx = model_idxs["uc"]
         model_idxs["uc"] += 1
+
+    def _get_marginal_prior_vars(self) -> list[str]:
+        """Source-posterior variable read by ``tune_method='parametric'``."""
+        if self.tune_method != "parametric":
+            return []
+        return [f"uc_{self.model_idx} - c"]
+
+    def _get_marginal_prior_params(self, idata: az.InferenceData) -> dict[str, dict]:
+        """Marginal moments used by the truncated-normal parametric prior."""
+        c_key = f"uc_{self.model_idx} - c"
+        if self.tune_method != "parametric" or c_key not in idata["posterior"]:
+            return {}
+        mu, sd = self._get_params_from_idata(idata)
+        return {
+            c_key: {
+                "source_variable": c_key,
+                "prior_family": "truncated_normal",
+                "mean": mu,
+                "sd": sd,
+                "lower": float(self.lower),
+                "upper": float(self.upper),
+                "transform": (
+                    "truncated_normal(loc=posterior mean, scale=posterior std, "
+                    "lower=lower, upper=upper)"
+                ),
+                "sd_convention": "posterior standard deviation (numpy std, ddof=0)",
+                "broadcast_over_groups": self.pool_type != "complete",
+                "override_applied": False,
+                "override_fields": [],
+            }
+        }
 
     def _get_prior_var_names(self) -> list[str]:
         if self.tune_method != "prior_from_idata":

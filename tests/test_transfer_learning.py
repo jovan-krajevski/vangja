@@ -9,7 +9,6 @@ Verifies that the transfer learning pipeline works correctly:
 
 import numpy as np
 import pandas as pd
-import pymc as pm
 import pytest
 
 from vangja.components import (
@@ -19,7 +18,6 @@ from vangja.components import (
     NormalConstant,
     UniformConstant,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -199,9 +197,9 @@ class TestIndividualPoolingPriorFromIdata:
 
         # slope should be a free RV (Normal), not a Deterministic
         slope_var = model.model.named_vars["lt_0 - slope"]
-        assert slope_var in model.model.free_RVs, (
-            "slope should be a free RV for individual pooling with prior_from_idata"
-        )
+        assert (
+            slope_var in model.model.free_RVs
+        ), "slope should be a free RV for individual pooling with prior_from_idata"
 
     def test_fourier_beta_is_free(self, short_multi_data, base_trace):
         model = LinearTrend(
@@ -214,9 +212,9 @@ class TestIndividualPoolingPriorFromIdata:
         model.fit(short_multi_data, method="map", idata=base_trace, progressbar=False)
 
         beta_var = model.model.named_vars["fs_0 - beta"]
-        assert beta_var in model.model.free_RVs, (
-            "beta should be a free RV for individual pooling with prior_from_idata"
-        )
+        assert (
+            beta_var in model.model.free_RVs
+        ), "beta should be a free RV for individual pooling with prior_from_idata"
 
     def test_flat_trend_individual_intercept_is_free(self, short_multi_data):
         """FlatTrend individual + prior_from_idata → free intercept RV."""
@@ -252,9 +250,9 @@ class TestCompletePoolingPriorFromIdata:
         model.fit(short_data, method="map", idata=base_trace, progressbar=False)
 
         slope_var = model.model.named_vars["lt_0 - slope"]
-        assert slope_var not in model.model.free_RVs, (
-            "slope should be Deterministic for complete pooling with prior_from_idata"
-        )
+        assert (
+            slope_var not in model.model.free_RVs
+        ), "slope should be Deterministic for complete pooling with prior_from_idata"
 
 
 # ---------------------------------------------------------------------------

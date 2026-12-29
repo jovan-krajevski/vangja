@@ -6,12 +6,67 @@ time series datasets in the format expected by vangja (columns: ds, y).
 
 from __future__ import annotations
 
+import logging
 import tempfile
 from pathlib import Path
 from typing import Literal
 from urllib.request import urlopen
 
 import pandas as pd
+
+logger = logging.getLogger(__name__)
+
+
+def _normalize_date_bounds(
+    start_date: str | pd.Timestamp | None,
+    end_date: str | pd.Timestamp | None,
+) -> tuple[pd.Timestamp | None, pd.Timestamp | None]:
+    """Normalize date bounds and make a midnight end bound inclusive."""
+    start_ts = pd.Timestamp(start_date) if start_date is not None else None
+    end_ts = pd.Timestamp(end_date) if end_date is not None else None
+    if end_ts is not None and end_ts == end_ts.normalize():
+        end_ts = end_ts.normalize() + pd.Timedelta(days=1) - pd.Timedelta(1, "ns")
+    if start_ts is not None and end_ts is not None and start_ts > end_ts:
+        raise ValueError(
+            f"start_date ({pd.Timestamp(start_date)}) must be on or before "
+            f"end_date ({pd.Timestamp(end_date)})"
+        )
+    return start_ts, end_ts
+
+
+def _empty_temperature_frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "ds": pd.Series(dtype="datetime64[ns]"),
+            "y": pd.Series(dtype="float64"),
+            "series": pd.Series(dtype="object"),
+        }
+    )
+
+
+def _empty_smart_home_frame(include_series: bool) -> pd.DataFrame:
+    data: dict[str, pd.Series] = {
+        "ds": pd.Series(dtype="datetime64[ns]"),
+        "y": pd.Series(dtype="float64"),
+    }
+    if include_series:
+        data["series"] = pd.Series(dtype="object")
+    return pd.DataFrame(data)
+
+
+def _parse_smart_home_time(values: pd.Series) -> pd.Series:
+    """Parse Unix seconds or datetime-like timestamp values."""
+    numeric = pd.to_numeric(values, errors="coerce")
+    parsed = pd.Series(pd.NaT, index=values.index, dtype="datetime64[ns]")
+    numeric_mask = numeric.notna()
+    if numeric_mask.any():
+        parsed.loc[numeric_mask] = pd.to_datetime(
+            numeric.loc[numeric_mask], unit="s", errors="coerce"
+        )
+    other_mask = ~numeric_mask & values.notna()
+    if other_mask.any():
+        parsed.loc[other_mask] = pd.to_datetime(values.loc[other_mask], errors="coerce")
+    return parsed
 
 
 def load_air_passengers() -> pd.DataFrame:
@@ -131,10 +186,10 @@ def load_citi_bike_sales() -> pd.DataFrame:
 
     References
     ----------
-    .. [1] Radtke, T. (2019). Modeling Short Time Series with Prior Knowledge.
-       https://minimizeregret.com/short-time-series-prior-knowledge
-    .. [2] Orduz, J. (2022). Modeling Short Time Series with Prior Knowledge in PyMC.
-       https://juanitorduz.github.io/short_time_series_pymc/
+    - Radtke, T. (2019). Modeling Short Time Series with Prior Knowledge.
+      https://minimizeregret.com/short-time-series-prior-knowledge
+    - Orduz, J. (2022). Modeling Short Time Series with Prior Knowledge in PyMC.
+      https://juanitorduz.github.io/short_time_series_pymc/
     """
     try:
         import pyreadr
@@ -162,11 +217,11 @@ def load_citi_bike_sales() -> pd.DataFrame:
 
 
 def load_nyc_temperature(return_daily_average: bool = True) -> pd.DataFrame:
-    """Load New York City historical daily temperature data.
+    """Load New York City historical temperature data.
 
-    This dataset contains daily maximum temperatures (Fahrenheit) for
-    New York City from 2012-10-01 to 2017-11-29. It is used to learn
-    yearly seasonality patterns that can be transferred to short time series.
+    The source contains hourly temperatures in **Kelvin** for New York City
+    from 2012-10-01 to 2017-11-29. The loader does not convert units: values
+    are returned in Kelvin either as daily means or as raw hourly values.
 
     The dataset exhibits:
 
@@ -176,7 +231,8 @@ def load_nyc_temperature(return_daily_average: bool = True) -> pd.DataFrame:
     Parameters
     ----------
     return_daily_average : bool, default True
-        If True, return daily average temperatures. If False, return raw hourly data.
+        If True, resample to daily means (in Kelvin). If False, return the raw
+        hourly data (in Kelvin).
 
     Returns
     -------
@@ -184,7 +240,9 @@ def load_nyc_temperature(return_daily_average: bool = True) -> pd.DataFrame:
         DataFrame with columns:
 
         - ``ds``: datetime, daily timestamps from 2012-10-01 to 2017-11-29
-        - ``y``: float, maximum daily temperature in Fahrenheit
+          (or hourly timestamps when ``return_daily_average=False``)
+        - ``y``: float, daily mean temperature in Kelvin
+          (or raw hourly temperature in Kelvin when ``return_daily_average=False``)
 
     Examples
     --------
@@ -201,10 +259,10 @@ def load_nyc_temperature(return_daily_average: bool = True) -> pd.DataFrame:
 
     References
     ----------
-    .. [1] Radtke, T. (2019). Modeling Short Time Series with Prior Knowledge.
-       https://minimizeregret.com/short-time-series-prior-knowledge
-    .. [2] Original data from Kaggle historical hourly weather data.
-       https://www.kaggle.com/selfishgene/historical-hourly-weather-data
+    - Radtke, T. (2019). Modeling Short Time Series with Prior Knowledge.
+      https://minimizeregret.com/short-time-series-prior-knowledge
+    - Original data from Kaggle historical hourly weather data.
+      https://www.kaggle.com/selfishgene/historical-hourly-weather-data
     """
     url = "https://raw.githubusercontent.com/timradtke/short-time-series/master/temperature.csv"
     df = pd.read_csv(url)
@@ -278,11 +336,12 @@ def load_stock_data(
         List of ticker symbols to download (e.g., ``["AAPL", "MSFT"]``).
     split_date : str or pd.Timestamp
         The date separating training and test data. Training data
-        covers ``[split_date - window_size, split_date]`` and test
-        data covers ``(split_date, split_date + horizon_size]``.
+        covers ``[split_date - (window_size - 1) days, split_date]``
+        (``window_size`` calendar days inclusive) and test data covers
+        ``(split_date, split_date + horizon_size days]``.
     window_size : int
-        Number of calendar days for the training window (before
-        ``split_date``).
+        Number of calendar days in the training window, inclusive of
+        both endpoints (so the start is ``split_date - (window_size - 1) days``).
     horizon_size : int
         Number of calendar days for the test horizon (from
         ``split_date`` onwards).
@@ -311,6 +370,11 @@ def load_stock_data(
         - ``y``: float, typical price
         - ``series``: str, ticker symbol
 
+        Tickers missing from either split (or entirely unavailable) are
+        removed and reported as a sorted list in both
+        ``train_df.attrs["dropped_series"]`` and
+        ``test_df.attrs["dropped_series"]``; a warning is also logged.
+
     Examples
     --------
     >>> from vangja.datasets import load_stock_data
@@ -338,6 +402,13 @@ def load_stock_data(
 
     if data.empty:
         empty: pd.DataFrame = pd.DataFrame(columns=["ds", "y", "series"])
+        dropped = sorted(set(tickers))
+        empty.attrs["dropped_series"] = dropped
+        if dropped:
+            logger.warning(
+                "Dropping tickers with no data for train/test splits: %s",
+                ", ".join(dropped),
+            )
         return empty, empty.copy()
 
     # Build output DataFrame
@@ -369,8 +440,16 @@ def load_stock_data(
 
     # Remove stocks that are missing from either train or test to avoid issues during modeling
     valid_series = set(train_df["series"]).intersection(set(test_df["series"]))
+    dropped_series = sorted(set(tickers) - valid_series)
+    if dropped_series:
+        logger.warning(
+            "Dropping tickers missing from the train or test split: %s",
+            ", ".join(dropped_series),
+        )
     train_df = train_df[train_df["series"].isin(valid_series)].reset_index(drop=True)
     test_df = test_df[test_df["series"].isin(valid_series)].reset_index(drop=True)
+    train_df.attrs["dropped_series"] = dropped_series
+    test_df.attrs["dropped_series"] = dropped_series
 
     return train_df, test_df
 
@@ -473,10 +552,13 @@ def load_kaggle_temperature(
         dataset (see ``KaggleTemperatureCity``).
     start_date : str, pd.Timestamp, or None, default None
         Start of the date range (inclusive). If None, the earliest
-        available date is used (~2012-10-01).
+        available date is used (~2012-10-01). Date-only values start at
+        midnight.
     end_date : str, pd.Timestamp, or None, default None
-        End of the date range (inclusive). If None, the latest
-        available date is used (~2017-11-30).
+        End of the date range (inclusive). A date-only value (or any
+        midnight timestamp) is normalized to the end of that calendar day
+        so the whole day is included. If None, the latest available date
+        is used (~2017-11-30). Raises ``ValueError`` if the range is reversed.
     freq : str, default "D"
         Pandas offset alias for temporal aggregation (e.g. ``"D"`` for
         daily mean, ``"W"`` for weekly mean, ``"h"`` for hourly — no
@@ -495,6 +577,8 @@ def load_kaggle_temperature(
     ------
     ImportError
         If ``kagglehub`` is not installed.
+    ValueError
+        If ``start_date`` is after ``end_date``.
 
     Examples
     --------
@@ -514,9 +598,10 @@ def load_kaggle_temperature(
 
     References
     ----------
-    .. [1] Historical Hourly Weather Data.
-       https://www.kaggle.com/datasets/selfishgene/historical-hourly-weather-data
+    - Historical Hourly Weather Data.
+      https://www.kaggle.com/datasets/selfishgene/historical-hourly-weather-data
     """
+    start_ts, end_ts = _normalize_date_bounds(start_date, end_date)
     _ensure_kagglehub()
     import kagglehub
 
@@ -526,6 +611,8 @@ def load_kaggle_temperature(
     csv_path = Path(path) / "temperature.csv"
 
     df = pd.read_csv(csv_path, usecols=["datetime", city])
+    if df.empty:
+        return _empty_temperature_frame()
     df = df.rename(columns={"datetime": "ds", city: "y"})
     df["ds"] = pd.to_datetime(df["ds"])
 
@@ -536,14 +623,18 @@ def load_kaggle_temperature(
     df = df.dropna(subset=["y"])
 
     # Filter date range
-    if start_date is not None:
-        df = df[df["ds"] >= pd.Timestamp(start_date)]
-    if end_date is not None:
-        df = df[df["ds"] <= pd.Timestamp(end_date)]
+    if start_ts is not None:
+        df = df[df["ds"] >= start_ts]
+    if end_ts is not None:
+        df = df[df["ds"] <= end_ts]
+    if df.empty:
+        return _empty_temperature_frame()
 
     # Aggregate to requested frequency
     df = df.resample(freq, on="ds").mean(numeric_only=True).reset_index()
     df = df.dropna(subset=["y"])
+    if df.empty:
+        return _empty_temperature_frame()
 
     # Add series column for compatibility with multi-series datasets (e.g. smart home)
     df["series"] = city
@@ -587,10 +678,13 @@ def load_smart_home_readings(
           appliances
     start_date : str, pd.Timestamp, or None, default None
         Start of the date range (inclusive). If None, the earliest
-        available date is used (~2016-01-01).
+        available date is used (~2016-01-01). Date-only values start at
+        midnight.
     end_date : str, pd.Timestamp, or None, default None
-        End of the date range (inclusive). If None, the latest
-        available date is used (~2016-12-16).
+        End of the date range (inclusive). A date-only value (or any
+        midnight timestamp) is normalized to the end of that calendar day
+        so the whole day is included. If None, the latest available date
+        is used (~2016-12-16). Raises ``ValueError`` if the range is reversed.
     freq : str or None, default None
         Pandas offset alias for temporal aggregation (e.g. ``"D"`` for
         daily mean, ``"h"`` for hourly mean, ``"W"`` for weekly mean).
@@ -611,6 +705,8 @@ def load_smart_home_readings(
     ------
     ImportError
         If ``kagglehub`` is not installed.
+    ValueError
+        If ``start_date`` is after ``end_date``.
 
     Examples
     --------
@@ -636,55 +732,103 @@ def load_smart_home_readings(
     Kaggle API token is required (see
     `Kaggle API docs <https://github.com/Kaggle/kaggle-api#api-credentials>`_).
 
-    The raw ``time`` column contains Unix timestamps. The last row of
-    the CSV may contain malformed data and is automatically dropped.
+    When the raw CSV has a ``time`` or ``timestamp`` column it is used to
+    build ``ds`` (numeric Unix seconds or datetime strings are accepted).
+    If no such column is present, timestamps fall back to a 1-minute range
+    starting at ``2016-01-01 05:00``. Rows with invalid timestamps or
+    non-numeric/missing values are dropped.
 
     References
     ----------
-    .. [1] Smart Home Dataset with Weather Information.
-       https://www.kaggle.com/datasets/taranvee/smart-home-dataset-with-weather-information
+    - Smart Home Dataset with Weather Information.
+      https://www.kaggle.com/datasets/taranvee/smart-home-dataset-with-weather-information
     """
+    start_ts, end_ts = _normalize_date_bounds(start_date, end_date)
     _ensure_kagglehub()
     import kagglehub
 
     columns: list[str] = [column] if isinstance(column, str) else list(column)
+    is_single = isinstance(column, str)
 
     path = kagglehub.dataset_download(
         "taranvee/smart-home-dataset-with-weather-information",
     )
     csv_path = Path(path) / "HomeC.csv"
 
-    df = pd.read_csv(csv_path, usecols=columns)
+    time_candidates = ("time", "timestamp")
+    df = pd.read_csv(
+        csv_path,
+        usecols=lambda col: col in set(columns) | set(time_candidates),
+    )
+    if df.empty:
+        return _empty_smart_home_frame(include_series=not is_single)
 
-    # Fix timestamps
-    df["ds"] = pd.date_range("2016-01-01 05:00", periods=len(df), freq="min")
+    missing = [col for col in columns if col not in df.columns]
+    if missing:
+        raise ValueError(f"{csv_path}: missing requested columns {missing}")
+
+    time_col = next((col for col in time_candidates if col in df.columns), None)
+    if time_col is not None:
+        ds = _parse_smart_home_time(df[time_col])
+    else:
+        # Fallback for exports/tests without a timestamp column.
+        ds = pd.Series(
+            pd.date_range("2016-01-01 05:00", periods=len(df), freq="min"),
+            index=df.index,
+        )
+    frame = df[columns].copy()
+    frame["ds"] = ds
+
+    invalid_ds = frame["ds"].isna()
+    if invalid_ds.any():
+        logger.warning(
+            "Dropping %d smart-home row(s) with invalid timestamps from %s",
+            int(invalid_ds.sum()),
+            csv_path,
+        )
+        frame = frame.loc[~invalid_ds].copy()
+    if frame.empty:
+        return _empty_smart_home_frame(include_series=not is_single)
 
     # Coerce all value columns to numeric
     for col in columns:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
+        frame[col] = pd.to_numeric(frame[col], errors="coerce")
 
     # Melt to long format
-    df = df.melt(id_vars="ds", value_vars=columns, var_name="series", value_name="y")
+    frame = frame.melt(
+        id_vars="ds", value_vars=columns, var_name="series", value_name="y"
+    )
+    before_drop = len(frame)
+    frame = frame.dropna(subset=["ds", "y"])
+    if len(frame) < before_drop:
+        logger.warning(
+            "Dropping %d malformed smart-home reading row(s) from %s",
+            before_drop - len(frame),
+            csv_path,
+        )
 
     # Filter date range
-    if start_date is not None:
-        df = df[df["ds"] >= pd.Timestamp(start_date)]
-    if end_date is not None:
-        df = df[df["ds"] <= pd.Timestamp(end_date)]
+    if start_ts is not None:
+        frame = frame[frame["ds"] >= start_ts]
+    if end_ts is not None:
+        frame = frame[frame["ds"] <= end_ts]
+    if frame.empty:
+        return _empty_smart_home_frame(include_series=not is_single)
 
     # Aggregate to requested frequency
     if freq is not None:
-        df = (
-            df.groupby("series")
+        frame = (
+            frame.groupby("series")
             .resample(freq, on="ds")
             .mean(numeric_only=True)
             .reset_index()
         )
-
-    df = df.dropna(subset=["ds", "y"])
+        frame = frame.dropna(subset=["ds", "y"])
+        if frame.empty:
+            return _empty_smart_home_frame(include_series=not is_single)
 
     # Single column: return simple ds/y DataFrame (no series column)
-    if isinstance(column, str):
-        return df[["ds", "y"]].reset_index(drop=True)
+    if is_single:
+        return frame[["ds", "y"]].reset_index(drop=True)
 
-    return df[["ds", "y", "series"]].reset_index(drop=True)
+    return frame[["ds", "y", "series"]].reset_index(drop=True)
