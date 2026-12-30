@@ -554,8 +554,8 @@ def _run_air_infer(full: bool) -> dict[str, Any]:
         "map": {"method": "map", "random_seed": SEED, "progressbar": False},
         "advi": {
             "method": "advi",
-            "n": 50000 if full else 5000,
-            "samples": 1000 if full else 200,
+            "n": 50000,
+            "samples": 1000,
             "random_seed": SEED,
             "progressbar": False,
         },
@@ -1576,9 +1576,36 @@ def _run_stocks_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
     }
 
 
+def _synthetic_transfer_gate(arms: dict[str, Any]) -> dict[str, Any]:
+    """Spec-aligned synthetic transfer gate on median relative MAE.
+
+    The synthetic transfer spec requires each transfer method (parametric and
+    prior_from_idata) to beat the target-only no-transfer baseline on the
+    median relative MAE across target products.  Using the worst absolute MSE
+    instead penalises a single hard product and does not match the protocol
+    metric.
+    """
+    base_rel_mae = arms.get("no_transfer", {}).get("median_relative_mae")
+    transfer_methods = ("parametric", "prior_from_idata")
+    improved = bool(base_rel_mae is not None) and all(
+        (arms.get(name, {}).get("median_relative_mae") is not None)
+        and float(arms[name]["median_relative_mae"]) < float(base_rel_mae)
+        for name in transfer_methods
+    )
+    return {
+        "kind": "transfer_beats_no_transfer_median_relative_mae",
+        "passed": improved,
+        "no_transfer_median_relative_mae": base_rel_mae,
+        "transfer_median_relative_mae": {
+            name: arms.get(name, {}).get("median_relative_mae")
+            for name in transfer_methods
+        },
+    }
+
+
 def _run_synthetic_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
     from vangja import FlatTrend, FourierSeasonality
-    from vangja.utils import metrics
+    from vangja.utils import metrics, persistence_forecast, relative_mae
 
     splits = fixture_splits("D-TIMESEERS")
     context_train = splits["all_year_train"].assign(series="all_year")
@@ -1639,6 +1666,8 @@ def _run_synthetic_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
             )
             groups = getattr(model, "groups_", {})
             per_series = {}
+            per_series_rel_mae = {}
+            persistence = persistence_forecast(target_train, target_test)
             for name_s, part in target_test.groupby("series"):
                 code = next((k for k, v in groups.items() if v == name_s), None)
                 if code is None:
@@ -1648,9 +1677,23 @@ def _run_synthetic_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
                 )
                 m = metrics(part, p, "complete")
                 per_series[name_s] = _finite_metrics(m)
+                merged = part[["ds", "y"]].merge(
+                    p[["ds", "yhat_0"]], on="ds", how="inner"
+                )
+                pers_part = persistence[persistence["series"] == name_s][["ds", "yhat"]]
+                merged = merged.merge(pers_part, on="ds", how="inner")
+                per_series_rel_mae[name_s] = relative_mae(
+                    merged["y"], merged["yhat_0"], merged["yhat"]
+                )
             arms[name] = {
                 "status": "passed" if per_series else "failed",
                 "metrics": per_series,
+                "relative_mae": per_series_rel_mae,
+                "median_relative_mae": (
+                    float(np.nanmedian(list(per_series_rel_mae.values())))
+                    if per_series_rel_mae
+                    else None
+                ),
                 "fit_info": info,
                 "fit_config": cfg,
             }
@@ -1659,32 +1702,12 @@ def _run_synthetic_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
                 "status": "failed",
                 "error": f"{type(exc).__name__}: {exc}",
             }
-    base_mse = max(
-        (
-            rec.get("mse", 0.0)
-            for rec in arms.get("no_transfer", {}).get("metrics", {}).values()
-        ),
-        default=0.0,
-    )
-    improved = any(
-        max(
-            (
-                rec.get("mse", float("inf"))
-                for rec in arms.get(name, {}).get("metrics", {}).values()
-            ),
-            default=float("inf"),
-        )
-        < base_mse
-        for name in ("parametric", "prior_from_idata")
-    )
+    gate = _synthetic_transfer_gate(arms)
+    improved = bool(gate["passed"])
     return {
         "status": "passed" if improved else "failed",
         "arms": arms,
-        "gate": {
-            "kind": "transfer_beats_no_transfer",
-            "passed": improved,
-            "no_transfer_worst_mse": base_mse,
-        },
+        "gate": gate,
         "fit_info": {
             "source": source_info,
             **{k: v.get("fit_info") for k, v in arms.items()},

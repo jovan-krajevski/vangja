@@ -82,6 +82,23 @@ class TestMakeFutureFrame:
         with pytest.raises(TypeError, match="integer"):
             model._make_future_df(1.5)
 
+    def test_daily_historical_grid_fills_disjoint_series_gap(self):
+        d1 = pd.date_range("2020-01-01", periods=10, freq="D")
+        d2 = pd.date_range("2020-02-01", periods=10, freq="D")
+        data = pd.concat(
+            [
+                pd.DataFrame({"ds": d1, "y": np.arange(10.0), "series": "a"}),
+                pd.DataFrame({"ds": d2, "y": np.arange(10.0), "series": "b"}),
+            ],
+            ignore_index=True,
+        )
+        model = FlatTrend(pool_type="individual")
+        model.fit(data, method="mapx", random_seed=1, progressbar=False)
+        future = model._make_future_df(0, freq="D")
+        dates = pd.DatetimeIndex(future["ds"])
+        assert pd.Timestamp("2020-01-15") in dates
+        assert len(dates) == 41
+
     def test_all_freqstr_members_construct_future(self):
         model = FlatTrend()
         model.fit(_daily_data(), method="mapx", random_seed=1, progressbar=False)

@@ -591,3 +591,20 @@ def test_compare_metrics_flattens_nested_candidate_metrics():
         "all_year.mse",
         "all_year.mae",
     }
+
+
+def test_synthetic_transfer_gate_uses_spec_median_relative_mae():
+    from looplib.models import _synthetic_transfer_gate
+
+    arms = {
+        "no_transfer": {"median_relative_mae": 0.28},
+        "parametric": {"median_relative_mae": 0.11},
+        "prior_from_idata": {"median_relative_mae": 0.10},
+    }
+    gate = _synthetic_transfer_gate(arms)
+    assert gate["passed"] is True
+    assert gate["kind"] == "transfer_beats_no_transfer_median_relative_mae"
+
+    arms["prior_from_idata"]["median_relative_mae"] = 0.40
+    gate_bad = _synthetic_transfer_gate(arms)
+    assert gate_bad["passed"] is False

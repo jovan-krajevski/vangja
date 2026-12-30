@@ -1229,7 +1229,17 @@ class TimeSeriesModel:
         except (TypeError, ValueError) as exc:
             raise ValueError(f"Unsupported pandas frequency {freq!r}") from exc
 
-        if hasattr(self, "data") and len(self.data):
+        daily = getattr(offset, "freqstr", str(offset)).upper() in {"D", "1D"}
+        if daily:
+            # Preserve the full daily prediction calendar between ds_min and
+            # ds_max so multi-series fixtures with disjoint histories can be
+            # scored on dates that lie in a gap between series ranges (e.g.
+            # Air Passengers test 1960 alongside Peyton Manning 2007-2015).
+            try:
+                hist = list(pd.date_range(ds_min, ds_max, freq=freq))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Unsupported pandas frequency {freq!r}") from exc
+        elif hasattr(self, "data") and len(self.data):
             hist = list(pd.DatetimeIndex(pd.to_datetime(self.data["ds"]).unique()))
             hist = sorted(hist)
         else:
