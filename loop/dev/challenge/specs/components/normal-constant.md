@@ -2,8 +2,8 @@
 spec_id: components/normal-constant
 title: NormalConstant component contract
 status: verified
-revision: 8
-last_updated: "2026-12-30T08:47:49+00:00"
+revision: 6
+last_updated: "2026-12-30T14:00:47+00:00"
 current_code_refs:
   - "src/vangja/components/normal_constant.py:NormalConstant"
 related_specs:
@@ -30,7 +30,7 @@ Specify NormalConstant prior, hierarchical branches, parametric prior_from_idata
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -72,14 +72,14 @@ Revert A9/A10/A12 snippets/tests from ledger; add shared_anchor only via a new a
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -115,7 +115,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-006-normal-beta-constants: Challenge NormalConstant and BetaConstant transfer/anchors and operator behavior
 - **observed:** [{"case_id": "M2-INDIVIDUAL", "metric": "all_year.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mape", "reason": "candidate metric missing"}]
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `src/vangja/components/beta_constant.py`, modified `src/vangja/components/normal_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `src/vangja/components/beta_constant.py`, modified `src/vangja/components/normal_constant.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
 
 ### 2026-12-30T02:24:00+00:00 — E-0004-h-002-constant-operator-vs-anchor
@@ -126,7 +126,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** normal-constant operator behavior; native raw-`*` interior start
 - **observed:** M2-NORMAL `raw_product_star` fixed (MAE 90.1146→80.1052); 23 metrics improved >1%, 0 regressions; centered `**` and M4-SMARTHOME normal constants unchanged
 - **decision:** candidate pending targeted/guardrail evaluation
-- **files/tests changed:** `src/vangja/components/normal_constant.py`, `src/vangja/time_series.py`, `tests/test_components_audit_fixes.py`, this spec, `components/constants-operator-conventions.md`, `components/beta-constant.md`, `models/constant-operator-shared-anchor-investigation.md`, `core/composition-operators.md`, `BEHAVIOR_CHANGE_LEDGER.md` (A17)
+- **files/tests changed:** `src/vangja/components/normal_constant.py`, `src/vangja/time_series.py`, `tests/test_components_audit_fixes.py`, this spec, `components/constants-operator-conventions.md`, `components/beta-constant.md`, `models/constant-operator-shared-anchor-investigation.md`, `core/composition-operators.md`, `loop/BEHAVIOR_CHANGE_LEDGER.md` (A17)
 - **open risks / follow-up:** no Normal shared_anchor API added (documented as not needed for the saddle); centered `**` still relies on default start.
 
 ### 2026-12-30T03:43:08+00:00 — E-0008-h-006-normal-beta-constants
@@ -137,7 +137,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** NormalConstant partial hierarchy identifiability and extreme-shrinkage scale initialization; BetaConstant moments/support/anchor diagnostics
 - **observed:** M2-NORMAL `partial_constant_star_star` 24 metrics improved >1%, 0 regressions (`all_year` MAE 82.5314→79.3423, -3.86%; MSE 10690.88→9982.55, -6.63%; `winter_2` MAE 152.8686→131.4189, -14.03%); M2-BETA/M2-UNIFORM and individual Normal/Beta smart-home paths unchanged
 - **decision:** candidate pending targeted/guardrail evaluation
-- **files/tests changed:** `src/vangja/components/normal_constant.py`, `tests/test_components_audit_fixes.py`, this spec, `components/beta-constant.md`, `components/constants-operator-conventions.md`, `models/constant-operator-shared-anchor-investigation.md`, `models/model-2-timeseers-like.md`, `BEHAVIOR_CHANGE_LEDGER.md` (A18)
+- **files/tests changed:** `src/vangja/components/normal_constant.py`, `tests/test_components_audit_fixes.py`, this spec, `components/beta-constant.md`, `components/constants-operator-conventions.md`, `models/constant-operator-shared-anchor-investigation.md`, `models/model-2-timeseers-like.md`, `loop/BEHAVIOR_CHANGE_LEDGER.md` (A18)
 - **open risks / follow-up:** Beta partial scale/centering unchanged because diagnostics showed no target improvement; no shared_anchor API added; full guardrail matrix run by campaign engine.
 ### 2026-12-30T03:54:26+00:00 — challenge-20261230T004647Z-97667
 
@@ -147,7 +147,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-006-normal-beta-constants: Challenge NormalConstant and BetaConstant transfer/anchors and operator behavior
 - **observed:** The improvement is a genuine convergence fix, not a metric artifact. Baseline M2-NORMAL partial_constant_star_star stopped with L-BFGS-B status=1 'TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT' (nfev=10001, nit=9212, fun=-4201.09, jac_l2=1013.6, success=0) in the E-0006 baseline artifact, while the A18 candidate converges normally (status=0, success=1, nit=5741, nfev=6194, fun=-4310.30, jac_l2=114.97; artifact targeted/M2-NORMAL.json). Mechanism is coherent: shrinkage_strength=1000 gives c_sigma ~ HalfNormal(sd/1000) with sd=1, so the default PyMC start sat at the near-degenerate boundary and L-BFGS-B truncated; flooring the initial c_sigma at 0.1*sd and mean-centering group offsets lets the optimizer reach a better MAP. The change is scoped and minimal: only NormalConstant partial pooling is touched; priors and operators are unchanged except the documented zero-sum offset constraint (same convention as UniformConstant). All other variants in M2-NORMAL, M2-BETA, M2-UNIFORM and the other 21 guardrail cases are bit-identical, so there are no collateral changes. Two of three target cases (M2-BETA, M3-SMARHOME) carry no signal by design, and the BetaConstant diagnostics (beta_hierarchy_diagnostics.json, diag_smarthome_constants.json) correctly show Beta partial already converges (M2-BETA positive_interval_probe status=0, fun=-4237.18) and beta_sigma start sweeps / offset centering do not give >1%. Notes that are non-blocking: the gain is not ablated between offset centering and the c_sigma scale floor; centering changes prior geometry for all multi-group partial NormalConstant models regardless of shrinkage and has no guardrail coverage at ordinary shrinkage; the initval is emitted for all inference methods (time_series.py passes it to NUTS/VI, not only MAP); and the 0.1*sd floor is 100 prior-sigma at shrinkage=1000.
 - **decision:** accept candidate improvement
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/normal_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/normal_constant.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
 ### 2026-12-30T08:47:49+00:00 — challenge-20261230T004647Z-97667
 
@@ -157,5 +157,5 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-FOLLOW-022: Ablate NormalConstant partial offset centering vs extreme-shrinkage c_sigma start floor
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`
 - **open risks / follow-up:** see campaign report and experiment artifacts

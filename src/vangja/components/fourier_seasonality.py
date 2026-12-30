@@ -507,9 +507,30 @@ class FourierSeasonality(TimeSeriesModel):
                     shape=2 * self.series_order,
                 )
 
+            # Co-learning provenance is explicit: fit() appends source_data as
+            # the reserved likelihood group ``source`` only when
+            # include_source_in_target=True and records that flag on
+            # data.attrs. In unregularized co-learning the source posterior sd
+            # is already the hierarchy width around the transferred
+            # source-shaped mean; dividing it again by shrinkage_strength
+            # collapses beta_sigma to its boundary and turns partial pooling
+            # into complete pooling. Amplitude-capped co-learning
+            # (loss_factor_for_tune > 0) keeps the documented shrinkage
+            # division; shrinkage_strength < 1 still widens scale.
+            source_in_likelihood = bool(
+                data.attrs.get("include_source_in_target", False)
+            ) and ("source" in self.groups_.values())
+            if (
+                transferred_beta_mean is not None
+                and source_in_likelihood
+                and float(self.loss_factor_for_tune) == 0.0
+            ):
+                beta_sigma_scale = beta_sd / min(float(self.shrinkage_strength), 1.0)
+            else:
+                beta_sigma_scale = beta_sd / self.shrinkage_strength
             beta_sigma = pm.HalfNormal(
                 f"fs_{self.model_idx} - beta_sigma",
-                sigma=beta_sd / self.shrinkage_strength,
+                sigma=beta_sigma_scale,
                 shape=2 * self.series_order,
             )
             beta_z_offset = pm.Normal(

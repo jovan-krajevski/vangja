@@ -41,7 +41,7 @@ Define TimeSeers-like hierarchical family: LinearTrend/FlatTrend, FourierSeasona
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -81,14 +81,14 @@ Constant/operator decision changes update component/model specs, notebooks/docs 
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -126,5 +126,5 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-FOLLOW-023: Coverage for partial NormalConstant at ordinary shrinkage and non-MAP inference
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

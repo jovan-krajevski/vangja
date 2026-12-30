@@ -744,6 +744,7 @@ class TestIncludeSourceInTarget:
         )
         assert model.n_groups == 2
         assert "source" in model.groups_.values()
+        assert model.data.attrs.get("include_source_in_target") is True
         source_rows = model.data[model.data["series"] == "source"]
         assert len(source_rows) == 100
 

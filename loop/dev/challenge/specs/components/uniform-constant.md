@@ -32,7 +32,7 @@ Specify UniformConstant bounds, pooling formulas, anchoring, initvals and transf
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -72,14 +72,14 @@ Revert A7/A9/A10/A12/A16 via exact ledger snippets and tests (e.g., restore sour
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -115,7 +115,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** A16 anchored c_sigma floor; P-UNIFORM_CONSTANT probe plus targeted M2-UNIFORM
 - **observed:** M2-UNIFORM anchored_partial_star_star improved 8 metrics >1% (summer_2/winter_1), worst non-improved delta +2.23%, 0 regressions; unanchored variants unchanged.
 - **decision:** candidate pending targeted/guardrail evaluation
-- **files/tests changed:** `src/vangja/components/uniform_constant.py`, `tests/test_components_audit_fixes.py`, `loop/dev/challenge/specs/components/uniform-constant-shared-anchor.md`, this spec, `BEHAVIOR_CHANGE_LEDGER.md`
+- **files/tests changed:** `src/vangja/components/uniform_constant.py`, `tests/test_components_audit_fixes.py`, `loop/dev/challenge/specs/components/uniform-constant-shared-anchor.md`, this spec, `loop/BEHAVIOR_CHANGE_LEDGER.md`
 - **open risks / follow-up:** floor is an empirical minimum-spread guard; M4-SMARTHOME comparison blocked by engine serialization bug.
 ### 2026-12-29T21:49:56+00:00 — challenge-20261229T201918Z-78003
 
@@ -125,7 +125,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-005-uniform-transfer-anchor: Challenge UniformConstant parametric/prior_from_idata transfer and clipping
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
 ### 2026-12-30T03:28:42+00:00 — challenge-20261230T004647Z-97667
 
@@ -135,5 +135,5 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-005-uniform-transfer-anchor: Challenge UniformConstant parametric/prior_from_idata transfer and clipping
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

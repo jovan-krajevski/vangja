@@ -1,9 +1,9 @@
 ---
 spec_id: components/fourier-seasonality
 title: FourierSeasonality component contract
-status: change-proposed
-revision: 4
-last_updated: "2026-12-30T02:50:07+00:00"
+status: verified
+revision: 6
+last_updated: "2026-12-30T14:19:11+00:00"
 current_code_refs:
   - "src/vangja/components/fourier_seasonality.py:FourierSeasonality"
 related_specs:
@@ -15,6 +15,7 @@ related_tests:
   - tests/test_components_audit_fixes.py
   - tests/test_regularization.py
 ledger_ids:
+  - A20
   - A4
   - A5
   - A11
@@ -33,11 +34,11 @@ Specify calendar-day Fourier basis, column order, period semantics, pooling/tran
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
-t_days=days(ds); θ_h(t)=2πh(t_days+shift)/period; design matrix columns in order [cos(1),sin(1),...,cos(H),sin(H)]? Implementation pairs columns consistently with beta; coefficient vector length 2*series_order. Complete shares beta; partial shares beta_shared plus group scale/offset; individual free beta_g. Period is calendar days independent of normalized t.
+t_days=days(ds); θ_h(t)=2πh(t_days+shift)/period; design matrix columns in order [cos(1),sin(1),...,cos(H),sin(H)]? Implementation pairs columns consistently with beta; coefficient vector length 2*series_order. Complete shares beta; partial shares beta_shared plus group scale/offset; individual free beta_g. Period is calendar days independent of normalized t. For partial transfer, beta_sigma scale is source posterior sd / shrinkage_strength, except for explicit co-learning (include_source_in_target/source_data appends reserved group source) with loss_factor_for_tune == 0, where the scale is source posterior sd / min(shrinkage_strength, 1.0); amplitude-capped co-learning keeps the ordinary shrinkage division (A20).
 
 ## 3. Mathematical specification
 
@@ -73,14 +74,14 @@ Revert DOC-1 text separately from code; for A4 restore no-shift implementation/t
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration

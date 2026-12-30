@@ -31,7 +31,7 @@ Define input schema, datetime/time scaling, value scaling, group mapping and deg
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -71,14 +71,14 @@ Revert CORE-4/CORE-6/CORE-7/CORE-8 snippets/tests from ledger; do not weaken val
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration

@@ -75,7 +75,9 @@ class TestLinearTrendInit:
         assert lt.loss_factor_for_tune == 0.5
 
 
-def test_linear_trend_zero_changepoints_partial_creates_no_delta_parameters(multi_series_data):
+def test_linear_trend_zero_changepoints_partial_creates_no_delta_parameters(
+    multi_series_data,
+):
     """Zero changepoints must not create delta/tau model parameters in any pooling mode."""
     data = multi_series_data.copy()
     span = (data["ds"].max() - data["ds"].min()).days
@@ -92,8 +94,16 @@ def test_linear_trend_zero_changepoints_partial_creates_no_delta_parameters(mult
             with pm.Model() as model:
                 lt.definition(model, data, {}, None, None)
                 names = set(model.named_vars)
-                assert not any("delta" in name for name in names), (pool_type, delta_pool_type, names)
-                assert not any(name.endswith(" - tau") for name in names), (pool_type, delta_pool_type, names)
+                assert not any("delta" in name for name in names), (
+                    pool_type,
+                    delta_pool_type,
+                    names,
+                )
+                assert not any(name.endswith(" - tau") for name in names), (
+                    pool_type,
+                    delta_pool_type,
+                    names,
+                )
                 assert "lt_0 - slope" in names and "lt_0 - intercept" in names
 
     # A model with changepoints still builds the shared/delta parameters.
@@ -559,7 +569,9 @@ class TestSingletonMapPrediction:
     def _future(self):
         import pandas as pd
 
-        return pd.DataFrame({"ds": pd.date_range("2020-01-01", periods=3), "t": [0.0, 1.0, 2.0]})
+        return pd.DataFrame(
+            {"ds": pd.date_range("2020-01-01", periods=3), "t": [0.0, 1.0, 2.0]}
+        )
 
     def test_flat_trend_partial_single_group_scalar(self):
         ft = FlatTrend(pool_type="partial")
@@ -621,5 +633,7 @@ class TestSingletonMapPrediction:
             },
         )
         A = (future["t"].to_numpy()[:, None] <= lt.s) * 1
-        expected = (0.25 + A @ delta) * future["t"].to_numpy() + (1.0 + A @ (-lt.s * delta))
+        expected = (0.25 + A @ delta) * future["t"].to_numpy() + (
+            1.0 + A @ (-lt.s * delta)
+        )
         np.testing.assert_allclose(out[0], expected)

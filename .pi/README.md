@@ -13,7 +13,7 @@ implementation was added on top of the retained resources.
 
 The challenge loop's normative specs, probes, fixtures, transcripts, library and
 generated run artifacts live under `loop/dev/challenge/` (see
-`02-challenge-loop-guide.md`). `run_all` is the single autonomous development-campaign entry point and runs
+`loop/02-challenge-loop-guide.md`). `run_all` is the single autonomous development-campaign entry point and runs
 the full four-model-family development baseline, structural probes and
 hypothesis experiments on the development datasets; isolated dataset/model
 reruns remain available with `/loop/dev/challenge/dataset` and

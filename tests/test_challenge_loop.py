@@ -290,13 +290,16 @@ def _patch_campaign_for_tmp(monkeypatch, tmp_path, *, runner):
     (root / "src" / "vangja" / "component.py").write_text(
         "VALUE = 1\n", encoding="utf-8"
     )
-    (root / "BEHAVIOR_CHANGE_LEDGER.md").write_text("# Ledger\n", encoding="utf-8")
+    (root / "loop").mkdir(parents=True, exist_ok=True)
+    ledger = root / "loop" / "BEHAVIOR_CHANGE_LEDGER.md"
+    ledger.write_text("# Ledger\n", encoding="utf-8")
     reports = tmp_path / "reports"
     monkeypatch.setattr(campaign_mod, "ROOT", root)
     monkeypatch.setattr(campaign_mod, "CAMPAIGNS", tmp_path / "campaigns")
     monkeypatch.setattr(
-        campaign_mod, "BACKUP_ROOTS", ("src/vangja", "BEHAVIOR_CHANGE_LEDGER.md")
+        campaign_mod, "BACKUP_ROOTS", ("src/vangja", "loop/BEHAVIOR_CHANGE_LEDGER.md")
     )
+    monkeypatch.setattr(campaign_mod, "BEHAVIOR_CHANGE_LEDGER", ledger)
     monkeypatch.setattr(campaign_mod, "ensure_directories", lambda: None)
     monkeypatch.setattr(campaign_mod, "_sync_run_state", lambda campaign: None)
     monkeypatch.setattr(
@@ -630,3 +633,137 @@ def test_failed_baseline_cases_create_explicit_remediation_hypotheses():
     assert "H-BASELINE-m1-air-add" not in remediation
     assert remediation["H-BASELINE-m4-synthetic"]["target_cases"] == ["M4-SYNTHETIC"]
     assert remediation["H-BASELINE-m1-air-infer"]["priority"] > 100
+
+
+def test_reference_gate_allows_over_improvement_but_rejects_degradation():
+    from looplib.models import MODEL_CASES, _gate_check
+
+    case = MODEL_CASES["M1-AIR-MULT"]
+    # MAPE is far better than reference (0.0401 vs 0.04267) and MSE/MAE are
+    # slightly better too; this must pass the sanity gate.
+    improved = _gate_check(
+        case,
+        {"mse": 636.0, "rmse": 25.2, "mae": 20.3, "mape": 0.0401},
+    )
+    assert improved["passed"] is True
+    assert all(c["within_tolerance"] for c in improved["comparisons"])
+
+    # Degradation beyond the reference tolerance still fails.
+    degraded = _gate_check(
+        case,
+        {"mse": 900.0, "rmse": 30.0, "mae": 25.0, "mape": 0.06},
+    )
+    assert degraded["passed"] is False
+    assert not all(c["within_tolerance"] for c in degraded["comparisons"])
+
+
+def test_interval_diagnostics_and_campaign_metric_keys():
+    from looplib.campaign import _extract_metrics
+    from looplib.models import _interval_diagnostics
+
+    y = np.array([1.0, 2.0, 3.0, 4.0])
+    yhat = np.array([1.0, 2.0, 3.0, 4.0])
+    lower = np.array([0.5, 1.5, 2.5, 3.5])
+    upper = np.array([1.5, 2.5, 3.5, 4.5])
+    diag = _interval_diagnostics(y, yhat, lower, upper)
+    assert diag["interval_midpoint_mae"] == pytest.approx(0.0)
+    assert diag["coverage_95"] == pytest.approx(1.0)
+    assert diag["interval_coverage_error_95"] == pytest.approx(0.05)
+    assert diag["interval_score_95"] == pytest.approx(1.0)
+    assert diag["interval_mean_width_95"] == pytest.approx(1.0)
+
+    extracted = _extract_metrics(
+        {
+            "uncertainty": diag,
+            "fit_info": {"interval_midpoint_mae": 999.0},
+        }
+    )
+    assert extracted["uncertainty.interval_midpoint_mae"] == pytest.approx(0.0)
+    assert extracted["uncertainty.interval_coverage_error_95"] == pytest.approx(0.05)
+    assert extracted["uncertainty.interval_score_95"] == pytest.approx(1.0)
+    assert "fit_info.interval_midpoint_mae" not in extracted
+
+
+def test_blocked_worker_response_marks_needs_human_review(monkeypatch, tmp_path):
+    root, _ = _patch_campaign_for_tmp(monkeypatch, tmp_path, runner=None)
+    runner, _ = _fake_runner_factory(root, improvement_on_marker=True)
+    import looplib.models as models_mod
+
+    monkeypatch.setattr(models_mod, "run_model_case", runner)
+    monkeypatch.setattr(campaign_mod, "_default_hypotheses", list)
+    cid = "campaign-test-blocked"
+    campaign_mod.initialize_campaign(cid, fresh=True, max_experiments=1)
+    # Seed a pending hypothesis directly so only the worker stage is exercised.
+    campaign = campaign_mod.load_campaign(cid)
+    campaign["hypotheses"] = [
+        {
+            "id": "H-TEST",
+            "title": "test",
+            "area": "core",
+            "spec_id": "",
+            "target_cases": ["M1-AIR-ADD"],
+            "guardrail_cases": ["M1-AIR-ADD"],
+            "expected_direction": "improve",
+            "prompt_focus": "test",
+            "source": "test",
+            "priority": 1,
+            "status": "pending",
+            "attempts": 0,
+        }
+    ]
+    campaign["hypotheses_seeded"] = True
+    campaign["stage"] = "experiment_prepare"
+    campaign_mod.save_campaign(campaign)
+    action = campaign_mod.campaign_step(cid)
+    assert action["action"] == "worker"
+    result_path = root / action["result_path"]
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    result_path.write_text(
+        json.dumps(
+            {
+                "status": "blocked",
+                "summary": "metric cannot observe this",
+                "reason": "needs new metric",
+            }
+        ),
+        encoding="utf-8",
+    )
+    campaign_mod.submit_campaign_result(
+        cid,
+        action["experiment_id"],
+        "worker",
+        str(result_path),
+        status="completed",
+    )
+    done = campaign_mod.campaign_step(cid)
+    assert done["action"] == "done"
+    saved = campaign_mod.load_campaign(cid)
+    assert saved["hypotheses"][0]["status"] == "needs_human_review"
+    assert saved["decisions"][-1]["decision"] == "needs_human_review"
+
+
+def test_ledger_and_guides_live_under_loop_and_paths_resolve():
+    from looplib import paths
+
+    assert paths.LOOP == paths.ROOT / "loop"
+    assert paths.BEHAVIOR_CHANGE_LEDGER == (
+        paths.ROOT / "loop" / "BEHAVIOR_CHANGE_LEDGER.md"
+    )
+    assert paths.BEHAVIOR_CHANGE_LEDGER_REL == "loop/BEHAVIOR_CHANGE_LEDGER.md"
+    assert paths.DATASET_TESTING_GUIDE == (
+        paths.ROOT / "loop" / "01-vangja-dataset-testing-guide.md"
+    )
+    assert paths.CHALLENGE_LOOP_GUIDE == (
+        paths.ROOT / "loop" / "02-challenge-loop-guide.md"
+    )
+    assert paths.BEHAVIOR_CHANGE_LEDGER.is_file()
+    assert paths.DATASET_TESTING_GUIDE.is_file()
+    assert paths.CHALLENGE_LOOP_GUIDE.is_file()
+    assert not (paths.ROOT / "BEHAVIOR_CHANGE_LEDGER.md").exists()
+    assert not (paths.ROOT / "01-vangja-dataset-testing-guide.md").exists()
+    assert not (paths.ROOT / "02-challenge-loop-guide.md").exists()
+    assert (
+        "loop/BEHAVIOR_CHANGE_LEDGER.md"
+        in paths.BEHAVIOR_CHANGE_LEDGER.read_text(encoding="utf-8")
+        or paths.BEHAVIOR_CHANGE_LEDGER.stat().st_size > 0
+    )

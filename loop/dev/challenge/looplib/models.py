@@ -355,6 +355,95 @@ def _finite_metrics(metrics: pd.DataFrame) -> dict[str, float]:
     return {key: float(row[key]) for key in ("mse", "rmse", "mae", "mape")}
 
 
+def _interval_diagnostics(
+    y_true: np.ndarray,
+    y_hat: np.ndarray,
+    lower: np.ndarray,
+    upper: np.ndarray,
+    *,
+    nominal: float = 0.95,
+) -> dict[str, Any]:
+    """Diagnostics for a central prediction interval on matched rows.
+
+    All scored keys are lower-is-better so the campaign can compare them with
+    the same improvement/regression policy: midpoint error measures interval
+    centering relative to the point forecast, coverage error measures
+    calibration, and the weighted interval score (WIS) combines coverage and
+    sharpness into a proper score. Raw coverage and width are retained as
+    informational fields.
+    """
+    y_true = np.asarray(y_true, dtype=float)
+    y_hat = np.asarray(y_hat, dtype=float)
+    lower = np.asarray(lower, dtype=float)
+    upper = np.asarray(upper, dtype=float)
+    mask = (
+        np.isfinite(y_true)
+        & np.isfinite(y_hat)
+        & np.isfinite(lower)
+        & np.isfinite(upper)
+    )
+    if not mask.any():
+        return {}
+    y_true = y_true[mask]
+    y_hat = y_hat[mask]
+    lower = lower[mask]
+    upper = upper[mask]
+    alpha = 1.0 - float(nominal)
+    midpoint = 0.5 * (lower + upper)
+    width = upper - lower
+    coverage = float(np.mean((y_true >= lower) & (y_true <= upper)))
+    wis = (
+        width
+        + (2.0 / alpha) * np.maximum(lower - y_true, 0.0)
+        + (2.0 / alpha) * np.maximum(y_true - upper, 0.0)
+    )
+    return {
+        "interval_midpoint_mae": float(np.mean(np.abs(midpoint - y_hat))),
+        "coverage_95": coverage,
+        "interval_coverage_error_95": float(abs(coverage - nominal)),
+        "interval_score_95": float(np.mean(wis)),
+        "interval_mean_width_95": float(np.mean(width)),
+    }
+
+
+def _uncertainty_metrics(
+    model: Any,
+    test_df: pd.DataFrame,
+    *,
+    horizon: int,
+    uncertainty_samples: int = 200,
+) -> dict[str, Any]:
+    """Compute complete-pooling single-series interval diagnostics."""
+    try:
+        unc = model.predict_uncertainty(
+            horizon=horizon,
+            freq="D",
+            uncertainty_samples=uncertainty_samples,
+            interval_width=0.95,
+            random_seed=SEED,
+        )
+    except Exception as exc:  # noqa: BLE001 - diagnostics must not crash case
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    required = {"ds", "yhat_0", "yhat_lower_0", "yhat_upper_0"}
+    if unc is None or unc.empty or not required.issubset(unc.columns):
+        return {"error": "predict_uncertainty did not return complete interval columns"}
+    merged = test_df[["ds", "y"]].merge(
+        unc[["ds", "yhat_0", "yhat_lower_0", "yhat_upper_0"]],
+        on="ds",
+        how="inner",
+    )
+    if merged.empty:
+        return {"error": "no matching test dates for uncertainty diagnostics"}
+    out = _interval_diagnostics(
+        merged["y"].to_numpy(),
+        merged["yhat_0"].to_numpy(),
+        merged["yhat_lower_0"].to_numpy(),
+        merged["yhat_upper_0"].to_numpy(),
+    )
+    out["matched_rows"] = len(merged)
+    return out
+
+
 def _metrics_records(metrics: pd.DataFrame) -> dict[str, dict[str, float]]:
     records: dict[str, dict[str, float]] = {}
     if metrics is None:
@@ -474,18 +563,36 @@ def _gate_check(
         refs = refs[method_key]
     comparisons: list[dict[str, Any]] = []
     tolerance = case.tolerance
+    lower_is_better = {"mse", "rmse", "mae", "mape"}
     for key in ("mse", "rmse", "mae", "mape"):
         if key in refs and isinstance(observed, dict) and key in observed:
             ref = float(refs[key])
             obs = float(observed[key])
             rel = abs(obs - ref) / abs(ref) if ref else abs(obs - ref)
+            # One-sided sanity gate for lower-is-better errors: degradation
+            # beyond the reference tolerance fails, but a model that is
+            # *better* than the reference is never rejected for being
+            # over-improved.
+            if key in lower_is_better:
+                bound = ref * (1.0 + tolerance)
+                within = obs <= bound
+                bound_side = "upper"
+            else:
+                bound = ref * (1.0 + tolerance)
+                within = rel <= tolerance
+                bound_side = "two_sided"
             comparisons.append(
                 {
                     "metric": key,
                     "reference": ref,
                     "observed": obs,
                     "relative_error": rel,
-                    "within_tolerance": rel <= tolerance,
+                    "signed_relative_error": (
+                        (obs - ref) / abs(ref) if ref else obs - ref
+                    ),
+                    "bound": bound,
+                    "bound_side": bound_side,
+                    "within_tolerance": within,
                 }
             )
     if not comparisons:
@@ -528,9 +635,11 @@ def _run_simple_air(case_id: str, *, full: bool, run_id: str | None) -> dict[str
     metrics = _metrics_for_model(model, test, future, pool_type="complete")
     observed = _finite_metrics(metrics)
     gate = _gate_check(MODEL_CASES[case_id], observed)
+    uncertainty = _uncertainty_metrics(model, test, horizon=365)
     return {
         "status": "passed" if gate["passed"] else "failed",
         "metrics": observed,
+        "uncertainty": uncertainty,
         "gate": gate,
         "fit_info": info,
         "fit_config": fit_cfg,
@@ -574,8 +683,10 @@ def _run_air_infer(full: bool) -> dict[str, Any]:
         metrics = _metrics_for_model(model, test, future, pool_type="complete")
         observed = _finite_metrics(metrics)
         gate = _gate_check(MODEL_CASES["M1-AIR-INFER"], observed, method_key=name)
+        uncertainty = _uncertainty_metrics(model, test, horizon=365)
         arms[name] = {
             "metrics": observed,
+            "uncertainty": uncertainty,
             "gate": gate,
             "fit_config": cfg,
             "status": "passed" if gate["passed"] else "failed",
@@ -1656,7 +1767,10 @@ def _run_synthetic_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
             cfg["t_scale_params"] = source.t_scale_params
         data_for_fit = target_train
         if hier and method is not None:
-            data_for_fit = pd.concat([target_train, context_train], ignore_index=True)
+            # Fit the target data plus the reserved source group through the
+            # explicit include_source_in_target/source_data path. Do not also
+            # pre-concatenate context_train, which would duplicate the source
+            # as two likelihood groups (``all_year`` and ``source``).
             cfg["include_source_in_target"] = True
             cfg["source_data"] = context_train
         try:

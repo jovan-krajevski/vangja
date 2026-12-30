@@ -47,6 +47,8 @@ from .fixtures import (
 )
 from .models import MODEL_CASES
 from .paths import (
+    BEHAVIOR_CHANGE_LEDGER,
+    BEHAVIOR_CHANGE_LEDGER_REL,
     CAMPAIGN_PAUSED_STATUSES,
     CAMPAIGN_TERMINAL_STATUSES,
     CAMPAIGNS,
@@ -63,7 +65,7 @@ BACKUP_ROOTS = (
     "src/vangja",
     "tests",
     "loop/dev/challenge/specs",
-    "BEHAVIOR_CHANGE_LEDGER.md",
+    BEHAVIOR_CHANGE_LEDGER_REL,
 )
 METRIC_KEYS = {
     "mse",
@@ -73,6 +75,9 @@ METRIC_KEYS = {
     "mean_rmse",
     "mean_mae",
     "relative_mae",
+    "interval_midpoint_mae",
+    "interval_coverage_error_95",
+    "interval_score_95",
 }
 SKIP_RECURSE_KEYS = {
     "fit_info",
@@ -703,7 +708,7 @@ def _default_hypotheses() -> list[dict[str, Any]]:
             "components/uniform-constant-shared-anchor",
             ["M2-UNIFORM", "M4-SMARTHOME"],
             "Inspect UniformConstant.shared_anchor, pooling and prediction. Test whether fixing/using it improves partial-pooled TimeSeers and smart-home results while preserving identifiability.",
-            "02-challenge-loop-guide.md §0.1.7.1(2); BEHAVIOR_CHANGE_LEDGER.md A7/A9",
+            "loop/02-challenge-loop-guide.md §0.1.7.1(2); loop/BEHAVIOR_CHANGE_LEDGER.md A7/A9",
             100,
         ),
         hyp(
@@ -713,7 +718,7 @@ def _default_hypotheses() -> list[dict[str, Any]]:
             "components/constants-operator-conventions",
             ["M2-UNIFORM", "M2-NORMAL", "M2-BETA", "M3-SMARTHOME", "M4-SMARTHOME"],
             "Inspect the centered `**` versus raw `*` operator semantics for constants, including NormalConstant/BetaConstant anchors and transfer. Implement the best mathematically defensible convention and measure it on development cases.",
-            "02-challenge-loop-guide.md §0.1.7.1(1,3); specs/components/constants-operator-conventions.md",
+            "loop/02-challenge-loop-guide.md §0.1.7.1(1,3); specs/components/constants-operator-conventions.md",
             95,
         ),
         hyp(
@@ -723,7 +728,7 @@ def _default_hypotheses() -> list[dict[str, Any]]:
             "components/linear-trend-partial-parametric-delta-prior",
             ["M2-PARTIAL", "M2-RADTKE-HIER", "M3-RADTKE"],
             "Compare Laplace (std/sqrt(2)) against old Normal and matched-variance Normal (sigma=std) for partial-pooling parametric delta_shared. Keep the variant that improves development accuracy/identifiability without guardrail regression.",
-            "BEHAVIOR_CHANGE_LEDGER.md A1 (EMPIRICAL DECISION NEEDED)",
+            "loop/BEHAVIOR_CHANGE_LEDGER.md A1 (EMPIRICAL DECISION NEEDED)",
             90,
         ),
         hyp(
@@ -733,7 +738,7 @@ def _default_hypotheses() -> list[dict[str, Any]]:
             "components/fourier-shift-for-tune",
             ["M3-RADTKE", "M3-SMARTHOME", "M4-RADTKE"],
             "Inspect shift_for_tune training/prediction and seasonal phase transfer. Test whether shift handling improves transferred seasonal fits and retains phase-invariant regularization.",
-            "BEHAVIOR_CHANGE_LEDGER.md A4 (EMPIRICAL DECISION NEEDED)",
+            "loop/BEHAVIOR_CHANGE_LEDGER.md A4 (EMPIRICAL DECISION NEEDED)",
             85,
         ),
         hyp(
@@ -743,7 +748,7 @@ def _default_hypotheses() -> list[dict[str, Any]]:
             "components/uniform-constant",
             ["M3-SMARTHOME", "M4-SMARTHOME"],
             "Inspect source-moment transfer, c_sigma scale, bounds clipping and anchored singleton behavior for UniformConstant; improve transfer stability and downstream metrics.",
-            "BEHAVIOR_CHANGE_LEDGER.md A7/A9/A10; specs/components/uniform-constant.md",
+            "loop/BEHAVIOR_CHANGE_LEDGER.md A7/A9/A10; specs/components/uniform-constant.md",
             80,
         ),
         hyp(
@@ -753,7 +758,7 @@ def _default_hypotheses() -> list[dict[str, Any]]:
             "components/normal-constant",
             ["M2-NORMAL", "M2-BETA", "M3-SMARTHOME"],
             "Investigate NormalConstant/BetaConstant moments, Beta-space hierarchy/transfer, support clipping and whether anchor parameters are needed; improve development results where justified.",
-            "02-challenge-loop-guide.md §0.1.7.1(3); components specs",
+            "loop/02-challenge-loop-guide.md §0.1.7.1(3); components specs",
             75,
         ),
         hyp(
@@ -763,7 +768,7 @@ def _default_hypotheses() -> list[dict[str, Any]]:
             "core/transfer-regularization-potentials",
             ["M3-RADTKE", "M3-SMARTHOME", "M3-STOCKS", "M4-RADTKE"],
             "Inspect transfer potential signs, gates, loss scaling and n_obs normalization; test mathematically justified adjustments on transfer development cases.",
-            "specs/core/transfer-regularization-potentials.md; BEHAVIOR_CHANGE_LEDGER.md regularization notes",
+            "specs/core/transfer-regularization-potentials.md; loop/BEHAVIOR_CHANGE_LEDGER.md regularization notes",
             70,
         ),
         hyp(
@@ -783,7 +788,7 @@ def _seed_hypotheses(campaign: dict[str, Any]) -> list[dict[str, Any]]:
     hypotheses = _default_hypotheses()
     # Add any empirical decision markers in the ledger that are not already
     # represented by an explicit seeded hypothesis.
-    ledger = ROOT / "BEHAVIOR_CHANGE_LEDGER.md"
+    ledger = BEHAVIOR_CHANGE_LEDGER
     existing_sources = " ".join(str(h.get("source", "")) for h in hypotheses)
     if ledger.exists():
         text = ledger.read_text(encoding="utf-8")
@@ -811,11 +816,11 @@ def _seed_hypotheses(campaign: dict[str, Any]) -> list[dict[str, Any]]:
                     "guardrail_cases": list(MODEL_CASE_ORDER),
                     "expected_direction": "improve",
                     "prompt_focus": (
-                        f"Investigate BEHAVIOR_CHANGE_LEDGER.md entry {ledger_id} "
+                        f"Investigate loop/BEHAVIOR_CHANGE_LEDGER.md entry {ledger_id} "
                         f"({title}) empirically on development cases and implement an "
                         "improvement if the evidence supports it."
                     ),
-                    "source": f"BEHAVIOR_CHANGE_LEDGER.md {ledger_id}",
+                    "source": f"loop/BEHAVIOR_CHANGE_LEDGER.md {ledger_id}",
                     "priority": 60,
                     "status": "pending",
                     "attempts": 0,
@@ -921,7 +926,7 @@ experiment. No git commit, push, tag, or amend is allowed.
    change (including required tests and documentation/spec updates) that can
    improve the target development cases. Preserve unrelated user edits.
 3. You may edit only: `src/vangja/**`, `tests/**`,
-   `loop/dev/challenge/specs/**`, and `BEHAVIOR_CHANGE_LEDGER.md`. Do not edit
+   `loop/dev/challenge/specs/**`, and `loop/BEHAVIOR_CHANGE_LEDGER.md`. Do not edit
    the challenge loop engine, extension, fixtures, probes, notebooks, or
    unrelated files.
 4. Run focused unit/probe tests and lightweight diagnostics. Do not run the
@@ -929,11 +934,14 @@ experiment. No git commit, push, tag, or amend is allowed.
    guardrail development model cases serially after you finish. If you produce
    plots/tables or seasonality/component diagnostics, save them under
    `{relative_to_root(directory / 'worker_artifacts')}/`.
-5. Update the relevant spec sections and `BEHAVIOR_CHANGE_LEDGER.md` with
+5. Update the relevant spec sections and `loop/BEHAVIOR_CHANGE_LEDGER.md` with
    old/new behaviour and exact reversal instructions for the candidate. If the
    candidate is later rejected, the engine restores the pre-experiment backup.
 6. Never commit or push. Never introduce test weakening or hidden result
-   filters.
+   filters. Do not call `contact_supervisor` or any subagent tools: this is a
+   non-interactive serial experiment. If you need a human/supervisor decision,
+   cannot make the target measurable, or are otherwise blocked, stop without
+   editing and return the blocked/needs_human_review JSON directly.
 7. Return ONLY one compact JSON object (no Markdown) with this shape:
    {{"status":"completed","summary":"...","changed_files":["..."],
    "tests_run":["..."],"tests_passed":true,"diagnostics_notes":"..."}}
@@ -982,6 +990,8 @@ candidate should be accepted. Do not edit any files and do not run git commits.
   identifiability, component contributions, seasonality shape/amplitude, and
   whether further follow-up hypotheses are warranted.
 - All numbers are development-only, never final benchmark test-set claims.
+- Do not call `contact_supervisor` or subagent tools; return the verdict JSON
+  directly (use `needs_human_review` if a human decision is genuinely needed).
 - Valid verdicts: `accept`, `reject`, `refine`, `needs_human_review`.
 - Return ONLY one compact JSON object (no Markdown):
   {{"verdict":"accept|reject|refine|needs_human_review",
@@ -1261,7 +1271,23 @@ def _evaluate_worker_stage(campaign: dict[str, Any]) -> dict[str, Any] | None:
     if resp_path.exists():
         worker_text = resp_path.read_text(encoding="utf-8", errors="replace")
     parsed = _parse_json_response(worker_text) or {}
-    worker_status = worker_result.get("status") or parsed.get("status") or "completed"
+    worker_status = str(
+        worker_result.get("status") or parsed.get("status") or "completed"
+    ).lower()
+    parsed_status = str(parsed.get("status") or "").lower()
+    if worker_status in {"blocked", "needs_human_review"} or parsed_status in {
+        "blocked",
+        "needs_human_review",
+    }:
+        return _mark_needs_review(
+            campaign,
+            experiment,
+            exp_dir,
+            reason=(
+                f"worker {parsed_status or worker_status}: "
+                f"{parsed.get('reason') or parsed.get('summary') or worker_result.get('error') or ''}"
+            ),
+        )
     if worker_status not in {"completed", "ok", "success"}:
         _reject_experiment(
             campaign,
@@ -1768,10 +1794,10 @@ def _ensure_ledger_entry(
         or {}
     )
     changes = _changed_since_backup(manifest)
-    ledger_changed = any(c.get("path") == "BEHAVIOR_CHANGE_LEDGER.md" for c in changes)
+    ledger_changed = any(c.get("path") == BEHAVIOR_CHANGE_LEDGER_REL for c in changes)
     if ledger_changed:
         return
-    ledger = ROOT / "BEHAVIOR_CHANGE_LEDGER.md"
+    ledger = BEHAVIOR_CHANGE_LEDGER
     if not ledger.exists():
         return
     exp_dir = (

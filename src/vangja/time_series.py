@@ -997,6 +997,9 @@ class TimeSeriesModel:
             )
 
         self._process_data(data, scaler, scale_mode, t_scale_params)
+        # Explicit co-learning provenance for components: source_data was
+        # appended as the reserved group ``source`` when this flag is true.
+        self.data.attrs["include_source_in_target"] = bool(include_source_in_target)
 
         supported_samplers = ("pymc", "nutpie", "numpyro")
         if nuts_sampler not in supported_samplers:

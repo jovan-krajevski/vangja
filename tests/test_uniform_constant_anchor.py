@@ -130,7 +130,12 @@ class TestUniformConstantAnchoredFits:
         ) + UniformConstant(
             -1, 1, pool_type="partial", shrinkage_strength=1
         ) * FourierSeasonality(
-            365.25, 2, beta_mean=0.0, beta_sd=0.5, pool_type="partial", shrinkage_strength=1
+            365.25,
+            2,
+            beta_mean=0.0,
+            beta_sd=0.5,
+            pool_type="partial",
+            shrinkage_strength=1,
         )
         model.fit(
             data,

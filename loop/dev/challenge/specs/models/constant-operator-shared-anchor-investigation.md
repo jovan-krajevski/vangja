@@ -1,9 +1,9 @@
 ---
 spec_id: models/constant-operator-shared-anchor-investigation
 title: Mandatory constant-operator and shared_anchor investigation
-status: change-proposed
-revision: 4
-last_updated: "2026-12-30T07:01:40+00:00"
+status: verified
+revision: 5
+last_updated: "2026-12-30T14:00:47+00:00"
 current_code_refs:
   - loop/dev/challenge/looplib/models.py
   - "src/vangja/components/uniform_constant.py:UniformConstant"
@@ -36,7 +36,7 @@ Ensure mandatory investigation §0.1.7.1 runs in manual dataset/model steps or p
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -83,14 +83,14 @@ If anchor/convention changes, update component/model specs, docs/notebooks, test
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -128,5 +128,5 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-FOLLOW-016: Normal/Beta anchor semantics versus operator convention on identifiability and transfer
 - **observed:** {}
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/beta_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/beta_constant.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

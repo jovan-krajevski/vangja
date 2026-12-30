@@ -2,8 +2,8 @@
 spec_id: matrices/math-sign-gradient-matrix
 title: Math sign and gradient matrix
 status: verified
-revision: 4
-last_updated: "2026-12-30T04:04:26+00:00"
+revision: 5
+last_updated: "2026-12-30T14:00:47+00:00"
 current_code_refs:
   - "src/vangja/components/linear_trend.py:LinearTrend._definition"
   - "src/vangja/components/fourier_seasonality.py:FourierSeasonality._definition"
@@ -30,7 +30,7 @@ Challenge every regularization potential (trend slope quadratic, Fourier one-sid
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -70,14 +70,14 @@ If sign/gradient fails, do not rationalize by changing prose: fix implementation
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -113,5 +113,5 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-007-transfer-regularization: individual-pooling per-coefficient seasonal cap; P-MATH_SIGN_GRADIENT_MATRIX plus tests/test_regularization.py
 - **observed:** per-coefficient cap is one-sided and non-positive; proportional updates match the aggregate curve-energy form on orthogonal full-period grids; probe and regularization tests pass.
 - **decision:** candidate pending campaign evaluation
-- **files/tests changed:** `src/vangja/components/fourier_seasonality.py`, `tests/test_regularization.py`, this spec, `core/transfer-regularization-potentials.md`, `BEHAVIOR_CHANGE_LEDGER.md` (A19)
+- **files/tests changed:** `src/vangja/components/fourier_seasonality.py`, `tests/test_regularization.py`, this spec, `core/transfer-regularization-potentials.md`, `loop/BEHAVIOR_CHANGE_LEDGER.md` (A19)
 - **open risks / follow-up:** individual cap is not phase-invariant under arbitrary sin/cos rotation; full guardrail matrix left to campaign engine

@@ -2,8 +2,8 @@
 spec_id: models/model-1-prophet-like
 title: Model 1 — Prophet-like basis gate
 status: verified
-revision: 6
-last_updated: "2026-12-30T12:09:08+00:00"
+revision: 7
+last_updated: "2026-12-30T16:37:24+00:00"
 current_code_refs:
   - README.md
   - loop/dev/challenge/looplib/models.py
@@ -41,7 +41,7 @@ Define the Prophet-like basis gate: LinearTrend/FlatTrend + Fourier seasonality 
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -52,6 +52,8 @@ Cases use D-AIR (additive mapx, multiplicative ** mapx, inference comparison map
 Metric definitions MSE/RMSE/MAE/MAPE via vangja.utils.metrics on matching test dates; acceptance relative tolerances MAP ±5%, ADVI ±10%, MCMC ±15% unless reference spec tighter; multiplicative must beat additive strongly; simultaneous must stay within ~5% of sequential and not wildly slower; dilution direction simultaneous worse for long-gap series is hard qualitative gate.
 
 ## 4. Assumptions, identifiability, and justification
+
+Interval diagnostics: M1-AIR-ADD, M1-AIR-MULT and M1-AIR-INFER arms record `interval_midpoint_mae`, `interval_coverage_error_95`, and `interval_score_95` from `predict_uncertainty` (95% central interval, 200 samples/VB draws, horizon 365, seed 42); raw coverage/width are informational. All three scored keys are lower-is-better.
 
 Basis gate: if Model 1 fails beyond tolerance after a package change, the automatic candidate-revert procedure via ledger/spec reversal instructions must be invoked before accepting further changes. Do not compare numbers across fixture hash changes.
 
@@ -98,27 +100,27 @@ If failing, invoke candidate revert in reverse behaviour-change order using ledg
 
 CORE-18 reversal (VI point forecast exact variational mean): remove the helper
 classes/functions and `_point_trace` wiring in `src/vangja/time_series.py`
-(details in `BEHAVIOR_CHANGE_LEDGER.md` CORE-18), restore `self.trace` in
+(details in `loop/BEHAVIOR_CHANGE_LEDGER.md` CORE-18), restore `self.trace` in
 `predict`, the `predict_uncertainty` point forecast and
 `_compute_residual_stds`, and remove
 `tests/test_time_series.py::TestVariationalPointPrediction`.
 
 CORE-20 reversal (bounded attenuated AR(1) point correction): follow
-`BEHAVIOR_CHANGE_LEDGER.md` CORE-20 (restore `rho**2` weight return,
+`loop/BEHAVIOR_CHANGE_LEDGER.md` CORE-20 (restore `rho**2` weight return,
 `w**h >= 0.5` half-life gate and remove `_MAP_AR1_MAX_PERSISTENCE_STEPS`; restore
 thresholded tests; revert the model-1/core prediction spec text). To remove the
 whole residual-persistence feature, also apply the CORE-19 reversal.
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -135,7 +137,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-BASELINE-m1-air-infer — fix failed baseline `M1-AIR-INFER` ADVI arm
 - **observed:** ADVI MSE 567.7868 → 520.5407, RMSE 23.8283 → 22.8154, MAE 21.5612 → 20.3355, MAPE 0.043922 → 0.041296; gate passed (max relative error 6.12% < 15%); map/mapx/nuts unchanged and passing.
 - **decision:** pending engine targeted/guardrail validation (development only)
-- **files/tests changed:** `src/vangja/time_series.py` (CORE-18 helpers and point-trace wiring), `tests/test_time_series.py::TestVariationalPointPrediction`, `BEHAVIOR_CHANGE_LEDGER.md` CORE-18, this spec.
+- **files/tests changed:** `src/vangja/time_series.py` (CORE-18 helpers and point-trace wiring), `tests/test_time_series.py::TestVariationalPointPrediction`, `loop/BEHAVIOR_CHANGE_LEDGER.md` CORE-18, this spec.
 - **open risks / follow-up:** ADVI optimisation at n=50000 is not fully converged; CORE-18 removes posterior-draw Monte Carlo noise only. Engine must run the 22-case guardrail battery and revert CORE-18 if any guardrail regresses.
 ### 2026-12-30T01:24:14+00:00 — challenge-20261230T004647Z-97667
 
@@ -143,9 +145,9 @@ one exists. Never create a git commit or push from the loop.
 - **working-tree hash:** `8caa20cb71cdbaeab8a46ceb9b3f7f78b2bf27208a978a436cba0f4c937ad625`
 - **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
 - **hypothesis/probe:** H-BASELINE-m1-air-infer: Resolve failed baseline case M1-AIR-INFER (model1)
-- **observed:** M1-AIR-INFER ADVI violated the reference-tolerance gate only on MSE (567.79 vs 490.517, relative error 0.1575 > 0.15) while map/mapx/nuts passed. The root cause was isolated correctly: VI point forecasts averaged 1000 finite posterior draws, so changing only the posterior draw seed/count moved MSE over roughly 520-692 while the fitted variational approximation was fixed; the exact constrained-space variational mean gives 520.5407. CORE-18 replaces draw-averaged VI point forecasts with the Rao-Blackwellized Gaussian variational mean (identity for untransformed RVs; 32-point Gauss-Hermite for transformed RVs via model.replace_rvs_by_values, which applies transform.backward), with fallback to the old trace-mean path for non-Gaussian approximations or extraction failures. This is a correctness fix, not a threshold change: no tolerance was widened, self.trace is unchanged for uncertainty/diagnostics, the rewiring resets _point_trace to None on refit, and reversal steps are documented in BEHAVIOR_CHANGE_LEDGER.md CORE-18 and both specs. Minor P2 notes, none blocking: (1) predict_uncertainty bands still come from self.trace draws, so point forecast and interval centering differ by the removed draw noise; (2) the ledger's MAPE transcription says 0.041296/-5.98%, while the candidate artifact and targeted comparison report 0.0413355/-5.89% (documentation-only mismatch); (3) new tests cover predict and scalar/lognormal/Uniform transforms but not fullrank_advi or multi-dimensional RV shapes; (4) ADVI optimization at n=50000 remains slowly converging along the trend/changepoint ridge, leaving the residual 6.12% MSE gap.
+- **observed:** M1-AIR-INFER ADVI violated the reference-tolerance gate only on MSE (567.79 vs 490.517, relative error 0.1575 > 0.15) while map/mapx/nuts passed. The root cause was isolated correctly: VI point forecasts averaged 1000 finite posterior draws, so changing only the posterior draw seed/count moved MSE over roughly 520-692 while the fitted variational approximation was fixed; the exact constrained-space variational mean gives 520.5407. CORE-18 replaces draw-averaged VI point forecasts with the Rao-Blackwellized Gaussian variational mean (identity for untransformed RVs; 32-point Gauss-Hermite for transformed RVs via model.replace_rvs_by_values, which applies transform.backward), with fallback to the old trace-mean path for non-Gaussian approximations or extraction failures. This is a correctness fix, not a threshold change: no tolerance was widened, self.trace is unchanged for uncertainty/diagnostics, the rewiring resets _point_trace to None on refit, and reversal steps are documented in loop/BEHAVIOR_CHANGE_LEDGER.md CORE-18 and both specs. Minor P2 notes, none blocking: (1) predict_uncertainty bands still come from self.trace draws, so point forecast and interval centering differ by the removed draw noise; (2) the ledger's MAPE transcription says 0.041296/-5.98%, while the candidate artifact and targeted comparison report 0.0413355/-5.89% (documentation-only mismatch); (3) new tests cover predict and scalar/lognormal/Uniform transforms but not fullrank_advi or multi-dimensional RV shapes; (4) ADVI optimization at n=50000 remains slowly converging along the trend/changepoint ridge, leaving the residual 6.12% MSE gap.
 - **decision:** accept candidate improvement
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/core/inference-optimization-samplers.md`, modified `loop/dev/challenge/specs/models/model-1-prophet-like.md`, modified `src/vangja/time_series.py`, modified `tests/test_time_series.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/core/inference-optimization-samplers.md`, modified `loop/dev/challenge/specs/models/model-1-prophet-like.md`, modified `src/vangja/time_series.py`, modified `tests/test_time_series.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
 
 ### 2026-12-30T10:55:45+00:00 — E-0029-h-follow-029
@@ -156,7 +158,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-FOLLOW-029: Rolling-origin validation of AR(1) residual-persistence correction across multiple forecast origins
 - **observed:** Bounded attenuated AR(1) correction `rho**(h+1)*e_last` for `h<=3` validates across D-AIR rolling origins (ADD mean MAE -3.31%, MSE -5.16%, no worsened origins; MULT mean MAE -1.76%, MSE -2.34%, 1/6 worsened max +0.84%) and is neutral on D-PEYTON and gap-fixture M2 out-of-sample. Official target vs CORE-19 baseline: M1-AIR-ADD MSE 2058.78->2022.37 (-1.77%), MAE 34.469->33.873 (-1.73%), MAPE 0.067317->0.065835 (-2.20%); M1-AIR-MULT MAE 20.549->20.455, MAPE 0.040895->0.040609 (-0.70%), MSE +2.65%, status still passed; M1-PEYTON and M2-PARTIAL unchanged/passed. Guardrail subset passed with no regressions.
 - **decision:** pending engine targeted/guardrail validation (development only)
-- **files/tests changed:** `src/vangja/time_series.py` (CORE-20 attenuation/horizon formula), `tests/test_core_audit_fixes.py::TestMapResidualPersistenceCorrection`, `BEHAVIOR_CHANGE_LEDGER.md` CORE-20, both specs.
+- **files/tests changed:** `src/vangja/time_series.py` (CORE-20 attenuation/horizon formula), `tests/test_core_audit_fixes.py::TestMapResidualPersistenceCorrection`, `loop/BEHAVIOR_CHANGE_LEDGER.md` CORE-20, both specs.
 - **open risks / follow-up:** M1-AIR-MULT MAPE margin to its two-sided reference lower bound is 0.18%; engine must run full 22-case guardrail matrix and revert CORE-20 if any guardrail regresses >5% or flips status.
 ### 2026-12-30T11:03:27+00:00 — challenge-20261230T004647Z-97667
 
@@ -166,7 +168,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-FOLLOW-029: Rolling-origin validation of AR(1) residual-persistence correction across multiple forecast origins
 - **observed:** The candidate is a small, reversible, well-documented change to one formula in src/vangja/time_series.py:1441-1562 (rho**h -> rho**(h+1) for h<=3, rho clamped to (0,0.95], no activation gate) and it fixes a real defect in CORE-19: the w**h>=0.5 half-life gate only fired at rho>=0.7071, so on 5/5 D-PEYTON origins (rho 0.53-0.62) and 3/6 D-AIR origins it did nothing and created a discontinuity in forecast behaviour at rho=0.7071. The new form is continuous at rho->0+, keeps the correction strictly to future rows, works in scaled space before inverse scaling, leaves component columns (ft_/lt_/fs_) untouched, and respects the data sort order (self.data sorted by ds at time_series.py:749), so there is no scale/sign/ordering artifact. Evidence is coherent: 6 non-overlapping 12-month D-AIR ADD origins improve (mean MAE -3.31%, MSE -5.16%, 4/6 >0.5%, 0 worsened) and 6 MULT origins improve (mean MAE -1.76%, MSE -2.34%, 4/6 improved, 1 worsened +0.84%), with the official origin excluded from the selection aggregate and still confirming the direction (M1-AIR-ADD MAE 34.469->33.873, -1.73%; MAPE -2.20%; MSE -1.77%), plus an independent gain on M1-CAVEAT air simultaneous (-1.02% MAE). Guardrail: 22/22 cases passed, no regressions, no missing, structural tests green (19 passed). Reservations are P2 and recorded below: the exponent offset (+1) and the h<=3 cap were picked from a 12-rule sweep whose comparison table was not persisted, so the increment over the plain AR(1) conditional mean rho**h is unverified; the improvement is materially confined to one monthly series; and M1-AIR-MULT MSE degrades +2.65%.
 - **decision:** accept candidate improvement
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/core/prediction-inverse-scaling-uncertainty.md`, modified `loop/dev/challenge/specs/models/model-1-prophet-like.md`, modified `src/vangja/time_series.py`, modified `tests/test_core_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/core/prediction-inverse-scaling-uncertainty.md`, modified `loop/dev/challenge/specs/models/model-1-prophet-like.md`, modified `src/vangja/time_series.py`, modified `tests/test_core_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
 ### 2026-12-30T12:09:08+00:00 — challenge-20261230T004647Z-97667
 
@@ -176,5 +178,5 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-FOLLOW-033: Guard the multiplicative arm's reference-tolerance headroom after residual-persistence corrections
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/models/model-1-prophet-like.md`, modified `src/vangja/utils.py`, modified `tests/test_challenge_loop.py`, modified `tests/test_utils.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/models/model-1-prophet-like.md`, modified `src/vangja/utils.py`, modified `tests/test_challenge_loop.py`, modified `tests/test_utils.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

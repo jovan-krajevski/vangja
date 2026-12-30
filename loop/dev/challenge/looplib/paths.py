@@ -27,7 +27,12 @@ def find_repo_root(start: Path | str | None = None) -> Path:
 
 
 ROOT = find_repo_root()
-CHALLENGE = ROOT / "loop" / "dev" / "challenge"
+LOOP = ROOT / "loop"
+BEHAVIOR_CHANGE_LEDGER = LOOP / "BEHAVIOR_CHANGE_LEDGER.md"
+BEHAVIOR_CHANGE_LEDGER_REL = "loop/BEHAVIOR_CHANGE_LEDGER.md"
+DATASET_TESTING_GUIDE = LOOP / "01-vangja-dataset-testing-guide.md"
+CHALLENGE_LOOP_GUIDE = LOOP / "02-challenge-loop-guide.md"
+CHALLENGE = LOOP / "dev" / "challenge"
 SPECS = CHALLENGE / "specs"
 PROBES = CHALLENGE / "probes"
 FIXTURES = CHALLENGE / "fixtures"

@@ -483,6 +483,70 @@ class TestFourierShiftForTune:
 
 
 # ---------------------------------------------------------------------------
+# Fourier partial co-learning hierarchy scale (A20)
+# ---------------------------------------------------------------------------
+
+
+class TestFourierCoLearningHierarchyScale:
+    def _data(self, *, include_flag: bool) -> pd.DataFrame:
+        data = _multi_data(n=30, n_groups=2)
+        source_rows = data[data["series"] == "s0"].copy()
+        source_rows["series"] = "source"
+        data = pd.concat([data, source_rows], ignore_index=True)
+        data.attrs["include_source_in_target"] = include_flag
+        return data
+
+    def test_co_learning_scale_uses_source_sd_without_double_shrinkage(self):
+        rng = np.random.default_rng(7)
+        samples = rng.normal(0.0, 0.008, (1, 500, 4))
+        source = _idata({"fs_0 - beta": samples})
+        expected = samples.std(axis=(1, 0))
+
+        def scale_for(
+            *, include_flag: bool, loss: float, shrinkage: float
+        ) -> np.ndarray:
+            fs = FourierSeasonality(
+                365.25,
+                2,
+                pool_type="partial",
+                tune_method="parametric",
+                shrinkage_strength=shrinkage,
+                loss_factor_for_tune=loss,
+            )
+            with pm.Model() as model:
+                fs.definition(
+                    model, self._data(include_flag=include_flag), {}, None, source
+                )
+                var = model.named_vars["fs_0 - beta_sigma"]
+                return np.asarray(var.owner.inputs[-1].eval(), dtype=float).reshape(-1)
+
+        # Co-learning unregularized: source_sd itself (no second shrinkage).
+        np.testing.assert_allclose(
+            scale_for(include_flag=True, loss=0.0, shrinkage=10.0),
+            expected,
+            rtol=0.05,
+        )
+        # Transfer-only: original source_sd / shrinkage_strength.
+        np.testing.assert_allclose(
+            scale_for(include_flag=False, loss=0.0, shrinkage=10.0),
+            expected / 10.0,
+            rtol=0.05,
+        )
+        # Amplitude-capped co-learning keeps the shrinkage division.
+        np.testing.assert_allclose(
+            scale_for(include_flag=True, loss=1.0, shrinkage=10.0),
+            expected / 10.0,
+            rtol=0.05,
+        )
+        # shrinkage_strength < 1 still widens in co-learning.
+        np.testing.assert_allclose(
+            scale_for(include_flag=True, loss=0.0, shrinkage=0.5),
+            expected / 0.5,
+            rtol=0.05,
+        )
+
+
+# ---------------------------------------------------------------------------
 # F5: UniformConstant partial transfer group scale
 # ---------------------------------------------------------------------------
 

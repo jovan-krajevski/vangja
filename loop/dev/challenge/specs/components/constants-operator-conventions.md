@@ -35,7 +35,7 @@ Investigate notebook inconsistency between UniformConstant ** FourierSeasonality
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -84,14 +84,14 @@ Switch canonical convention by updating model spec + notebook/docs + tests + led
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -127,7 +127,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-002-constant-operator-vs-anchor: Compare Uniform/Normal/BetaConstant ** versus * and anchor semantics
 - **observed:** [{"case_id": "M2-INDIVIDUAL", "metric": "all_year.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mape", "reason": "candidate metric missing"}]
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `src/vangja/components/beta_constant.py`, modified `src/vangja/components/normal_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `src/vangja/components/beta_constant.py`, modified `src/vangja/components/normal_constant.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
 ### 2026-12-30T02:24:00+00:00 — E-0004-h-002-constant-operator-vs-anchor
 
@@ -137,7 +137,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-002; P-CONSTANTS_OPERATOR_CONVENTIONS plus M2-NORMAL/M2-BETA/M2-UNIFORM and M4-SMARTHOME constants diagnostics
 - **observed:** centered `**` keeps default Normal/Beta starts; raw `*` adds nonzero interior starts for native Normal/Beta constants. M2-NORMAL 23 and M2-BETA 22 metrics improved >1% (all raw_product_star), 0 regressions; M2-UNIFORM unchanged (96 metrics); M4-SMARTHOME constants variants unchanged (0.0% deltas).
 - **decision:** candidate pending targeted/guardrail evaluation
-- **files/tests changed:** `src/vangja/time_series.py`, `src/vangja/components/normal_constant.py`, `src/vangja/components/beta_constant.py`, `tests/test_components_audit_fixes.py`, this spec, `components/normal-constant.md`, `components/beta-constant.md`, `models/constant-operator-shared-anchor-investigation.md`, `core/composition-operators.md`, `BEHAVIOR_CHANGE_LEDGER.md` (A17)
+- **files/tests changed:** `src/vangja/time_series.py`, `src/vangja/components/normal_constant.py`, `src/vangja/components/beta_constant.py`, `tests/test_components_audit_fixes.py`, this spec, `components/normal-constant.md`, `components/beta-constant.md`, `models/constant-operator-shared-anchor-investigation.md`, `core/composition-operators.md`, `loop/BEHAVIOR_CHANGE_LEDGER.md` (A17)
 - **open risks / follow-up:** M3/M4 smart-home uniform variants unchanged by design; Normal/Beta `shared_anchor` API not added (documented as not needed for the raw saddle).
 ### 2026-12-30T02:32:28+00:00 — challenge-20261230T004647Z-97667
 
@@ -147,7 +147,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-002-constant-operator-vs-anchor: Compare Uniform/Normal/BetaConstant ** versus * and anchor semantics
 - **observed:** The candidate is a minimal, mechanistically correct fix rather than a metric-chasing change: operator formulas and priors are untouched (`f*(1+g)` and `f*g`), and A17 only seeds a deterministic nonzero interior start for native (untransferred) Normal/Beta free variables when they are operands of raw `*` (SimpleMultiplicativeTimeSeries._get_initval merges _get_raw_product_initval). The justification matches the math and the code: at (c=0, f=0) the raw product has zero gradient in both factors, while centered c*(1+f) has dc-derivative 1+f != 0, so the raw variant was sitting in a stationary sink. The scoping to raw-only is backed by a direct counter-test on M4-SMARTHOME (seeding centered Beta regressed Fridge MAE 0.0360->0.0997, +177%), which is the right discipline even though it means the centered path stays default. Empirically the improvement restores the broken raw variant to parity with the already-working centered variant (all_year MAE 80.105 vs 80.123; all_year MSE 10176 vs 10180), is coherent across two constant families and all seasonal splits for both, and produces bit-identical metrics everywhere else in the 22-case guardrail (M2-UNIFORM, M3/M4-SMARTHOME constants and star/star_star variants, M4-STOCKS, M2-INDIVIDUAL/PARTIAL/TREND identical to baseline), with 166 structural tests passing. Residual notes, none blocking: (a) two of the five declared target cases (M3-SMARTHOME, M4-SMARTHOME) are bit-identical, so their half of the target comparison carries no signal; (b) the hypothesis's normative operator/anchor question is not settled by this candidate - centered `**` and raw `*` are now tied and both remain slightly worse than `no constant` on M2 (79.84), and no Normal/Beta shared_anchor evidence was produced; (c) `CombinedTimeSeries._get_raw_product_initval` recurses into every CombinedTimeSeries child regardless of operator class, so a Normal/Beta constant inside a centered `**` or additive subtree nested under a raw `*` would get the raw override, contr
 - **decision:** accept candidate improvement
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/core/composition-operators.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/beta_constant.py`, modified `src/vangja/components/normal_constant.py`, modified `src/vangja/time_series.py`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/core/composition-operators.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/beta_constant.py`, modified `src/vangja/components/normal_constant.py`, modified `src/vangja/time_series.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
 
 ### 2026-12-30T03:43:08+00:00 — E-0008-h-006-normal-beta-constants

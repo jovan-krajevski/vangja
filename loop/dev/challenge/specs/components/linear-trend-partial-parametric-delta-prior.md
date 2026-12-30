@@ -27,7 +27,7 @@ Version and challenge the partial delta pooling parametric prior family: current
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -67,14 +67,14 @@ Exact old snippet: `pm.Normal("lt_{i} - delta_shared", mu=delta_loc, sigma=delta
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -115,7 +115,7 @@ FAILED tests/test_challenge_loop.py::test_show_spec_contains_log_and_manual_flag
 ======================== 1 failed, 140 passed in 7.98s =========================
 
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
 ### 2026-12-30T02:41:33+00:00 — challenge-20261230T004647Z-97667
 
@@ -125,5 +125,5 @@ FAILED tests/test_challenge_loop.py::test_show_spec_contains_log_and_manual_flag
 - **hypothesis/probe:** H-003-linear-trend-delta-prior: Challenge LinearTrend partial-parametric delta_shared Normal versus matched-variance Laplace
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

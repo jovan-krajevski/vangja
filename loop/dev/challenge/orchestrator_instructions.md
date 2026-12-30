@@ -74,3 +74,12 @@ Return/notify only a compact receipt to the parent session/user with campaign
 id, status, report/summary paths, experiment/accepted counts, pending
 hypotheses, needs-human-review count and findings/changed-files counts. Do not
 inline full logs or full spec bodies.
+
+
+## Worker supervision rule
+
+Workers/analysts must not call `contact_supervisor` or subagent tools: this is a
+non-interactive serial campaign. If a worker is blocked or needs a human
+decision, it must return `{"status":"blocked","needs_human_review":true,
+"summary":"...","reason":"..."}` directly without editing files. The campaign
+records blocked outputs as `needs_human_review`, not generic worker failures.

@@ -2,7 +2,7 @@
  * Vangja challenge-loop Pi extension.
  *
  * Registers the /loop/dev/challenge/... command family described in
- * 02-challenge-loop-guide.md.  The extension orchestrates the autonomous
+ * loop/02-challenge-loop-guide.md.  The extension orchestrates the autonomous
  * development campaign and dispatches at most one serial worker/analyst
  * subagent at a time through the Pi subagents extension event bridge.
  * It never creates a git commit, pushes, tags, or amends git history.
@@ -323,11 +323,19 @@ async function runAllCampaign(pi, args, ctx) {
           });
           responseStatus = String(delegated.response?.status ?? "failed");
           if (responseStatus !== "completed") {
+            const errorText = String(delegated.response?.error ?? "");
+            const detached = /detached for intercom coordination/i.test(errorText);
             resultText = JSON.stringify({
-              status: role === "worker" ? "failed" : "reject",
-              verdict: role === "analyst" ? "reject" : undefined,
-              summary: `${agent} subagent status=${responseStatus}`,
-              error: delegated.response?.error ?? "",
+              status: role === "worker"
+                ? (detached ? "needs_human_review" : "failed")
+                : (detached ? "needs_human_review" : "reject"),
+              verdict: role === "analyst"
+                ? (detached ? "needs_human_review" : "reject")
+                : undefined,
+              summary: detached
+                ? `${agent} detached for intercom coordination; supervisor decision required`
+                : `${agent} subagent status=${responseStatus}`,
+              error: errorText,
             });
           } else {
             resultText = delegated.text;

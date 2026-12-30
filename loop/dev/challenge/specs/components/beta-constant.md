@@ -3,7 +3,7 @@ spec_id: components/beta-constant
 title: BetaConstant component contract
 status: verified
 revision: 6
-last_updated: "2026-12-30T09:10:18+00:00"
+last_updated: "2026-12-30T14:00:47+00:00"
 current_code_refs:
   - "src/vangja/components/beta_constant.py:BetaConstant"
 related_specs:
@@ -28,7 +28,7 @@ Specify BetaConstant bounds, Beta-space hierarchy, transfer moment mapping, supp
 Out of scope: implementing the `loop/dev/dataset/...` and `loop/test/dataset/...`
 families (reserved for a future guide). This spec is normative for the
 challenge phase and is exercised under the fast, manual/autonomous rules in
-`02-challenge-loop-guide.md`.
+`loop/02-challenge-loop-guide.md`.
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
@@ -68,14 +68,14 @@ Revert A10/A12 with ledger snippets/tests; any anchor addition requires new API 
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
-change, and must link the corresponding `BEHAVIOR_CHANGE_LEDGER.md` entry when
+change, and must link the corresponding `loop/BEHAVIOR_CHANGE_LEDGER.md` entry when
 one exists. Never create a git commit or push from the loop.
 
 ## 10. Challenge log
 
 ### 2026-12-29T18:30:00+00:00 — bootstrap
 
-- **actor/tool:** challenge-loop bootstrap from `02-challenge-loop-guide.md`
+- **actor/tool:** challenge-loop bootstrap from `loop/02-challenge-loop-guide.md`
 - **working-tree hash:** `bootstrap-unrecorded`
 - **environment:** `bootstrap-unrecorded`
 - **hypothesis/probe:** initial normative specification and probe registration
@@ -112,7 +112,7 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** beta-constant operator behavior; native raw-`*` interior start
 - **observed:** M2-BETA `raw_product_star` fixed (MAE 90.1173→80.5297); 22 metrics improved >1%, 0 regressions; centered `**`, positive probe and M4-SMARTHOME beta constants unchanged
 - **decision:** candidate pending targeted/guardrail evaluation
-- **files/tests changed:** `src/vangja/components/beta_constant.py`, `src/vangja/time_series.py`, `tests/test_components_audit_fixes.py`, this spec, `components/constants-operator-conventions.md`, `components/normal-constant.md`, `models/constant-operator-shared-anchor-investigation.md`, `core/composition-operators.md`, `BEHAVIOR_CHANGE_LEDGER.md` (A17)
+- **files/tests changed:** `src/vangja/components/beta_constant.py`, `src/vangja/time_series.py`, `tests/test_components_audit_fixes.py`, this spec, `components/constants-operator-conventions.md`, `components/normal-constant.md`, `models/constant-operator-shared-anchor-investigation.md`, `core/composition-operators.md`, `loop/BEHAVIOR_CHANGE_LEDGER.md` (A17)
 - **open risks / follow-up:** no Beta shared_anchor API added; centered `**` beta starts stay at default because seeding them destabilized M4-SMARTHOME.
 
 ### 2026-12-30T03:43:08+00:00 — E-0008-h-006-normal-beta-constants
@@ -133,5 +133,5 @@ one exists. Never create a git commit or push from the loop.
 - **hypothesis/probe:** H-FOLLOW-024: Add a partial BetaConstant variant analogous to M2-NORMAL partial_constant_star_star
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
-- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `tests/test_components_audit_fixes.py`
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
