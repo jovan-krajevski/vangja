@@ -2,8 +2,8 @@
 spec_id: components/uniform-constant-shared-anchor
 title: UniformConstant shared_anchor investigation
 status: verified
-revision: 4
-last_updated: "2026-12-29T19:24:12+00:00"
+revision: 5
+last_updated: "2026-12-29T20:48:05+00:00"
 current_code_refs:
   - "src/vangja/components/uniform_constant.py:UniformConstant"
 related_specs:
@@ -113,3 +113,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** candidate pending targeted/guardrail evaluation
 - **files/tests changed:** `src/vangja/components/uniform_constant.py`, `tests/test_components_audit_fixes.py`, this spec, `loop/dev/challenge/specs/components/uniform-constant.md`, `BEHAVIOR_CHANGE_LEDGER.md`
 - **open risks / follow-up:** floor constant is empirical minimum-spread guard; M4-SMARTHOME artifact serialization must be fixed in the engine before its metrics can be compared.
+### 2026-12-29T20:48:05+00:00 — challenge-20261229T201918Z-78003
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `c5e9e14490b529372e61ccf57cc2248b90125f6279a2c0b2401f8ad9bd6f54a2`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-001-uniform-shared-anchor: Challenge UniformConstant shared_anchor usage and partial-pooling benefit
+- **observed:** [{"case_id": "M2-INDIVIDUAL", "metric": "all_year.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mape", "reason": "candidate metric missing"}]
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant-shared-anchor.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts

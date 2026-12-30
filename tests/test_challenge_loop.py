@@ -231,6 +231,23 @@ def test_canonical_fixture_manifests_verify_if_present():
             pytest.fail(f"{status['dataset_id']} fixture invalid: {status['issues']}")
 
 
+def test_smarthome_fixture_has_expected_full_year_shape():
+    manifest_path = CHALLENGE / "fixtures" / "D-SMARTHOME" / "fixture_manifest.json"
+    if not manifest_path.exists():
+        pytest.skip("D-SMARTHOME fixture not generated in this checkout")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    appliances = manifest["files"]["appliances.csv"]
+    assert appliances["rows"] == 1404
+    assert appliances["rows_by_series"] == {
+        "Fridge [kW]": 351,
+        "Furnace 1 [kW]": 351,
+        "Furnace 2 [kW]": 351,
+        "Wine cellar [kW]": 351,
+    }
+    assert appliances["date_min"] == "2016-01-01"
+    assert appliances["date_max"] == "2016-12-16"
+
+
 def test_top_level_state_is_pointer_only_and_reports_no_git_write():
     if not STATE_JSON.exists():
         pytest.skip("no challenge run has been executed yet")
@@ -552,3 +569,25 @@ def test_forecast_horizon_covers_test_period_for_future_predictions():
     assert _forecast_horizon(train, test) == 5
     assert _forecast_horizon(train, train) == 0
     assert _forecast_horizon(train.iloc[0:0], test) == 0
+
+
+def test_compare_metrics_flattens_nested_candidate_metrics():
+    baseline = {
+        "case": {
+            "status": "passed",
+            "metrics": {"all_year.mse": 10.0, "all_year.mae": 2.0},
+        }
+    }
+    candidate = {
+        "case": {
+            "status": "passed",
+            "metrics": {"all_year": {"mse": 9.0, "mae": 1.9}},
+        }
+    }
+    comparison = campaign_mod._compare_metrics(baseline, candidate, ["case"])
+    assert comparison["regressions"] == []
+    assert comparison["has_improvement"] is True
+    assert {item["metric"] for item in comparison["improvements"]} == {
+        "all_year.mse",
+        "all_year.mae",
+    }

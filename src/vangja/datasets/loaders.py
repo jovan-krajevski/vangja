@@ -55,14 +55,31 @@ def _empty_smart_home_frame(include_series: bool) -> pd.DataFrame:
 
 
 def _parse_smart_home_time(values: pd.Series) -> pd.Series:
-    """Parse Unix seconds or datetime-like timestamp values."""
+    """Parse Unix seconds or datetime-like timestamp values.
+
+    The Kaggle ``HomeC.csv`` file stores its 1-minute readings with a ``time``
+    column that starts at a Unix timestamp but increments by only one second per
+    row (503,910 rows span only ~5.8 days when read literally, while the
+    readings themselves are one-minute samples spanning Jan-Dec).  Detect that
+    sequential-second encoding and reconstruct the intended minute grid from
+    the first timestamp.  Genuine minute-spaced timestamps are parsed directly.
+    """
     numeric = pd.to_numeric(values, errors="coerce")
     parsed = pd.Series(pd.NaT, index=values.index, dtype="datetime64[ns]")
     numeric_mask = numeric.notna()
     if numeric_mask.any():
-        parsed.loc[numeric_mask] = pd.to_datetime(
-            numeric.loc[numeric_mask], unit="s", errors="coerce"
-        )
+        numeric_values = numeric.loc[numeric_mask]
+        parsed_numeric = pd.to_datetime(numeric_values, unit="s", errors="coerce")
+        parsed.loc[numeric_mask] = parsed_numeric
+        if len(numeric_values) >= 2:
+            diffs = numeric_values.diff().dropna()
+            if not diffs.empty and (diffs == 1).all() and parsed_numeric.notna().all():
+                repaired = pd.date_range(
+                    start=parsed_numeric.iloc[0],
+                    periods=len(numeric_values),
+                    freq="min",
+                )
+                parsed.loc[numeric_mask] = repaired.to_numpy()
     other_mask = ~numeric_mask & values.notna()
     if other_mask.any():
         parsed.loc[other_mask] = pd.to_datetime(values.loc[other_mask], errors="coerce")

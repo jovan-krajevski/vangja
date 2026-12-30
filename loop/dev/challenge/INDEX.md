@@ -23,21 +23,21 @@ read as a compact status overview.  The loop never commits or pushes.
 | `core/numerical-stability-performance` | verified | 3 | no | 1 | ok |
 | `core/observation-noise-sigma` | verified | 3 | no | 1 | ok |
 | `core/pooling-hierarchy` | verified | 3 | no | 1 | ok |
-| `core/prediction-inverse-scaling-uncertainty` | verified | 3 | no | 1 | ok |
+| `core/prediction-inverse-scaling-uncertainty` | verified | 4 | no | 1 | ok |
 | `core/preprocessing-scaling-validation` | verified | 3 | no | 1 | ok |
 | `core/reproducibility-environment-packaging` | verified | 3 | no | 1 | ok |
 | `core/transfer-learning-provenance` | verified | 3 | no | 1 | ok |
-| `core/transfer-regularization-potentials` | verified | 3 | no | 1 | ok |
+| `core/transfer-regularization-potentials` | verified | 4 | no | 1 | ok |
 | `components/beta-constant` | verified | 3 | no | 1 | ok |
-| `components/constants-operator-conventions` | verified | 3 | no | 1 | ok |
+| `components/constants-operator-conventions` | verified | 4 | no | 1 | ok |
 | `components/flat-trend` | verified | 3 | no | 1 | ok |
 | `components/fourier-seasonality` | verified | 3 | no | 1 | ok |
-| `components/fourier-shift-for-tune` | verified | 3 | no | 1 | ok |
+| `components/fourier-shift-for-tune` | verified | 4 | no | 1 | ok |
 | `components/linear-trend` | verified | 3 | no | 1 | ok |
-| `components/linear-trend-partial-parametric-delta-prior` | verified | 3 | no | 1 | ok |
-| `components/normal-constant` | verified | 3 | no | 1 | ok |
-| `components/uniform-constant` | verified | 4 | no | 1 | ok |
-| `components/uniform-constant-shared-anchor` | verified | 4 | no | 1 | ok |
+| `components/linear-trend-partial-parametric-delta-prior` | verified | 4 | no | 1 | ok |
+| `components/normal-constant` | verified | 4 | no | 1 | ok |
+| `components/uniform-constant` | verified | 5 | no | 1 | ok |
+| `components/uniform-constant-shared-anchor` | verified | 5 | no | 1 | ok |
 | `datasets/canonical-fixtures` | verified | 3 | no | 1 | ok |
 | `datasets/loaders-and-caches` | verified | 3 | no | 1 | ok |
 | `datasets/synthetic-generators` | verified | 3 | no | 1 | ok |
@@ -49,10 +49,10 @@ read as a compact status overview.  The loop never commits or pushes.
 
 ## Latest run
 
-- run_id: `run-20261229T201926Z-78076`
+- run_id: `run-20261230T002003Z-96593`
 - status: `completed`
-- report: `loop/dev/challenge/reports/challenge_report_run-20261229T201926Z-78076.md`
-- summary: `loop/dev/challenge/reports/summary_run-20261229T201926Z-78076.json`
+- report: `loop/dev/challenge/reports/challenge_report_run-20261230T002003Z-96593.md`
+- summary: `loop/dev/challenge/reports/summary_run-20261230T002003Z-96593.json`
 
 ## Upstream lineage
 

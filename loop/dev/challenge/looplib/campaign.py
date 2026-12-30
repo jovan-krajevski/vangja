@@ -551,7 +551,14 @@ def _compare_metrics(
             missing.append(case_id)
             per_case[case_id] = {"status": "missing"}
             continue
-        cand_metrics = cand_raw.get("metrics") or _extract_metrics(cand_raw)
+        # Always flatten candidate metrics through the same extractor as the
+        # baseline.  Some model cases expose top-level ``metrics`` as a nested
+        # per-series mapping (Model 2 / Model 4), while others expose flat
+        # metrics (Model 1) or nested variant/arm mappings.  Taking
+        # ``cand_raw["metrics"]`` raw would compare nested keys against the
+        # baseline's flattened dot-path keys and falsely report every metric
+        # as "candidate metric missing".
+        cand_metrics = _extract_metrics(cand_raw)
         cand_status = cand_raw.get("status", "unknown")
         tolerance = (
             float(MODEL_CASES[case_id].tolerance) if case_id in MODEL_CASES else 0.05

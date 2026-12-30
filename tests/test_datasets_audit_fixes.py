@@ -490,6 +490,24 @@ def test_smart_home_empty_and_all_nan_ranges(mock_kagglehub, tmp_path):
     assert list(out.columns) == ["ds", "y"]
 
 
+def test_smart_home_repairs_sequential_second_homec_timestamps(
+    mock_kagglehub, tmp_path
+):
+    """HomeC.csv has start-epoch timestamps incrementing by 1s per minute row."""
+    mock_kagglehub.dataset_download.return_value = str(tmp_path)
+    start = pd.Timestamp("2016-01-01 05:00:00")
+    raw = pd.DataFrame(
+        {
+            "time": [str(int(start.timestamp()) + offset) for offset in range(5)],
+            "use [kW]": [1.0, 2.0, 3.0, 4.0, 5.0],
+        }
+    )
+    with patch("vangja.datasets.loaders.pd.read_csv", return_value=raw):
+        out = load_smart_home_readings("use [kW]", freq=None)
+    expected = pd.date_range(start, periods=5, freq="min")
+    assert out["ds"].tolist() == expected.tolist()
+
+
 def test_smart_home_uses_time_column_and_drops_malformed_rows(mock_kagglehub, tmp_path):
     mock_kagglehub.dataset_download.return_value = str(tmp_path)
     times = pd.date_range("2016-02-01 06:00", periods=5, freq="min")

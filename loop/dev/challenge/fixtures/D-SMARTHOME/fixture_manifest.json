@@ -10,15 +10,15 @@
         "y",
         "series"
       ],
-      "date_max": "2016-01-07",
+      "date_max": "2016-12-16",
       "date_min": "2016-01-01",
       "path": "loop/dev/challenge/fixtures/D-SMARTHOME/appliances.csv",
-      "rows": 28,
+      "rows": 1404,
       "rows_by_series": {
-        "Fridge [kW]": 7,
-        "Furnace 1 [kW]": 7,
-        "Furnace 2 [kW]": 7,
-        "Wine cellar [kW]": 7
+        "Fridge [kW]": 351,
+        "Furnace 1 [kW]": 351,
+        "Furnace 2 [kW]": 351,
+        "Wine cellar [kW]": 351
       },
       "series": [
         "Fridge [kW]",
@@ -26,7 +26,7 @@
         "Furnace 2 [kW]",
         "Wine cellar [kW]"
       ],
-      "sha256": "6ae2f9653764c787d17ce8c474a2b1dc8d10cf05a64127ccee546cab08eb5010"
+      "sha256": "8c2ac449e4fc90234a5d718810c325949e788bcfeffd3f69ba012a613f1c682a"
     },
     "temperature_test.csv": {
       "columns": [
@@ -79,7 +79,7 @@
       "M4-SMARTHOME"
     ]
   },
-  "prepared_at": "2026-12-29T17:42:02+00:00",
+  "prepared_at": "2026-12-30T00:19:29+00:00",
   "schema_version": "challenge-fixture-1",
   "seeds": [
     42

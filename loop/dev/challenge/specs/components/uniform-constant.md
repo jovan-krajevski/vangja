@@ -2,8 +2,8 @@
 spec_id: components/uniform-constant
 title: UniformConstant component contract
 status: verified
-revision: 4
-last_updated: "2026-12-29T19:24:12+00:00"
+revision: 5
+last_updated: "2026-12-29T21:49:56+00:00"
 current_code_refs:
   - "src/vangja/components/uniform_constant.py:UniformConstant"
 related_specs:
@@ -117,3 +117,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** candidate pending targeted/guardrail evaluation
 - **files/tests changed:** `src/vangja/components/uniform_constant.py`, `tests/test_components_audit_fixes.py`, `loop/dev/challenge/specs/components/uniform-constant-shared-anchor.md`, this spec, `BEHAVIOR_CHANGE_LEDGER.md`
 - **open risks / follow-up:** floor is an empirical minimum-spread guard; M4-SMARTHOME comparison blocked by engine serialization bug.
+### 2026-12-29T21:49:56+00:00 — challenge-20261229T201918Z-78003
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `057b5ee705e286d27476fa505a9c5850df51ceade4490fc743dcaff1aa794140`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-005-uniform-transfer-anchor: Challenge UniformConstant parametric/prior_from_idata transfer and clipping
+- **observed:** {"improvements": 0, "regressions": 0}
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts

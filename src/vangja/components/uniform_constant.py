@@ -55,8 +55,10 @@ class UniformConstant(TimeSeriesModel):
         compositions such as ``UniformConstant * FourierSeasonality``. Group
         offsets are mean-centered when there are multiple groups; with a
         single group centering is skipped so the sole group can still deviate
-        from the anchor. Cannot be combined with ``pool_type != "partial"``
-        or ``tune_method``.
+        from the anchor. The group-deviation scale keeps a floor of one tenth
+        of the Uniform range so that large ``shrinkage_strength`` values do not
+        collapse the signed group deviations back to the anchor. Cannot be
+        combined with ``pool_type != "partial"`` or ``tune_method``.
     initial_value : float | None, default=None
         Optional override for the deterministic nonzero interior initial
         value of a free Uniform parameter. When omitted, the starting value is
@@ -120,7 +122,9 @@ class UniformConstant(TimeSeriesModel):
             Optional fixed shared multiplier for ``pool_type="partial"``.
             Must be a finite nonzero value within ``[lower, upper]``. It fixes
             the shared scale/orientation while leaving group deviations free
-            and signed. Cannot be combined with ``tune_method``.
+            and signed. Group-deviation scale is floored at one tenth of the
+            Uniform range so extreme shrinkage cannot collapse the anchored
+            deviations to zero. Cannot be combined with ``tune_method``.
         initial_value : float | None, default=None
             Optional deterministic nonzero interior starting value for free
             ``Uniform`` variables. Must lie within ``[lower, upper]``.
@@ -323,10 +327,18 @@ class UniformConstant(TimeSeriesModel):
 
             # For partial pooling, use a hierarchical structure. Under transfer
             # the group scale follows the source posterior sd / shrinkage;
-            # untuned fits fall back to the range heuristic.
+            # untuned fits fall back to the range heuristic. Anchored partial
+            # pooling keeps a minimum tenth-of-range spread so very large
+            # shrinkage cannot collapse the signed group deviations to the
+            # deterministic anchor, preserving the anchor's signed-group role.
             range_size = self.upper - self.lower
             if source_sd is not None:
                 c_sigma_scale = max(float(source_sd) / self.shrinkage_strength, 1e-6)
+            elif self.shared_anchor is not None:
+                c_sigma_scale = max(
+                    (range_size / 4) / self.shrinkage_strength,
+                    range_size / 10,
+                )
             else:
                 c_sigma_scale = max((range_size / 4) / self.shrinkage_strength, 1e-6)
             c_sigma = pm.HalfNormal(

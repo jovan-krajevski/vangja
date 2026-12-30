@@ -37,7 +37,7 @@ Each fixture lives at fixtures/<DATASET_ID>/ with CSV files and fixture_manifest
 
 ## 3. Mathematical specification
 
-Fixture builders use real vangja.datasets loaders for real/synthetic data except legacy notebook-era generator functions copied verbatim into looplib.fixtures for D-MULTISTORE/D-TIMESEERS and legacy greedy remove_random_gaps. Verification recomputes SHA-256 and fails closed on mismatch. Settlement/availability: D-SMARTHOME/D-STOCKS record loader availability errors/dropped tickers, never silently drop.
+Fixture builders use real vangja.datasets loaders for real/synthetic data except legacy notebook-era generator functions copied verbatim into looplib.fixtures for D-MULTISTORE/D-TIMESEERS and legacy greedy remove_random_gaps. Verification recomputes SHA-256 and fails closed on mismatch; D-SMARTHOME fixture shape is checked against 4×351 appliance rows spanning 2016-01-01..2016-12-16 with 91/260 day train/test split per series. Settlement/availability: D-SMARTHOME/D-STOCKS record loader availability errors/dropped tickers, never silently drop.
 
 ## 4. Assumptions, identifiability, and justification
 

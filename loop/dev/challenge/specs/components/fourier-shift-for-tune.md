@@ -2,8 +2,8 @@
 spec_id: components/fourier-shift-for-tune
 title: FourierSeasonality shift_for_tune
 status: verified
-revision: 3
-last_updated: "2026-12-29T18:10:45+00:00"
+revision: 4
+last_updated: "2026-12-29T21:38:40+00:00"
 current_code_refs:
   - "src/vangja/components/fourier_seasonality.py:FourierSeasonality._definition"
 related_specs:
@@ -101,3 +101,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** accept current
 - **files/tests changed:** none (spec/challenge-log verification only)
 - **open risks / follow-up:** none
+### 2026-12-29T21:38:40+00:00 — challenge-20261229T201918Z-78003
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `6880fcbcc5ad49e399754ab3028730b9189d1b60702e58c2b5b83eaeca787492`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-004-fourier-shift-for-tune: Challenge FourierSeasonality shift_for_tune transfer behavior
+- **observed:** [{"case_id": "M2-INDIVIDUAL", "metric": "all_year.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mape", "reason": "candidate metric missing"}]
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/fourier-seasonality.md`, modified `loop/dev/challenge/specs/components/fourier-shift-for-tune.md`, modified `src/vangja/components/fourier_seasonality.py`, modified `tests/test_components_audit_fixes.py`, modified `tests/test_regularization.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts

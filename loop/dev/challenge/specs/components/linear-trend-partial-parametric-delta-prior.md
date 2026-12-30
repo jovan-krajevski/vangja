@@ -2,8 +2,8 @@
 spec_id: components/linear-trend-partial-parametric-delta-prior
 title: LinearTrend partial pooling parametric delta prior family
 status: verified
-revision: 3
-last_updated: "2026-12-29T18:10:51+00:00"
+revision: 4
+last_updated: "2026-12-29T21:17:43+00:00"
 current_code_refs:
   - "src/vangja/components/linear_trend.py:LinearTrend._definition"
 related_specs:
@@ -102,3 +102,18 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** accept current
 - **files/tests changed:** none (spec/challenge-log verification only)
 - **open risks / follow-up:** none
+### 2026-12-29T21:17:43+00:00 — challenge-20261229T201918Z-78003
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `d90b8921c4ed4f3169e1eeb572cf2d5eca3033d5abc76a33f4d14aade480d3a9`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-003-linear-trend-delta-prior: Challenge LinearTrend partial-parametric delta_shared Normal versus matched-variance Laplace
+- **observed:** N NEEDED' in '## 1. Purpose and scope\n\nVersion and challenge the partial delta pooling parametric prior family: current code uses...l partial branch matched-Normal interaction with M2-UNIFORM anchored should be investigated separately if attempted.\n'
+E    +  where '## 1. Purpose and scope\n\nVersion and challenge the partial delta pooling parametric prior family: current code uses...l partial branch matched-Normal interaction with M2-UNIFORM anchored should be investigated separately if attempted.\n' = Spec(path=PosixPath('/home/jovan/repos/vangja/loop/dev/challenge/specs/components/linear-trend-partial-parametric-delt... probes/components/linear-trend-partial-parametric-delta-prior/probe_linear_trend_partial_parametric_delta_prior.py\n').body
+=========================== short test summary info ============================
+FAILED tests/test_challenge_loop.py::test_show_spec_contains_log_and_manual_flag
+======================== 1 failed, 140 passed in 7.98s =========================
+
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts
