@@ -608,3 +608,25 @@ def test_synthetic_transfer_gate_uses_spec_median_relative_mae():
     arms["prior_from_idata"]["median_relative_mae"] = 0.40
     gate_bad = _synthetic_transfer_gate(arms)
     assert gate_bad["passed"] is False
+
+
+def test_failed_baseline_cases_create_explicit_remediation_hypotheses():
+    campaign = {
+        "campaign_id": "campaign-test",
+        "baselines": {
+            "cases": {
+                "M1-AIR-INFER": {"status": "failed", "error": "advi gate"},
+                "M4-SYNTHETIC": {"status": "failed", "gate": "median rel mae"},
+                "M1-AIR-ADD": {"status": "passed"},
+            }
+        },
+    }
+    hypotheses = campaign_mod._seed_hypotheses(campaign)
+    remediation = {
+        h["id"]: h for h in hypotheses if h.get("kind") == "baseline_remediation"
+    }
+    assert "H-BASELINE-m1-air-infer" in remediation
+    assert "H-BASELINE-m4-synthetic" in remediation
+    assert "H-BASELINE-m1-air-add" not in remediation
+    assert remediation["H-BASELINE-m4-synthetic"]["target_cases"] == ["M4-SYNTHETIC"]
+    assert remediation["H-BASELINE-m1-air-infer"]["priority"] > 100

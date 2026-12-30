@@ -821,6 +821,49 @@ def _seed_hypotheses(campaign: dict[str, Any]) -> list[dict[str, Any]]:
                     "attempts": 0,
                 }
             )
+    # Any failed baseline case becomes an explicit remediation hypothesis so
+    # the campaign cannot simply exhaust an unrelated backlog and mark itself
+    # complete while known baseline failures remain unresolved.
+    baseline_cases = campaign.get("baselines", {}).get("cases", {})
+    for case_id in MODEL_CASE_ORDER:
+        record = baseline_cases.get(case_id) or {}
+        if record.get("status") == "passed":
+            continue
+        case = MODEL_CASES.get(case_id)
+        family = case.family if case is not None else "unknown"
+        spec_id = case.spec_id if case is not None else ""
+        error = record.get("error")
+        artifact = record.get("artifact_path") or "(baseline artifact)"
+        hypotheses.append(
+            {
+                "id": f"H-BASELINE-{case_id.lower()}",
+                "title": f"Resolve failed baseline case {case_id} ({family})",
+                "area": family,
+                "spec_id": spec_id,
+                "target_cases": [case_id],
+                "guardrail_cases": list(MODEL_CASE_ORDER),
+                "expected_direction": "improve",
+                "prompt_focus": (
+                    f"Investigate and fix the failed development baseline case "
+                    f"{case_id}. Baseline artifact: {artifact}. Error/gate: "
+                    f"{error or 'see artifact status/gate/metrics'}. Determine "
+                    "whether this is a model-case bug, a library/model bug, a "
+                    "calibration issue, or a genuine modelling limitation; "
+                    "implement only a defensible, reversible fix with tests and "
+                    "record the evidence in the spec/ledger. Do not just widen "
+                    "a threshold without justification. Results are "
+                    "development-only."
+                ),
+                "source": (
+                    f"failed baseline case {case_id} in campaign "
+                    f"{campaign.get('campaign_id', 'unknown')}"
+                ),
+                "priority": 110,
+                "status": "pending",
+                "attempts": 0,
+                "kind": "baseline_remediation",
+            }
+        )
     return hypotheses
 
 
@@ -2086,6 +2129,32 @@ def campaign_step(campaign_id: str) -> dict[str, Any]:
         if stage == "experiment_prepare":
             pending = _pending_hypotheses(campaign)
             if not pending:
+                failed_baseline = [
+                    case_id
+                    for case_id in MODEL_CASE_ORDER
+                    if (
+                        campaign.get("baselines", {}).get("cases", {}).get(case_id)
+                        or {}
+                    ).get("status")
+                    != "passed"
+                ]
+                if failed_baseline:
+                    campaign.setdefault("findings", []).append(
+                        {
+                            "severity": "baseline_unresolved",
+                            "spec_id": "campaign/baseline",
+                            "message": (
+                                "pending backlog exhausted with unresolved failed "
+                                "baseline cases: " + ", ".join(failed_baseline)
+                            ),
+                            "created_at": now_iso(),
+                        }
+                    )
+                    return _finish_campaign(
+                        campaign,
+                        "completed_with_blocked",
+                        "unresolved baseline failures: " + ", ".join(failed_baseline),
+                    )
                 return _finish_campaign(
                     campaign, "completed", "productive backlog exhausted"
                 )
