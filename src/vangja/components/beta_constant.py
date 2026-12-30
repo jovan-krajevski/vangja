@@ -131,6 +131,7 @@ class BetaConstant(TimeSeriesModel):
         self.pool_type = pool_type
         self.tune_method = tune_method
         self.shrinkage_strength = shrinkage_strength
+        self._native_initval_vars: list[str] = []
 
     def _get_params_from_idata(self, idata: az.InferenceData) -> tuple[float, float]:
         """Extract Beta parameters from posterior samples using method of moments.
@@ -235,6 +236,7 @@ class BetaConstant(TimeSeriesModel):
                 )
             else:
                 beta_rv = pm.Beta(beta_key, alpha=self.alpha, beta=self.beta)
+                self._native_initval_vars.append(beta_key)
 
             c = pm.Deterministic(
                 c_key, beta_rv * (self.upper - self.lower) + self.lower
@@ -303,6 +305,7 @@ class BetaConstant(TimeSeriesModel):
                 mu_beta = pm.Beta(
                     f"bc_{self.model_idx} - mu_beta", alpha=self.alpha, beta=self.beta
                 )
+                self._native_initval_vars.append(f"bc_{self.model_idx} - mu_beta")
 
             if source_beta_sd is None:
                 source_beta_sd = self._beta_sd(self.alpha, self.beta)
@@ -378,6 +381,7 @@ class BetaConstant(TimeSeriesModel):
                 beta_rv = pm.Beta(
                     beta_key, alpha=self.alpha, beta=self.beta, shape=self.n_groups
                 )
+                self._native_initval_vars.append(beta_key)
 
             c = pm.Deterministic(
                 c_key, beta_rv * (self.upper - self.lower) + self.lower
@@ -419,6 +423,7 @@ class BetaConstant(TimeSeriesModel):
         model_idxs["bc"] = model_idxs.get("bc", 0)
         self.model_idx = model_idxs["bc"]
         model_idxs["bc"] += 1
+        self._native_initval_vars = []
 
         self.group, self.n_groups, self.groups_ = get_group_definition(
             data, self.pool_type
@@ -433,7 +438,12 @@ class BetaConstant(TimeSeriesModel):
                 return self._individual_definition(model, data, priors, idata)
 
     def _get_initval(self, initvals: dict[str, float], model: pm.Model) -> dict:
-        """Get the initval of the constant parameter.
+        """No unconditional start override for BetaConstant.
+
+        Centered ``**`` compositions (``c * (1 + f)``) have a nonzero
+        derivative with respect to ``c`` at ``c = 0``, so the default start is
+        not a saddle. Raw ``*`` compositions get a saddle-breaking start from
+        ``_get_raw_product_initval``.
 
         Parameters
         ----------
@@ -445,9 +455,61 @@ class BetaConstant(TimeSeriesModel):
         Returns
         -------
         dict
-            Empty dictionary as no special initialization is needed.
+            Empty dictionary.
         """
         return {}
+
+    def _get_raw_product_initval(
+        self, initvals: dict[str, float], model: pm.Model
+    ) -> dict:
+        """Return a deterministic nonzero start for a native Beta constant.
+
+        Symmetric supports such as ``[-1, 1]`` map the default Beta-space
+        midpoint (``beta = 0.5``) to ``c = 0``. In a raw multiplicative
+        composition ``c * f`` with a zero-initialised partner, that point is a
+        zero-gradient product saddle. For strictly zero-spanning supports the
+        Beta-space start is nudged so the scaled constant equals one tenth of
+        the farthest bound from zero; supports not spanning zero start at the
+        interval midpoint translated back to Beta space. This is emitted only
+        for raw ``*`` operands; transferred branches keep their source
+        alpha/beta priors and emit no override.
+
+        Parameters
+        ----------
+        initvals : dict[str, float]
+            Calculated initvals based on data.
+        model : pm.Model
+            The model for which the initvals will be set.
+
+        Returns
+        -------
+        dict
+            Name-keyed initvals for the native free Beta constant variable.
+        """
+        result: dict = {}
+        if not self._native_initval_vars:
+            return result
+        lower = float(self.lower)
+        upper = float(self.upper)
+        if lower < 0.0 < upper:
+            c_seed = 0.1 * max(upper, -lower)
+        else:
+            c_seed = 0.5 * (lower + upper)
+        beta_seed = float(np.clip((c_seed - lower) / (upper - lower), 1e-3, 1.0 - 1e-3))
+        for var_name in self._native_initval_vars:
+            var = model.named_vars.get(var_name)
+            if var is None or var not in model.free_RVs:
+                continue
+            if not isinstance(var.owner.op, pm.Beta):
+                continue
+            shape = tuple(
+                int(dim) if dim is not None else int(self.n_groups)
+                for dim in var.type.shape
+            )
+            result[var_name] = (
+                beta_seed if len(shape) == 0 else np.full(shape, beta_seed, dtype=float)
+            )
+        return result
 
     def _predict_map(
         self, future: pd.DataFrame, map_approx: dict[str, np.ndarray]

@@ -302,7 +302,7 @@ class TestSeasonalRegularizationScale:
         assert value == pytest.approx(0.0, abs=1e-6)
 
     def test_consistency_across_pooling_modes(self):
-        """Equivalent grouping and sample size -> identical penalty in all modes."""
+        """Proportional amplitude rescaling -> identical penalty in all modes."""
         new_beta = 2.0 * self.BETA_MEAN
         values = {}
         for pool_type in ["complete", "partial", "individual"]:
@@ -331,6 +331,105 @@ class TestSeasonalRegularizationScale:
         assert f_small(new_beta) == pytest.approx(
             self._expected_penalty(fs_small, new_beta)
         )
+
+    def _expected_individual_coefficient_penalty(
+        self, component, new_beta, n_groups=1, loss_factor=1.0
+    ):
+        """Individual cap: loss * (1/n_t) * sum_g,k E_k min(0, old_k^2-new_k^2)."""
+        reg_ds = pd.DataFrame(
+            {
+                "ds": pd.date_range(
+                    "2000-01-01", periods=math.ceil(self.PERIOD), freq="D"
+                )
+            }
+        )
+        reg_x = component._fourier_series(reg_ds)
+        n_t = len(reg_ds)
+        coef_energy = np.sum(reg_x**2, axis=0)
+        excess = np.minimum(
+            0.0,
+            self.BETA_MEAN**2 - np.asarray(new_beta, dtype=float) ** 2,
+        )
+        return loss_factor * (1.0 / n_t) * float(coef_energy @ excess) * n_groups
+
+    def test_individual_caps_each_coefficient_at_transferred_energy(self):
+        """Individual pooling penalizes a coefficient above its source energy."""
+        data = _multi_data(n_series=2)
+        fs, f_individual = self._compile("individual", data)
+        # Total energy falls (0.30 -> 0.19) but coefficient 0 grows
+        # (0.09 -> 0.16), so the aggregate cap is zero while the
+        # per-coefficient cap is active.
+        new_beta = np.array([0.4, 0.1, 0.1, 0.1])
+        stacked = np.stack([new_beta, new_beta])
+        expected = self._expected_individual_coefficient_penalty(
+            fs, new_beta, n_groups=2
+        )
+        assert f_individual(stacked) == pytest.approx(expected)
+        assert expected < 0.0
+
+        _, f_partial = self._compile("partial", data)
+        assert f_partial(stacked) == pytest.approx(0.0, abs=1e-6)
+
+    def test_individual_penalizes_equal_energy_shape_redistribution(self):
+        """Equal total energy but a different shape is penalized individually."""
+        data = _multi_data(n_series=2)
+        fs, f_individual = self._compile("individual", data)
+        # Same total squared coefficient energy (0.09+0.04+0.01+0.16 = 0.30)
+        # redistributed across coefficients; aggregate cap is exactly zero.
+        new_beta = np.array([0.2, 0.3, 0.4, 0.1])
+        stacked = np.stack([new_beta, new_beta])
+        expected = self._expected_individual_coefficient_penalty(
+            fs, new_beta, n_groups=2
+        )
+        assert f_individual(stacked) == pytest.approx(expected)
+        assert expected < 0.0
+
+        _, f_complete = self._compile("complete", _single_data())
+        _, f_partial = self._compile("partial", data)
+        assert f_complete(new_beta) == pytest.approx(0.0, abs=1e-6)
+        assert f_partial(stacked) == pytest.approx(0.0, abs=1e-6)
+
+    def test_individual_cap_respects_half_period_gate(self):
+        """Per-coefficient redistribution cap stays off when history is long."""
+        _, f_individual = self._compile("individual", _multi_data(n_per_series=40))
+        new_beta = np.array([0.2, 0.3, 0.4, 0.1])
+        assert f_individual(np.stack([new_beta, new_beta])) == pytest.approx(
+            0.0, abs=1e-6
+        )
+
+    def test_phase_invariant_regularization_with_shift_for_tune(self):
+        """Auto-enabled shift must not alter the seasonal energy penalty."""
+        long_group = _single_data(n=40)
+        short_group = _single_data(n=20).assign(series="s1")
+        data = pd.concat([long_group, short_group], ignore_index=True)
+        fs = FourierSeasonality(
+            period=self.PERIOD,
+            series_order=self.ORDER,
+            tune_method="parametric",
+            loss_factor_for_tune=1.0,
+            pool_type="partial",
+        )
+        beta_key = "fs_0 - beta"
+        model = pm.Model()
+        with model:
+            fs.definition(
+                model,
+                data,
+                {},
+                priors=None,
+                idata=_make_idata({beta_key: np.tile(self.BETA_MEAN, (1, 10, 1))}),
+            )
+            shift = model.named_vars["fs_0 - shift"]
+            beta = model.named_vars[beta_key]
+            loss = model.named_vars[f"{beta_key} - loss"]
+            fn = pytensor.function([beta, shift], loss, on_unused_input="ignore")
+        new_beta = np.stack([2.0 * self.BETA_MEAN] * 2)
+        value_zero = float(fn(new_beta, np.zeros(2)))
+        value_shifted = float(fn(new_beta, np.array([0.0, 2.5])))
+        assert value_zero == pytest.approx(value_shifted)
+        # Only the short group is below the half-period gate.
+        expected = self._expected_penalty(fs, 2.0 * self.BETA_MEAN, n_groups=1)
+        assert value_zero == pytest.approx(expected)
 
 
 # ---------------------------------------------------------------------------

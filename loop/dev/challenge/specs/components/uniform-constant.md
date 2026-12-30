@@ -2,8 +2,8 @@
 spec_id: components/uniform-constant
 title: UniformConstant component contract
 status: verified
-revision: 5
-last_updated: "2026-12-29T21:49:56+00:00"
+revision: 6
+last_updated: "2026-12-30T03:28:42+00:00"
 current_code_refs:
   - "src/vangja/components/uniform_constant.py:UniformConstant"
 related_specs:
@@ -121,6 +121,16 @@ one exists. Never create a git commit or push from the loop.
 
 - **actor/tool:** challenge-loop/campaign
 - **working-tree hash:** `057b5ee705e286d27476fa505a9c5850df51ceade4490fc743dcaff1aa794140`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-005-uniform-transfer-anchor: Challenge UniformConstant parametric/prior_from_idata transfer and clipping
+- **observed:** {"improvements": 0, "regressions": 0}
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T03:28:42+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `08f142dc8830ac47a5a0b69ad5329ca73ea730ec9572738211351b62db4d17a9`
 - **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
 - **hypothesis/probe:** H-005-uniform-transfer-anchor: Challenge UniformConstant parametric/prior_from_idata transfer and clipping
 - **observed:** {"improvements": 0, "regressions": 0}

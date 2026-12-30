@@ -2,11 +2,11 @@
 spec_id: models/model-4-transfer-hierarchy
 title: Model 4 — Transfer + hierarchical co-learning (context included)
 status: active
-revision: 1
-last_updated: 2026-12-29T18:30:00+00:00
+revision: 3
+last_updated: "2026-12-30T07:30:07+00:00"
 current_code_refs:
   - loop/dev/challenge/looplib/models.py
-  - src/vangja/time_series.py:TimeSeriesModel.fit
+  - "src/vangja/time_series.py:TimeSeriesModel.fit"
 related_specs:
   - models/model-3-transfer-only
   - core/pooling-hierarchy
@@ -26,6 +26,7 @@ manual: false
 probes:
   - probes/models/model-4-transfer-hierarchy/probe_model_4_transfer_hierarchy.py
 ---
+
 ## 1. Purpose and scope
 
 Define transfer+hierarchy family where context is included as extra target-likelihood group plus posterior transfer; context excluded from target aggregates.
@@ -88,3 +89,23 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** defer (awaiting `/loop/dev/challenge/run` or manual model steps)
 - **files/tests changed:** spec and probe registration only
 - **open risks / follow-up:** see Section 8 and the related manual commands
+### 2026-12-30T01:52:01+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `e925cc38be007a7c919f3d968e06f16b83d46ff0a30e4742d2ded2c1ba4ebbfb`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-BASELINE-m4-synthetic: Resolve failed baseline case M4-SYNTHETIC (model4)
+- **observed:** {"verdict": "refine", "rationale": "The direction is right and the improvement is real and coherent: baseline_M4-SYNTHETIC.json failed its gate (no_transfer median relative MAE 0.2758 vs parametric 0.6212 / prior_from_idata 0.6220, winter_1/winter_2 relative MAE ~1.77-1.83 i.e. far worse than persistence), and the candidate passes with 0.1456 / 0.1453. Every one of the five target series improves (parametric rel-MAE: s1 0.386->0.121, s2 0.621->0.059, s3 0.226->0.146, w1 1.773->0.281, w2 1.827->0.418), the no_transfer arm is bit-identical, the fits converge (L-BFGS-B status 0, success 1, nit 4608/4066 < maxiter 10000), no threshold/tolerance was widened, and the 22-case guardrail shows no regression (only M4-SYNTHETIC changes materially; M4-RADTKE 459.37->459.02; M3-SYNTHETIC and M4-SMARTHOME bit-identical). The diagnosis (HalfNormal(source_sd/shrinkage_strength) prior on fs_0 - beta_sigma with shrinkage_strength=10 drives MAP beta_sigma to its boundary, turning partial pooling into complete pooling around the shared context seasonal shape) is mechanically consistent with the observed collapse and matches the code at src/vangja/components/fourier_seasonality.py:482-500. However, the fix is not yet clean enough to entrench as a permanent library behavior: (1) the gate loss_factor_for_tune == 0 is not the causal variable - the double-shrinkage/problem applies identically to amplitude-capped co-learning (M4-STOCKS main uses shrinkage_strength=10000 with loss_factor_for_tune=1), so the carve-out reads as case/guardrail protection rather than a mechanism, and the spec gives no causal reason (model-4 spec section 3 simply asserts it); (2) in the activated path the user-visible parameter shrinkage_strength is silently ignored, and for shrinkage_strength < 1 the new scale is actually tighter than the old one, so it is a behavior-contract change that deserves a documented rule and a test; (3) the co-learning condition is detected by min-max value matching against idata['obser
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/fourier-seasonality.md`, modified `loop/dev/challenge/specs/core/pooling-hierarchy.md`, modified `loop/dev/challenge/specs/models/model-4-transfer-hierarchy.md`, modified `src/vangja/components/fourier_seasonality.py`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T07:30:07+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `da347ffb6f5458af6ca79ddcfcfaa297c472f407633f402794f654e2def7b639`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-FOLLOW-019: Multi-origin and per-horizon confirmation of the transfer shift
+- **observed:** {"improvements": 0, "regressions": 0}
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/fourier-seasonality.md`, modified `loop/dev/challenge/specs/components/fourier-shift-for-tune.md`, modified `loop/dev/challenge/specs/models/model-4-transfer-hierarchy.md`
+- **open risks / follow-up:** see campaign report and experiment artifacts

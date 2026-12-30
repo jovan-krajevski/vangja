@@ -345,9 +345,126 @@ def _pointwise_log_likelihood(ll_group):
     return np.sum(blocks, axis=0)
 
 
+class _ConstantPosteriorEntry:
+    """Single deterministic posterior draw shaped like a trace entry."""
+
+    def __init__(self, value: np.ndarray):
+        self._value = np.asarray(value, dtype=float)
+
+    def to_numpy(self) -> np.ndarray:
+        return self._value.reshape((1, 1) + self._value.shape)
+
+    @property
+    def values(self) -> np.ndarray:
+        return self.to_numpy()
+
+
+class _PointPosteriorTrace:
+    """Trace-like object carrying one exact variational mean per variable.
+
+    Components' ``_predict_mcmc`` implementations index ``trace["posterior"]``
+    and average over the chain and draw axes.  A single draw holding the exact
+    variational posterior mean gives point predictions without Monte Carlo
+    sampling noise while leaving the fitted posterior trace (used for
+    uncertainty and diagnostics) untouched.
+    """
+
+    def __init__(self, posterior: dict[str, np.ndarray]):
+        self.posterior = {
+            name: _ConstantPosteriorEntry(value) for name, value in posterior.items()
+        }
+
+    def __getitem__(self, key: str) -> dict:
+        if key != "posterior":
+            raise KeyError(key)
+        return self.posterior
+
+
+def _variational_posterior_means(approx, model) -> dict[str, np.ndarray] | None:
+    """Exact posterior means of free RVs under a Gaussian VI approximation.
+
+    The variational posterior is Gaussian in unconstrained space (mean-field
+    has a diagonal covariance; full-rank has ``L L^T``).  Averaging a finite
+    number of ``approx.sample`` draws as a point estimate adds avoidable
+    ``O(samples**-0.5)`` Monte Carlo noise, which is amplified over forecast
+    horizons when trend/seasonality parameters are extrapolated.  Compute each
+    RV's constrained-space mean directly from the variational parameters:
+    identity for untransformed RVs and deterministic Gauss-Hermite quadrature
+    of the model's transformed value graph for constrained RVs (e.g.
+    log-normal ``sigma``, logit Beta/Uniform constants).  Returns ``None`` for
+    non-Gaussian approximations so callers can fall back to the trace mean.
+    """
+    groups = getattr(approx, "groups", None)
+    if not groups:
+        return None
+    try:
+        import pytensor
+
+        rv_by_value_name = {model.rvs_to_values[rv].name: rv for rv in model.free_RVs}
+        nodes, weights = np.polynomial.hermite.hermgauss(32)
+        weights = weights / np.sqrt(np.pi)
+        means: dict[str, np.ndarray] = {}
+        for group in groups:
+            params = getattr(group, "params_dict", None)
+            if not params or "mu" not in params:
+                return None
+            mean_fn = pytensor.function([], [group.mean, group.std])
+            mu, std = mean_fn()
+            mu = np.asarray(mu, dtype=float).ravel()
+            std = np.asarray(std, dtype=float).ravel()
+            for value_name, info in group.ordering.items():
+                rv = rv_by_value_name.get(value_name)
+                if rv is None:
+                    continue
+                slice_ = info[1]
+                value_var = model.rvs_to_values[rv]
+                rv_shape = tuple(value_var.type.shape)
+                if any(dim is None for dim in rv_shape):
+                    size = slice_.stop - slice_.start
+                    rv_shape = (int(size),) if size != 1 else ()
+                mu_block = np.asarray(mu[slice_], dtype=float).reshape(rv_shape)
+                std_block = np.asarray(std[slice_], dtype=float).reshape(rv_shape)
+                if model.rvs_to_transforms.get(rv) is None:
+                    means[rv.name] = mu_block
+                    continue
+                expr = model.replace_rvs_by_values([rv])[0]
+                constrained_fn = pytensor.function([value_var], expr)
+                total = np.zeros(rv_shape, dtype=float)
+                for node, weight in zip(nodes, weights):
+                    point = mu_block + np.sqrt(2.0) * std_block * node
+                    total = total + weight * np.asarray(
+                        constrained_fn(point), dtype=float
+                    ).reshape(rv_shape)
+                means[rv.name] = total
+    except Exception:  # noqa: BLE001 - fall back to trace mean on unknown VI families
+        return None
+    return means
+
+
+def _variational_point_trace(approx, model, trace):
+    """Build a point-prediction trace for a VI fit, or ``None`` on fallback."""
+    if trace is None:
+        return None
+    exact_means = _variational_posterior_means(approx, model)
+    if exact_means is None:
+        return None
+    posterior: dict[str, np.ndarray] = {}
+    for name in trace.posterior.data_vars:
+        if name in exact_means:
+            posterior[name] = exact_means[name]
+        else:
+            values = np.asarray(trace.posterior[name].to_numpy(), dtype=float)
+            posterior[name] = values.mean(axis=(0, 1))
+    return _PointPosteriorTrace(posterior)
+
+
 # Project thresholds (see .pi/skills/bayesian-workflow/references/thresholds.md).
 R_HAT_LIMIT = 1.01
 ESS_BULK_LIMIT = 400
+# Short-horizon residual persistence: rolling-origin diagnostics show that the
+# residual autocorrelation of Prophet-like models is negligible or non-positive
+# beyond a few median-cadence steps, and longer extrapolations degrade error.
+_MAP_AR1_MAX_PERSISTENCE_STEPS = 3
 
 
 def _mcmc_diagnostics(trace: az.InferenceData) -> dict:
@@ -963,6 +1080,9 @@ class TimeSeriesModel:
         # Per-start MAP posterior points (``map_starts > 1`` only); each entry
         # has the same variable keys as ``self.map_approx``.
         self.map_starts_approx: list[dict] | None = None
+        # Exact variational posterior means for VI point predictions; ``None``
+        # for MAP/MCMC fits (which use map_approx/self.trace as before).
+        self._point_trace = None
 
         with self.model:
             priors = None
@@ -1154,6 +1274,9 @@ class TimeSeriesModel:
                 self.trace = approx.sample(
                     draws=self.samples, random_seed=resolved_seed
                 )
+                self._point_trace = _variational_point_trace(
+                    approx, self.model, self.trace
+                )
             elif self.method in ["nuts", "metropolis", "demetropolisz"]:
                 if self.method == "nuts":
                     # Use the backend NUTS sampler; never pass an explicit
@@ -1258,6 +1381,11 @@ class TimeSeriesModel:
         future["t"] = (future["ds"] - ds_min) / (ds_max - ds_min)
         return future
 
+    def _point_prediction_trace(self):
+        """Trace used for point forecasts: exact VI mean, else posterior trace."""
+        point_trace = getattr(self, "_point_trace", None)
+        return point_trace if point_trace is not None else self.trace
+
     def predict(self, horizon: int, freq: FreqStr = "D"):
         """
         Perform out-of-sample inference.
@@ -1280,7 +1408,9 @@ class TimeSeriesModel:
             type.
         """
         future = self._make_future_df(horizon, freq)
-        forecasts = self._predict(future, self.method, self.map_approx, self.trace)
+        forecasts = self._predict(
+            future, self.method, self.map_approx, self._point_prediction_trace()
+        )
         # TODO come up with a better way to check this
         is_individual = "scaler" not in self.y_scale_params
 
@@ -1289,6 +1419,7 @@ class TimeSeriesModel:
         # scaled so component columns are comparable across component types
         # and valid for both additive and multiplicative compositions.
         new_cols = self._collect_predict_columns()
+        forecasts = self._apply_map_residual_persistence_correction(forecasts, future)
 
         for group_code in range(forecasts.shape[0]):
             y_min, y_max = self._get_y_bounds(group_code, is_individual)
@@ -1305,6 +1436,130 @@ class TimeSeriesModel:
         if n_forecast_groups == 1:
             return {0: np.ones(n_rows, dtype=bool)}
         return {g: self.group == g for g in range(n_forecast_groups)}
+
+    @staticmethod
+    def _ar1_residual_persistence(
+        residuals: np.ndarray,
+    ) -> tuple[float, float] | None:
+        """Positive AR(1) residual autocorrelation and last centered residual.
+
+        MAP residuals are in the model's scaled target space.  A positive
+        lag-1 autocorrelation ``rho`` means the training-end residual carries
+        information about near-future residuals; ``rho`` is clamped to
+        ``(0, 0.95]``.  The endpoint attenuation ``rho**2`` (the lag-1 variance
+        share explained by the last residual) and the per-step AR(1) decay
+        ``rho`` are applied in
+        :meth:`_apply_map_residual_persistence_correction`.  Returns
+        ``(rho, last)``, or ``None`` when residuals are too short, constant,
+        or not positively autocorrelated.
+        """
+        r = np.asarray(residuals, dtype=float)
+        r = r[np.isfinite(r)]
+        if r.size < 3:
+            return None
+        centered = r - r.mean()
+        denom = float(
+            np.sqrt(
+                np.dot(centered[:-1], centered[:-1])
+                * np.dot(centered[1:], centered[1:])
+            )
+        )
+        if not np.isfinite(denom) or denom <= 0.0:
+            return None
+        rho = float(np.dot(centered[:-1], centered[1:]) / denom)
+        if not np.isfinite(rho) or rho <= 0.0:
+            return None
+        rho = min(rho, 0.95)
+        return rho, float(centered[-1])
+
+    @staticmethod
+    def _training_step_days(dates) -> float:
+        """Median positive spacing in days of a group's training dates."""
+        series = pd.to_datetime(pd.Series(dates)).dropna().sort_values()
+        diffs = series.diff().dt.total_seconds().to_numpy(dtype=float) / 86400.0
+        diffs = diffs[np.isfinite(diffs) & (diffs > 0.0)]
+        if diffs.size == 0:
+            return 1.0
+        return float(np.median(diffs))
+
+    def _apply_map_residual_persistence_correction(
+        self, forecasts: np.ndarray, future: pd.DataFrame
+    ) -> np.ndarray:
+        """Add MAP AR(1) residual-persistence correction to future rows.
+
+        For MAP/MAPX fits, in-sample residuals can be positively
+        autocorrelated (for example smoothed or slowly-varying series).  If
+        the residual process is approximately AR(1) with positively
+        correlated training residuals in the model's scaled space, the
+        attenuated conditional residual expectation at forecast step ``h`` is
+        ``rho**(h + 1) * e_last``: step 1 carries the endpoint variance-share
+        attenuation ``rho**2``, and each further step decays at the AR(1)
+        autocorrelation rate ``rho``.  The correction is added only to dates
+        strictly after each group's last training date, at step counts
+        measured in that group's median training spacing, and only through
+        ``_MAP_AR1_MAX_PERSISTENCE_STEPS`` steps because residual
+        autocorrelation is empirically negligible/non-positive beyond that
+        short horizon.  In-sample predictions, longer-horizon rows and
+        MCMC/VI forecasts are unchanged.
+        """
+        if self.method not in ("map", "mapx"):
+            return forecasts
+        n_forecast_groups = forecasts.shape[0]
+        # A complete-pooled fit over multiple series has no single
+        # well-defined chronological residual series / forecast origin.
+        if n_forecast_groups == 1 and self.n_groups > 1:
+            return forecasts
+        group_masks = self._forecast_group_masks(n_forecast_groups)
+        future_ds = pd.to_datetime(future["ds"])
+        group_info: dict[int, tuple[np.ndarray, pd.Series, pd.Timestamp, bool]] = {}
+        needs_correction = False
+        for group_code in range(n_forecast_groups):
+            mask = group_masks.get(group_code)
+            if mask is None or not np.any(mask):
+                mask = np.ones(len(self.data), dtype=bool)
+            train_ds = pd.to_datetime(self.data.loc[mask, "ds"])
+            group_max = train_ds.max()
+            has_future = bool((future_ds > group_max).any())
+            needs_correction = needs_correction or has_future
+            group_info[group_code] = (mask, train_ds, group_max, has_future)
+        if not needs_correction:
+            return forecasts
+
+        future_train = self.data[["ds", "t"]].copy()
+        in_sample = self._predict(
+            future_train,
+            self.method,
+            self.map_approx,
+            self._point_prediction_trace(),
+        )
+        corrected = np.array(forecasts, dtype=float, copy=True)
+        for group_code, (mask, train_ds, group_max, has_future) in group_info.items():
+            if not has_future or group_code >= in_sample.shape[0]:
+                continue
+            y_true = self.data.loc[mask, "y"].to_numpy(dtype=float)
+            y_pred = in_sample[group_code][mask]
+            params = self._ar1_residual_persistence(y_true - y_pred)
+            if params is None:
+                continue
+            rho, last_residual = params
+            if last_residual == 0.0:
+                continue
+            spacing = self._training_step_days(train_ds)
+            delta_days = (future_ds - group_max).dt.total_seconds().to_numpy(
+                dtype=float
+            ) / 86400.0
+            future_mask = delta_days > 0.0
+            if not np.any(future_mask):
+                continue
+            steps = np.maximum(np.rint(delta_days / spacing), 1.0)
+            active = future_mask & (steps <= _MAP_AR1_MAX_PERSISTENCE_STEPS)
+            if not np.any(active):
+                continue
+            persistence = np.power(rho, steps + 1.0)
+            correction = np.zeros(len(future_ds), dtype=float)
+            correction[active] = persistence[active] * last_residual
+            corrected[group_code] = corrected[group_code] + correction
+        return corrected
 
     def predict_uncertainty(
         self,
@@ -1423,8 +1678,10 @@ class TimeSeriesModel:
             )
             noise_rng = np.random.default_rng(seed_base + 1)
 
-            # Point forecast from mean
-            forecasts = self._predict(future, self.method, self.map_approx, self.trace)
+            # Point forecast from the exact VI mean (or trace mean for MCMC)
+            forecasts = self._predict(
+                future, self.method, self.map_approx, self._point_prediction_trace()
+            )
 
             # Collect component columns before any further _predict calls
             new_cols.update(self._collect_predict_columns())
@@ -1462,6 +1719,9 @@ class TimeSeriesModel:
             # Collect component columns before _compute_residual_stds
             # (which calls _predict again and would overwrite them)
             new_cols.update(self._collect_predict_columns())
+            forecasts = self._apply_map_residual_persistence_correction(
+                forecasts, future
+            )
 
             # Get fitted sigma from map_approx
             sigma_scaled = np.asarray(self._get_map_sigma(), dtype=float).reshape(-1)
@@ -1567,7 +1827,7 @@ class TimeSeriesModel:
         result: dict[int, float] = {}
         future_train = self.data[["ds", "t"]].copy()
         in_sample = self._predict(
-            future_train, self.method, self.map_approx, self.trace
+            future_train, self.method, self.map_approx, self._point_prediction_trace()
         )
         group_masks = self._forecast_group_masks(in_sample.shape[0])
         for group_code in range(in_sample.shape[0]):
@@ -2414,6 +2674,17 @@ class TimeSeriesModel:
     def needs_priors(self, *args, **kwargs):
         return False
 
+    def _get_raw_product_initval(self, *args, **kwargs) -> dict:
+        """Nonzero starts that break raw ``*`` zero-product saddles.
+
+        A raw multiplicative composition ``c * f`` has a zero-gradient saddle
+        at ``c = 0`` or ``f = 0``. Centered ``**`` (``left * (1 + right)``)
+        has a nonzero derivative with respect to the multiplier at zero and
+        needs no nudge. Components that want a start override only for raw
+        products override this hook instead of ``_get_initval``.
+        """
+        return {}
+
     def is_individual(self, *args, **kwargs):
         return self.pool_type == "individual"
 
@@ -2478,6 +2749,17 @@ class CombinedTimeSeries(TimeSeriesModel):
 
         if not (type(self.right) is int or type(self.right) is float):
             right = self.right._get_initval(*args, **kwargs)
+
+        return {**left, **right}
+
+    def _get_raw_product_initval(self, *args, **kwargs):
+        left = {}
+        right = {}
+        if not (type(self.left) is int or type(self.left) is float):
+            left = self.left._get_raw_product_initval(*args, **kwargs)
+
+        if not (type(self.right) is int or type(self.right) is float):
+            right = self.right._get_raw_product_initval(*args, **kwargs)
 
         return {**left, **right}
 
@@ -2687,6 +2969,11 @@ class SimpleMultiplicativeTimeSeries(CombinedTimeSeries):
             right = self.right.definition(*args, **kwargs)
 
         return left * right
+
+    def _get_initval(self, *args, **kwargs):
+        combined = super()._get_initval(*args, **kwargs)
+        saddle = self._get_raw_product_initval(*args, **kwargs)
+        return {**combined, **saddle}
 
     def _predict(self, *args, **kwargs):
         left = self.left

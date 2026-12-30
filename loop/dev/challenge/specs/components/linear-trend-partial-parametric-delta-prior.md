@@ -2,8 +2,8 @@
 spec_id: components/linear-trend-partial-parametric-delta-prior
 title: LinearTrend partial pooling parametric delta prior family
 status: verified
-revision: 4
-last_updated: "2026-12-29T21:17:43+00:00"
+revision: 5
+last_updated: "2026-12-30T02:41:33+00:00"
 current_code_refs:
   - "src/vangja/components/linear_trend.py:LinearTrend._definition"
 related_specs:
@@ -114,6 +114,16 @@ E    +  where '## 1. Purpose and scope\n\nVersion and challenge the partial delt
 FAILED tests/test_challenge_loop.py::test_show_spec_contains_log_and_manual_flag
 ======================== 1 failed, 140 passed in 7.98s =========================
 
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T02:41:33+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `adc03e4c7a55761a06042bf3e08922ec52bf0696d6942a1b1b8eac572ce97742`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-003-linear-trend-delta-prior: Challenge LinearTrend partial-parametric delta_shared Normal versus matched-variance Laplace
+- **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
 - **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

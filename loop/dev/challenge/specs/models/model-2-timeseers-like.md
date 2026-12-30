@@ -2,8 +2,8 @@
 spec_id: models/model-2-timeseers-like
 title: Model 2 — TimeSeers-like hierarchical model
 status: active
-revision: 1
-last_updated: 2026-12-29T18:30:00+00:00
+revision: 4
+last_updated: "2026-12-30T09:04:08+00:00"
 current_code_refs:
   - loop/dev/challenge/looplib/models.py
 related_specs:
@@ -18,6 +18,8 @@ related_tests:
   - A9
   - A10
   - A12
+  - A17
+  - A18
   - CORE-8
 ledger_ids:
   - M2-INDIVIDUAL
@@ -31,6 +33,7 @@ manual: false
 probes:
   - probes/models/model-2-timeseers-like/probe_model_2_timeseers_like.py
 ---
+
 ## 1. Purpose and scope
 
 Define TimeSeers-like hierarchical family: LinearTrend/FlatTrend, FourierSeasonality, Uniform/Normal/Beta constants; synthetic D-TIMESEERS and Radtke hierarchy-only baseline; constant rationale and operator/anchor investigation.
@@ -70,11 +73,11 @@ probe edits source code or spec files.
 
 ## 8. Empirical status
 
-Manual benchmarks required; report both notebook-operator parity and alternative operators; anchor/anchor-analogue conclusions must be documented empirically/spec.
+Manual benchmarks required; report both notebook-operator parity and alternative operators; anchor/anchor-analogue conclusions must be documented empirically/spec. A17 development evidence: M2-NORMAL 23 and M2-BETA 22 metrics improved >1% (all `raw_product_star`), 0 regressions; M2-UNIFORM unchanged (96 metrics); see `components/constants-operator-conventions` section 8 and `experiments/E-0004-h-002-constant-operator-vs-anchor/worker_artifacts/`. A18 development evidence: M2-NORMAL `partial_constant_star_star` improved 24 metrics >1% with 0 regressions (`all_year` MAE 82.5314→79.3423, -3.86%; MSE 10690.88→9982.55, -6.63%); M2-BETA and M2-UNIFORM metrics were unchanged; details in `experiments/E-0008-h-006-normal-beta-constants/worker_artifacts/normal_partial_candidate_comparison.json`.
 
 ## 9. Update and reversal instructions
 
-Constant/operator decision changes update component/model specs, notebooks/docs and ledger reversal; candidate reverts follow component entries A7/A9/A10/A12/CORE-8; never silently drop anchor/operator variants.
+Constant/operator decision changes update component/model specs, notebooks/docs and ledger reversal; candidate reverts follow component entries A7/A9/A10/A12/A17/A18/CORE-8; never silently drop anchor/operator variants.
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
@@ -93,3 +96,35 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** defer (awaiting `/loop/dev/challenge/run` or manual model steps)
 - **files/tests changed:** spec and probe registration only
 - **open risks / follow-up:** see Section 8 and the related manual commands
+
+### 2026-12-30T02:24:00+00:00 — E-0004-h-002-constant-operator-vs-anchor
+
+- **actor/tool:** worker candidate for H-002-constant-operator-vs-anchor
+- **working-tree hash:** `uncommitted candidate (A17)`
+- **environment:** PyMC 6.5.1, ArviZ 1.4.0, NumPy 2.5.5
+- **hypothesis/probe:** Model 2 constant × Fourier operator and anchor study
+- **observed:** M2-NORMAL/M2-BETA `raw_product_star` improved 23/22 metrics >1%, 0 regressions; M2-UNIFORM unchanged; centered variants unchanged
+- **decision:** candidate pending targeted/guardrail evaluation
+- **files/tests changed:** component code, tests, component/model specs, ledger A17
+- **open risks / follow-up:** see component specs and ledger A17 reversal.
+
+### 2026-12-30T03:43:08+00:00 — E-0008-h-006-normal-beta-constants
+
+- **actor/tool:** worker candidate for H-006-normal-beta-constants
+- **working-tree hash:** `uncommitted candidate (A18)`
+- **environment:** PyMC 6.5.1, ArviZ 1.4.0, NumPy 2.5.5
+- **hypothesis/probe:** Model 2 NormalConstant partial hierarchy update
+- **observed:** M2-NORMAL partial_constant_star_star 24 metrics improved >1%, 0 regressions; M2-BETA/M2-UNIFORM unchanged
+- **decision:** candidate pending targeted/guardrail evaluation
+- **files/tests changed:** NormalConstant component, tests, component/model specs, ledger A18
+- **open risks / follow-up:** full guardrail matrix run by campaign engine.
+### 2026-12-30T09:04:08+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `b0cf6a5580a1a21ba5218761279402b98ef7878fc38f0f6e1d806ec0cfbd77cb`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-FOLLOW-023: Coverage for partial NormalConstant at ordinary shrinkage and non-MAP inference
+- **observed:** {"improvements": 0, "regressions": 0}
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts

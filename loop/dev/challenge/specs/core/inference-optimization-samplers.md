@@ -2,8 +2,8 @@
 spec_id: core/inference-optimization-samplers
 title: Inference methods, optimization and samplers
 status: verified
-revision: 3
-last_updated: "2026-12-29T18:10:01+00:00"
+revision: 7
+last_updated: "2026-12-30T06:34:43+00:00"
 current_code_refs:
   - "src/vangja/time_series.py:TimeSeriesModel.fit"
   - "src/vangja/time_series.py:TimeSeriesModel._map_multistart"
@@ -15,6 +15,7 @@ related_tests:
   - tests/test_map_multistart.py
   - tests/test_integration.py
 ledger_ids:
+  - CORE-18
   - CORE-1
   - CORE-2
   - CORE-3
@@ -36,7 +37,7 @@ challenge phase and is exercised under the fast, manual/autonomous rules in
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
-mapx: pm.find_MAP(return_inferencedata=True, backend="jax", jitter=False, options={"maxiter":...}, random_seed=seed) producing map_approx and fit_info map_approx key/diagnostics. map: non-JAX pm.find_MAP with analytic initvals; no sigma_log__ transformed leakage. NUTS samplers allowed pymc/nutpie/numpyro; reject blackjax; target_accept forwarded via nuts={...}; never pass explicit step with nuts_sampler. Metropolis/DEMetropolisZ use explicit step only for those methods. VI pm.fit with n; samples draws. MAP multistart start 0 uses name-keyed analytic initvals; starts i perturb analytic point with Normal(0,0.1) seed (base+1000003*i) mod 2^31-1; select lowest finite objective, tie lower index.
+mapx: pm.find_MAP(return_inferencedata=True, backend="jax", jitter=False, options={"maxiter":...}, random_seed=seed) producing map_approx and fit_info map_approx key/diagnostics. map: non-JAX pm.find_MAP with analytic initvals; no sigma_log__ transformed leakage. NUTS samplers allowed pymc/nutpie/numpyro; reject blackjax; target_accept forwarded via nuts={...}; never pass explicit step with nuts_sampler. Metropolis/DEMetropolisZ use explicit step only for those methods. VI pm.fit with n; samples draws stored in self.trace unchanged. VI point forecasts (predict, predict_uncertainty point columns, residual calibration) use the exact constrained-space variational posterior mean when the approximation is Gaussian (mean-field/full-rank; CORE-18), computed from variational mu and 32-point Gauss-Hermite quadrature for transformed RVs, falling back to trace mean for non-Gaussian approximations. MAP multistart start 0 uses name-keyed analytic initvals; starts i perturb analytic point with Normal(0,0.1) seed (base+1000003*i) mod 2^31-1; select lowest finite objective, tie lower index.
 
 ## 3. Mathematical specification
 
@@ -52,7 +53,7 @@ MAP hessian/inverse memory behavior must avoid dense n×n Hessian where possible
 
 ## 6. Contracts and invariants
 
-All methods leave model with map_approx or trace; fit_info records method/seed/sampler/target_accept, warnings metadata; no step+nuts_sampler; deterministic repeated MAP; multistart labels/diagnostics recorded; no hidden monkeypatch.
+All methods leave model with map_approx or trace; fit_info records method/seed/sampler/target_accept, warnings metadata; no step+nuts_sampler; deterministic repeated MAP; multistart labels/diagnostics recorded; no hidden monkeypatch. VI trace draw count stays equal to samples; VI point forecasts are independent of the posterior draw seed (CORE-18).
 
 ## 7. Challenge hypotheses and probes
 
@@ -68,7 +69,7 @@ Structural/contractual only outside manual M1 inference case.
 
 ## 9. Update and reversal instructions
 
-Dependency + find_MAP migration is a bundle (CORE-1/DEP-1); revert requires pyproject/uv.lock and time_series code together. A1 prior family change separate. Other reversals per CORE-2..5 snippets and tests.
+Dependency + find_MAP migration is a bundle (CORE-1/DEP-1); revert requires pyproject/uv.lock and time_series code together. A1 prior family change separate. Other reversals per CORE-2..5/CORE-18 snippets and tests. CORE-18 reversal: remove the VI point-trace helpers/wiring in `src/vangja/time_series.py` and restore `self.trace` in point forecast paths (details in `BEHAVIOR_CHANGE_LEDGER.md` CORE-18).
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
@@ -107,3 +108,44 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** accept current
 - **files/tests changed:** none (spec/challenge-log verification only)
 - **open risks / follow-up:** none
+
+### 2026-12-30T01:16:49+00:00 — E-0001-h-baseline-m1-air-infer
+
+- **actor/tool:** worker/challenge-loop candidate E-0001-h-baseline-m1-air-infer (CORE-18)
+- **working-tree hash:** `uncommitted-working-tree` (no commit/push)
+- **environment:** PyMC 6.5.1 / PyTensor 3.4.1 / ArviZ 1.4.0
+- **hypothesis/probe:** H-BASELINE-m1-air-infer — VI point forecasts should use exact variational posterior mean, not finite-draw Monte Carlo mean.
+- **observed:** M1-AIR-INFER ADVI MSE 567.7868 → 520.5407; arm gate passed; trace/uncertainty algorithms unchanged (trace reproducibility tests pass).
+- **decision:** pending engine targeted/guardrail validation (development only)
+- **files/tests changed:** `src/vangja/time_series.py`, `tests/test_time_series.py::TestVariationalPointPrediction`, `BEHAVIOR_CHANGE_LEDGER.md` CORE-18.
+- **open risks / follow-up:** underlying ADVI n=50000 optimisation remains slowly converging; revert CORE-18 if guardrails regress.
+### 2026-12-30T05:58:05+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `f78fffdb76b811ab4b5122662349cc02b684214fc08042509a19c8ea4a72cd7f`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-FOLLOW-013: Center predictive intervals and residual calibration on the exact variational mean
+- **observed:** worker failed/blocked
+- **decision:** reject candidate
+- **files/tests changed:** none (rollback/rejection)
+- **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T06:10:29+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `65737269647a92969b96b29abe5988e17500bbe538c60e237e8a52aef25b6d5d`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-FOLLOW-014: Extend Gaussian VI exact-mean coverage to fullrank ADVI, vector-shaped RVs and bounded constants
+- **observed:** {"improvements": 0, "regressions": 0}
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/core/inference-optimization-samplers.md`, modified `src/vangja/time_series.py`, modified `tests/test_time_series.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T06:34:43+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `a7b35fae7bbeaa74c19581906dd64ab2b5c0f0c98bb6699df0d3dc3e49023879`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-FOLLOW-015: Seed-magnitude, multi-seed and MCMC robustness of the raw `*` saddle escape
+- **observed:** {"verdict": "refine", "rationale": "The candidate is safe and well-scoped: it only replaces BetaConstant's arbitrary zero-spanning raw-`*` seed `c_seed=0.1*max(upper,-lower)` (beta=0.55 for [-1,1]) with `c_seed` = half the support bound farther from zero (beta=0.75), which I verified is exactly `UniformConstant._interior_initial_value()` (src/vangja/components/uniform_constant.py:489-511; new code at src/vangja/components/beta_constant.py:495-502), and the added test asserts that equality against the UniformConstant helper. 21 of 22 guardrail cases are bit-identical, 0 regressions, 0 missing, and M2-NORMAL carries no signal at all. The real hypothesis question (is the A17 saddle escape seed/magnitude/multistart robust?) is answered thoroughly and affirmatively: analytic initvals make mapx deterministic, so seeds 0/7/42 give bit-identical objectives and metrics; the magnitude sweep 1e-2..0.75 all reach the escaping basin; and multistart with no override stays at fun ~-3970/-3985, MAE ~90.1 while A17/A20 reaches fun ~-4354..-4370, MAE ~80.0-80.3. However the *credited* improvement does not survive scrutiny as a performance gain: (a) the hole headline metrics move only -0.35% (all_year MAE 80.5297->80.2499, MSE -0.36%, RMSE -0.18%), below the 1% gate margin, so the pass rides entirely on 7 secondary seasonal cells; (b) the chosen magnitude is not even the sweep optimum (0.75 gives all_year MAE 80.148 and MSE ~10163, better than the adopted 0.5 on both; 0.05 gives 80.245, 0.25 gives 80.370 - the response to magnitude is non-monotone); and (c) decisively, the 0.1-vs-0.5 gap disappears under multistart, where 0.1 best-per-run MAE is 80.165-80.279 and 0.5 is 80.182-80.250 (0.1/seed7 selected fun -4370.22, better than any 0.5 run). Since fit(map_starts=1) is the default (src/vangja/time_series.py:896-907), the candidate only makes the single-start lucky landing slightly luckier (~0.03-0.3% MAE), i.e. the gain is a single-start optimizer-landing artifact of a near-degenerate
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`, modified `loop/dev/challenge/specs/core/inference-optimization-samplers.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/beta_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts

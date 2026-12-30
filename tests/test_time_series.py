@@ -20,6 +20,7 @@ from vangja.time_series import (
     SimpleMultiplicativeTimeSeries,
     _drop_dense_hess_inv,
     _mcmc_diagnostics,
+    _variational_posterior_means,
 )
 
 
@@ -945,3 +946,98 @@ class TestMapOptimizerDiagnostics:
         result = OptimizeResult(hess_inv=matrix)
 
         assert _drop_dense_hess_inv(result)["hess_inv"] is matrix
+
+
+class TestVariationalPointPrediction:
+    """VI point forecasts must use exact variational means, not draw noise."""
+
+    def test_variational_posterior_means_match_gaussian_and_lognormal(self):
+        obs = np.array([0.1, 0.2, -0.1, 0.05])
+        with pm.Model() as pm_model:
+            a = pm.Normal("a", 0.0, 1.0)
+            b = pm.HalfNormal("b", 1.0)
+            pm.Uniform("c", -1.0, 1.0)
+            pm.Normal("obs", a + b, 0.5, observed=obs)
+
+        approx = pm.fit(
+            300, method="advi", model=pm_model, progressbar=False, random_seed=4
+        )
+        means = _variational_posterior_means(approx, pm_model)
+
+        group = approx.groups[0]
+        import pytensor
+
+        mu, std = pytensor.function([], [group.mean, group.std])()
+        mu = np.asarray(mu, dtype=float).ravel()
+        std = np.asarray(std, dtype=float).ravel()
+        a_slice = group.ordering["a"][1]
+        b_slice = group.ordering["b_log__"][1]
+
+        assert means["a"] == pytest.approx(mu[a_slice][0], abs=1e-8)
+        # Log-normal expectation E[exp(N(mu, sd^2))] = exp(mu + sd^2 / 2).
+        expected_b = np.exp(mu[b_slice][0] + 0.5 * std[b_slice][0] ** 2)
+        assert means["b"] == pytest.approx(expected_b, rel=1e-6)
+        # Bounded interval transform stays in its support and matches a large
+        # Monte Carlo reference from the same variational approximation.
+        assert -1.0 < float(means["c"]) < 1.0
+        mc = approx.sample(draws=20000, random_seed=0)
+        assert float(means["c"]) == pytest.approx(
+            float(np.asarray(mc.posterior["c"].to_numpy()).mean()), abs=0.01
+        )
+
+    def test_advi_point_forecast_uses_exact_variational_mean(self):
+        dates = pd.date_range("2020-01-01", periods=40)
+        y = 10.0 + 2.0 * np.sin(2 * np.pi * np.arange(40) / 7)
+        data = pd.DataFrame({"ds": dates, "y": y, "series": "s"})
+
+        captured = {}
+        real_fit = pm.fit
+
+        def spy_fit(*args, **kwargs):
+            result = real_fit(*args, **kwargs)
+            captured["approx"] = result
+            return result
+
+        with patch("vangja.time_series.pm.fit", side_effect=spy_fit):
+            model = FlatTrend()
+            model.fit(
+                data,
+                method="advi",
+                n=200,
+                samples=20,
+                random_seed=13,
+                progressbar=False,
+            )
+
+        assert model._point_trace is not None
+        exact_means = _variational_posterior_means(captured["approx"], model.model)
+        intercept = float(exact_means["ft_0 - intercept"])
+        scale = model.y_scale_params["y_max"] - model.y_scale_params["y_min"]
+        expected_yhat = intercept * scale + model.y_scale_params["y_min"]
+        future = model.predict(horizon=3)
+        np.testing.assert_allclose(
+            future["yhat_0"].to_numpy(), expected_yhat, rtol=1e-10, atol=1e-10
+        )
+
+    def test_advi_point_forecast_is_invariant_to_posterior_sample_count(self):
+        dates = pd.date_range("2020-01-01", periods=40)
+        y = 10.0 + 2.0 * np.sin(2 * np.pi * np.arange(40) / 7)
+        data = pd.DataFrame({"ds": dates, "y": y, "series": "s"})
+        forecasts = []
+        traces = []
+        for samples in (10, 200):
+            model = FlatTrend()
+            model.fit(
+                data,
+                method="advi",
+                n=200,
+                samples=samples,
+                random_seed=13,
+                progressbar=False,
+            )
+            forecasts.append(model.predict(horizon=3)["yhat_0"].to_numpy())
+            traces.append(
+                np.asarray(model.trace.posterior["ft_0 - intercept"].to_numpy())
+            )
+        np.testing.assert_allclose(forecasts[0], forecasts[1], rtol=1e-10, atol=1e-10)
+        assert traces[0].shape != traces[1].shape

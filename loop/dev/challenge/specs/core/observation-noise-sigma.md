@@ -2,8 +2,8 @@
 spec_id: core/observation-noise-sigma
 title: Observation noise sigma contract
 status: verified
-revision: 3
-last_updated: "2026-12-29T18:10:10+00:00"
+revision: 4
+last_updated: "2026-12-30T11:57:00+00:00"
 current_code_refs:
   - "src/vangja/time_series.py:TimeSeriesModel.fit"
 related_specs:
@@ -101,3 +101,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** accept current
 - **files/tests changed:** none (spec/challenge-log verification only)
 - **open risks / follow-up:** none
+### 2026-12-30T11:57:00+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `69a3c06726fa80202db4cf82f7185f49989cedb9a5733838ea1c0543640281e9`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-FOLLOW-032: Model residual autocorrelation in the likelihood (AR(1) error term) instead of a MAP/MAPX-only post-hoc point adjustment
+- **observed:** {"improvements": 18, "regressions": 11}
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/core/observation-noise-sigma.md`, modified `loop/dev/challenge/specs/core/prediction-inverse-scaling-uncertainty.md`, modified `loop/dev/challenge/specs/models/model-1-prophet-like.md`, modified `src/vangja/time_series.py`, modified `tests/test_core_audit_fixes.py`, modified `tests/test_time_series.py`, modified `tests/test_uniform_constant_anchor.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts

@@ -67,27 +67,48 @@ class FourierSeasonality(TimeSeriesModel):
     shrinkage_strength : float, default=1
         Controls hierarchical shrinkage. Higher values pull individual
         series parameters more strongly toward the shared pattern.
-    shift_for_tune : bool, default=False
-        If True and a transfer prior is active (parametric or
-        prior_from_idata), learn a time shift parameter ``fs_{i} - shift``
-        with prior ``Normal(0, period / 4)`` to align seasonal patterns
-        across time series. The shift is scalar for complete pooling and a
-        length-``n_groups`` vector for partial/individual pooling. No shift
+    shift_for_tune : bool | None, default=None
+        When a transfer prior is active (parametric or prior_from_idata),
+        learn a time shift parameter ``fs_{i} - shift`` to align seasonal
+        patterns across groups. ``True`` enables the shift for any pooling;
+        ``False`` disables it; ``None`` (default) enables it only for
+        partial/individual components whose groups mix sufficient coverage:
+        every group must span at least a quarter period (shorter histories
+        carry too little phase information to support an extra shift), at
+        least one group must span at least half a period (it anchors the
+        seasonal phase), and at least one group must span less than half a
+        period (its phase is poorly identified on its own). Complete pooling
+        and homogeneously covered components keep the shift disabled because
+        a free shift is redundant with rotating the Fourier coefficients.
+        The shift prior is centred at zero with a per-group scale
+        ``period / (2 * n_obs_g)`` (scalar for complete pooling, length
+        ``n_groups`` vector for partial/individual pooling), so the phase
+        correction is bounded by the temporal resolution of each group's
+        observations instead of an unidentifiable quarter period. No shift
         parameter is created when no transfer prior is active.
     loss_factor_for_tune : float, default=0
         Regularization factor for transfer learning. Adds a one-sided
         amplitude cap for each series whose history is shorter than half
-        the period:
+        the period. In complete and partial pooling the cap is on the
+        aggregate seasonal energy:
 
         ``loss_factor * sum_g min(0, (1/n_t) * (||f_old||^2 - ||f_new,g||^2))``
 
         where ``f`` is the seasonal curve evaluated on a grid of ``n_t``
         points covering one full period and ``f_old`` is the curve implied
-        by the transferred coefficients. Since ``min(0, old - new) <= 0``, a
-        larger-amplitude ``f_new`` receives a negative potential (a penalty)
-        while a smaller-amplitude curve is unpenalized. The ``1/n_t``
-        normalization makes the penalty independent of the grid density, and
-        it is identical across all pooling modes. ``0`` disables
+        by the transferred coefficients. In individual pooling each series'
+        coefficients are independent, so the cap is applied to every Fourier
+        coefficient energy:
+
+        ``loss_factor * sum_g sum_k (1/n_t) * E_k
+        * min(0, beta_old,k^2 - beta_new,g,k^2)``
+
+        with ``E_k`` the grid energy of Fourier basis column ``k``; this
+        stops energy being redistributed into a different seasonal shape at
+        equal or lower total energy. For proportionally scaled coefficients
+        the two forms coincide on an orthogonal full-period grid. Since
+        ``min(0, ...) <= 0``, amplitude growth receives a negative potential
+        (a penalty) while smaller amplitude is unpenalized. ``0`` disables
         regularization.
 
     Attributes
@@ -148,7 +169,7 @@ class FourierSeasonality(TimeSeriesModel):
         override_beta_mean_for_tune: np.ndarray | None = None,
         override_beta_sd_for_tune: np.ndarray | None = None,
         shrinkage_strength: float = 1,
-        shift_for_tune: bool = False,
+        shift_for_tune: bool | None = None,
         loss_factor_for_tune: float = 0,
     ):
         """Create a Fourier Seasonality model component.
@@ -184,6 +205,58 @@ class FourierSeasonality(TimeSeriesModel):
         self.override_beta_sd_for_tune = override_beta_sd_for_tune
         self.shift_for_tune = shift_for_tune
         self.loss_factor_for_tune = loss_factor_for_tune
+
+    def _group_observation_counts(self) -> np.ndarray:
+        return np.array(
+            [max(float((self.group == code).sum()), 1.0) for code in self.groups_],
+            dtype=float,
+        )
+
+    def _group_observation_spans(self, data: pd.DataFrame) -> np.ndarray:
+        """Calendar span in days covered by each pooling group."""
+        days = pd.to_datetime(data["ds"])
+        spans = []
+        for code in self.groups_:
+            group_days = days[self.group == code]
+            if len(group_days):
+                spans.append(
+                    (group_days.max() - group_days.min()).total_seconds() / 86400.0
+                )
+            else:
+                spans.append(0.0)
+        return np.asarray(spans, dtype=float)
+
+    def _shift_enabled(self, data: pd.DataFrame) -> bool:
+        """Whether this component should try to learn a transfer time shift."""
+        if self.shift_for_tune is not None:
+            return bool(self.shift_for_tune)
+        if self.pool_type == "complete" or self.n_groups < 2:
+            return False
+        spans = self._group_observation_spans(data)
+        # A group below a quarter-period of cover has too little phase
+        # information for an extra shift parameter to be meaningful.
+        if (spans < self.period / 4.0).any():
+            return False
+        # A free phase shift is only identifiable as a *relative* alignment:
+        # require both a phase-anchoring group (>= half a period of cover)
+        # and an under-covered group (< half a period) in this component.
+        anchors = spans >= self.period / 2.0
+        return bool(anchors.any() and (~anchors).any())
+
+    def _shift_prior_scale(self, data: pd.DataFrame):
+        """Per-group prior scale for the transfer time shift.
+
+        A group observed for ``n_obs_g`` points resolves a phase to roughly
+        ``period / n_obs_g``; using half that spacing keeps the phase shift
+        within the temporal resolution of the group instead of the
+        unidentifiable quarter-period prior. Returns a float for complete
+        pooling and a length-``n_groups`` array for partial/individual pools.
+        """
+        counts = self._group_observation_counts()
+        scales = self.period / (2.0 * counts)
+        if self.pool_type == "complete":
+            return float(scales[0])
+        return scales
 
     def _fourier_series(self, data: pd.DataFrame, shift=None):
         # convert to days since epoch
@@ -328,11 +401,11 @@ class FourierSeasonality(TimeSeriesModel):
                     beta_key, self.beta_mean, self.beta_sd, shape=2 * self.series_order
                 )
 
-            if self.shift_for_tune and transferred_beta_mean is not None:
+            if self._shift_enabled(data) and transferred_beta_mean is not None:
                 shift = pm.Normal(
                     f"fs_{self.model_idx} - shift",
                     mu=0,
-                    sigma=self.period / 4,
+                    sigma=self._shift_prior_scale(data),
                 )
                 x = self._fourier_series(data, shift)
             else:
@@ -450,11 +523,11 @@ class FourierSeasonality(TimeSeriesModel):
                 beta_shared + beta_z_offset * beta_sigma,
             )
 
-            if self.shift_for_tune and transferred_beta_mean is not None:
+            if self._shift_enabled(data) and transferred_beta_mean is not None:
                 shift = pm.Normal(
                     f"fs_{self.model_idx} - shift",
                     mu=0,
-                    sigma=self.period / 4,
+                    sigma=self._shift_prior_scale(data),
                     shape=self.n_groups,
                 )
                 x = self._fourier_series(data, shift[self.group])
@@ -569,11 +642,11 @@ class FourierSeasonality(TimeSeriesModel):
                     shape=(self.n_groups, 2 * self.series_order),
                 )
 
-            if self.shift_for_tune and transferred_beta_mean is not None:
+            if self._shift_enabled(data) and transferred_beta_mean is not None:
                 shift = pm.Normal(
                     f"fs_{self.model_idx} - shift",
                     mu=0,
-                    sigma=self.period / 4,
+                    sigma=self._shift_prior_scale(data),
                     shape=self.n_groups,
                 )
                 x = self._fourier_series(data, shift[self.group])
@@ -591,11 +664,14 @@ class FourierSeasonality(TimeSeriesModel):
                 # Full-period Fourier energy is phase-invariant, so the
                 # regression grid stays unshifted even when a shift is learned.
                 reg_x = self._fourier_series(reg_ds)
-                old = pm.math.sum(reg_x * transferred_beta_mean, axis=1)
-                new = pm.math.dot(beta, reg_x.T)
-                # Same seasonal regularisation objective as in complete
-                # pooling: per-grid-point energy difference, gated per series
-                # on whether the series contains at least half a period.
+                coef_energy = np.sum(reg_x**2, axis=0)
+                old_beta = pt.as_tensor(transferred_beta_mean)
+                # Individual-pooling per-coefficient one-sided cap: cap every
+                # Fourier coefficient energy at its transferred value so that
+                # equal/lower total energy cannot be redistributed into a
+                # different seasonal shape when each series is independent.
+                # E_k is the grid energy of basis column k; on an orthogonal
+                # full-period grid sum_k E_k * beta_k^2 equals ||f||^2.
                 n_t = len(reg_ds)
                 lam = np.array(
                     [
@@ -612,8 +688,12 @@ class FourierSeasonality(TimeSeriesModel):
                     self.loss_factor_for_tune
                     * pm.math.sum(
                         lam
-                        * pm.math.minimum(
-                            0, pm.math.dot(old, old) - pm.math.sum(new * new, axis=1)
+                        * pm.math.sum(
+                            coef_energy
+                            * pm.math.minimum(
+                                0, pm.math.sqr(old_beta) - pm.math.sqr(beta)
+                            ),
+                            axis=-1,
                         )
                     ),
                 )

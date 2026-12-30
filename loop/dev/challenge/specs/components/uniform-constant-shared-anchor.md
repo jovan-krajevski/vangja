@@ -2,8 +2,8 @@
 spec_id: components/uniform-constant-shared-anchor
 title: UniformConstant shared_anchor investigation
 status: verified
-revision: 5
-last_updated: "2026-12-29T20:48:05+00:00"
+revision: 6
+last_updated: "2026-12-30T02:13:12+00:00"
 current_code_refs:
   - "src/vangja/components/uniform_constant.py:UniformConstant"
 related_specs:
@@ -120,6 +120,16 @@ one exists. Never create a git commit or push from the loop.
 - **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
 - **hypothesis/probe:** H-001-uniform-shared-anchor: Challenge UniformConstant shared_anchor usage and partial-pooling benefit
 - **observed:** [{"case_id": "M2-INDIVIDUAL", "metric": "all_year.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "all_year.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mape", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.mse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_1.rmse", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mae", "reason": "candidate metric missing"}, {"case_id": "M2-INDIVIDUAL", "metric": "summer_2.mape", "reason": "candidate metric missing"}]
+- **decision:** reject candidate
+- **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant-shared-anchor.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T02:13:12+00:00 — challenge-20261230T004647Z-97667
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `9972e630b3e98205007d6755d2b4eaa5dd7050beaaf0bec3cb7527759015c132`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-001-uniform-shared-anchor: Challenge UniformConstant shared_anchor usage and partial-pooling benefit
+- **observed:** {"verdict": "refine", "rationale": "Direction is defensible (an anchored branch must not collapse signed group deviations onto the deterministic anchor under large shrinkage_strength, and A17 replaces A16's arbitrary range/10 floor with a simpler fixed scale) and the change is safely scoped: only anchored partial changes, all 72 metrics of the non-anchored M2-UNIFORM variants are bit-identical, no guardrail case regresses, and 88 structural tests pass. But the evidence is too thin and the contract changes are unresolved: (1) the entire gain is 1 metric of 24 (summer_2 MSE -1.08%) in one case/variant (anchored_partial_star_star)/estimator (fast mapx)/seed (42), while MAE/MAPE moves are <0.5%; (2) the second declared target case M4-SMARTHOME is bit-identical because it uses unanchored partial UniformConstant, so half the hypothesis has no empirical signal; (3) dropping offset mean-centering removes the A16 invariant that the mean group multiplier equals the anchor - the deleted code comment itself warned that without centering all offsets can drift together and approximately undo the anchor - so the anchor is now only a wide prior mean, with no identifiability evidence produced despite the hypothesis asking to preserve identifiability; (4) fixed c_sigma=(u-l)/4 silently ignores shrinkage_strength (M2-UNIFORM passes shrinkage_strength=1000) and for anchor=0.5 in [-1,1] puts ~16% of the N(0.5,0.5) prior above upper=1, i.e. clip saturation/zero-gradient territory the spec itself flags. Not ready to entrench as permanent library behavior; refine the scale/centering semantics and get multi-seed and posterior-level evidence.", "metrics_summary": "Targeted M2-UNIFORM: only variants.anchored_partial_star_star moves; 20/24 anchored metrics improved but only 1 clears the 1% margin (summer_2 MSE 8379.808555->8288.909531, -1.0847%; next: summer_1 MSE -0.7478%, summer_1 MAE -0.4397%, summer_2 MAE -0.2247%, winter_2 MAE -0.1716%), with small regressions winter_1 MAE +0.2409% and su
 - **decision:** reject candidate
 - **files/tests changed:** modified `BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/uniform-constant-shared-anchor.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `src/vangja/components/uniform_constant.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

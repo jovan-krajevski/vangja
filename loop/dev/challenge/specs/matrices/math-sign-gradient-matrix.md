@@ -2,8 +2,8 @@
 spec_id: matrices/math-sign-gradient-matrix
 title: Math sign and gradient matrix
 status: verified
-revision: 3
-last_updated: "2026-12-29T18:09:31+00:00"
+revision: 4
+last_updated: "2026-12-30T04:04:26+00:00"
 current_code_refs:
   - "src/vangja/components/linear_trend.py:LinearTrend._definition"
   - "src/vangja/components/fourier_seasonality.py:FourierSeasonality._definition"
@@ -15,6 +15,7 @@ related_tests:
   - tests/test_components_audit_fixes.py
 ledger_ids:
   - A4
+  - A19
   - CORE-9
   - DOC-1
 manual: false
@@ -33,7 +34,7 @@ challenge phase and is exercised under the fast, manual/autonomous rules in
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
-Potential values are added to log-posterior: trend potential = -loss * Σ_g (end_slope_g - transferred_slope_mean)^2 in all pooling modes; Fourier seasonal potential = loss * Σ_g λ_g * min(0, ||f_old||_g^2 - ||f_new,g||^2), λ_g=1/n_t if period > 2 n_obs,g else 0. Loss factor scales magnitude; gate suppresses zero/positive loss.
+Potential values are added to log-posterior: trend potential = -loss * Σ_g (end_slope_g - transferred_slope_mean)^2 in all pooling modes; Fourier seasonal potential = loss * Σ_g λ_g * min(0, ||f_old||_g^2 - ||f_new,g||^2) in complete/partial pooling, and loss * Σ_g λ_g * Σ_k E_k * min(0, β_old,k^2 - β_new,g,k^2) in individual pooling (E_k = Σ_t φ_k(t)^2 grid column energy), λ_g=1/n_t if period > 2 n_obs,g else 0. Loss factor scales magnitude; gate suppresses zero/positive loss.
 
 ## 3. Mathematical specification
 
@@ -49,7 +50,7 @@ These are potentials subtracting from log-posterior, not normalized priors. Sign
 
 ## 6. Contracts and invariants
 
-Trend zero at match, negative quadratic away; Fourier cap one-sided and non-positive; λ gate uses strict period > 2*n_obs; delta_side changes transferred slope transform; finite-difference gradients match.
+Trend zero at match, negative quadratic away; Fourier cap one-sided and non-positive (aggregate curve energy in complete/partial, per-coefficient energy in individual); λ gate uses strict period > 2*n_obs; delta_side changes transferred slope transform; finite-difference gradients match.
 
 ## 7. Challenge hypotheses and probes
 
@@ -104,3 +105,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** accept current
 - **files/tests changed:** none (spec/challenge-log verification only)
 - **open risks / follow-up:** none
+### 2026-12-30T04:04:26+00:00 — E-0009-h-007-transfer-regularization
+
+- **actor/tool:** challenge-loop/worker
+- **working-tree hash:** candidate workspace (see campaign experiment backup)
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-007-transfer-regularization: individual-pooling per-coefficient seasonal cap; P-MATH_SIGN_GRADIENT_MATRIX plus tests/test_regularization.py
+- **observed:** per-coefficient cap is one-sided and non-positive; proportional updates match the aggregate curve-energy form on orthogonal full-period grids; probe and regularization tests pass.
+- **decision:** candidate pending campaign evaluation
+- **files/tests changed:** `src/vangja/components/fourier_seasonality.py`, `tests/test_regularization.py`, this spec, `core/transfer-regularization-potentials.md`, `BEHAVIOR_CHANGE_LEDGER.md` (A19)
+- **open risks / follow-up:** individual cap is not phase-invariant under arbitrary sin/cos rotation; full guardrail matrix left to campaign engine

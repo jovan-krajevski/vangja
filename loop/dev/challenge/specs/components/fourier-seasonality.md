@@ -1,9 +1,9 @@
 ---
 spec_id: components/fourier-seasonality
 title: FourierSeasonality component contract
-status: verified
-revision: 3
-last_updated: "2026-12-29T18:10:42+00:00"
+status: change-proposed
+revision: 4
+last_updated: "2026-12-30T02:50:07+00:00"
 current_code_refs:
   - "src/vangja/components/fourier_seasonality.py:FourierSeasonality"
 related_specs:
@@ -41,11 +41,11 @@ t_days=days(ds); θ_h(t)=2πh(t_days+shift)/period; design matrix columns in ord
 
 ## 3. Mathematical specification
 
-y(t) = Σ_h 2H basis * beta. Complete beta ~ Normal(beta_mean,beta_sd); partial adds shrinkage-scaled group deviations; shrinkage higher = stronger pooling. Transfer parametric matches Normal mean/sd per coefficient; prior_from_idata joint MVN across beta or individual marginal path; missing source falls back explicitly. Shift_for_tune adds shift RV Normal(0,period/4) (scalar complete, vector per group) and phase-invariant energy grid. Seasonal potential one-sided cap as in `matrices/math-sign-gradient-matrix`.
+y(t) = Σ_h 2H basis * beta. Complete beta ~ Normal(beta_mean,beta_sd); partial adds shrinkage-scaled group deviations; shrinkage higher = stronger pooling. Transfer parametric matches Normal mean/sd per coefficient; prior_from_idata joint MVN across beta or individual marginal path; missing source falls back explicitly. Shift_for_tune adds shift RV Normal(0, period/(2*n_obs_g)) (scalar complete, vector per group), auto-enabled only for mixed-coverage partial/individual multi-group components (candidate E-0006; see components/fourier-shift-for-tune), and a phase-invariant energy grid. Seasonal potential one-sided cap as in `matrices/math-sign-gradient-matrix`.
 
 ## 4. Assumptions, identifiability, and justification
 
-Fourier basis pairs must match prediction and coefficient ordering; period in calendar days prevents mis-specified non-daily data. Raw multiplicative products create scale/phase identifiability concerns; shift_for_tune is experimental.
+Fourier basis pairs must match prediction and coefficient ordering; period in calendar days prevents mis-specified non-daily data. Raw multiplicative products create scale/phase identifiability concerns; shift_for_tune auto mode keeps complete pooling and homogeneously covered components unshifted and is experimental.
 
 ## 5. Code-to-spec mapping
 
@@ -65,7 +65,7 @@ probe edits source code or spec files.
 
 ## 8. Empirical status
 
-Structural/contractual only; A4 shift_for_tune empirical field pending; Fourier docs sign was documentation-only.
+Candidate E-0006 auto shift improves M4-RADTKE with other measured transfer cases unchanged; A4 empirical decision still pending full guardrail confirmation; Fourier docs sign was documentation-only.
 
 ## 9. Update and reversal instructions
 
@@ -108,3 +108,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** accept current
 - **files/tests changed:** none (spec/challenge-log verification only)
 - **open risks / follow-up:** none
+### 2026-12-30T02:50:07+00:00 — E-0006-h-004-fourier-shift-for-tune
+
+- **actor/tool:** challenge-loop/worker
+- **working-tree hash:** candidate workspace (see campaign experiment backup)
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-004-fourier-shift-for-tune
+- **observed:** shift prior scale updated to period/(2*n_obs_g) with mixed-coverage auto gate; M4-RADTKE improved, measured M3/M4 transfer guardrails unchanged.
+- **decision:** candidate implemented; awaiting campaign decision
+- **files/tests changed:** see components/fourier-shift-for-tune challenge log entry
+- **open risks / follow-up:** full four-family guardrail run pending

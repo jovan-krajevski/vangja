@@ -382,6 +382,105 @@ class TestFourierShiftForTune:
         np.testing.assert_allclose(out[0], fs._fourier_series(future, 0.0) @ beta[0])
         np.testing.assert_allclose(out[1], fs._fourier_series(future, 2.5) @ beta[1])
 
+    def test_auto_shift_disabled_for_complete_and_homogeneous_coverage(self):
+        source = _idata(
+            {"fs_0 - beta": np.random.default_rng(11).normal(0.5, 0.2, (1, 10, 4))}
+        )
+        # Complete pooling never auto-enables the shift.
+        complete = FourierSeasonality(
+            period=365.25, series_order=2, tune_method="parametric"
+        )
+        with pm.Model() as model:
+            complete.definition(model, _single_data(400), {}, None, source)
+        assert "fs_0 - shift" not in model.named_vars
+
+        # Partial pooling with homogeneous long coverage (both >= period / 2).
+        long_only = FourierSeasonality(
+            period=365.25,
+            series_order=2,
+            pool_type="partial",
+            tune_method="parametric",
+        )
+        with pm.Model() as model:
+            long_only.definition(model, _multi_data(400, 2), {}, None, source)
+        assert "fs_0 - shift" not in model.named_vars
+
+        # Partial pooling with a too-short group (< period / 4) refuses the shift.
+        too_short = FourierSeasonality(
+            period=365.25,
+            series_order=2,
+            pool_type="partial",
+            tune_method="parametric",
+        )
+        with pm.Model() as model:
+            mixed_short = _multi_data(80, 1)
+            long_group = _multi_data(400, 1).assign(series="s1")
+            too_short.definition(
+                model,
+                pd.concat([mixed_short, long_group], ignore_index=True),
+                {},
+                None,
+                source,
+            )
+        assert "fs_0 - shift" not in model.named_vars
+
+    def test_auto_shift_enabled_for_mixed_coverage_with_scaled_prior(self):
+        source = _idata(
+            {"fs_0 - beta": np.random.default_rng(12).normal(0.5, 0.2, (1, 10, 4))}
+        )
+        long_group = _multi_data(400, 1)
+        short_group = _multi_data(100, 1).assign(series="s1")
+        data = pd.concat([long_group, short_group], ignore_index=True)
+        fs = FourierSeasonality(
+            period=365.25,
+            series_order=2,
+            pool_type="partial",
+            tune_method="parametric",
+        )
+        assert fs.shift_for_tune is None
+        with pm.Model() as model:
+            fs.definition(model, data, {}, None, source)
+            shift = model.named_vars["fs_0 - shift"]
+            scale = np.asarray(shift.owner.inputs[-1].eval(), dtype=float)
+        assert shift in model.free_RVs
+        np.testing.assert_allclose(scale, [365.25 / (2 * 400), 365.25 / (2 * 100)])
+
+    def test_explicit_false_disables_auto_shift(self):
+        source = _idata(
+            {"fs_0 - beta": np.random.default_rng(13).normal(0.5, 0.2, (1, 10, 4))}
+        )
+        long_group = _multi_data(400, 1)
+        short_group = _multi_data(100, 1).assign(series="s1")
+        data = pd.concat([long_group, short_group], ignore_index=True)
+        fs = FourierSeasonality(
+            period=365.25,
+            series_order=2,
+            pool_type="partial",
+            tune_method="parametric",
+            shift_for_tune=False,
+        )
+        with pm.Model() as model:
+            fs.definition(model, data, {}, None, source)
+        assert "fs_0 - shift" not in model.named_vars
+
+    def test_explicit_shift_prior_scale_uses_observation_count(self):
+        fs = FourierSeasonality(
+            period=20,
+            series_order=2,
+            tune_method="parametric",
+            shift_for_tune=True,
+        )
+        source = _idata(
+            {"fs_0 - beta": np.random.default_rng(14).normal(0.5, 0.2, (1, 10, 4))}
+        )
+        data = _single_data(10)
+        with pm.Model() as model:
+            fs.definition(model, data, {}, None, source)
+            shift = model.named_vars["fs_0 - shift"]
+            scale = float(np.asarray(shift.owner.inputs[-1].eval()))
+        assert shift in model.free_RVs
+        assert scale == pytest.approx(20 / (2 * 10))
+
 
 # ---------------------------------------------------------------------------
 # F5: UniformConstant partial transfer group scale
@@ -829,6 +928,262 @@ def test_definition_with_priors_and_no_idata_does_not_dereference_idata():
         with pm.Model() as model:
             component.definition(model, data.copy(), {}, priors, None)
         assert model.named_vars, name
+
+
+# ---------------------------------------------------------------------------
+# F13: interior nonzero starts for signed Normal/Beta constants
+# ---------------------------------------------------------------------------
+
+
+class TestSignedConstantInteriorInitval:
+    def test_normal_constant_native_initvals_break_zero_saddle(self):
+        single = _single_data()
+        multi = _multi_data()
+        expectations = {
+            "complete": ("nc_0 - c", 0.1, ()),
+            "partial": ("nc_0 - c_shared", 0.1, ()),
+            "individual": ("nc_0 - c", np.full(2, 0.1), (2,)),
+        }
+        for pool_type, (name, expected, shape) in expectations.items():
+            nc = NormalConstant(mu=0.0, sd=1.0, pool_type=pool_type)
+            data = single if pool_type == "complete" else multi
+            with pm.Model() as model:
+                nc.definition(model, data, {}, None, None)
+                out = nc._get_raw_product_initval({}, model)
+                default_init = nc._get_initval({}, model)
+            assert set(out) == {name}, pool_type
+            assert np.shape(out[name]) == shape, pool_type
+            np.testing.assert_allclose(out[name], expected)
+            # The A17 location hook is raw-product-only; the only non-raw
+            # Normal start added is the partial group-scale init (A18), never
+            # the free location variable itself.
+            if pool_type == "partial":
+                assert set(default_init) == {"nc_0 - c_sigma"}
+                assert default_init["nc_0 - c_sigma"] == pytest.approx(1.0)
+            else:
+                assert default_init == {}
+
+    def test_normal_constant_nonzero_mu_is_kept(self):
+        nc = NormalConstant(mu=2.0, sd=0.5, pool_type="complete")
+        with pm.Model() as model:
+            nc.definition(model, _single_data(), {}, None, None)
+            out = nc._get_raw_product_initval({}, model)
+        np.testing.assert_allclose(out["nc_0 - c"], 2.0)
+
+    @pytest.mark.parametrize("tune_method", ["parametric", "prior_from_idata"])
+    def test_normal_constant_transfer_branches_keep_own_start(self, tune_method):
+        rng = np.random.default_rng(4)
+        source = _idata({"nc_0 - c": rng.normal(0.4, 0.1, (1, 100))})
+        nc = NormalConstant(
+            mu=0.0, sd=1.0, pool_type="partial", tune_method=tune_method
+        )
+        priors = (
+            {"prior_nc_0 - c": pt.as_tensor(0.4)}
+            if tune_method == "prior_from_idata"
+            else None
+        )
+        with pm.Model() as model:
+            nc.definition(model, _multi_data(), {}, priors, source)
+            assert nc._get_raw_product_initval({}, model) == {}
+
+    def test_beta_constant_native_initvals_break_zero_saddle(self):
+        single = _single_data()
+        multi = _multi_data()
+        expectations = {
+            "complete": ("bc_0 - beta", 0.55, ()),
+            "partial": ("bc_0 - mu_beta", 0.55, ()),
+            "individual": ("bc_0 - beta", np.full(2, 0.55), (2,)),
+        }
+        for pool_type, (name, expected, shape) in expectations.items():
+            bc = BetaConstant(-1, 1, 1, 1, pool_type=pool_type)
+            data = single if pool_type == "complete" else multi
+            with pm.Model() as model:
+                bc.definition(model, data, {}, None, None)
+                out = bc._get_raw_product_initval({}, model)
+                assert bc._get_initval({}, model) == {}
+            assert set(out) == {name}, pool_type
+            assert np.shape(out[name]) == shape, pool_type
+            np.testing.assert_allclose(out[name], expected)
+
+    def test_beta_constant_nonzero_spanning_intervals_use_midpoint(self):
+        for lower, upper in ((0.0, 1.0), (0.5, 1.5), (-2.0, -1.0)):
+            bc = BetaConstant(lower, upper, 1, 1, pool_type="complete")
+            with pm.Model() as model:
+                bc.definition(model, _single_data(), {}, None, None)
+                out = bc._get_raw_product_initval({}, model)
+            np.testing.assert_allclose(out["bc_0 - beta"], 0.5)
+
+    def test_beta_constant_asymmetric_zero_spanning_interval(self):
+        bc = BetaConstant(-1.0, 2.0, 1, 1, pool_type="complete")
+        with pm.Model() as model:
+            bc.definition(model, _single_data(), {}, None, None)
+            out = bc._get_raw_product_initval({}, model)
+        # c_seed = 0.1 * farthest_bound = 0.2 -> beta = (0.2 + 1) / 3.
+        np.testing.assert_allclose(out["bc_0 - beta"], 0.4)
+
+    @pytest.mark.parametrize("tune_method", ["parametric", "prior_from_idata"])
+    def test_beta_constant_transfer_branches_keep_own_start(self, tune_method):
+        rng = np.random.default_rng(5)
+        source = _idata(
+            {"bc_0 - c": np.clip(rng.normal(0.4, 0.1, (1, 200)), -0.9, 0.9)}
+        )
+        bc = BetaConstant(-1, 1, 1, 1, pool_type="partial", tune_method=tune_method)
+        priors = (
+            {"prior_bc_0 - c": pt.as_tensor(0.4)}
+            if tune_method == "prior_from_idata"
+            else None
+        )
+        with pm.Model() as model:
+            bc.definition(model, _multi_data(), {}, priors, source)
+            assert bc._get_raw_product_initval({}, model) == {}
+
+    def test_centered_product_keeps_default_normal_beta_starts(self):
+        single = _single_data()
+        for constant, expected_key in (
+            (NormalConstant(0.0, 1.0, pool_type="complete"), "nc_0 - c"),
+            (BetaConstant(-1, 1, 1, 1, pool_type="complete"), "bc_0 - beta"),
+        ):
+            centered = FlatTrend(
+                intercept_mean=0.5, intercept_sd=0.1, pool_type="complete"
+            ) + constant ** FourierSeasonality(
+                30.0, 2, beta_mean=0.0, beta_sd=0.5, pool_type="complete"
+            )
+            raw = FlatTrend(
+                intercept_mean=0.5, intercept_sd=0.1, pool_type="complete"
+            ) + constant * FourierSeasonality(
+                30.0, 2, beta_mean=0.0, beta_sd=0.5, pool_type="complete"
+            )
+            with pm.Model() as centered_model:
+                centered.definition(
+                    centered_model,
+                    single.copy(),
+                    {"ft": 0, "fs": 0, "nc": 0, "bc": 0},
+                    None,
+                    None,
+                )
+                assert expected_key not in centered._get_initval({}, centered_model)
+            with pm.Model() as raw_model:
+                raw.definition(
+                    raw_model,
+                    single.copy(),
+                    {"ft": 0, "fs": 0, "nc": 0, "bc": 0},
+                    None,
+                    None,
+                )
+                assert expected_key in raw._get_initval({}, raw_model)
+
+    @pytest.mark.parametrize(
+        "factory, c_key, beta_key, beta_prefix",
+        [
+            (
+                lambda: NormalConstant(0.0, 1.0, pool_type="complete"),
+                "nc_0 - c",
+                "fs_0 - beta",
+                "nc_",
+            ),
+            (
+                lambda: BetaConstant(-1, 1, 1, 1, pool_type="complete"),
+                "bc_0 - c",
+                "fs_0 - beta",
+                "bc_",
+            ),
+        ],
+        ids=["normal", "beta"],
+    )
+    def test_raw_product_constant_does_not_stay_at_zero_saddle(
+        self, factory, c_key, beta_key, beta_prefix
+    ):
+        rng = np.random.default_rng(0)
+        dates = pd.date_range("2020-01-01", periods=180, freq="D")
+        t = np.arange(len(dates))
+        y = 2.0 + 0.4 * np.sin(2 * np.pi * t / 30.0) + rng.normal(0, 0.02, len(dates))
+        data = pd.DataFrame({"ds": dates, "y": y, "series": "a"})
+        model = FlatTrend(
+            intercept_mean=0.5, intercept_sd=0.1, pool_type="complete"
+        ) + factory() * FourierSeasonality(
+            30.0,
+            2,
+            beta_mean=0.0,
+            beta_sd=0.5,
+            pool_type="complete",
+            shrinkage_strength=1,
+        )
+        model.fit(
+            data,
+            scaler="maxabs",
+            scale_mode="complete",
+            method="mapx",
+            random_seed=42,
+            progressbar=False,
+        )
+        c_value = float(np.asarray(model.map_approx[c_key]).reshape(-1)[0])
+        beta = np.asarray(model.map_approx[beta_key], dtype=float).reshape(-1)
+        assert abs(c_value) > 0.05
+        assert np.max(np.abs(beta)) > 1e-3
+        future = model.predict(horizon=10)
+        assert np.all(np.isfinite(future["yhat_0"].to_numpy(dtype=float)))
+
+
+class TestNormalConstantPartialHierarchy:
+    @pytest.mark.parametrize(
+        "shrinkage, expected",
+        [(1.0, 1.0), (5.0, 0.2), (10.0, 0.1), (100.0, 0.1), (1000.0, 0.1)],
+    )
+    def test_partial_c_sigma_init_has_tenth_sd_floor(self, shrinkage, expected):
+        nc = NormalConstant(
+            mu=0.0, sd=1.0, pool_type="partial", shrinkage_strength=shrinkage
+        )
+        with pm.Model() as model:
+            nc.definition(model, _multi_data(), {}, None, None)
+            init = nc._get_initval({}, model)
+        assert set(init) == {"nc_0 - c_sigma"}
+        assert init["nc_0 - c_sigma"] == pytest.approx(expected)
+
+    def test_partial_c_sigma_init_uses_source_sd_when_transferred(self):
+        source = _idata({"nc_0 - c": np.full((1, 10), 0.4)})
+        nc = NormalConstant(
+            mu=0.0,
+            sd=1.0,
+            pool_type="partial",
+            tune_method="parametric",
+            override_sd_for_tune=0.05,
+            shrinkage_strength=1000,
+        )
+        with pm.Model() as model:
+            nc.definition(model, _multi_data(), {}, None, source)
+            init = nc._get_initval({}, model)
+        assert init["nc_0 - c_sigma"] == pytest.approx(0.005)
+
+    def test_partial_multi_group_offsets_are_mean_centered(self):
+        nc = NormalConstant(
+            mu=0.0, sd=1.0, pool_type="partial", shrinkage_strength=1000
+        )
+        with pm.Model() as model:
+            nc.definition(model, _multi_data(), {}, None, None)
+            c_shared = model.named_vars["nc_0 - c_shared"]
+            c_offset = model.named_vars["nc_0 - c_offset"]
+            c_sigma = model.named_vars["nc_0 - c_sigma"]
+            c = model.named_vars["nc_0 - c"]
+            fn = pytensor.function([c_shared, c_offset, c_sigma], c)
+            values = fn(0.25, np.array([1.5, -0.5]), 0.4)
+            shifted = fn(0.25, np.array([3.5, 1.5]), 0.4)
+        np.testing.assert_allclose(values, [0.65, -0.15])
+        np.testing.assert_allclose(values, shifted)
+        assert float(np.mean(values)) == pytest.approx(0.25)
+
+    def test_partial_single_group_offset_is_not_centered_away(self):
+        nc = NormalConstant(
+            mu=0.0, sd=1.0, pool_type="partial", shrinkage_strength=1000
+        )
+        with pm.Model() as model:
+            nc.definition(model, _single_data(), {}, None, None)
+            c_shared = model.named_vars["nc_0 - c_shared"]
+            c_offset = model.named_vars["nc_0 - c_offset"]
+            c_sigma = model.named_vars["nc_0 - c_sigma"]
+            c = model.named_vars["nc_0 - c"]
+            fn = pytensor.function([c_shared, c_offset, c_sigma], c)
+            values = fn(0.25, np.array([0.5]), 0.4)
+        np.testing.assert_allclose(values, [0.45])
 
 
 # ---------------------------------------------------------------------------

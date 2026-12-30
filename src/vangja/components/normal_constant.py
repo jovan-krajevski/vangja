@@ -114,6 +114,8 @@ class NormalConstant(TimeSeriesModel):
         self.override_mu_for_tune = override_mu_for_tune
         self.override_sd_for_tune = override_sd_for_tune
         self.shrinkage_strength = shrinkage_strength
+        self._native_initval_vars: list[str] = []
+        self._partial_hierarchy_sd: float | None = None
 
     def _get_params_from_idata(self, idata: az.InferenceData) -> tuple[float, float]:
         """Extract Normal prior parameters from posterior samples.
@@ -187,6 +189,7 @@ class NormalConstant(TimeSeriesModel):
                 c = pm.Deterministic(c_key, priors[f"prior_{c_key}"])
             else:
                 c = pm.Normal(c_key, mu=self.mu, sigma=self.sd)
+                self._native_initval_vars.append(c_key)
 
             return c
 
@@ -245,7 +248,9 @@ class NormalConstant(TimeSeriesModel):
                 c_shared = pm.Normal(
                     f"nc_{self.model_idx} - c_shared", mu=self.mu, sigma=self.sd
                 )
+                self._native_initval_vars.append(f"nc_{self.model_idx} - c_shared")
 
+            self._partial_hierarchy_sd = float(sd)
             c_sigma = pm.HalfNormal(
                 f"nc_{self.model_idx} - c_sigma",
                 sigma=sd / self.shrinkage_strength,
@@ -256,6 +261,8 @@ class NormalConstant(TimeSeriesModel):
                 sigma=1,
                 shape=self.n_groups,
             )
+            if self.n_groups > 1:
+                c_offset = c_offset - pm.math.mean(c_offset)
             c = pm.Deterministic(c_key, c_shared + c_offset * c_sigma)
 
             return c[self.group]
@@ -313,6 +320,7 @@ class NormalConstant(TimeSeriesModel):
                 )
             else:
                 c = pm.Normal(c_key, mu=self.mu, sigma=self.sd, shape=self.n_groups)
+                self._native_initval_vars.append(c_key)
 
             return c[self.group]
 
@@ -350,6 +358,8 @@ class NormalConstant(TimeSeriesModel):
         model_idxs["nc"] = model_idxs.get("nc", 0)
         self.model_idx = model_idxs["nc"]
         model_idxs["nc"] += 1
+        self._native_initval_vars = []
+        self._partial_hierarchy_sd = None
 
         self.group, self.n_groups, self.groups_ = get_group_definition(
             data, self.pool_type
@@ -364,7 +374,22 @@ class NormalConstant(TimeSeriesModel):
                 return self._individual_definition(model, data, priors, idata)
 
     def _get_initval(self, initvals: dict[str, float], model: pm.Model) -> dict:
-        """Get the initval of the constant parameter.
+        """Initialize the partial-pooling group scale away from the boundary.
+
+        Centered ``**`` compositions (``c * (1 + f)``) have a nonzero
+        derivative with respect to ``c`` at ``c = 0``, so the free location
+        variable keeps the default start here. Raw ``*`` compositions get a
+        saddle-breaking location start from ``_get_raw_product_initval``.
+
+        For partial pooling, ``c_sigma ~ HalfNormal(sd / shrinkage_strength)``
+        has its PyMC default start at the prior scale. With strong shrinkage
+        that scale can be orders of magnitude below ``sd`` (for example
+        ``0.001`` at ``shrinkage_strength=1000``), placing the optimizer on a
+        near-degenerate boundary and producing a poorly converged, worse MAP
+        basin. Starting ``c_sigma`` at ``max(sd / shrinkage_strength,
+        0.1 * sd)`` leaves ordinary shrinkage (``shrinkage_strength <= 10``)
+        unchanged while keeping the start at least one tenth of the base
+        scale for extreme shrinkage.
 
         Parameters
         ----------
@@ -376,9 +401,76 @@ class NormalConstant(TimeSeriesModel):
         Returns
         -------
         dict
-            Empty dictionary as no special initialization is needed.
+            Name-keyed initvals for the partial-pooling ``c_sigma`` variable.
         """
-        return {}
+        result: dict = {}
+        if self.pool_type != "partial" or self.model_idx is None:
+            return result
+        var_name = f"nc_{self.model_idx} - c_sigma"
+        var = model.named_vars.get(var_name)
+        if var is None or var not in model.free_RVs:
+            return result
+        hierarchy_sd = self._partial_hierarchy_sd
+        if hierarchy_sd is None:
+            hierarchy_sd = float(self.sd)
+        scale = max(
+            float(hierarchy_sd) / float(self.shrinkage_strength),
+            0.1 * float(hierarchy_sd),
+        )
+        result[var_name] = float(scale)
+        return result
+
+    def _get_raw_product_initval(
+        self, initvals: dict[str, float], model: pm.Model
+    ) -> dict:
+        """Return a deterministic nonzero start for a native Normal constant.
+
+        Symmetric zero-centred priors otherwise start at ``c = 0``. In a raw
+        multiplicative composition ``c * f`` with a zero-initialised partner
+        (for example Fourier coefficients), that point is a zero-gradient
+        product saddle, so both factors remain stuck at zero. Starting at the
+        prior mean when it is nonzero, and otherwise nudging by one tenth of
+        the prior standard deviation, breaks the symmetry without imposing a
+        strong location preference. This is emitted only for raw ``*``
+        operands; transferred branches keep their own source moments and emit
+        no override.
+
+        Parameters
+        ----------
+        initvals : dict[str, float]
+            Calculated initvals based on data.
+        model : pm.Model
+            The model for which the initvals will be set.
+
+        Returns
+        -------
+        dict
+            Name-keyed initvals for the native free Normal constant variable.
+        """
+        result: dict = {}
+        if not self._native_initval_vars:
+            return result
+        mu = float(self.mu)
+        sd = float(self.sd)
+        seed = mu if abs(mu) > 1e-12 else 0.1 * sd
+        if not np.isfinite(seed) or seed == 0.0:
+            return result
+        for var_name in self._native_initval_vars:
+            var = model.named_vars.get(var_name)
+            if var is None or var not in model.free_RVs:
+                continue
+            if not isinstance(var.owner.op, pm.Normal):
+                continue
+            shape = tuple(
+                int(dim) if dim is not None else int(self.n_groups)
+                for dim in var.type.shape
+            )
+            result[var_name] = (
+                float(seed)
+                if len(shape) == 0
+                else np.full(shape, float(seed), dtype=float)
+            )
+        return result
 
     def _predict_map(
         self, future: pd.DataFrame, map_approx: dict[str, np.ndarray]

@@ -378,6 +378,117 @@ class TestUncertaintyFixes:
         assert {"yhat_lower_0", "yhat_lower_1"} <= set(future.columns)
 
 
+class TestMapResidualPersistenceCorrection:
+    def test_ar1_residual_persistence_requires_positive_autocorrelation(self):
+        short = LinearTrend._ar1_residual_persistence(np.array([1.0, 2.0]))
+        assert short is None
+        constant = LinearTrend._ar1_residual_persistence(np.ones(10))
+        assert constant is None
+        alternating = LinearTrend._ar1_residual_persistence(np.array([1.0, -1.0] * 6))
+        assert alternating is None
+        residuals = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+        rho, last = LinearTrend._ar1_residual_persistence(residuals)
+        centered = residuals - residuals.mean()
+        expected_rho = np.dot(centered[:-1], centered[1:]) / np.sqrt(
+            np.dot(centered[:-1], centered[:-1]) * np.dot(centered[1:], centered[1:])
+        )
+        assert rho == pytest.approx(expected_rho)
+        assert last == pytest.approx(centered[-1])
+
+    def test_ar1_residual_persistence_caps_extreme_autocorrelation(self):
+        residuals = np.arange(20, dtype=float) ** 2
+        rho, _ = LinearTrend._ar1_residual_persistence(residuals)
+        assert rho <= 0.95
+
+    def test_training_step_days_uses_median_cadence(self):
+        daily = pd.date_range("2020-01-01", periods=5, freq="D")
+        assert LinearTrend._training_step_days(daily) == pytest.approx(1.0)
+        monthly = pd.date_range("2020-01-01", periods=5, freq="MS")
+        assert LinearTrend._training_step_days(monthly) > 27.0
+
+    def test_map_residual_persistence_applies_only_to_future_rows(self, monkeypatch):
+        model = FlatTrend()
+        model.fit(
+            _daily_data(10),
+            method="mapx",
+            random_seed=1,
+            progressbar=False,
+        )
+        monkeypatch.setattr(
+            model,
+            "_ar1_residual_persistence",
+            lambda residuals: (0.8, 2.0),
+        )
+        future = model._make_future_df(5, freq="D")
+        forecasts = np.zeros((1, len(future)))
+        corrected = model._apply_map_residual_persistence_correction(forecasts, future)
+        group_max = pd.Timestamp(model.data["ds"].max())
+        future_rows = (future["ds"] > group_max).to_numpy()
+        expected = np.zeros(len(future))
+        # Endpoint attenuation rho**2 at h=1, AR(1) propagation rho**h thereafter,
+        # bounded to the 3-step persistence horizon (h=4, 5 are zero).
+        expected[future_rows] = [
+            2.0 * 0.8 ** (h + 1) if h <= 3 else 0.0 for h in range(1, 6)
+        ]
+        np.testing.assert_allclose(corrected[0], expected)
+        np.testing.assert_allclose(corrected[0, ~future_rows], 0.0)
+
+    def test_map_residual_persistence_extends_ar1_decay_below_old_gate(
+        self, monkeypatch
+    ):
+        model = FlatTrend()
+        model.fit(
+            _daily_data(10),
+            method="mapx",
+            random_seed=1,
+            progressbar=False,
+        )
+        future = model._make_future_df(5, freq="D")
+        forecasts = np.zeros((1, len(future)))
+        group_max = pd.Timestamp(model.data["ds"].max())
+        future_rows = (future["ds"] > group_max).to_numpy()
+        # rho=0.6 was below the old rho>=0.707 half-life activation gate but
+        # must still get a continuous, nonzero AR(1) correction through h=3.
+        monkeypatch.setattr(
+            model, "_ar1_residual_persistence", lambda residuals: (0.6, 2.0)
+        )
+        corrected = model._apply_map_residual_persistence_correction(forecasts, future)
+        expected = np.zeros(len(future))
+        expected[future_rows] = [
+            2.0 * 0.6 ** (h + 1) if h <= 3 else 0.0 for h in range(1, 6)
+        ]
+        np.testing.assert_allclose(corrected[0], expected)
+        assert np.all(corrected[0, future_rows][:3] > 0.0)
+        assert np.all(corrected[0, future_rows][3:] == 0.0)
+
+    def test_map_residual_persistence_skips_non_map_methods(self, monkeypatch):
+        model = FlatTrend()
+        model.fit(
+            _daily_data(10),
+            method="mapx",
+            random_seed=1,
+            progressbar=False,
+        )
+        model.method = "nuts"
+        future = model._make_future_df(3, freq="D")
+        forecasts = np.ones((1, len(future)))
+        corrected = model._apply_map_residual_persistence_correction(forecasts, future)
+        np.testing.assert_array_equal(corrected, forecasts)
+
+    def test_map_residual_persistence_no_future_rows_returns_unchanged(self):
+        model = FlatTrend()
+        model.fit(
+            _daily_data(10),
+            method="mapx",
+            random_seed=1,
+            progressbar=False,
+        )
+        future = model._make_future_df(0, freq="D")
+        forecasts = np.ones((1, len(future)))
+        corrected = model._apply_map_residual_persistence_correction(forecasts, future)
+        np.testing.assert_array_equal(corrected, forecasts)
+
+
 class TestWaicSummaryPlotting:
     def _trace_with_ll(self, values):
         ll = np.asarray(values, dtype=float).reshape(1, 6, 4)
