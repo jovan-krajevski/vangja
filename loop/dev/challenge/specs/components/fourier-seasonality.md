@@ -2,8 +2,8 @@
 spec_id: components/fourier-seasonality
 title: FourierSeasonality component contract
 status: verified
-revision: 6
-last_updated: "2026-12-30T14:19:11+00:00"
+revision: 7
+last_updated: "2027-01-01T19:10:02+00:00"
 current_code_refs:
   - "src/vangja/components/fourier_seasonality.py:FourierSeasonality"
 related_specs:
@@ -16,6 +16,7 @@ related_tests:
   - tests/test_regularization.py
 ledger_ids:
   - A20
+  - A21
   - A4
   - A5
   - A11
@@ -42,15 +43,15 @@ t_days=days(ds); θ_h(t)=2πh(t_days+shift)/period; design matrix columns in ord
 
 ## 3. Mathematical specification
 
-y(t) = Σ_h 2H basis * beta. Complete beta ~ Normal(beta_mean,beta_sd); partial adds shrinkage-scaled group deviations; shrinkage higher = stronger pooling. Transfer parametric matches Normal mean/sd per coefficient; prior_from_idata joint MVN across beta or individual marginal path; missing source falls back explicitly. Shift_for_tune adds shift RV Normal(0, period/(2*n_obs_g)) (scalar complete, vector per group), auto-enabled only for mixed-coverage partial/individual multi-group components (candidate E-0006; see components/fourier-shift-for-tune), and a phase-invariant energy grid. Seasonal potential one-sided cap as in `matrices/math-sign-gradient-matrix`.
+y(t) = Σ_h 2H basis * beta. Complete beta ~ Normal(beta_mean,beta_sd); partial adds shrinkage-scaled group deviations; shrinkage higher = stronger pooling. Transfer parametric matches Normal mean/sd per coefficient; prior_from_idata joint MVN across beta or individual marginal path; missing source falls back explicitly. Shift_for_tune adds shift RV Normal(location_g, period/(2*span_g)) (scalar complete, vector per group), where location_g is the training-data measured source-to-target phase offset and span_g the group calendar span; auto-enabled for under-covered complete transfer targets (period/4 <= pooled span < period/2) and partial/individual multi-group components whose groups all span at least period/8 (A22; see components/fourier-shift-for-tune), and a phase-invariant energy grid. Seasonal potential one-sided cap as in `matrices/math-sign-gradient-matrix`.
 
 ## 4. Assumptions, identifiability, and justification
 
-Fourier basis pairs must match prediction and coefficient ordering; period in calendar days prevents mis-specified non-daily data. Raw multiplicative products create scale/phase identifiability concerns; shift_for_tune auto mode keeps complete pooling and homogeneously covered components unshifted and is experimental.
+Fourier basis pairs must match prediction and coefficient ordering; period in calendar days prevents mis-specified non-daily data. Raw multiplicative products create scale/phase identifiability concerns; shift_for_tune auto mode uses the transferred prior as phase reference; complete pooling keeps long-history (>= period/2) and too-short (< period/4) components unshifted, while partial/individual components enable per-group shifts whenever every group spans at least period/8 (homogeneous long/short and mixed coverage).
 
 ## 5. Code-to-spec mapping
 
-`FourierSeasonality.__init__`, `_fourier_series`, `_definition` pool branches, transfer branches, `_predict_map`/`_predict_mcmc`, shift helper; docs formula corrected DOC-1.
+`FourierSeasonality.__init__`, `_fourier_series`, `_definition` pool branches, transfer branches, `_predict_map`/`_predict_mcmc`, shift helpers (`_shift_enabled`, `_shift_prior_scale`, `_shift_prior_location`, `_measure_group_phase_shift`); docs formula corrected DOC-1.
 
 ## 6. Contracts and invariants
 
@@ -66,7 +67,7 @@ probe edits source code or spec files.
 
 ## 8. Empirical status
 
-Candidate E-0006 auto shift improves M4-RADTKE with other measured transfer cases unchanged; A4 empirical decision still pending full guardrail confirmation; Fourier docs sign was documentation-only.
+Candidate E-0004 in campaign `challenge-20261230T180824Z-206775` scales the shift prior to `period/n_obs_g` and enables a scalar shift for under-covered complete transfer targets, improving M3-RADTKE and M4-RADTKE development metrics with M3-SMARTHOME unchanged (details in components/fourier-shift-for-tune). Candidate E-0014 (current working tree) replaces that centre/scale with training-measured `location_g` and `period/(2*span_g)`, improving all four metrics on both M3-RADTKE transfer arms and M4-RADTKE with M3-SMARTHOME unchanged; Fourier docs sign was documentation-only.
 
 ## 9. Update and reversal instructions
 
@@ -119,3 +120,33 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** candidate implemented; awaiting campaign decision
 - **files/tests changed:** see components/fourier-shift-for-tune challenge log entry
 - **open risks / follow-up:** full four-family guardrail run pending
+### 2026-12-30T19:57:46+00:00 — E-0004-h-004-fourier-shift-for-tune
+
+- **actor/tool:** challenge-loop/worker
+- **working-tree hash:** candidate workspace (see campaign experiment backup)
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-004-fourier-shift-for-tune
+- **observed:** shift_for_tune prior scale is now period/n_obs_g with complete under-covered auto-enable; phase-invariant energy cap verified for both complete and partial pooling; M3-RADTKE and M4-RADTKE improve, M3-SMARTHOME unchanged.
+- **decision:** candidate implemented; awaiting campaign decision
+- **files/tests changed:** see components/fourier-shift-for-tune challenge log and ledger A4
+- **open risks / follow-up:** full guardrail run by campaign engine
+### 2026-12-30T21:21:04+00:00 — E-0007-h-007-transfer-regularization
+
+- **actor/tool:** challenge-loop/worker
+- **working-tree hash:** candidate workspace (see campaign experiment backup)
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-007-transfer-regularization: individual-pooling per-coefficient seasonal transfer cap standardized by source posterior variance; P-COMP-FOURIER-001 plus tests/test_regularization.py
+- **observed:** individual cap now divides the energy excess by 2*sigma_old,k^2 with degenerate all-zero-sd fallback; M3-STOCKS transfer_only 32/32 metrics improved >1% and 0 regressions, M4-STOCKS transfer_only 32/32 improved and 0 regressions; other target/guardrail cases bit-identical.
+- **decision:** candidate implemented; awaiting campaign decision
+- **files/tests changed:** `src/vangja/components/fourier_seasonality.py`, `tests/test_regularization.py`, `core/transfer-regularization-potentials.md`, `matrices/math-sign-gradient-matrix.md`, ledger A21
+- **open risks / follow-up:** standardized individual cap breaks exact cross-mode proportional-rescaling equality for non-uniform source variances; full guardrail run by campaign engine
+### 2026-12-30T22:08:07+00:00 — E-0014-h-follow-014
+
+- **actor/tool:** challenge-loop/worker
+- **working-tree hash:** candidate workspace (see campaign experiment backup)
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-FOLLOW-014: data-adaptive shift prior location/scale
+- **observed:** shift prior `Normal(location_g, period/(2*span_g))` with training-measured phase alignment; M3-RADTKE and M4-RADTKE improve all four metrics, M3-SMARTHOME unchanged.
+- **decision:** candidate implemented; awaiting campaign decision
+- **files/tests changed:** see components/fourier-shift-for-tune challenge log and ledger A4
+- **open risks / follow-up:** full guardrail run by campaign engine

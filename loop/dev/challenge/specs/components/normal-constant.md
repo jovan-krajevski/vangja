@@ -2,8 +2,8 @@
 spec_id: components/normal-constant
 title: NormalConstant component contract
 status: verified
-revision: 6
-last_updated: "2026-12-30T14:00:47+00:00"
+revision: 7
+last_updated: "2026-12-30T20:58:15+00:00"
 current_code_refs:
   - "src/vangja/components/normal_constant.py:NormalConstant"
 related_specs:
@@ -158,4 +158,14 @@ one exists. Never create a git commit or push from the loop.
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
 - **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/normal-constant.md`
+- **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T20:58:15+00:00 — challenge-20261230T180824Z-206775
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `a3dc2b0fe9f382ef3e528dd2a9c1eb66e9061bc47bd34ff0e6e763d4cd8942c8`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-006-normal-beta-constants: Challenge NormalConstant and BetaConstant transfer/anchors and operator behavior
+- **observed:** {"verdict": "refine", "rationale": "A22 is a 3-line, mathematically sound change to BetaConstant._partial_definition: it projects `beta_offset` onto the zero-sum subspace when n_groups>1, making `mu_beta` the exact population mean in Beta space. The prior penalty on the uncentered offsets (0.5*sum(offset^2)) pins the common-mean direction to zero, so there is no flat direction in the MAP objective, and the change mirrors the already-accepted NormalConstant A18 convention (src/vangja/components/beta_constant.py lines ~325-334; tests/test_components_audit_fixes.py::TestBetaConstantPartialHierarchy is correct, including the singleton no-centering case). The improvement is real and not a font/scale/sign artifact: on M2-BETA `positive_interval_probe` (partial BetaConstant ** partial Fourier, shrinkage=1000) five of six product series improve on all four metrics and the net MSE across series drops ~1.7%, concentrated in winter_1 (MSE -7.56%, MAE -5.16%, MAPE -7.33%, RMSE -3.85%), winter_2 MSE -1.88%, summer_2 MSE -1.77%; MAP diagnostics stay normal (status 0, success 1) and the objective improves from fun=-4237.18 to -4258.22, i.e. the centered parameterization finds a genuinely better MAP point rather than a worse basin. However, two things should be fixed before acceptance: (1) the reported claim in ledger A22 and in components/beta-constant.md, components/constants-operator-conventions.md and models/constant-operator-shared-anchor-investigation.md that '23/24 positive-probe metrics improve' is not recomputable from the artifact - the all_year series regresses on all four metrics (MAE 79.6898->79.7905, MAPE 0.0178005->0.0178205, MSE 10150.26->10161.23, RMSE 100.7485->100.8029), so the true count is 20/24 (which does match the worker's own '5 of 6 windows on all four metrics' statement); (2) the evidence base is a single case, single canonical config, MAP-only - the worker's shrinkage sweep recorded only all_year metrics, so the winter_1 gain is not verified at shrinkage
+- **decision:** reject candidate
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/beta-constant.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/beta_constant.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

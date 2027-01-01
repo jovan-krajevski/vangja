@@ -117,14 +117,17 @@ crash fix, for partial-pooling changepoint transfer.
   `n_groups == 1` and document that choice.
 - **Guard tests:** `tests/test_components_audit_fixes.py` F3 shape tests.
 
-## A4. FourierSeasonality `shift_for_tune` is now implemented (was a no-op), with candidate E-0006 auto phase-shift policy
+## A4. FourierSeasonality `shift_for_tune` is now implemented (was a no-op), with candidate E-0006 auto phase-shift policy, candidate E-0004 scale/complete-pooling extension, and candidate E-0014 data-adaptive phase location/scale
 
-**Status:** **accepted** in campaign `challenge-20261230T004647Z-97667`
-(E-0006; development-only evidence, commit `8f676ad`).
+**Status:** E-0006 **accepted** in campaign `challenge-20261230T004647Z-97667`
+(development-only evidence, commit `8f676ad`); E-0004 **accepted** in campaign
+`challenge-20261230T180824Z-206775`. Candidate E-0014 pending campaign
+`challenge-20261230T180824Z-206775` confirmation (current working tree).
 
 - **Files/functions:** `src/vangja/components/fourier_seasonality.py`,
   `_complete_definition`, `_partial_definition`, `_individual_definition`,
-  `_shift_enabled`, `_shift_prior_scale`, `_group_observation_counts`,
+  `_shift_enabled`, `_shift_prior_scale`, `_shift_prior_location`,
+  `_measure_group_phase_shift`, `_group_observation_counts`,
   `_group_observation_spans`, `_fourier_series`, `_predict_map`, `_predict_mcmc`.
 - **Old (`git HEAD`):** `shift_for_tune` was stored but never used in any
   definition; predictions only used an externally supplied `fs_i - shift`
@@ -137,52 +140,203 @@ crash fix, for partial-pooling changepoint transfer.
   bases were phase-shifted symbolically, and the same learned shift was used
   in MAP/MCMC prediction. No shift RV without an active transfer prior. Default
   was `False`, so no shipped model case used a shift.
-- **Candidate E-0006 (current working tree):** `shift_for_tune` defaults to
-  `None` (auto). Auto mode enables the shift only for partial/individual
-  components with `n_groups > 1` whose group calendar spans mix coverage:
-  every group spans at least `period / 4` days, at least one spans at least
-  `period / 2` days (phase anchor), and at least one spans less than
-  `period / 2` days (under-covered phase). Explicit `True`/`False` still
-  override. When enabled, the shift prior scale is
-  `period / (2 * n_obs_g)` per group (scalar for complete pooling), bounding
-  the phase correction by each group's observation resolution instead of an
-  unidentifiable quarter-period prior. Training/prediction basis and
-  phase-invariant full-period seasonal energy potential are unchanged in
-  form.
+- **Candidate E-0006 (accepted baseline for campaign
+  challenge-20261230T180824Z-206775):** `shift_for_tune` defaults to `None`
+  (auto). Auto mode enables the shift only for partial/individual components
+  with `n_groups > 1` whose group calendar spans mix coverage: every group
+  spans at least `period / 4` days, at least one spans at least `period / 2`
+  days (phase anchor), and at least one spans less than `period / 2` days
+  (under-covered phase). Explicit `True`/`False` still override. When enabled,
+  the shift prior scale is `period / (2 * n_obs_g)` per group (scalar for
+  complete pooling), bounding the phase correction by each group's observation
+  resolution instead of an unidentifiable quarter-period prior.
+  Training/prediction basis and phase-invariant full-period seasonal energy
+  potential are unchanged in form.
+- **Candidate E-0004 (accepted baseline for campaign
+  challenge-20261230T180824Z-206775):** the shift prior scale becomes
+  `period / n_obs_g` per group (one full observation spacing instead of half),
+  and `shift_for_tune=None` auto mode additionally enables a scalar shift for
+  complete-pooling transfer targets whose pooled calendar span lies in
+  `[period/4, period/2)` days. The transferred prior supplies the phase anchor
+  for this under-covered complete target; complete histories spanning at least
+  `period/2` identify phase on their own and stay unshifted, as do histories
+  shorter than `period/4`. Partial/individual mixed-coverage gating is
+  unchanged, and no shift RV is ever created without an active transfer prior.
+- **Candidate E-0014 (current working tree, campaign
+  challenge-20261230T180824Z-206775):** the shift prior becomes
+  `shift ~ Normal(location_g, period / (2 * span_g))`: per group, `location_g`
+  is the source-to-target phase offset measured on the target's own training
+  observations by projecting the transferred seasonal curve onto the target
+  series after a linear-trend and intercept nuisance and taking the local
+  alignment minimum nearest to zero (`_shift_prior_location`,
+  `_measure_group_phase_shift`); `span_g` is the group's calendar span in days
+  (phase resolution over the observed window). For partial/individual pools the
+  location is a length-`n_groups` vector; for complete pooling it is scalar.
+  The gate, shapes, symbolic shift application, phase-invariant seasonal
+  potential and no-shift-without-transfer rule are unchanged; a group falls
+  back to location 0 when no local minimum improves the nuisance-adjusted fit
+  or it has fewer than three rows/zero variance.
 - **Why changed:** a free time shift rotates the Fourier basis and is
   redundant with rotating `beta`; a wide `Normal(0, period/4)` prior creates a
   phase ridge that can erase the transferred prior phase on short histories.
-  The mixed-coverage auto gate enables relative phase alignment only when an
-  anchored group fixes phase and a short group needs alignment; complete
-  pooling, homogeneous coverage and short groups (`< period/4`) stay
-  unshifted, preserving transferred phase information elsewhere.
-- **Impact:** `shift_for_tune=None` (default) now changes graph/forecasts for
-  mixed-coverage partial/individual transfer components. Models that pass
-  `shift_for_tune=False` or have complete/homogeneous/too-short coverage are
-  unchanged. Explicitly passing `shift_for_tune=True` now uses the
-  observation-count prior scale instead of `period/4`.
-- **Empirical evidence (development only):** campaign baseline
-  `challenge-20261230T004647Z-97667` (`E-0004-h-002-constant-operator-vs-anchor`
-  artifacts), target cases M3-RADTKE, M3-SMARTHOME, M4-RADTKE:
-  - M4-RADTKE: MAE `17.032967 -> 16.760660` (-1.60%), MAPE
-    `0.879236 -> 0.864996` (-1.62%), MSE `459.366891 -> 446.665863`
-    (-2.76%), RMSE `21.432846 -> 21.134471` (-1.39%); status passed both.
-    The year Fourier component (period 365.25, partial groups bike sales train
-    span 105 days and temperature span 821 days) auto-enables the shift; the
-    learned MAP shift is -1.676 days for `bike_sales` (prior scale 1.723) and
-    +0.011 days for `temperature` (prior scale 0.222), so the long anchor
-    group stays locked to the transferred phase while the short group absorbs
-    the relative phase offset. Quarter/month/week components stay unshifted
-    (homogeneous/short gate).
-  - M3-RADTKE and M3-SMARTHOME: zero metric deltas (complete pooling and
-    too-short groups do not auto-enable).
-  - Diagnostic guardrail cases run by the worker
-    (M2-RADTKE-HIER, M2-PARTIAL, M3-SYNTHETIC, M4-SYNTHETIC, M4-SMARTHOME):
-    zero metric deltas and unchanged statuses.
-  - Artifacts:
-    `loop/dev/challenge/campaigns/challenge-20261230T004647Z-97667/experiments/E-0006-h-004-fourier-shift-for-tune/worker_artifacts/diag_target.json`,
-    `diag_guardrails.json` and `diag_shift_values.json`. Full 22-case guardrail
-    run left to the campaign engine.
+  The E-0006 mixed-coverage auto gate enables relative phase alignment only
+  when an anchored group fixes phase and a short group needs alignment. In
+  campaign `challenge-20261230T180824Z-206775` two limitations were addressed:
+  (a) the half-spacing prior `period/(2*n_obs_g)` made the transfer correction
+  prior-limited on short targets, while one full observation spacing
+  `period/n_obs_g` is the natural temporal resolution of the phase; (b)
+  complete-pooling transfer targets with an under-covered history in
+  `[period/4, period/2)` have no target group to anchor phase, so the
+  transferred prior is the phase anchor and one scalar shift aligns it.
+  Complete long histories and `< period/4` histories remain unshifted, and
+  homogeneous/complete coverage keeps its original behavior. Candidate E-0014
+  addresses the remaining prior-limitedness of the zero-centred count scale:
+  its dev sweep still improved up to k=1.5, but selecting a multiplier from
+  test-horizon metrics would be test-set fitting and the training likelihood
+  is too shallow to identify the shift unaided. Centring the prior on the
+  training-data measured source-to-target phase alignment supplies the phase
+  direction without a tuned multiplier, and scaling by `period/(2*span_g)`
+  sets the spread from the observed calendar window (gaps/repeated dates do
+  not inflate the effective resolution). The nearest-to-zero local alignment
+  minimum avoids aliased multi-cycle minima on short target arcs, and only
+  training rows of the target group and the transferred source beta mean are
+  used (never the forecast horizon).
+- **Impact:** `shift_for_tune=None` (default) changes graph/forecasts for
+  mixed-coverage partial/individual transfer components and for
+  complete-pooling transfer targets with `period/4 <= span < period/2`: the
+  prior location is the measured phase offset and the prior scale is
+  `period/(2*span_g)`. Models that pass `shift_for_tune=False` or have long
+  complete, homogeneous, or too-short coverage are unchanged. Explicitly
+  passing `shift_for_tune=True` also uses the measured location and span scale
+  instead of `Normal(0, period/n_obs_g)` (E-0004) or `Normal(0, period/4)`
+  (pre-E-0006 A4). Thus only M3-RADTKE and M4-RADTKE change among the 22
+  canonical cases.
+- **Empirical evidence (development only):**
+  - E-0006 (previous accepted, retained for history): campaign baseline
+    `challenge-20261230T004647Z-97667`
+    (`E-0004-h-002-constant-operator-vs-anchor` artifacts), target cases
+    M3-RADTKE, M3-SMARTHOME, M4-RADTKE:
+    - M4-RADTKE: MAE `17.032967 -> 16.760660` (-1.60%), MAPE
+      `0.879236 -> 0.864996` (-1.62%), MSE `459.366891 -> 446.665863`
+      (-2.76%), RMSE `21.432846 -> 21.134471` (-1.39%); status passed both.
+      The year Fourier component (period 365.25, partial groups bike sales
+      train span 105 days and temperature span 821 days) auto-enables the
+      shift; the learned MAP shift is -1.676 days for `bike_sales` (prior scale
+      1.723) and +0.011 days for `temperature` (prior scale 0.222). Quarter/
+      month/week components stay unshifted (homogeneous/short gate).
+    - M3-RADTKE and M3-SMARTHOME: zero metric deltas (complete pooling and
+      too-short groups do not auto-enable).
+    - Diagnostic guardrail cases run by the worker
+      (M2-RADTKE-HIER, M2-PARTIAL, M3-SYNTHETIC, M4-SYNTHETIC,
+      M4-SMARTHOME): zero metric deltas and unchanged statuses.
+    - Artifacts:
+      `loop/dev/challenge/campaigns/challenge-20261230T004647Z-97667/experiments/E-0006-h-004-fourier-shift-for-tune/worker_artifacts/diag_target.json`,
+      `diag_guardrails.json` and `diag_shift_values.json`.
+  - E-0004 (accepted campaign `challenge-20261230T180824Z-206775` baseline):
+    target cases M3-RADTKE, M3-SMARTHOME, M4-RADTKE (worker diagnostics):
+    - M3-RADTKE (complete target span 105 d, scalar shift auto-enabled):
+      parametric MAE `17.336757 -> 16.305544` (-5.95%), MAPE
+      `0.898547 -> 0.840988` (-6.41%), MSE `472.347304 -> 426.514630`
+      (-9.70%), RMSE `21.733552 -> 20.652231` (-4.98%), relative_mae
+      `0.432543 -> 0.406815`; prior_from_idata MAE
+      `17.355444 -> 16.347986` (-5.81%), MAPE `0.898997 -> 0.843057` (-6.22%),
+      MSE `473.372720 -> 428.309180` (-9.52%), RMSE
+      `21.757130 -> 20.695632` (-4.88%), relative_mae
+      `0.433009 -> 0.407874`; baseline arm unchanged; status passed.
+    - M4-RADTKE: MAE `16.743519 -> 15.992906` (-4.48%), MAPE
+      `0.864824 -> 0.829459` (-4.09%), MSE `445.453776 -> 413.375199`
+      (-7.20%), RMSE `21.105776 -> 20.331630` (-3.67%); status passed.
+      Learned MAP shifts: `bike_sales` -7.408 d (prior sd 3.446 d),
+      `temperature` +0.044 d (prior sd 0.444 d).
+    - M3-SMARTHOME: zero metric deltas (all groups span 90 d < period/4; gate
+      disabled). Learned M3-RADTKE MAP shifts: -7.591 d (parametric), -7.458 d
+      (prior_from_idata), prior sd 3.446 d (106 rows).
+    - Prior-scale sweep (k in `0.5..2.0` times `period/n_obs_g`): monotone
+      improving from k=0.5 to the natural resolution scale k=1, continues to an
+      empirical interior peak near k=1.5 (M4-RADTKE MAE 15.516, M3-RADTKE
+      parametric MAE 15.812), degrades by k=2 (M4-RADTKE MAE 15.840, M3-RADTKE
+      16.144 vs 15.993 at k=1). k=1 is retained as the principled observation
+      spacing rather than tuning to the peak.
+    - Selected guardrail diagnostics (M4-SMARTHOME, M3-SYNTHETIC,
+      M4-SYNTHETIC, M2-RADTKE-HIER) recorded in
+      `diag_final_candidate.json`; full 22-case guardrail run left to the
+      campaign engine.
+    - Artifacts under
+      `loop/dev/challenge/campaigns/challenge-20261230T180824Z-206775/experiments/E-0004-h-004-fourier-shift-for-tune/worker_artifacts/`:
+      `diag_shift_variants.json`, `diag_shift_variants_summary.json`,
+      `diag_candidate_details.json`, `diag_final_candidate.json` (plus
+      scripts/logs).
+  - E-0014 (current candidate): campaign baseline
+    `challenge-20261230T180824Z-206775`, target cases M3-RADTKE,
+    M3-SMARTHOME, M4-RADTKE (`diag_baseline_vs_candidate.json`):
+    - M3-RADTKE (complete, span 105 d, n_obs 106): measured location
+      -19.615 d, span scale 1.739 d; learned MAP shifts -21.489 d (parametric),
+      -21.521 d (prior_from_idata). Parametric MAE `16.305544 -> 15.906471`
+      (-2.45%), MAPE `0.840988 -> 0.831522` (-1.13%), MSE
+      `426.514630 -> 409.388378` (-4.02%), RMSE `20.652231 -> 20.233348`
+      (-2.03%); prior_from_idata MAE `16.347986 -> 15.904321` (-2.71%), MAPE
+      `0.843057 -> 0.831903` (-1.32%), MSE `428.309180 -> 409.298569` (-4.44%),
+      RMSE `20.695632 -> 20.231129` (-2.24%). No-transfer baseline arm
+      unchanged (MAE 138.943599, jac_l2 45.245).
+    - M4-RADTKE: measured locations -19.615 d (`bike_sales`, scale 1.739 d) and
+      0.0 d (`temperature`, scale 0.2224 d); learned MAP shifts -21.540 d and
+      +0.011 d. MAE `15.992906 -> 15.595035` (-2.49%), MAPE
+      `0.829459 -> 0.820029` (-1.14%), MSE `413.375199 -> 397.786051` (-3.77%),
+      RMSE `20.331630 -> 19.944574` (-1.90%).
+    - M3-SMARTHOME unchanged (all groups span 90 d < period/4; gate disabled).
+    - Zero-centred k-sweep on both targets (`diag_k_sweep.json`) reproduces
+      the E-0004 shape: k=0.75 -> 1.0 -> 1.25 -> 1.5 improves
+      (M3 parametric MAE 16.731 -> 16.306 -> 15.917 -> 15.812; M4 16.391 ->
+      15.993 -> 15.601 -> 15.516), then degrades at k=1.75/2.0 (M3 15.957/16.144,
+      M4 15.601/15.840). The measured-anchor candidate does not use this
+      test-horizon sweep; its location comes from training rows only.
+    - Convergence: E-0004 baseline transfer-arm jac_l2 0.0236 (M3 parametric) /
+      0.0096 (M3 prior_from_idata) / 0.3738 (M4); E-0014 candidate 0.0182 /
+      0.0056 / 0.2252 (all L-BFGS-B status 0, success 1). The candidate delta is
+      not convergence-driven.
+    - Robustness: shifting the measured location by -5/+5 d still improves
+      both targets (M3 parametric MAE 16.172/15.812, M4 15.716/15.544);
+      scaling the span scale by c=0.5..2.0 stays within or better than the
+      E-0004 baseline (M3 15.860-16.164, M4 15.543-15.896;
+      `diag_anchor_sweep.json`, `diag_scale_sweep.json`).
+    - Artifacts under
+      `loop/dev/challenge/campaigns/challenge-20261230T180824Z-206775/experiments/E-0014-h-follow-014/worker_artifacts/`:
+      `diag_candidate.json`, `diag_baseline_vs_candidate.json`,
+      `diag_k_sweep.json`, `diag_anchor_sweep.json`, `diag_scale_sweep.json`
+      (plus scripts/logs).
+- **How to revert candidate E-0014 to the E-0004 baseline:** in
+  `src/vangja/components/fourier_seasonality.py` restore `_shift_prior_scale`
+  to `counts = self._group_observation_counts(); scales = self.period / counts`
+  and its one-observation-spacing docstring; delete `_shift_prior_location` and
+  `_measure_group_phase_shift`; in all three definitions replace
+  `mu=self._shift_prior_location(data, transferred_beta_mean)` with `mu=0`;
+  restore the class docstring zero-centred `period / n_obs_g` text and both
+  Fourier specs. Update tests:
+  `test_auto_shift_enabled_for_mixed_coverage_with_scaled_prior` back to
+  `[365.25 / 400, 365.25 / 100]` and remove its location assertion;
+  `test_auto_shift_enabled_for_undercovered_complete_transfer` back to
+  `365.25 / 120` and remove its location assertion; restore
+  `test_explicit_shift_prior_scale_uses_observation_count` to `20 / 10`; remove
+  `test_shift_prior_scale_uses_calendar_span_not_row_count`,
+  `test_shift_prior_location_measures_source_target_phase_offset` and
+  `test_shift_prior_location_falls_back_to_zero_without_information`. Restore
+  this ledger entry.
+- **How to revert candidate E-0004 to the pre-experiment E-0006 baseline:** in
+  `src/vangja/components/fourier_seasonality.py` restore
+  `scales = self.period / (2.0 * counts)` in `_shift_prior_scale` and its
+  half-spacing docstring; in `_shift_enabled` delete the complete-pooling
+  span branch and restore
+  `if self.pool_type == "complete" or self.n_groups < 2: return False`;
+  restore the class docstring auto-mode and scale text. Update tests:
+  `test_auto_shift_enabled_for_mixed_coverage_with_scaled_prior` back to
+  `365.25 / (2 * 400)` and `365.25 / (2 * 100)`;
+  `test_explicit_shift_prior_scale_uses_observation_count` back to
+  `20 / (2 * 10)`; remove
+  `test_auto_shift_enabled_for_undercovered_complete_transfer` and
+  `test_phase_invariant_regularization_with_complete_auto_shift`; remove the
+  complete too-short assertion added to
+  `test_auto_shift_disabled_for_complete_and_homogeneous_coverage`; restore
+  both Fourier specs and this ledger entry.
 - **How to revert candidate E-0006 to pre-candidate A4:** in
   `src/vangja/components/fourier_seasonality.py` restore
   `shift_for_tune: bool = False` default and docstring; delete
@@ -200,9 +354,17 @@ crash fix, for partial-pooling changepoint transfer.
   `if self._shift_enabled(...) ...` blocks; remove shift selection from
   `_predict_map`; in `_predict_mcmc` restore the old scalar
   `shift = trace["posterior"].get(...); shift = shift.mean()`.
-- **Guard tests:** `tests/test_components_audit_fixes.py` F4 tests,
+- **Guard tests:** `tests/test_components_audit_fixes.py` F4 tests
+  (`TestFourierShiftForTune`, including
+  `test_auto_shift_enabled_for_mixed_coverage_with_scaled_prior`,
+  `test_auto_shift_enabled_for_undercovered_complete_transfer`,
+  `test_explicit_shift_prior_scale_uses_calendar_span`,
+  `test_shift_prior_scale_uses_calendar_span_not_row_count`,
+  `test_shift_prior_location_measures_source_target_phase_offset`,
+  `test_shift_prior_location_falls_back_to_zero_without_information`),
   `tests/test_regularization.py`
-  `test_phase_invariant_regularization_with_shift_for_tune` and
+  `test_phase_invariant_regularization_with_shift_for_tune`,
+  `test_phase_invariant_regularization_with_complete_auto_shift` and
   `tests/test_components.py`.
 
 ## A5. LinearTrend `delta_sd=None` orphan `tau` removed under delta transfer
@@ -389,8 +551,9 @@ crash fix, for partial-pooling changepoint transfer.
 
 ## A16. UniformConstant anchored partial group-deviation scale floor
 
-**Status:** challenge candidate from `E-0001-h-001-uniform-shared-anchor`
-(working tree; targeted M2-UNIFORM evidence only).
+**Status:** applied in committed baseline prior to campaign
+`challenge-20261230T180824Z-206775`; duplicate H-LEDGER-A16 retired from
+hypothesis seeding (target mapping was M1-* and unmeasurable).
 
 - **Files/functions:** `src/vangja/components/uniform_constant.py`,
   `_partial_definition` anchored branch.
@@ -739,8 +902,8 @@ crash fix, for partial-pooling changepoint transfer.
 
 ## A20. FourierSeasonality co-learning partial hierarchy scale
 
-**Status:** implemented working-tree fix for the remaining M4-SYNTHETIC
-baseline failure; development-only evidence.
+**Status:** accepted/applied in committed baseline; M4-SYNTHETIC baseline
+passes; duplicate H-LEDGER-A20 retired from hypothesis seeding.
 
 - **Files/functions:** `src/vangja/components/fourier_seasonality.py`
   (`_partial_definition`); `src/vangja/time_series.py` (`fit` stores
@@ -786,6 +949,111 @@ baseline failure; development-only evidence.
 - **Guard tests:** `tests/test_components_audit_fixes.py::TestFourierCoLearningHierarchyScale`,
   `tests/test_time_series.py::test_source_appended_as_group`,
   `tests/test_challenge_loop.py` (M4 synthetic fixture/gate coverage).
+
+## A21. Variance-standardized individual-pooling seasonal transfer cap
+
+**Status:** **candidate** in campaign `challenge-20261230T180824Z-206775`
+(E-0007-h-007; individual-pooling target/guardrail development evidence only;
+extends A19).
+
+- **Files/functions:** `src/vangja/components/fourier_seasonality.py`,
+  `FourierSeasonality._individual_definition` seasonal transfer potential;
+  class docstring `loss_factor_for_tune` paragraph;
+  `tests/test_regularization.py` (`TestSeasonalRegularizationScale`).
+- **Old (A19 individual-pooling per-coefficient cap):**
+  ```python
+  coef_energy = np.sum(reg_x**2, axis=0)
+  old_beta = pt.as_tensor(transferred_beta_mean)
+  ...
+  pm.Potential(
+      f"{beta_key} - loss",
+      self.loss_factor_for_tune
+      * pm.math.sum(
+          lam
+          * pm.math.sum(
+              coef_energy
+              * pm.math.minimum(
+                  0, pm.math.sqr(old_beta) - pm.math.sqr(beta)
+              ),
+              axis=-1,
+          )
+      ),
+  )
+  ```
+  i.e. `V = loss * sum_g lambda_g * sum_k E_k * min(0, beta_old,k^2 -
+  beta_new,g,k^2)` with no dependence on the source posterior uncertainty.
+- **New (individual pooling only):**
+  ```python
+  source_sd = np.asarray(beta_sd, dtype=float)
+  excess = pm.math.minimum(0, pm.math.sqr(old_beta) - pm.math.sqr(beta))
+  if np.any(source_sd > 1e-12):
+      variance_scale = 2.0 * np.maximum(source_sd**2, 1e-12)
+      excess = excess / pt.as_tensor(variance_scale)
+  pm.Potential(
+      f"{beta_key} - loss",
+      self.loss_factor_for_tune
+      * pm.math.sum(lam * pm.math.sum(coef_energy * excess, axis=-1)),
+  )
+  ```
+  i.e. `V = loss * sum_g lambda_g * sum_k E_k * min(0, beta_old,k^2 -
+  beta_new,g,k^2) / (2 * sigma_old,k^2)`, where `sigma_old,k` is the source
+  posterior standard deviation of coefficient `k` (the same scale used by the
+  transferred Normal prior `N(beta_old,k, sigma_old,k^2)`). When every source
+  coefficient has numerically zero posterior sd (degenerate point source) the
+  unstandardized A19 form is used.
+- **Why changed:** the unstandardized energy excess is in squared-y units and
+  was dominated by the transferred Gaussian prior (MAP potential values
+  <=0.35 vs logp 100-1900, E-0027). Dividing by `2 * sigma_old,k^2` puts the
+  one-sided cap in the same dimensionless log-density units as the prior and
+  weights coefficients the source pins down more tightly proportionally
+  harder, without adding a tunable hyperparameter or changing the prior,
+  sign (`V <= 0`), gate (`period > 2 * n_obs,g`), group sums or per-coefficient
+  shape-redistribution protection. The cap remains homogeneous degree 2 in the
+  coefficients. Complete and partial pooling keep the unstandardized aggregate
+  cap (the probe fixes the complete-pooling formula), and the degenerate
+  all-zero-sd fallback keeps the existing contract tests unchanged.
+- **Empirical evidence (development only, fast mapx seed 42, campaign
+  `challenge-20261230T180824Z-206775` baselines; worker diagnostics under
+  `experiments/E-0007-h-007-transfer-regularization/worker_artifacts/`):**
+  - M3-STOCKS target `transfer_only`: all 32 metrics improved >1%, 0
+    regressions (min improvement 7.33%, max 62.29%; AAPL MSE
+    `6192.88 -> 2376.3` -61.63%, MAE `53.83 -> 35.72` -33.65%); MAP converged
+    status 0, nit 2608 at maxiter=10000.
+  - M4-STOCKS affected guardrail `transfer_only`: all 32 metrics improved, 0
+    regressions vs both the default baseline (min 3.26%) and the converged
+    maxiter=30000 baseline (min 3.58%, max 29.44%); MAP converged status 0,
+    nit 3536 at maxiter=10000.
+  - M3-RADTKE, M3-SMARTHOME, M4-RADTKE, M3-STOCKS
+    `main`/`no_transfer`/`target_only`, M4-STOCKS `main` and M4-SMARTHOME are
+    bit-identical (only individual Fourier transfer with loss>0 changes).
+  - A normalization sweep `c * 2 sigma^2` for `c in {0.25, 0.5, 1, 2, 4}`
+    improved all 32 M3-STOCKS metrics with 0 regressions at every `c` and left
+    M4-STOCKS within case tolerance; `c=1` is the prior-consistent value and
+    was not tuned.
+  - Artifacts: `diag_candidate_check.json`, `diag_real_conv.json`,
+    `diag_conv.json`, `diag_variants_ind.json`.
+- **How to revert A21:**
+  1. In `src/vangja/components/fourier_seasonality.py`,
+     `FourierSeasonality._individual_definition`, remove the `source_sd` /
+     `variance_scale` standardization and restore the old
+     `coef_energy * pm.math.minimum(0, pm.math.sqr(old_beta) - pm.math.sqr(beta))`
+     potential block and the old docstring loss paragraph.
+  2. In `tests/test_regularization.py`, remove
+     `_idata_with_source_sd`, the `source_mu`/`source_sd` arguments of
+     `_expected_individual_coefficient_penalty`, and the four A21 tests
+     (`test_individual_standardizes_cap_by_source_variance`,
+     `test_individual_standardized_cap_respects_half_period_gate`,
+     `test_individual_degenerate_source_sd_uses_unstandardized_cap`,
+     `test_individual_standardized_cap_gradient_matches_finite_difference`);
+     restore `_compile` without the `idata`/`tune_method` parameters if not
+     otherwise needed.
+  3. Restore `loop/dev/challenge/specs/core/transfer-regularization-potentials.md`
+     and `loop/dev/challenge/specs/matrices/math-sign-gradient-matrix.md`
+     sections 2/3/4/6/7/8/9/10 to their pre-A21 text and remove this ledger
+     entry.
+- **Guard tests:** `tests/test_regularization.py` (including the four new
+  A21 tests), `tests/test_components.py`, `tests/test_transfer_learning.py`,
+  `tests/test_components_audit_fixes.py`.
 
 ## GATE-1. Model reference gates are one-sided on improvement
 
@@ -866,6 +1134,111 @@ baseline failure; development-only evidence.
 - **How to revert LOOP-1:** restore the old worker_status rejection branch,
   restore old prompt text, and remove the extension detached mapping.
 - **Guard tests:** `tests/test_challenge_loop.py::test_blocked_worker_response_marks_needs_human_review`.
+
+## A22. Partial/individual `shift_for_tune` auto-gate coverage policy
+
+**Status:** implemented working-tree change for H-FOLLOW-025 observability;
+development-only evidence.
+
+- **Files/functions:** `src/vangja/components/fourier_seasonality.py`
+  (`_shift_enabled`), docstrings; tests; `specs/components/fourier-shift-for-tune.md`.
+- **Old:** partial/individual auto mode enabled shifts only for mixed coverage:
+  all groups >= period/4 and at least one group >= period/2 and at least one
+  < period/2. Homogeneous long coverage (M3/M4-SYNTHETIC), near-quarter
+  homogeneous coverage (M3/M4-SMARTHOME, 90 d vs period/4=91.31 d) and stock
+  cases (89 d) had shifts disabled, making phase-alignment estimator changes
+  (H-FOLLOW-025) provable no-ops on target metrics.
+- **New:** partial/individual auto mode enables per-group shifts whenever
+  `n_groups > 1` and every group spans at least `period/8` days; transferred
+  prior supplies the phase anchor and measured-alignment prior locations are
+  learned per group. Complete pooling retains the under-covered
+  `period/4 <= span < period/2` scalar-shift window; explicit True/False
+  overrides unchanged.
+- **Why:** H-FOLLOW-025 needs homogeneous and mixed transfer targets to be
+  measurable; `period/8` is a lower useful-phase-information bound and still
+  disables groups shorter than ~46 days for annual seasonality. Shift location
+  and scale remain training-only (`_measure_group_phase_shift` and
+  `period/(2*span)`), with no test-horizon use.
+- **Empirical smoke (development-only):** after enabling, M3-SMARTHOME,
+  M4-SMARTHOME, M3-SYNTHETIC and M4-SYNTHETIC all still pass their status
+  gates; target cases now instantiate `fs_* - shift` and expose estimator
+  changes to targeted metrics.
+- **How to revert A22:** restore `_shift_enabled` partial/individual branch to
+  `(spans >= period/4).all()` plus `anchors.any() and (~anchors).any()` and
+  restore the old docstring/spec text; remove gate-policy test additions.
+- **Guard tests:** `tests/test_components_audit_fixes.py` F4 auto-shift tests.
+
+## UTIL-9. Interval diagnostics for pooled/hierarchical model cases
+
+**Status:** implemented working-tree change for H-FOLLOW-022; development-only.
+
+- **Files/functions:** `loop/dev/challenge/looplib/models.py`
+  (`_uncertainty_metrics` multi-series group-code alignment,
+  `_combine_uncertainty_metrics`, M1-MULTI-SEQ/SIM, M2 in-sample/Radkte
+  helpers, M3-RADKTE arms, M4-RADKTE, M2-RADKTE-HIER).
+- **Old:** interval diagnostics were emitted only by complete-pooling
+  M1-AIR-ADD/MULT/INFER cases. Pooled/hierarchical target cases (H-FOLLOW-022
+  targets M1-MULTI-SIM, M2-INDIVIDUAL, M2-PARTIAL, M3-RADKTE, M4-RADKTE) had
+  only point metrics, so any MAP interval calibration fix was unobservable and
+  auto-rejected.
+- **New:** `_uncertainty_metrics` aligns each target series to its model group
+  code (`yhat_<code>`, `yhat_lower_<code>`, `yhat_upper_<code>`), pools matched
+  rows across series and returns the same lower-is-better interval metrics;
+  multi-fold sequential models average per-series diagnostics. Attached to the
+  five H-FOLLOW-022 target cases and M2/HIER runners, with raw coverage/width and
+  matched rows/series count informational.
+- **Empirical smoke (development-only, seed 42):**
+  M1-MULTI-SIM coverage error 0.0232/WIS 38.29; M2-INDIVIDUAL 0.0129/585.05;
+  M2-PARTIAL 0.0163/592.53; M3-RADKTE baseline/transfer arms emit 3 metrics
+  each (`arms.*.uncertainty.*`); M4-RADKTE coverage error 0.04/WIS 141.89.
+  All point statuses remain passed.
+- **How to revert UTIL-9:** remove multi-series helper additions/calls and
+  `_combine_uncertainty_metrics`, restore single-series `_uncertainty_metrics`,
+  remove tests/spec notes.
+- **Guard tests:** `tests/test_challenge_loop.py::test_uncertainty_metrics_multi_group_contract`.
+
+## LOOP-2. Smarthome UniformConstant transfer arms (H-005)
+
+**Status:** implemented working-tree test-case fix.
+
+- **Files/functions:** `loop/dev/challenge/looplib/models.py::_run_smarthome_transfer`.
+- **Old:** smarthome target variants used untuned `UniformConstant(pool_type=partial)`,
+  while source trace had no `uc_*` variable; A7/A8/A10 UniformConstant transfer
+  and bounds clipping could not affect target metrics.
+- **New:** an explicit `uniform_source = FlatTrend + UniformConstant(complete) **
+  FourierSeasonality` is fitted on temperature; `uniform_transfer` arms for
+  `parametric` and `prior_from_idata` use `UniformConstant(partial, tune_method=method)`
+  on target appliances (and combined context for Model 4), recording per-appliance
+  metrics and interval diagnostics. Source and target keys align on `uc_0 - c`
+  and `fs_0 - beta`.
+- **Empirical smoke (development-only):** M3-SMARTHOME and M4-SMARTHOME pass;
+  both uniform_transfer methods return 4-series metrics and interval diagnostics
+  (M3 coverage errors 0.0356/0.0865; M4 0.0712/0.2337; 1040 matched rows each).
+- **How to revert LOOP-2:** remove the uniform source/arm block and returned
+  `uniform_transfer` entries/keys; remove spec notes.
+- **Guard tests:** model-case smoke plus existing `tests/test_uniform_constant_anchor.py`.
+
+## LOOP-3. Ledger hypothesis seeding status and target mapping (H-LEDGER-A16–A20)
+
+**Status:** implemented working-tree harness fix.
+
+- **Files/functions:** `loop/dev/challenge/looplib/campaign.py`
+  (`_ledger_status_text`, `_ledger_target_cases`, `_seed_hypotheses`).
+- **Old:** any ledger section containing "EMPIRICAL" anywhere seeded H-LEDGER-*,
+  including already accepted/implemented entries A4/A16-A21/CORE-21/etc., and
+  all got default target cases `MODEL_CASE_ORDER[:6]` (M1-AIR cases), so A16-A20
+  workers were blocked because their components/transfer paths were never
+  instantiated.
+- **New:** only entries whose Status block contains `decision needed` seed
+  ledger hypotheses; accepted/implemented/applied/candidate entries are retired
+  from seeding. Targets come from `LEDGER_TARGET_CASES` or title/section
+  keyword mapping (UniformConstant -> M2-UNIFORM; Normal/Beta -> M2-NORMAL/M2-BETA;
+  Fourier/transfer/stock -> transfer cases; LinearTrend/delta -> transfer trend
+  cases), never defaulting to M1 blindly.
+- **How to revert LOOP-3:** restore the old `"EMPIRICAL" in section` check and
+  `MODEL_CASE_ORDER[:6]` targets; remove helper tests.
+- **Guard tests:** `tests/test_challenge_loop.py::test_ledger_seeding_skips_resolved_entries_and_maps_targets`,
+  `test_resolved_campaign_ledger_entries_are_not_reseeded`.
 
 ---
 
@@ -1457,6 +1830,93 @@ the CORE-19 propagation rule.
 - **Guard tests:** `tests/test_core_audit_fixes.py::TestMapResidualPersistenceCorrection`,
   `tests/test_time_series.py`, `tests/test_challenge_loop.py`.
 
+## CORE-21. MAP/MAPX prediction intervals use finite-sample residual degrees of freedom
+
+**Status:** candidate E-0008-h-008-prediction-scaling-uncertainty (pending
+engine targeted/guardrail validation; development-only evidence; no commit/push).
+
+- **Files/functions:** `src/vangja/time_series.py`
+  (`TimeSeriesModel._map_mean_parameter_count`,
+  `TimeSeriesModel._map_residual_dof_scale`, MAP branch of
+  `TimeSeriesModel.predict_uncertainty`),
+  `tests/test_core_audit_fixes.py::TestUncertaintyFixes`,
+  `loop/dev/challenge/specs/core/prediction-inverse-scaling-uncertainty.md`,
+  `loop/dev/challenge/specs/core/observation-noise-sigma.md`,
+  `loop/dev/challenge/specs/models/model-1-prophet-like.md`.
+- **Old:** MAP/MAPX half-width was
+  `t_{nu,1-alpha/2} * max(sigma_fit,g, sigma_resid,g) * sqrt(1+h_g/n_g) * scale_g`
+  with `nu = max(n_g - 2, 1)` and `sigma_resid,g` computed with `np.std`
+  (`ddof=0`). That assumes only two fitted mean parameters regardless of
+  component count and leaves the ddof=0 residual standard deviation
+  uncorrected, so intervals were too narrow for parameter-rich models/short
+  histories (on D-AIR model-1, 53 mean parameters out of 132 observations;
+  baseline coverage error 0.1318/0.2227 for M1-AIR-ADD/MULT).
+- **New:** `_map_mean_parameter_count` counts the model's free mean-parameter
+  scalars from `self.model.free_RVs`, excluding observation-noise variables
+  whose names start with `sigma`; `_map_residual_dof_scale` allocates that
+  count to a forecast group in proportion to its training-row share
+  (`p_g = p_total * n_g / N_total`) and returns
+  `nu_g = max(n_g - p_g, 1)` and `s_g = sqrt(n_g / nu_g)`. The MAP branch uses
+  `t_{nu_g,1-alpha/2} * max(sigma_fit,g, sigma_resid,g) * s_g * sqrt(1+h_g/n_g) * scale_g`.
+  If the fitted model graph is unavailable (`free_RVs` absent or a dynamic
+  shape), the helper returns `None` and the MAP branch keeps the historical
+  `nu_g = max(n_g - 2, 1)`, `s_g = 1` fallback. Scope is MAP/MAPX intervals
+  only: point forecasts, fits/priors/likelihood, component columns, MCMC/VI
+  intervals (`trace` branch), horizon=0 rows and M2-PARTIAL are unchanged.
+- **Why changed:** the residual variance from an in-sample fit with `p`
+  estimated mean parameters has `n - p` degrees of freedom; `np.std` with
+  ddof=0 divides by `n`, and `t_{n-2}` assumes `p = 2`. Using the actual
+  `p_total` from the model graph gives the standard finite-sample regression
+  prediction-interval calibration: `s_g = sqrt(RSS/(n-p)) / sqrt(RSS/n)` and
+  Student-t `nu = n-p`. The correction is model-agnostic (derived from the
+  fitted graph rather than a component name), vanishes as `p/n -> 0`, and
+  scales exactly the interval calibration while keeping the point forecast
+  and scaled component columns unchanged.
+- **Empirical evidence (development only, mapx seed 42):**
+  - Official target split (`p_total = 53`, `n_g = 132` -> `nu_g = 79`,
+    `s_g = 1.2926`, total width multiplier `1.3005`):
+    - `M1-AIR-ADD`: `interval_coverage_error_95` `0.1318 -> 0.0409`,
+      `interval_score_95` `311.09 -> 211.70`, `interval_midpoint_mae` `0`
+      (coverage `0.818 -> 0.909`); all point metrics bit-identical (MSE
+      2022.37, MAE 33.87, MAPE 0.06583).
+    - `M1-AIR-MULT`: `interval_coverage_error_95` unchanged at `0.2227`,
+      `interval_score_95` `194.53 -> 114.75`, `interval_midpoint_mae` `0`;
+      all point metrics bit-identical (MSE 653.56, MAE 20.46, MAPE 0.04061).
+    - `M2-PARTIAL`: horizon=0; all 24 metrics bit-identical to baseline.
+    - `M1-AIR-INFER` mapx/map arms: same point metrics and uncertainty
+      improvement as M1-AIR-MULT (mapx; map arm has the same width formula),
+      ADVI/NUTS arms unchanged.
+  - Rolling-origin interval validation on D-AIR origins 60..132 (12-month
+    windows, 7 origins x ADD/MULT, mapx seed 42): interval score improves at
+    13/14 model-origin combinations and coverage never decreases; the single
+    exception is the n=60 ADD origin, where the correction becomes
+    conservative (coverage `0.75 -> 1.00`, interval score `155.9 -> 174.7`).
+    Artifacts:
+    `loop/dev/challenge/campaigns/challenge-20261230T180824Z-206775/experiments/E-0008-h-008-prediction-scaling-uncertainty/worker_artifacts/dof_interval_calibration_diagnostics.json`.
+  - Unit tests: `tests/test_core_audit_fixes.py::TestUncertaintyFixes`
+    (new tests assert the free-mean parameter count excludes `sigma`, the
+    group-share allocation and fallback, and the exact half-width formula);
+    `tests/test_time_series.py` and the core prediction probe pass.
+- **How to revert CORE-21:**
+  1. In `src/vangja/time_series.py`, remove the methods
+     `_map_mean_parameter_count` and `_map_residual_dof_scale`; in the MAP
+     branch of `predict_uncertainty` restore
+     `dof = max(n_train_group - 2, 1)` and
+     `half_width = z * noise_scaled * distance_scaling * scale` (remove the
+     `mean_param_total`/`n_total_obs` locals and `dof_scale` factor).
+  2. In `tests/test_core_audit_fixes.py::TestUncertaintyFixes`, delete
+     `test_map_mean_parameter_count_excludes_noise_sigma`,
+     `test_map_residual_dof_scale_allocates_parameters_by_group_share`, and
+     `test_map_uncertainty_uses_residual_dof_calibration`.
+  3. Remove the CORE-21 normative/empirical/reversal text and challenge-log
+     entry from `loop/dev/challenge/specs/core/prediction-inverse-scaling-uncertainty.md`,
+     `loop/dev/challenge/specs/core/observation-noise-sigma.md`, and
+     `loop/dev/challenge/specs/models/model-1-prophet-like.md`; delete this
+     ledger entry and its reversal-matrix row.
+- **Guard tests:** `tests/test_core_audit_fixes.py::TestUncertaintyFixes`,
+  `tests/test_time_series.py`, `tests/test_components.py`,
+  `loop/dev/challenge/probes/core/prediction-inverse-scaling-uncertainty/probe_prediction_inverse_scaling_uncertainty.py`.
+
 ---
 
 # C. Utilities / metrics / evaluation changes
@@ -1802,7 +2262,7 @@ needed.
 | A1 | LinearTrend partial parametric delta_shared | changes prior/fits | low (one block) | A2/A3 tests |
 | A2 | delta-only prior_from_idata | changes transfer activation | low (2 functions) | A1/A3 |
 | A3 | individual-delta prior_from_idata | old crashed multi-group | medium | A1/A2 |
-| A4 | Fourier shift_for_tune (incl. E-0006 auto policy) | changes model graph/forecasts | medium | none |
+| A4 | Fourier shift_for_tune (incl. E-0006 auto policy, E-0004 scale/complete branch, E-0014 measured location/span scale) | changes model graph/forecasts | medium | none |
 | A5 | tau orphan removal | changes free RV graph/diagnostics | low | regression tests |
 | A6 | complete-pooling changepoint grid | changes multi-series trend | low | trend tests |
 | A7 | Uniform partial transfer scale | changes hierarchy width | low | none |
@@ -1815,6 +2275,7 @@ needed.
 | A18 | Normal partial centering + scale-start floor | changes partial Normal MAP fits | low | A17 tests |
 | A19 | individual-pooling per-coefficient seasonal cap | changes individual Fourier transfer fits with loss>0 | low | tests/specs |
 | A20 | Fourier co-learning hierarchy scale | changes M4 co-learning beta_sigma prior | low | A20 tests |
+| A21 | variance-standardized individual seasonal cap | changes individual Fourier transfer fits with loss>0 | low | A19 tests/specs |
 | CORE-1/DEP-1 | dependency + find_MAP migration | changes all MAP/fit numerics | high (bundle) | CORE-2/3/12/13 |
 | CORE-2 | multistart base/labels | changes multistart points/diagnostics | medium | CORE-1/A13 |
 | CORE-3 | Generator seed normalization | old crashed/inconsistent | low | CORE-8/12 |
@@ -1835,6 +2296,7 @@ needed.
 | CORE-18 | VI point forecast exact variational mean | VI point forecasts change (noise removed); trace unchanged | low | tests/specs |
 | CORE-19 | MAP/MAPX AR(1) residual-persistence point correction | future MAP/MAPX point forecasts change proportionally to `rho**h * e_last`; horizon=0 and non-MAP unchanged | low | tests/specs |
 | CORE-20 | attenuated AR(1) decay over bounded 3-step horizon | future MAP/MAPX point forecasts change according to `rho**(h+1) * e_last` for `h<=3` (no `rho` gate); horizon=0/non-MAP unchanged | low | tests/specs |
+| CORE-21 | MAP/MAPX interval finite-sample residual dof calibration | MAP/MAPX interval widths change by `sqrt(n/(n-p)) * t_{n-p}/t_{n-2}`; point forecasts, MCMC/VI intervals and horizon=0 unchanged | low | tests/specs |
 | UTIL-1 | metrics alignment/pooling | scores change/raise | medium | none |
 | UTIL-2 | compare_models/WAIC | errors propagate/values change | low | CORE-11 |
 | UTIL-3 | remove_random_gaps | gap patterns change | low | tests |

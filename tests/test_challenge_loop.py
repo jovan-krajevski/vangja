@@ -767,3 +767,123 @@ def test_ledger_and_guides_live_under_loop_and_paths_resolve():
         in paths.BEHAVIOR_CHANGE_LEDGER.read_text(encoding="utf-8")
         or paths.BEHAVIOR_CHANGE_LEDGER.stat().st_size > 0
     )
+
+
+def test_ledger_seeding_skips_resolved_entries_and_maps_targets(monkeypatch, tmp_path):
+    ledger = tmp_path / "BEHAVIOR_CHANGE_LEDGER.md"
+    ledger.write_text(
+        """# Ledger
+
+## A16. UniformConstant anchored floor
+
+**Status:** applied in committed baseline.
+
+## A99. UniformConstant open empirical question
+
+**Status:** **EMPIRICAL DECISION NEEDED.**
+
+## A100. Fourier transfer open empirical question
+
+**Status:** **EMPIRICAL DECISION NEEDED.**
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(campaign_mod, "BEHAVIOR_CHANGE_LEDGER", ledger)
+    monkeypatch.setattr(campaign_mod, "_default_hypotheses", list)
+    hypotheses = campaign_mod._seed_hypotheses(
+        {"campaign_id": "test", "baselines": {"cases": {}}}
+    )
+    ids = {h["id"]: h for h in hypotheses}
+    assert "H-LEDGER-A16" not in ids
+    assert "H-LEDGER-A99" in ids
+    assert ids["H-LEDGER-A99"]["target_cases"] == ["M2-UNIFORM"]
+    assert "M3-STOCKS" in ids["H-LEDGER-A100"]["target_cases"]
+    assert "M1-AIR-ADD" not in ids["H-LEDGER-A100"]["target_cases"]
+
+
+def test_resolved_campaign_ledger_entries_are_not_reseeded():
+    hypotheses = campaign_mod._seed_hypotheses(
+        {"campaign_id": "test", "baselines": {"cases": {}}}
+    )
+    ids = {h["id"] for h in hypotheses}
+    for retired in (
+        "H-LEDGER-A16",
+        "H-LEDGER-A17",
+        "H-LEDGER-A18",
+        "H-LEDGER-A19",
+        "H-LEDGER-A20",
+    ):
+        assert retired not in ids
+
+
+def test_uncertainty_metrics_multi_group_contract():
+    import pandas as pd
+    from looplib.models import _combine_uncertainty_metrics, _uncertainty_metrics
+
+    class FakeModel:
+        def __init__(self):
+            self.groups_ = {0: "a", 1: "b"}
+
+        def predict_uncertainty(self, **kwargs):
+            return pd.DataFrame(
+                {
+                    "ds": pd.date_range("2020-01-01", periods=2),
+                    "yhat_0": [1.0, 2.0],
+                    "yhat_lower_0": [0.5, 1.5],
+                    "yhat_upper_0": [1.5, 2.5],
+                    "yhat_1": [3.0, 4.0],
+                    "yhat_lower_1": [2.5, 3.5],
+                    "yhat_upper_1": [3.5, 4.5],
+                }
+            )
+
+    test = pd.DataFrame(
+        {
+            "ds": list(pd.date_range("2020-01-01", periods=2)) * 2,
+            "y": [1.0, 2.0, 3.2, 4.1],
+            "series": ["a", "a", "b", "b"],
+        }
+    )
+    diag = _uncertainty_metrics(FakeModel(), test, horizon=0)
+    assert diag["matched_rows"] == 4
+    assert diag["series_count"] == 2
+    assert diag["interval_midpoint_mae"] == pytest.approx(0.0)
+    assert diag["coverage_95"] == pytest.approx(1.0)
+
+    combined = _combine_uncertainty_metrics([diag, diag])
+    assert combined["matched_rows"] == 8
+    assert combined["interval_score_95"] == pytest.approx(diag["interval_score_95"])
+
+
+def test_uniform_transfer_arm_keys_align_with_uniform_source():
+    from vangja import FlatTrend, FourierSeasonality, UniformConstant
+
+    source = FlatTrend(intercept_mean=0.5, intercept_sd=0.1) + UniformConstant(
+        lower=-1, upper=1, pool_type="complete"
+    ) ** FourierSeasonality(365.25, 5, beta_sd=1.5)
+    target = (
+        FlatTrend(intercept_mean=0.5, intercept_sd=0.1, pool_type="individual")
+        + UniformConstant(
+            lower=-1,
+            upper=1,
+            pool_type="partial",
+            shrinkage_strength=1,
+            tune_method="prior_from_idata",
+        )
+        ** FourierSeasonality(
+            365.25,
+            5,
+            beta_sd=1.5,
+            pool_type="partial",
+            tune_method="prior_from_idata",
+            loss_factor_for_tune=1,
+            shrinkage_strength=1,
+        )
+        + FourierSeasonality(
+            7, 3, beta_sd=1.5, pool_type="partial", shrinkage_strength=1
+        )
+    )
+    source._assign_model_idx({})
+    target._assign_model_idx({})
+    target_vars = set(target._get_prior_var_names())
+    assert target_vars == {"uc_0 - c", "fs_0 - beta"}

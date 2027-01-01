@@ -413,7 +413,12 @@ def _uncertainty_metrics(
     horizon: int,
     uncertainty_samples: int = 200,
 ) -> dict[str, Any]:
-    """Compute complete-pooling single-series interval diagnostics."""
+    """Compute interval diagnostics for complete, partial or individual models.
+
+    Multi-series models are aligned by each series' group code from
+    ``model.groups_`` (falling back to group 0 for single-group models); matched
+    rows across target series are pooled for the interval diagnostics.
+    """
     try:
         unc = model.predict_uncertainty(
             horizon=horizon,
@@ -424,23 +429,70 @@ def _uncertainty_metrics(
         )
     except Exception as exc:  # noqa: BLE001 - diagnostics must not crash case
         return {"error": f"{type(exc).__name__}: {exc}"}
-    required = {"ds", "yhat_0", "yhat_lower_0", "yhat_upper_0"}
-    if unc is None or unc.empty or not required.issubset(unc.columns):
-        return {"error": "predict_uncertainty did not return complete interval columns"}
-    merged = test_df[["ds", "y"]].merge(
-        unc[["ds", "yhat_0", "yhat_lower_0", "yhat_upper_0"]],
-        on="ds",
-        how="inner",
-    )
-    if merged.empty:
+    if unc is None or unc.empty or "ds" not in unc.columns:
+        return {"error": "predict_uncertainty returned no dated intervals"}
+    test = test_df.copy()
+    if "series" not in test.columns:
+        test["series"] = "series"
+    groups = getattr(model, "groups_", None) or {0: "series"}
+    rows = []
+    matched_series: list[str] = []
+    for series_name, part in test.groupby("series", sort=True):
+        code = next(
+            (k for k, v in groups.items() if str(v) == str(series_name)),
+            None,
+        )
+        if code is None and len(groups) == 1:
+            code = next(iter(groups))
+        if code is None:
+            continue
+        yhat_col = f"yhat_{code}"
+        lower_col = f"yhat_lower_{code}"
+        upper_col = f"yhat_upper_{code}"
+        if not {yhat_col, lower_col, upper_col}.issubset(unc.columns):
+            continue
+        pred = unc[["ds", yhat_col, lower_col, upper_col]].rename(
+            columns={yhat_col: "yhat", lower_col: "lower", upper_col: "upper"}
+        )
+        merged = part[["ds", "y"]].merge(pred, on="ds", how="inner")
+        if merged.empty:
+            continue
+        rows.append(merged)
+        matched_series.append(str(series_name))
+    if not rows:
         return {"error": "no matching test dates for uncertainty diagnostics"}
+    combined = pd.concat(rows, ignore_index=True)
     out = _interval_diagnostics(
-        merged["y"].to_numpy(),
-        merged["yhat_0"].to_numpy(),
-        merged["yhat_lower_0"].to_numpy(),
-        merged["yhat_upper_0"].to_numpy(),
+        combined["y"].to_numpy(),
+        combined["yhat"].to_numpy(),
+        combined["lower"].to_numpy(),
+        combined["upper"].to_numpy(),
     )
-    out["matched_rows"] = len(merged)
+    out["matched_rows"] = len(combined)
+    out["series_count"] = len(matched_series)
+    return out
+
+
+def _combine_uncertainty_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Average numeric interval diagnostics across per-series model fits."""
+    numeric: dict[str, list[float]] = {}
+    matched = 0
+    for record in records:
+        if not isinstance(record, dict) or "error" in record:
+            continue
+        matched += int(record.get("matched_rows", 0))
+        for key, value in record.items():
+            if key in {"matched_rows", "series_count"}:
+                continue
+            if isinstance(value, (int, float)) and np.isfinite(value):
+                numeric.setdefault(key, []).append(float(value))
+    if not numeric:
+        return {"error": "no interval diagnostics available"}
+    out: dict[str, Any] = {
+        key: float(np.mean(values)) for key, values in numeric.items()
+    }
+    out["matched_rows"] = matched
+    out["series_count"] = len(records)
     return out
 
 
@@ -733,9 +785,11 @@ def _run_multistore(case_id: str) -> dict[str, Any]:
     train, test = split["train"], split["test"]
     cfg = {"method": "mapx", "random_seed": SEED, "progressbar": False}
     all_fit_info: dict[str, Any] = {}
+    uncertainty: dict[str, Any] = {}
     if case_id == "M1-MULTI-SEQ":
         per_series_metrics: dict[str, Any] = {}
         combined_rows = []
+        uncertainty_records = []
         for name, part in train.groupby("series", sort=True):
             model = (
                 LinearTrend(n_changepoints=15)
@@ -749,7 +803,11 @@ def _run_multistore(case_id: str) -> dict[str, Any]:
             m = _metrics_for_model(model, test_part, future, pool_type="complete")
             per_series_metrics[name] = _finite_metrics(m)
             combined_rows.append(m.rename(index={m.index[0]: name}))
+            uncertainty_records.append(
+                _uncertainty_metrics(model, test_part, horizon=365)
+            )
         observed_all = per_series_metrics
+        uncertainty = _combine_uncertainty_metrics(uncertainty_records)
     else:
         model = (
             LinearTrend(
@@ -769,6 +827,7 @@ def _run_multistore(case_id: str) -> dict[str, Any]:
         future = _predict_future(model, horizon=365, freq="D")
         m_all = _metrics_for_model(model, test, future, pool_type="individual")
         observed_all = _metrics_records(m_all)
+        uncertainty = _uncertainty_metrics(model, test, horizon=365)
     gate = _gate_check(
         MODEL_CASES[case_id],
         observed_all.get("store_north", {}),
@@ -781,6 +840,7 @@ def _run_multistore(case_id: str) -> dict[str, Any]:
     return {
         "status": "passed" if finite_ok and gate["passed"] else "failed",
         "per_series_metrics": observed_all,
+        "uncertainty": uncertainty,
         "gate": gate,
         "fit_info": all_fit_info,
         "fit_config": cfg,
@@ -883,6 +943,7 @@ def _fit_timeseers_in_sample(model: Any, *, method: str = "mapx") -> dict[str, A
         m = _metrics_for_model(model, df, future, pool_type="individual")
     return {
         "metrics": _metrics_records(m),
+        "uncertainty": _uncertainty_metrics(model, df, horizon=0),
         "fit_info": info,
         "fit_config": cfg,
         "predictions_rows": len(future),
@@ -1198,6 +1259,9 @@ def _run_model2(case_id: str, *, full: bool) -> dict[str, Any]:
         return {
             "status": "passed" if observed else "failed",
             "metrics": observed,
+            "uncertainty": _uncertainty_metrics(
+                model, sales_test, horizon=_forecast_horizon(hier, sales_test)
+            ),
             "baseline_metrics": base_metrics,
             "fit_info": {"hier": info, "baseline": base_info},
             "fit_config": cfg,
@@ -1243,6 +1307,9 @@ def _run_radtke_transfer(mode: str, *, full: bool) -> dict[str, Any]:
     results: dict[str, Any] = {
         "baseline": {
             "metrics": base_metrics,
+            "uncertainty": _uncertainty_metrics(
+                baseline, sales_test, horizon=_forecast_horizon(sales_train, sales_test)
+            ),
             "fit_info": base_info,
             "status": "passed" if base_metrics else "failed",
         }
@@ -1281,6 +1348,11 @@ def _run_radtke_transfer(mode: str, *, full: bool) -> dict[str, Any]:
             rel = _relative_mae_for_frame(sales_train, sales_test, pred, model=model)
             results[method] = {
                 "metrics": m,
+                "uncertainty": _uncertainty_metrics(
+                    model,
+                    sales_test,
+                    horizon=_forecast_horizon(sales_train, sales_test),
+                ),
                 "relative_mae": rel,
                 "fit_info": info,
                 "fit_config": cfg,
@@ -1343,6 +1415,99 @@ def _run_smarthome_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
         "scaler": "minmax",
     }
     source_info = _fit(source, temp_train, source_cfg)
+
+    # Explicit UniformConstant transfer source/arm (H-005): the original
+    # smarthome source model has no UniformConstant variable, so A7/A8/A10
+    # UniformConstant transfer and bounds clipping were unmeasurable. Train a
+    # source model containing UniformConstant so parametric/prior_from_idata
+    # UniformConstant transfer is actually exercised by target metrics.
+    uniform_source = FlatTrend(intercept_mean=0.5, intercept_sd=0.1) + UniformConstant(
+        lower=-1, upper=1, pool_type="complete"
+    ) ** (FourierSeasonality(365.25, 5, beta_sd=1.5))
+    uniform_source_info = _fit(uniform_source, temp_train, source_cfg)
+
+    def build_uniform_transfer_target(method: str) -> Any:
+        year = FourierSeasonality(
+            365.25,
+            5,
+            beta_sd=1.5,
+            pool_type="partial",
+            tune_method=method,
+            loss_factor_for_tune=1,
+            shrinkage_strength=1,
+        )
+        return (
+            FlatTrend(
+                intercept_mean=0.5,
+                intercept_sd=0.1,
+                pool_type="individual",
+            )
+            + UniformConstant(
+                lower=-1,
+                upper=1,
+                pool_type="partial",
+                shrinkage_strength=1,
+                tune_method=method,
+            )
+            ** year
+            + FourierSeasonality(
+                7,
+                3,
+                beta_sd=1.5,
+                pool_type="partial",
+                shrinkage_strength=1,
+            )
+        )
+
+    uniform_transfer: dict[str, Any] = {}
+    uniform_train = (
+        pd.concat([smh_train, temp_train], ignore_index=True) if hier else smh_train
+    )
+    for method in ("parametric", "prior_from_idata"):
+        model = build_uniform_transfer_target(method)
+        cfg = {
+            "method": "mapx",
+            "random_seed": SEED,
+            "progressbar": False,
+            "scaler": "minmax",
+            "scale_mode": "individual",
+            "sigma_pool_type": "individual",
+            "idata": uniform_source.trace,
+            "t_scale_params": uniform_source.t_scale_params,
+        }
+        try:
+            info = _fit(model, uniform_train, cfg)
+            pred = _predict_future(
+                model,
+                horizon=_forecast_horizon(uniform_train, smh_test),
+                freq="D",
+            )
+            groups = getattr(model, "groups_", {})
+            metrics_dict = {}
+            for name, part in smh_test.groupby("series"):
+                code = next((k for k, v in groups.items() if v == name), None)
+                if code is None:
+                    continue
+                p = pred[["ds", f"yhat_{code}"]].rename(
+                    columns={f"yhat_{code}": "yhat_0"}
+                )
+                metrics_dict[name] = _finite_metrics(metrics(part, p, "complete"))
+            uniform_transfer[method] = {
+                "status": "passed" if metrics_dict else "failed",
+                "metrics": metrics_dict,
+                "uncertainty": _uncertainty_metrics(
+                    model,
+                    smh_test,
+                    horizon=_forecast_horizon(uniform_train, smh_test),
+                ),
+                "fit_info": info,
+                "fit_config": cfg,
+            }
+        except Exception as exc:  # noqa: BLE001
+            uniform_transfer[method] = {
+                "status": "failed",
+                "error": f"{type(exc).__name__}: {exc}",
+            }
 
     variants: dict[str, Any] = {}
     for operator_name, op in (("star_star", "centered"), ("star", "raw")):
@@ -1538,10 +1703,13 @@ def _run_smarthome_transfer(*, full: bool, hier: bool) -> dict[str, Any]:
         ),
         "variants": variants,
         "constants_variants": constants_variants,
+        "uniform_transfer": uniform_transfer,
         "fit_info": {
             "source": source_info,
+            "uniform_source": uniform_source_info,
             "variants": variants,
             "constants": constants_variants,
+            "uniform_transfer": uniform_transfer,
         },
         "source_fit_config": source_cfg,
     }
@@ -1884,6 +2052,9 @@ def _run_radtke_hier() -> dict[str, Any]:
     return {
         "status": "passed" if gate["passed"] else "failed",
         "metrics": observed,
+        "uncertainty": _uncertainty_metrics(
+            model, sales_test, horizon=_forecast_horizon(combined, sales_test)
+        ),
         "gate": gate,
         "fit_info": {"source": source_info, "hier": info},
         "fit_config": {"source": source_cfg, "hier": cfg},

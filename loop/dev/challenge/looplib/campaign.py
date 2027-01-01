@@ -89,6 +89,20 @@ SKIP_RECURSE_KEYS = {
     "data",
 }
 MODEL_CASE_ORDER = list(MODEL_CASES.keys())
+LEDGER_TARGET_CASES = {
+    "A1": ["M2-PARTIAL", "M2-RADKTE-HIER", "M3-RADKTE"],
+    "A16": ["M2-UNIFORM"],
+    "A17": ["M2-NORMAL", "M2-BETA"],
+    "A18": ["M2-NORMAL"],
+    "A19": ["M3-STOCKS", "M4-STOCKS"],
+    "A20": ["M4-SYNTHETIC"],
+    "A21": ["M3-STOCKS", "M4-STOCKS"],
+    "CORE-18": ["M1-AIR-INFER"],
+    "CORE-19": ["M1-AIR-ADD", "M1-AIR-MULT"],
+    "CORE-20": ["M1-AIR-ADD", "M1-AIR-MULT"],
+    "CORE-21": ["M1-AIR-ADD", "M1-AIR-MULT", "M1-AIR-INFER"],
+    "UTIL-8": ["M1-AIR-ADD", "M1-AIR-MULT", "M1-AIR-INFER"],
+}
 
 
 # ---------------------------------------------------------------------------
@@ -784,6 +798,61 @@ def _default_hypotheses() -> list[dict[str, Any]]:
     ]
 
 
+def _ledger_status_text(section: str) -> str:
+    """Extract the **Status:** block of one ledger entry as plain text."""
+    import re
+
+    match = re.search(
+        r"\*\*Status:\*\*(.*?)(?=\n\s*-\s*\*\*|\n\s*\n|\Z)",
+        section,
+        flags=re.DOTALL,
+    )
+    if not match:
+        return ""
+    return " ".join(match.group(1).replace("*", " ").split()).lower()
+
+
+def _ledger_target_cases(ledger_id: str, title: str, section: str) -> list[str]:
+    """Choose measurable development cases for a ledger empirical entry."""
+    if ledger_id in LEDGER_TARGET_CASES:
+        return [case for case in LEDGER_TARGET_CASES[ledger_id] if case in MODEL_CASES]
+    text = f"{title} {section}".lower()
+    if (
+        "uniformconstant" in text
+        or "uniform constant" in text
+        or "shared_anchor" in text
+    ):
+        return ["M2-UNIFORM"]
+    if "normalconstant" in text or "normal constant" in text:
+        return ["M2-NORMAL"]
+    if "betaconstant" in text or "beta constant" in text:
+        return ["M2-BETA"]
+    if any(token in text for token in ("transfer", "stock", "seasonal", "fourier")):
+        return [
+            case
+            for case in (
+                "M3-RADKTE",
+                "M4-RADKTE",
+                "M3-STOCKS",
+                "M4-STOCKS",
+                "M3-SMARTHOME",
+                "M4-SMARTHOME",
+                "M3-SYNTHETIC",
+                "M4-SYNTHETIC",
+            )
+            if case in MODEL_CASES
+        ]
+    if any(
+        token in text for token in ("lineartrend", "linear trend", "delta", "trend")
+    ):
+        return [
+            case
+            for case in ("M2-PARTIAL", "M2-RADKTE-HIER", "M3-RADKTE")
+            if case in MODEL_CASES
+        ]
+    return list(MODEL_CASE_ORDER)
+
+
 def _seed_hypotheses(campaign: dict[str, Any]) -> list[dict[str, Any]]:
     hypotheses = _default_hypotheses()
     # Add any empirical decision markers in the ledger that are not already
@@ -802,9 +871,17 @@ def _seed_hypotheses(campaign: dict[str, Any]) -> list[dict[str, Any]]:
             section = text[
                 match.end() : section_end if section_end != -1 else len(text)
             ]
-            if "EMPIRICAL" not in section.upper():
+            status_text = _ledger_status_text(section)
+            # Only genuinely open empirical decision items seed hypotheses.
+            # Accepted/implemented/applied/candidate entries (A16-A20, A4,
+            # A21, CORE-21, DATA-1, ...) are already handled and must not be
+            # recreated as duplicate no-op hypotheses every campaign.
+            if "decision needed" not in status_text:
                 continue
             if ledger_id in existing_sources:
+                continue
+            target_cases = _ledger_target_cases(ledger_id, title, section)
+            if not target_cases:
                 continue
             hypotheses.append(
                 {
@@ -812,13 +889,14 @@ def _seed_hypotheses(campaign: dict[str, Any]) -> list[dict[str, Any]]:
                     "title": f"Challenge {ledger_id}: {title}",
                     "area": "core",
                     "spec_id": "",
-                    "target_cases": list(MODEL_CASE_ORDER[:6]),
+                    "target_cases": target_cases,
                     "guardrail_cases": list(MODEL_CASE_ORDER),
                     "expected_direction": "improve",
                     "prompt_focus": (
                         f"Investigate loop/BEHAVIOR_CHANGE_LEDGER.md entry {ledger_id} "
-                        f"({title}) empirically on development cases and implement an "
-                        "improvement if the evidence supports it."
+                        f"({title}) empirically on the mapped development cases "
+                        f"({', '.join(target_cases)}) and implement an improvement "
+                        "if the evidence supports it."
                     ),
                     "source": f"loop/BEHAVIOR_CHANGE_LEDGER.md {ledger_id}",
                     "priority": 60,

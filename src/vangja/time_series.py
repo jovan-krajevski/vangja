@@ -1744,6 +1744,8 @@ class TimeSeriesModel:
 
             group_masks = self._forecast_group_masks(forecasts.shape[0])
             global_ds_max = pd.Timestamp(self.t_scale_params["ds_max"])
+            mean_param_total = self._map_mean_parameter_count()
+            n_total_obs = max(len(self.data), 1)
 
             for group_code in range(forecasts.shape[0]):
                 y_min, y_max = self._get_y_bounds(group_code, is_individual)
@@ -1772,6 +1774,15 @@ class TimeSeriesModel:
                     float(residual_stds.get(group_code, sigma_default)),
                 )
 
+                # Residual degrees of freedom: the in-sample residual std is
+                # computed with ddof=0 while the model fits
+                # ``_map_mean_parameter_count`` mean parameters.  Convert it
+                # to the residual standard error sqrt(RSS/(n-p_g)) and use the
+                # matching Student-t dof n-p_g for the prediction interval.
+                dof, dof_scale = self._map_residual_dof_scale(
+                    n_train_group, n_total_obs, mean_param_total
+                )
+
                 # Forecast-distance scaling: uncertainty grows for predictions
                 # further from this group's training data
                 forecast_distances = np.maximum(
@@ -1784,10 +1795,9 @@ class TimeSeriesModel:
                 # Convert from Student-t quantile for small samples
                 from scipy import stats as sp_stats
 
-                dof = max(n_train_group - 2, 1)
                 z = sp_stats.t.ppf(upper_q, dof)
 
-                half_width = z * noise_scaled * distance_scaling * scale
+                half_width = z * noise_scaled * dof_scale * distance_scaling * scale
 
                 new_cols[f"yhat_lower_{group_code}"] = yhat - half_width
                 new_cols[f"yhat_upper_{group_code}"] = yhat + half_width
@@ -1804,6 +1814,50 @@ class TimeSeriesModel:
                 self.y_scale_params[group_code]["y_max"],
             )
         return self.y_scale_params["y_min"], self.y_scale_params["y_max"]
+
+    def _map_mean_parameter_count(self) -> float | None:
+        """Count scalar mean parameters fitted by the MAP model.
+
+        Free random variables whose names start with ``sigma`` are excluded:
+        they parameterize the observation noise, not the mean, and their
+        uncertainty is carried by the Student-t residual degrees of freedom.
+        Returns ``None`` when the fitted model graph is unavailable so the
+        interval branch can fall back to the historical two-parameter dof.
+        """
+        model = getattr(self, "model", None)
+        free_rvs = getattr(model, "free_RVs", None) if model is not None else None
+        if not free_rvs:
+            return None
+        total = 0
+        for var in free_rvs:
+            if str(getattr(var, "name", "")).startswith("sigma"):
+                continue
+            static_shape = getattr(getattr(var, "type", None), "shape", None)
+            if static_shape is None or any(dim is None for dim in static_shape):
+                return None
+            total += int(np.prod(static_shape)) if len(static_shape) else 1
+        return float(max(total, 1))
+
+    @staticmethod
+    def _map_residual_dof_scale(
+        n_group: int, n_total: int, mean_param_total: float | None
+    ) -> tuple[float, float]:
+        """Per-group residual dof and ddof=0 to standard-error scale factor.
+
+        The model's total mean-parameter count is allocated to a forecast
+        group in proportion to that group's share of the training rows, so a
+        single complete-pooled group uses all parameters and a balanced
+        multi-group fit allocates the group-specific share.  When the model
+        graph is unavailable the historical ``dof = max(n - 2, 1)`` with unit
+        scale is kept.
+        """
+        if mean_param_total is None:
+            return float(max(n_group - 2, 1)), 1.0
+        n_group = max(int(n_group), 1)
+        n_total = max(int(n_total), 1)
+        group_params = mean_param_total * (n_group / n_total)
+        dof = float(max(n_group - group_params, 1.0))
+        return dof, float(np.sqrt(n_group / dof))
 
     def _get_map_sigma(self) -> np.ndarray:
         """Extract the fitted sigma values from map_approx.

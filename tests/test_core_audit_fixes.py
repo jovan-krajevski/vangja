@@ -338,6 +338,66 @@ class TestUncertaintyFixes:
         )
         assert not np.allclose(a["yhat_lower_0"], c["yhat_lower_0"])
 
+    def test_map_mean_parameter_count_excludes_noise_sigma(self):
+        model = LinearTrend(n_changepoints=2) + FourierSeasonality(7, 1)
+        model.fit(_daily_data(30), method="mapx", random_seed=1, progressbar=False)
+        # slope + intercept + 2 changepoint deltas + 2 Fourier betas
+        assert model._map_mean_parameter_count() == pytest.approx(6.0)
+
+    def test_map_residual_dof_scale_allocates_parameters_by_group_share(self):
+        dof, scale = LinearTrend._map_residual_dof_scale(100, 200, 20.0)
+        assert dof == pytest.approx(90.0)
+        assert scale == pytest.approx(np.sqrt(100.0 / 90.0))
+        fallback_dof, fallback_scale = LinearTrend._map_residual_dof_scale(10, 10, None)
+        assert fallback_dof == pytest.approx(8.0)
+        assert fallback_scale == 1.0
+        min_dof, min_scale = LinearTrend._map_residual_dof_scale(5, 5, 100.0)
+        assert min_dof == pytest.approx(1.0)
+        assert min_scale == pytest.approx(np.sqrt(5.0))
+
+    def test_map_uncertainty_uses_residual_dof_calibration(self, monkeypatch):
+        from scipy import stats
+
+        data = _daily_data(30)
+        model = LinearTrend(n_changepoints=2) + FourierSeasonality(7, 1)
+        model.fit(data, method="mapx", random_seed=1, progressbar=False)
+        monkeypatch.setattr(
+            model, "_compute_residual_stds", lambda is_individual: {0: 5.0}
+        )
+        future = model.predict_uncertainty(horizon=2, interval_width=0.95)
+        future_rows = future[
+            future["ds"] > pd.Timestamp(model.data["ds"].max())
+        ].reset_index(drop=True)
+        assert len(future_rows) == 2
+        group_ds_max = pd.Timestamp(model.data["ds"].max())
+        scale = model.y_scale_params["y_max"] - model.y_scale_params["y_min"]
+        n_train = len(model.data)
+        p_mean = model._map_mean_parameter_count()
+        dof = n_train - p_mean
+        dof_scale = np.sqrt(n_train / dof)
+        z = stats.t.ppf(0.975, dof)
+        h_days = (future_rows["ds"] - group_ds_max).dt.days.to_numpy(float)
+        expected_half = (
+            z
+            * max(float(np.asarray(model._get_map_sigma()).reshape(-1)[0]), 5.0)
+            * dof_scale
+            * np.sqrt(1.0 + h_days / n_train)
+            * scale
+        )
+        observed_half = (future_rows["yhat_upper_0"] - future_rows["yhat_0"]).to_numpy(
+            float
+        )
+        np.testing.assert_allclose(observed_half, expected_half, rtol=1e-10)
+        # The residual-dof correction widens the interval relative to the
+        # historical n-2 dof / unit-scale formula.
+        old_half = (
+            stats.t.ppf(0.975, n_train - 2)
+            * 5.0
+            * np.sqrt(1.0 + h_days / n_train)
+            * scale
+        )
+        assert np.all(observed_half > old_half * 1.05)
+
     def test_map_residual_failure_warns_and_falls_back_to_group_sigma(
         self, monkeypatch
     ):

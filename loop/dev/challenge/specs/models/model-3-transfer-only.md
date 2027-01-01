@@ -2,8 +2,8 @@
 spec_id: models/model-3-transfer-only
 title: Model 3 — Transfer learning within targets (no context in likelihood)
 status: active
-revision: 1
-last_updated: 2026-12-29T18:30:00+00:00
+revision: 2
+last_updated: "2027-01-01T19:01:54+00:00"
 current_code_refs:
   - loop/dev/challenge/looplib/models.py
   - src/vangja/time_series.py:TimeSeriesModel.fit
@@ -54,6 +54,8 @@ No covariance claims from ADVI; transfer learning assumes related context season
 `looplib.models._run_radtke_transfer`, `_run_smarthome_transfer(hier=False)`, `_run_stocks_transfer(hier=False)`, `_run_synthetic_transfer(hier=False)`; component transfer branches; datasets fixtures.
 
 ## 6. Contracts and invariants
+
+Smarthome `_run_smarthome_transfer` also includes explicit `uniform_transfer` arms for `parametric` and `prior_from_idata`: a source model `FlatTrend + UniformConstant(complete) ** FourierSeasonality` supplies `uc_0 - c`/`fs_0 - beta` posteriors, and target arms set `tune_method=method` on `UniformConstant(partial)` (with source-in-likelihood context for Model 4). These arms record per-appliance metrics and interval diagnostics so A7/A8/A10 UniformConstant transfer and bounds clipping are empirically measurable (H-005).
 
 Executed by run_all baseline/guardrail and experiments; seed42 target_accept0.9 no step with nuts_sampler; fit_info/hashes/seed/environment recorded; context excluded; availability/dropped tickers recorded; failing arms explicit; no commits/pushes; results development-only.
 

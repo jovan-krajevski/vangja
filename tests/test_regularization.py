@@ -254,28 +254,39 @@ class TestSeasonalRegularizationScale:
         new_energy = float(np.sum(new * new))
         return loss_factor * (1.0 / n_t) * min(0.0, old_energy - new_energy) * n_groups
 
-    def _compile(self, pool_type, data):
+    def _compile(self, pool_type, data, idata=None, tune_method="parametric"):
         fs = FourierSeasonality(
             period=self.PERIOD,
             series_order=self.ORDER,
-            tune_method="parametric",
+            tune_method=tune_method,
             loss_factor_for_tune=1.0,
             pool_type=pool_type,
         )
         beta_key = "fs_0 - beta"
+        if idata is None:
+            idata = _make_idata({beta_key: np.tile(self.BETA_MEAN, (1, 10, 1))})
+        priors = None
+        if tune_method == "prior_from_idata":
+            fs._assign_model_idx({})
+            priors, _ = fs.transfer_prior(idata)
         model = pm.Model()
         with model:
-            fs.definition(
-                model,
-                data,
-                {},
-                priors=None,
-                idata=_make_idata({beta_key: np.tile(self.BETA_MEAN, (1, 10, 1))}),
-            )
+            fs.definition(model, data, {}, priors=priors, idata=idata)
             beta = model.named_vars[beta_key]
             loss = model.named_vars[f"{beta_key} - loss"]
             f = pytensor.function([beta], loss)
         return fs, f
+
+    def _idata_with_source_sd(self, source_sd):
+        """Source posterior with mean BETA_MEAN and the given coefficient sds."""
+        beta_key = "fs_0 - beta"
+        source_sd = np.asarray(source_sd, dtype=float)
+        rng = np.random.default_rng(0)
+        noise = rng.normal(size=(2, 10, len(self.BETA_MEAN)))
+        noise = noise - noise.mean(axis=(0, 1), keepdims=True)
+        noise = noise / noise.std(axis=(0, 1), keepdims=True)
+        samples = self.BETA_MEAN[None, None, :] + source_sd[None, None, :] * noise
+        return _make_idata({beta_key: samples})
 
     @pytest.mark.parametrize("pool_type", ["complete", "partial", "individual"])
     def test_exact_scale(self, pool_type):
@@ -333,9 +344,15 @@ class TestSeasonalRegularizationScale:
         )
 
     def _expected_individual_coefficient_penalty(
-        self, component, new_beta, n_groups=1, loss_factor=1.0
+        self,
+        component,
+        new_beta,
+        n_groups=1,
+        loss_factor=1.0,
+        source_mu=None,
+        source_sd=None,
     ):
-        """Individual cap: loss * (1/n_t) * sum_g,k E_k min(0, old_k^2-new_k^2)."""
+        """Individual cap with optional source posterior variance scaling."""
         reg_ds = pd.DataFrame(
             {
                 "ds": pd.date_range(
@@ -346,10 +363,16 @@ class TestSeasonalRegularizationScale:
         reg_x = component._fourier_series(reg_ds)
         n_t = len(reg_ds)
         coef_energy = np.sum(reg_x**2, axis=0)
+        old_beta = (
+            self.BETA_MEAN if source_mu is None else np.asarray(source_mu, dtype=float)
+        )
         excess = np.minimum(
             0.0,
-            self.BETA_MEAN**2 - np.asarray(new_beta, dtype=float) ** 2,
+            old_beta**2 - np.asarray(new_beta, dtype=float) ** 2,
         )
+        if source_sd is not None and np.any(np.asarray(source_sd, dtype=float) > 1e-12):
+            sd = np.asarray(source_sd, dtype=float)
+            excess = excess / (2.0 * np.maximum(sd**2, 1e-12))
         return loss_factor * (1.0 / n_t) * float(coef_energy @ excess) * n_groups
 
     def test_individual_caps_each_coefficient_at_transferred_energy(self):
@@ -397,6 +420,84 @@ class TestSeasonalRegularizationScale:
             0.0, abs=1e-6
         )
 
+    @pytest.mark.parametrize("tune_method", ["parametric", "prior_from_idata"])
+    def test_individual_standardizes_cap_by_source_variance(self, tune_method):
+        """Individual cap divides the energy excess by 2*source_sd^2."""
+        data = _multi_data(n_series=2)
+        idata = self._idata_with_source_sd([0.05, 0.10, 0.02, 0.08])
+        fs, f_individual = self._compile(
+            "individual", data, idata=idata, tune_method=tune_method
+        )
+        new_beta = 2.0 * self.BETA_MEAN
+        stacked = np.stack([new_beta, new_beta])
+        samples = idata["posterior"]["fs_0 - beta"].to_numpy()
+        source_mu = samples.mean(axis=(1, 0))
+        source_sd = samples.std(axis=(1, 0))
+        expected = self._expected_individual_coefficient_penalty(
+            fs,
+            new_beta,
+            n_groups=2,
+            source_mu=source_mu,
+            source_sd=source_sd,
+        )
+        assert f_individual(stacked) == pytest.approx(expected)
+        unstandardized = self._expected_individual_coefficient_penalty(
+            fs, new_beta, n_groups=2, source_mu=source_mu
+        )
+        assert f_individual(stacked) < unstandardized
+
+    def test_individual_standardized_cap_respects_half_period_gate(self):
+        """Variance-standardized cap still obeys the half-period gate."""
+        data = _multi_data(n_per_series=40)
+        idata = self._idata_with_source_sd([0.05, 0.10, 0.02, 0.08])
+        _, f_individual = self._compile("individual", data, idata=idata)
+        new_beta = 2.0 * self.BETA_MEAN
+        assert f_individual(np.stack([new_beta, new_beta])) == pytest.approx(
+            0.0, abs=1e-6
+        )
+
+    def test_individual_degenerate_source_sd_uses_unstandardized_cap(self):
+        """A zero-spread source keeps the unstandardized energy cap."""
+        data = _multi_data(n_series=2)
+        fs, f_individual = self._compile("individual", data)
+        new_beta = 2.0 * self.BETA_MEAN
+        stacked = np.stack([new_beta, new_beta])
+        expected = self._expected_individual_coefficient_penalty(
+            fs, new_beta, n_groups=2
+        )
+        assert f_individual(stacked) == pytest.approx(expected)
+
+    def test_individual_standardized_cap_gradient_matches_finite_difference(self):
+        """The variance-standardized cap's symbolic gradient matches numerics."""
+        data = _multi_data(n_series=1)
+        idata = self._idata_with_source_sd([0.05, 0.10, 0.02, 0.08])
+        fs = FourierSeasonality(
+            period=self.PERIOD,
+            series_order=self.ORDER,
+            tune_method="parametric",
+            loss_factor_for_tune=1.0,
+            pool_type="individual",
+        )
+        beta_key = "fs_0 - beta"
+        model = pm.Model()
+        with model:
+            fs.definition(model, data, {}, priors=None, idata=idata)
+            beta = model.named_vars[beta_key]
+            loss = model.named_vars[f"{beta_key} - loss"]
+            fn = pytensor.function([beta], loss)
+            grad_fn = pytensor.function([beta], pt.grad(loss, beta))
+        point = np.stack([1.5 * self.BETA_MEAN])
+        symbolic = np.asarray(grad_fn(point), dtype=float)
+        eps = 1e-5
+        numeric = np.zeros_like(point)
+        for idx in np.ndindex(point.shape):
+            plus = point.copy()
+            minus = point.copy()
+            plus[idx] += eps
+            minus[idx] -= eps
+            numeric[idx] = (float(fn(plus)) - float(fn(minus))) / (2.0 * eps)
+        np.testing.assert_allclose(symbolic, numeric, rtol=1e-4, atol=1e-5)
+
     def test_phase_invariant_regularization_with_shift_for_tune(self):
         """Auto-enabled shift must not alter the seasonal energy penalty."""
         long_group = _single_data(n=40)
@@ -430,6 +531,51 @@ class TestSeasonalRegularizationScale:
         # Only the short group is below the half-period gate.
         expected = self._expected_penalty(fs, 2.0 * self.BETA_MEAN, n_groups=1)
         assert value_zero == pytest.approx(expected)
+
+    def test_phase_invariant_regularization_with_complete_auto_shift(self):
+        """Complete under-covered auto shift keeps the phase-invariant cap."""
+        fs = FourierSeasonality(
+            period=self.PERIOD,
+            series_order=self.ORDER,
+            tune_method="parametric",
+            loss_factor_for_tune=1.0,
+            pool_type="complete",
+        )
+        data = _single_data(n=25)  # span 24 days: quarter <= span < half period
+        beta_key = "fs_0 - beta"
+        model = pm.Model()
+        with model:
+            fs.definition(
+                model,
+                data,
+                {},
+                priors=None,
+                idata=_make_idata({beta_key: np.tile(self.BETA_MEAN, (1, 10, 1))}),
+            )
+            shift = model.named_vars["fs_0 - shift"]
+            beta = model.named_vars[beta_key]
+            loss = model.named_vars[f"{beta_key} - loss"]
+            fn = pytensor.function([beta, shift], loss, on_unused_input="ignore")
+        new_beta = 2.0 * self.BETA_MEAN
+        value_zero = float(fn(new_beta, 0.0))
+        value_shifted = float(fn(new_beta, 2.5))
+        assert value_zero == pytest.approx(value_shifted)
+        assert value_zero == pytest.approx(
+            self._expected_penalty(fs, new_beta, n_groups=1)
+        )
+        # The full-period curve energy itself is invariant to the phase shift.
+        reg_ds = pd.DataFrame(
+            {
+                "ds": pd.date_range(
+                    "2000-01-01", periods=math.ceil(self.PERIOD), freq="D"
+                )
+            }
+        )
+        curve_zero = fs._fourier_series(reg_ds, 0.0) @ new_beta
+        curve_shifted = fs._fourier_series(reg_ds, 2.5) @ new_beta
+        assert float(curve_shifted @ curve_shifted) == pytest.approx(
+            float(curve_zero @ curve_zero), rel=1e-9
+        )
 
 
 # ---------------------------------------------------------------------------

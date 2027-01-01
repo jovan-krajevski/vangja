@@ -2,8 +2,8 @@
 spec_id: models/model-4-transfer-hierarchy
 title: Model 4 — Transfer + hierarchical co-learning (context included)
 status: active
-revision: 3
-last_updated: "2026-12-30T07:30:07+00:00"
+revision: 4
+last_updated: "2027-01-01T19:01:54+00:00"
 current_code_refs:
   - loop/dev/challenge/looplib/models.py
   - "src/vangja/time_series.py:TimeSeriesModel.fit"
@@ -53,6 +53,8 @@ Development campaign fast config; dataset availability/failures explicit; no com
 `looplib.models._run_radtke_hier`, `_run_smarthome_transfer(hier=True)`, `_run_stocks_transfer(hier=True)`, `_run_synthetic_transfer(hier=True)`; include_source_in_target package path.
 
 ## 6. Contracts and invariants
+
+Smarthome `_run_smarthome_transfer(hier=True)` also includes `uniform_transfer` arms with source `FlatTrend + UniformConstant(complete) ** FourierSeasonality` and target `UniformConstant(partial, tune_method=method)` fitted on combined appliance+Temperature data, recording per-target metrics and interval diagnostics to make UniformConstant transfer bounds measurable (H-005). Pooled/hierarchical interval diagnostics are emitted for H-FOLLOW-022 target cases (M1-MULTI-SIM, M2-INDIVIDUAL, M2-PARTIAL, M3-RADTKE, M4-RADKTE).
 
 Executed by run_all baseline/guardrail and experiments; context group excluded from aggregate; include_source_in_target vs manual concat equivalence recorded; no silent drops; fast seeds/target_accept; fit_info/hashes recorded; no commits/pushes; results development-only.
 

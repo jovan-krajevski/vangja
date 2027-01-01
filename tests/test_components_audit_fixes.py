@@ -386,7 +386,8 @@ class TestFourierShiftForTune:
         source = _idata(
             {"fs_0 - beta": np.random.default_rng(11).normal(0.5, 0.2, (1, 10, 4))}
         )
-        # Complete pooling never auto-enables the shift.
+        # Complete pooling with a long history (>= half a period) identifies
+        # phase on its own and keeps the shift disabled.
         complete = FourierSeasonality(
             period=365.25, series_order=2, tune_method="parametric"
         )
@@ -394,18 +395,37 @@ class TestFourierShiftForTune:
             complete.definition(model, _single_data(400), {}, None, source)
         assert "fs_0 - shift" not in model.named_vars
 
-        # Partial pooling with homogeneous long coverage (both >= period / 2).
-        long_only = FourierSeasonality(
-            period=365.25,
-            series_order=2,
-            pool_type="partial",
-            tune_method="parametric",
+        # Complete pooling with a too-short history (< quarter period) refuses
+        # the shift as well.
+        complete_short = FourierSeasonality(
+            period=365.25, series_order=2, tune_method="parametric"
         )
         with pm.Model() as model:
-            long_only.definition(model, _multi_data(400, 2), {}, None, source)
+            complete_short.definition(model, _single_data(80), {}, None, source)
         assert "fs_0 - shift" not in model.named_vars
 
-        # Partial pooling with a too-short group (< period / 4) refuses the shift.
+        # Partial/individual transfer components enable per-group shifts for
+        # homogeneous long, homogeneous under-covered and mixed coverage
+        # (H-FOLLOW-025 measurement policy).
+        for case_data in (
+            _multi_data(400, 2),
+            _multi_data(91, 2),
+            pd.concat(
+                [_multi_data(400, 1), _multi_data(100, 1).assign(series="s1")],
+                ignore_index=True,
+            ),
+        ):
+            fs = FourierSeasonality(
+                period=365.25,
+                series_order=2,
+                pool_type="partial",
+                tune_method="parametric",
+            )
+            with pm.Model() as model:
+                fs.definition(model, case_data, {}, None, source)
+            assert "fs_0 - shift" in model.named_vars
+
+        # Partial pooling with a too-short group (< period / 8) refuses the shift.
         too_short = FourierSeasonality(
             period=365.25,
             series_order=2,
@@ -413,7 +433,7 @@ class TestFourierShiftForTune:
             tune_method="parametric",
         )
         with pm.Model() as model:
-            mixed_short = _multi_data(80, 1)
+            mixed_short = _multi_data(20, 1)
             long_group = _multi_data(400, 1).assign(series="s1")
             too_short.definition(
                 model,
@@ -441,9 +461,27 @@ class TestFourierShiftForTune:
         with pm.Model() as model:
             fs.definition(model, data, {}, None, source)
             shift = model.named_vars["fs_0 - shift"]
+            location = np.asarray(shift.owner.inputs[-2].eval(), dtype=float)
             scale = np.asarray(shift.owner.inputs[-1].eval(), dtype=float)
         assert shift in model.free_RVs
-        np.testing.assert_allclose(scale, [365.25 / (2 * 400), 365.25 / (2 * 100)])
+        np.testing.assert_allclose(location, [0.0, 0.0])
+        np.testing.assert_allclose(scale, [365.25 / (2 * 399), 365.25 / (2 * 99)])
+
+    def test_auto_shift_enabled_for_undercovered_complete_transfer(self):
+        source = _idata(
+            {"fs_0 - beta": np.random.default_rng(15).normal(0.5, 0.2, (1, 10, 4))}
+        )
+        fs = FourierSeasonality(period=365.25, series_order=2, tune_method="parametric")
+        assert fs.shift_for_tune is None
+        with pm.Model() as model:
+            fs.definition(model, _single_data(120), {}, None, source)
+            shift = model.named_vars["fs_0 - shift"]
+            location = float(np.asarray(shift.owner.inputs[-2].eval(), dtype=float))
+            scale = float(np.asarray(shift.owner.inputs[-1].eval(), dtype=float))
+        assert shift in model.free_RVs
+        assert shift.type.shape == ()
+        assert location == pytest.approx(0.0)
+        assert scale == pytest.approx(365.25 / (2 * 119))
 
     def test_explicit_false_disables_auto_shift(self):
         source = _idata(
@@ -463,7 +501,7 @@ class TestFourierShiftForTune:
             fs.definition(model, data, {}, None, source)
         assert "fs_0 - shift" not in model.named_vars
 
-    def test_explicit_shift_prior_scale_uses_observation_count(self):
+    def test_explicit_shift_prior_scale_uses_calendar_span(self):
         fs = FourierSeasonality(
             period=20,
             series_order=2,
@@ -479,7 +517,82 @@ class TestFourierShiftForTune:
             shift = model.named_vars["fs_0 - shift"]
             scale = float(np.asarray(shift.owner.inputs[-1].eval()))
         assert shift in model.free_RVs
-        assert scale == pytest.approx(20 / (2 * 10))
+        assert scale == pytest.approx(20 / (2 * 9))
+
+    def test_shift_prior_scale_uses_calendar_span_not_row_count(self):
+        fs = FourierSeasonality(
+            period=60,
+            series_order=2,
+            tune_method="parametric",
+            shift_for_tune=True,
+        )
+        source = _idata(
+            {"fs_0 - beta": np.random.default_rng(16).normal(0.5, 0.2, (1, 10, 4))}
+        )
+        # 10 rows spread over 54 days: span-based resolution, not 10-row count.
+        data = pd.DataFrame(
+            {
+                "ds": pd.date_range("2020-01-01", periods=10, freq="6D"),
+                "y": np.zeros(10),
+                "series": "s",
+            }
+        )
+        with pm.Model() as model:
+            fs.definition(model, data, {}, None, source)
+            shift = model.named_vars["fs_0 - shift"]
+            scale = float(np.asarray(shift.owner.inputs[-1].eval()))
+        assert shift in model.free_RVs
+        assert scale == pytest.approx(60 / (2 * 54))
+
+    def test_shift_prior_location_measures_source_target_phase_offset(self):
+        period = 7.0
+        series_order = 2
+        true_shift = 1.5
+        beta = np.array([1.0, 0.5, 0.2, -0.1])
+        dates = pd.date_range("2020-01-01", periods=21, freq="D")
+        t_days = (dates - pd.Timestamp("1970-01-01")).days.to_numpy(dtype=float)
+        columns = []
+        for harmonic in range(1, series_order + 1):
+            angle = 2 * np.pi * harmonic * (t_days + true_shift) / period
+            columns.extend([np.sin(angle), np.cos(angle)])
+        y = np.column_stack(columns) @ beta + 0.05 * np.arange(len(dates))
+        data = pd.DataFrame(
+            {"ds": dates, "y": y, "t": np.linspace(0.0, 1.0, len(dates)), "series": "s"}
+        )
+        fs = FourierSeasonality(
+            period=period,
+            series_order=series_order,
+            tune_method="parametric",
+            shift_for_tune=True,
+        )
+        fs.groups_ = {0: "s"}
+        fs.n_groups = 1
+        fs.group = np.zeros(len(data), dtype=int)
+        assert fs._shift_prior_location(data, beta) == pytest.approx(
+            true_shift, abs=0.05
+        )
+        source = _idata({"fs_0 - beta": np.tile(beta, (1, 10, 1))})
+        with pm.Model() as model:
+            fs.definition(model, data, {}, None, source)
+            shift = model.named_vars["fs_0 - shift"]
+            location = float(np.asarray(shift.owner.inputs[-2].eval()))
+            scale = float(np.asarray(shift.owner.inputs[-1].eval()))
+        assert location == pytest.approx(true_shift, abs=0.05)
+        assert scale == pytest.approx(period / (2 * 20))
+
+    def test_shift_prior_location_falls_back_to_zero_without_information(self):
+        fs = FourierSeasonality(
+            period=20,
+            series_order=2,
+            tune_method="parametric",
+            shift_for_tune=True,
+        )
+        beta = np.array([1.0, 0.5, 0.2, -0.1])
+        data = _single_data(30)
+        fs.groups_ = {0: "s"}
+        fs.n_groups = 1
+        fs.group = np.zeros(len(data), dtype=int)
+        assert fs._shift_prior_location(data, beta) == 0.0
 
 
 # ---------------------------------------------------------------------------

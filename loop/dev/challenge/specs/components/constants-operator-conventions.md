@@ -2,8 +2,8 @@
 spec_id: components/constants-operator-conventions
 title: Constant × Fourier operator conventions and constant rationale
 status: verified
-revision: 7
-last_updated: "2026-12-30T03:43:08+00:00"
+revision: 8
+last_updated: "2026-12-30T19:18:37+00:00"
 current_code_refs:
   - "src/vangja/time_series.py:SimpleMultiplicativeTimeSeries"
   - "src/vangja/time_series.py:MultiplicativeTimeSeries"
@@ -160,3 +160,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** candidate pending targeted/guardrail evaluation
 - **files/tests changed:** `src/vangja/components/normal_constant.py`, tests, component/model specs, ledger A18
 - **open risks / follow-up:** no Normal/Beta shared_anchor API added; full guardrail matrix run by campaign engine.
+### 2026-12-30T19:18:37+00:00 — challenge-20261230T180824Z-206775
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `327ed98b4fcb4fbcf68d83e95679642b00c468ffa4ca63b5e4c478ce461895a3`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-002-constant-operator-vs-anchor: Compare Uniform/Normal/BetaConstant ** versus * and anchor semantics
+- **observed:** {"verdict": "refine", "rationale": "The code change is small, init-only, spec/ledger-consistent and passes the mechanical gate, but it does not settle H-002 and its positive evidence is too fragile to accept as-is. A21 changes only the MAP initial point of native free UniformConstant operands of raw `*` (0.5 -> 0.1 of the farther bound), plus a separate Additive/Multiplicative raw-hook scoping override. Unchanged: priors, likelihood, operator formulas (`c*f` vs `c*(1+f)`), anchors, transfer branches. The mathematical justification for breaking the `(c=0,f=0)` saddle is sound and matches A17, and the centered-start sensitivity check (0.5 vs 0.1/0.0 on M3 star_star.no_transfer giving c~-1 and worse Wine MAE) is honest. But raw `c*f` remains exactly scale/sign gauge-degenerate (c->ac, f->f/a), so the win is a different MAP basin on a flat ridge, not a defect fix. On M2-UNIFORM the raw arm improves uniformly but trivially (all_year MAE 80.389->80.256, -0.17%; MSE 10205->10194, -0.11%; only 4/24 metrics clear the 1% threshold across splits) and raw `*` still does not beat centered `**` (all_year MSE 10193.5) or `without_constant` (79.84 MAE, 10160.9 MSE). On M3-SMARTHOME the raw star arms are net worse: ~28 of 48 metrics regress (median delta about +1%, worst +4.44% Furnace 2 prior_from_idata MAPE, +3.96% MSE, +2.98% MAE), passing only because the tolerance gate is 5%. On M4-SMARTHOME the raw star fit terminates at jac_l2=10.52 with fun=-919.27 while every other arm terminates at jac_l2 0.02-2.3, and the dumped candidate parameters show `uc_0 - c` = 0.99999999 (two groups pinned at the +1 support bound), 0.997, with c_shared=0.333 and c_sigma=0.9145 (near the full support span) - i.e. boundary/gauge saturation, so the -7.6% Furnace 2 MAPE is which clip boundary the optimizer happened to land on. The 'multi-seed' robustness check (seeds 0/7/42 bit-identical) is vacuous: MAP with deterministic name-keyed initvals and jitter=False is seed-independent by construction, so it 
+- **decision:** reject candidate
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/constants-operator-conventions.md`, modified `loop/dev/challenge/specs/components/uniform-constant-shared-anchor.md`, modified `loop/dev/challenge/specs/components/uniform-constant.md`, modified `loop/dev/challenge/specs/core/composition-operators.md`, modified `loop/dev/challenge/specs/models/constant-operator-shared-anchor-investigation.md`, modified `loop/dev/challenge/specs/models/model-2-timeseers-like.md`, modified `src/vangja/components/uniform_constant.py`, modified `src/vangja/time_series.py`, modified `tests/test_components_audit_fixes.py`, modified `tests/test_uniform_constant_anchor.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts

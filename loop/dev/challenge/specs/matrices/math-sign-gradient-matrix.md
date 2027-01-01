@@ -2,8 +2,8 @@
 spec_id: matrices/math-sign-gradient-matrix
 title: Math sign and gradient matrix
 status: verified
-revision: 5
-last_updated: "2026-12-30T14:00:47+00:00"
+revision: 6
+last_updated: "2026-12-30T21:21:04+00:00"
 current_code_refs:
   - "src/vangja/components/linear_trend.py:LinearTrend._definition"
   - "src/vangja/components/fourier_seasonality.py:FourierSeasonality._definition"
@@ -16,6 +16,7 @@ related_tests:
 ledger_ids:
   - A4
   - A19
+  - A21
   - CORE-9
   - DOC-1
 manual: false
@@ -34,11 +35,11 @@ challenge phase and is exercised under the fast, manual/autonomous rules in
 
 ## 2. Notation, units, coordinate spaces, and shapes
 
-Potential values are added to log-posterior: trend potential = -loss * Σ_g (end_slope_g - transferred_slope_mean)^2 in all pooling modes; Fourier seasonal potential = loss * Σ_g λ_g * min(0, ||f_old||_g^2 - ||f_new,g||^2) in complete/partial pooling, and loss * Σ_g λ_g * Σ_k E_k * min(0, β_old,k^2 - β_new,g,k^2) in individual pooling (E_k = Σ_t φ_k(t)^2 grid column energy), λ_g=1/n_t if period > 2 n_obs,g else 0. Loss factor scales magnitude; gate suppresses zero/positive loss.
+Potential values are added to log-posterior: trend potential = -loss * Σ_g (end_slope_g - transferred_slope_mean)^2 in all pooling modes; Fourier seasonal potential = loss * Σ_g λ_g * min(0, ||f_old||_g^2 - ||f_new,g||^2) in complete/partial pooling, and loss * Σ_g λ_g * Σ_k E_k * min(0, β_old,k^2 - β_new,g,k^2) / (2 σ_old,k^2) in individual pooling (E_k = Σ_t φ_k(t)^2 grid column energy, σ_old,k the source posterior standard deviation, with the unstandardized form used when every source coefficient has numerically zero sd), λ_g=1/n_t if period > 2 n_obs,g else 0. Loss factor scales magnitude; gate suppresses zero/positive loss.
 
 ## 3. Mathematical specification
 
-Finite-difference derivative of each compiled potential expression must equal pytensor symbolic gradient within tolerance (rtol ~1e-4 for smooth points). At equality the trend potential is 0 and gradient 0; Fourier potential is <=0 and derivative is zero when new energy <= old energy, penalizes growth above old energy with correct sign. Shift_for_tune should preserve energy of full-period grid.
+Finite-difference derivative of each compiled potential expression must equal pytensor symbolic gradient within tolerance (rtol ~1e-4 for smooth points). At equality the trend potential is 0 and gradient 0; Fourier potential is <=0 and derivative is zero when new energy <= old energy, penalizes growth above old energy with correct sign; the individual variance-standardized excess keeps the same sign and a finite-difference gradient matching the symbolic one. Shift_for_tune should preserve energy of full-period grid.
 
 ## 4. Assumptions, identifiability, and justification
 
@@ -50,7 +51,7 @@ These are potentials subtracting from log-posterior, not normalized priors. Sign
 
 ## 6. Contracts and invariants
 
-Trend zero at match, negative quadratic away; Fourier cap one-sided and non-positive (aggregate curve energy in complete/partial, per-coefficient energy in individual); λ gate uses strict period > 2*n_obs; delta_side changes transferred slope transform; finite-difference gradients match.
+Trend zero at match, negative quadratic away; Fourier cap one-sided and non-positive (aggregate curve energy in complete/partial, per-coefficient energy standardized by 2 σ_old,k^2 in individual, with degenerate all-zero-sd fallback); λ gate uses strict period > 2*n_obs; delta_side changes transferred slope transform; finite-difference gradients match.
 
 ## 7. Challenge hypotheses and probes
 
@@ -62,11 +63,11 @@ probe edits source code or spec files.
 
 ## 8. Empirical status
 
-Structural/contractual only; A4 shift_for_tune empirical value remains unverified until development dataset.
+Structural/contractual only; A4 shift_for_tune empirical value remains unverified until development dataset. E-0007-h-007 (campaign challenge-20261230T180824Z-206775) added a finite-difference gradient test for the variance-standardized individual seasonal cap; probe remains green.
 
 ## 9. Update and reversal instructions
 
-If sign/gradient fails, do not rationalize by changing prose: fix implementation or revert to ledger old/new snippets; update tests and spec. Reversal for Fourier docs-only DOC-1 is no code revert; for A4 shift see component spec.
+If sign/gradient fails, do not rationalize by changing prose: fix implementation or revert to ledger old/new snippets; update tests and spec. Reversal for Fourier docs-only DOC-1 is no code revert; for A4 shift see component spec; for A21 individual variance standardization restore the unstandardized per-coefficient excess and remove its tests.
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
@@ -115,3 +116,13 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** candidate pending campaign evaluation
 - **files/tests changed:** `src/vangja/components/fourier_seasonality.py`, `tests/test_regularization.py`, this spec, `core/transfer-regularization-potentials.md`, `loop/BEHAVIOR_CHANGE_LEDGER.md` (A19)
 - **open risks / follow-up:** individual cap is not phase-invariant under arbitrary sin/cos rotation; full guardrail matrix left to campaign engine
+### 2026-12-30T21:21:04+00:00 — E-0007-h-007-transfer-regularization
+
+- **actor/tool:** challenge-loop/worker
+- **working-tree hash:** candidate workspace (see campaign experiment backup)
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-007-transfer-regularization: source-posterior-variance standardized individual-pooling per-coefficient seasonal cap; P-MATH_SIGN_GRADIENT_MATRIX plus tests/test_regularization.py
+- **observed:** variance-standardized individual cap is one-sided and non-positive; symbolic gradient matches finite differences; half-period gate and degenerate all-zero-sd fallback hold; probe and regularization tests pass.
+- **decision:** candidate pending campaign evaluation
+- **files/tests changed:** `src/vangja/components/fourier_seasonality.py`, `tests/test_regularization.py`, this spec, `core/transfer-regularization-potentials.md`, `loop/BEHAVIOR_CHANGE_LEDGER.md` (A21)
+- **open risks / follow-up:** standardized individual cap is not phase-invariant; full guardrail matrix left to campaign engine

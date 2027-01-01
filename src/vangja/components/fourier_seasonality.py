@@ -70,22 +70,35 @@ class FourierSeasonality(TimeSeriesModel):
     shift_for_tune : bool | None, default=None
         When a transfer prior is active (parametric or prior_from_idata),
         learn a time shift parameter ``fs_{i} - shift`` to align seasonal
-        patterns across groups. ``True`` enables the shift for any pooling;
-        ``False`` disables it; ``None`` (default) enables it only for
-        partial/individual components whose groups mix sufficient coverage:
-        every group must span at least a quarter period (shorter histories
-        carry too little phase information to support an extra shift), at
-        least one group must span at least half a period (it anchors the
-        seasonal phase), and at least one group must span less than half a
-        period (its phase is poorly identified on its own). Complete pooling
-        and homogeneously covered components keep the shift disabled because
-        a free shift is redundant with rotating the Fourier coefficients.
-        The shift prior is centred at zero with a per-group scale
-        ``period / (2 * n_obs_g)`` (scalar for complete pooling, length
-        ``n_groups`` vector for partial/individual pooling), so the phase
-        correction is bounded by the temporal resolution of each group's
-        observations instead of an unidentifiable quarter period. No shift
-        parameter is created when no transfer prior is active.
+        patterns with the transferred phase. ``True`` enables the shift for
+        any pooling; ``False`` disables it; ``None`` (default) enables a
+        resolution-scaled shift where the data cannot identify phase on its
+        own and a transferred prior is available as phase anchor:
+
+        - Complete pooling enables a scalar shift when the pooled target
+          spans at least a quarter period and less than half a period. A
+          shorter history (< quarter period) carries too little phase
+          information, while a history spanning at least half a period can
+          identify its own phase and keeps the shift off.
+        - Partial/individual pooling enables per-group shifts whenever every
+          group spans at least one eighth of a period (about 46 days for an
+          annual cycle). The transferred prior anchors the shared phase, so
+          homogeneous long, homogeneous short and mixed coverage are all
+          measurable; groups below that resolution disable the shift for the
+          component.
+
+        The shift prior is centred on the source-to-target phase offset
+        measured from each target group's own training observations (the
+        local alignment between the transferred seasonal curve and the group
+        series nearest the transferred phase, after a linear-trend and
+        intercept nuisance), with a per-group phase-resolution scale
+        ``period / (2 * span_g)`` where ``span_g`` is the group's calendar
+        span in days (scalar for complete pooling, length ``n_groups`` vector
+        for partial/individual pooling). The measured offset lets a short
+        target apply the data-supported phase correction without an
+        unidentifiable quarter-period prior, while the span scale keeps the
+        correction at the group's calendar resolution. No shift parameter is
+        created when no transfer prior is active.
     loss_factor_for_tune : float, default=0
         Regularization factor for transfer learning. Adds a one-sided
         amplitude cap for each series whose history is shorter than half
@@ -98,18 +111,24 @@ class FourierSeasonality(TimeSeriesModel):
         points covering one full period and ``f_old`` is the curve implied
         by the transferred coefficients. In individual pooling each series'
         coefficients are independent, so the cap is applied to every Fourier
-        coefficient energy:
+        coefficient energy and standardized by the source posterior variance:
 
         ``loss_factor * sum_g sum_k (1/n_t) * E_k
-        * min(0, beta_old,k^2 - beta_new,g,k^2)``
+        * min(0, beta_old,k^2 - beta_new,g,k^2) / (2 * sigma_old,k^2)``
 
-        with ``E_k`` the grid energy of Fourier basis column ``k``; this
-        stops energy being redistributed into a different seasonal shape at
-        equal or lower total energy. For proportionally scaled coefficients
-        the two forms coincide on an orthogonal full-period grid. Since
-        ``min(0, ...) <= 0``, amplitude growth receives a negative potential
-        (a penalty) while smaller amplitude is unpenalized. ``0`` disables
-        regularization.
+        with ``E_k`` the grid energy of Fourier basis column ``k`` and
+        ``sigma_old,k`` the source posterior standard deviation of coefficient
+        ``k`` (the same scale as the transferred Normal prior). This stops
+        energy being redistributed into a different seasonal shape at equal
+        or lower total energy and keeps the one-sided penalty comparable to
+        the transferred prior instead of being dominated by it. For
+        proportionally scaled coefficients the unstandardized forms coincide
+        on an orthogonal full-period grid; the individual form additionally
+        weights each coefficient by ``1 / (2 * sigma_old,k^2)`` and falls back
+        to the unstandardized form when every source coefficient has zero
+        posterior variance. Since ``min(0, ...) <= 0``, amplitude growth
+        receives a negative potential (a penalty) while smaller amplitude is
+        unpenalized. ``0`` disables regularization.
 
     Attributes
     ----------
@@ -230,33 +249,128 @@ class FourierSeasonality(TimeSeriesModel):
         """Whether this component should try to learn a transfer time shift."""
         if self.shift_for_tune is not None:
             return bool(self.shift_for_tune)
-        if self.pool_type == "complete" or self.n_groups < 2:
-            return False
         spans = self._group_observation_spans(data)
-        # A group below a quarter-period of cover has too little phase
-        # information for an extra shift parameter to be meaningful.
-        if (spans < self.period / 4.0).any():
+        if self.pool_type == "complete":
+            # A single shared seasonal curve has no target group to anchor
+            # its phase: the transferred prior supplies that anchor. Enable
+            # a scalar shift only when the target covers enough of the cycle
+            # to inform it (>= quarter period) but not enough to identify
+            # phase on its own (< half period).
+            span = float(spans[0]) if len(spans) else 0.0
+            return bool(self.period / 4.0 <= span < self.period / 2.0)
+        if self.n_groups < 2:
             return False
-        # A free phase shift is only identifiable as a *relative* alignment:
-        # require both a phase-anchoring group (>= half a period of cover)
-        # and an under-covered group (< half a period) in this component.
-        anchors = spans >= self.period / 2.0
-        return bool(anchors.any() and (~anchors).any())
+        # Partial/individual transfer components have per-group shifts. The
+        # transferred prior anchors the shared seasonal phase, so the
+        # measured-alignment prior can be learned whenever every group spans
+        # enough of the cycle to carry usable phase information. This keeps
+        # homogeneous long, homogeneous short and mixed coverage measurable
+        # instead of silently disabling the phase branch. Groups shorter than
+        # one eighth of a period remain too short for a meaningful phase
+        # estimate and disable the shift for the whole component.
+        return bool(np.all(spans >= self.period / 8.0))
 
     def _shift_prior_scale(self, data: pd.DataFrame):
-        """Per-group prior scale for the transfer time shift.
+        """Per-group phase-resolution prior scale for the transfer time shift.
 
-        A group observed for ``n_obs_g`` points resolves a phase to roughly
-        ``period / n_obs_g``; using half that spacing keeps the phase shift
-        within the temporal resolution of the group instead of the
-        unidentifiable quarter-period prior. Returns a float for complete
-        pooling and a length-``n_groups`` array for partial/individual pools.
+        A group spanning ``span_g`` calendar days has seasonal phase
+        resolution ``period / (2 * span_g)`` days. Using the calendar span
+        instead of the row count keeps the resolution tied to the realised
+        observation window (gaps and repeated calendar dates do not inflate
+        the effective sample size). Returns a float for complete pooling and a
+        length-``n_groups`` array for partial/individual pools.
         """
-        counts = self._group_observation_counts()
-        scales = self.period / (2.0 * counts)
+        spans = np.maximum(self._group_observation_spans(data), 1.0)
+        scales = self.period / (2.0 * spans)
         if self.pool_type == "complete":
             return float(scales[0])
         return scales
+
+    def _measure_group_phase_shift(
+        self, t_days: np.ndarray, y: np.ndarray, beta: np.ndarray, shifts: np.ndarray
+    ) -> float:
+        """Measure the source-to-target phase offset of one target group.
+
+        Projects the target series onto the transferred seasonal curve after
+        removing a linear trend and intercept. Returns the local alignment
+        minimum nearest to zero (the transferred phase), or 0 when no shift
+        improves the fit over the unshifted alignment. Using the nearest local
+        minimum avoids the aliased multi-cycle minima of a short target arc.
+        """
+        if len(t_days) < 3:
+            return 0.0
+        span = float(np.max(t_days) - np.min(t_days))
+        if not np.isfinite(span) or span <= 0.0:
+            return 0.0
+        t_norm = (t_days - np.min(t_days)) / span
+        nuisance = np.column_stack([np.ones_like(t_days), t_norm])
+        nuisance_pinv = np.linalg.pinv(nuisance)
+        y_res = y - nuisance @ (nuisance_pinv @ y)
+        denom_y = float(y_res @ y_res)
+        if denom_y <= 1e-18:
+            return 0.0
+        sse = np.empty(len(shifts), dtype=float)
+        for j, delta in enumerate(shifts):
+            t_shift = t_days + delta
+            columns = []
+            for h in range(1, self.series_order + 1):
+                c = t_shift * np.pi * 2.0 * h / self.period
+                columns.append(np.sin(c))
+                columns.append(np.cos(c))
+            curve = np.column_stack(columns) @ beta
+            f_res = curve - nuisance @ (nuisance_pinv @ curve)
+            denom = float(f_res @ f_res)
+            if denom > 1e-18:
+                projection = float(f_res @ y_res)
+                sse[j] = denom_y - projection * projection / denom
+            else:
+                sse[j] = denom_y
+        local_minima = [
+            i
+            for i in range(1, len(sse) - 1)
+            if sse[i] <= sse[i - 1] and sse[i] <= sse[i + 1]
+        ]
+        if not local_minima:
+            return 0.0
+        best = min(local_minima, key=lambda i: abs(float(shifts[i])))
+        zero = int(np.argmin(np.abs(shifts)))
+        if sse[best] >= sse[zero] - 1e-12 * max(denom_y, 1.0):
+            return 0.0
+        if 0 < best < len(sse) - 1:
+            left, center, right = sse[best - 1], sse[best], sse[best + 1]
+            curvature = left - 2.0 * center + right
+            if curvature > 1e-18:
+                step = float(shifts[1] - shifts[0])
+                offset = 0.5 * (left - right) / curvature * step
+                return float(shifts[best] + offset)
+        return float(shifts[best])
+
+    def _shift_prior_location(self, data: pd.DataFrame, transferred_beta_mean):
+        """Data-measured source-to-target phase offset per target group.
+
+        Centers the shift prior on the alignment between the transferred
+        seasonal curve and the target series, computed on the target's own
+        training observations only (no future horizon). Falls back to zero when
+        no transfer prior or insufficient target coverage is available.
+        """
+        beta = np.asarray(transferred_beta_mean, dtype=float).reshape(-1)
+        fallback = 0.0 if self.pool_type == "complete" else np.zeros(self.n_groups)
+        if beta.size != 2 * self.series_order:
+            return fallback
+        days = (
+            pd.to_datetime(data["ds"]) - pd.Timestamp("1970-01-01")
+        ).dt.days.to_numpy(dtype=float)
+        y = np.asarray(data["y"], dtype=float)
+        shifts = np.linspace(-self.period / 2.0, self.period / 2.0, 361)
+        locations = []
+        for code in self.groups_:
+            mask = self.group == code
+            locations.append(
+                self._measure_group_phase_shift(days[mask], y[mask], beta, shifts)
+            )
+        if self.pool_type == "complete":
+            return float(locations[0]) if locations else 0.0
+        return np.asarray(locations, dtype=float)
 
     def _fourier_series(self, data: pd.DataFrame, shift=None):
         # convert to days since epoch
@@ -404,7 +518,7 @@ class FourierSeasonality(TimeSeriesModel):
             if self._shift_enabled(data) and transferred_beta_mean is not None:
                 shift = pm.Normal(
                     f"fs_{self.model_idx} - shift",
-                    mu=0,
+                    mu=self._shift_prior_location(data, transferred_beta_mean),
                     sigma=self._shift_prior_scale(data),
                 )
                 x = self._fourier_series(data, shift)
@@ -547,7 +661,7 @@ class FourierSeasonality(TimeSeriesModel):
             if self._shift_enabled(data) and transferred_beta_mean is not None:
                 shift = pm.Normal(
                     f"fs_{self.model_idx} - shift",
-                    mu=0,
+                    mu=self._shift_prior_location(data, transferred_beta_mean),
                     sigma=self._shift_prior_scale(data),
                     shape=self.n_groups,
                 )
@@ -666,7 +780,7 @@ class FourierSeasonality(TimeSeriesModel):
             if self._shift_enabled(data) and transferred_beta_mean is not None:
                 shift = pm.Normal(
                     f"fs_{self.model_idx} - shift",
-                    mu=0,
+                    mu=self._shift_prior_location(data, transferred_beta_mean),
                     sigma=self._shift_prior_scale(data),
                     shape=self.n_groups,
                 )
@@ -692,7 +806,13 @@ class FourierSeasonality(TimeSeriesModel):
                 # equal/lower total energy cannot be redistributed into a
                 # different seasonal shape when each series is independent.
                 # E_k is the grid energy of basis column k; on an orthogonal
-                # full-period grid sum_k E_k * beta_k^2 equals ||f||^2.
+                # full-period grid sum_k E_k * beta_k^2 equals ||f||^2. The
+                # energy excess is standardized by the source posterior
+                # variance (2 * sigma_old,k^2) so the one-sided penalty is
+                # dimensionless and comparable to the transferred Normal prior
+                # N(beta_old,k, sigma_old,k^2) instead of being dominated by
+                # it; a degenerate all-zero source posterior sd keeps the
+                # unstandardized energy cap.
                 n_t = len(reg_ds)
                 lam = np.array(
                     [
@@ -704,19 +824,17 @@ class FourierSeasonality(TimeSeriesModel):
                         for group_code in self.groups_
                     ]
                 )
+                source_sd = np.asarray(beta_sd, dtype=float)
+                excess = pm.math.minimum(0, pm.math.sqr(old_beta) - pm.math.sqr(beta))
+                # Treat numerically zero source spread as a degenerate point
+                # source and keep the unstandardized cap.
+                if np.any(source_sd > 1e-12):
+                    variance_scale = 2.0 * np.maximum(source_sd**2, 1e-12)
+                    excess = excess / pt.as_tensor(variance_scale)
                 pm.Potential(
                     f"{beta_key} - loss",
                     self.loss_factor_for_tune
-                    * pm.math.sum(
-                        lam
-                        * pm.math.sum(
-                            coef_energy
-                            * pm.math.minimum(
-                                0, pm.math.sqr(old_beta) - pm.math.sqr(beta)
-                            ),
-                            axis=-1,
-                        )
-                    ),
+                    * pm.math.sum(lam * pm.math.sum(coef_energy * excess, axis=-1)),
                 )
 
             return pm.math.sum(x * beta[self.group], axis=1)

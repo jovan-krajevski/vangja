@@ -2,8 +2,8 @@
 spec_id: components/linear-trend-partial-parametric-delta-prior
 title: LinearTrend partial pooling parametric delta prior family
 status: verified
-revision: 5
-last_updated: "2026-12-30T02:41:33+00:00"
+revision: 6
+last_updated: "2026-12-30T19:48:42+00:00"
 current_code_refs:
   - "src/vangja/components/linear_trend.py:LinearTrend._definition"
 related_specs:
@@ -126,4 +126,14 @@ FAILED tests/test_challenge_loop.py::test_show_spec_contains_log_and_manual_flag
 - **observed:** {"improvements": 0, "regressions": 0}
 - **decision:** reject candidate
 - **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `tests/test_components_audit_fixes.py`
+- **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T19:48:42+00:00 — challenge-20261230T180824Z-206775
+
+- **actor/tool:** challenge-loop/campaign
+- **working-tree hash:** `d12602a9c5b364cee4a920e22c62c02c26a648b3b727d521763e871ba8c9a07f`
+- **environment:** `9c85f27ccddc63393173fd1184e83775c7f6cc1ace34fb1250c6f75a1a844236`
+- **hypothesis/probe:** H-003-linear-trend-delta-prior: Challenge LinearTrend partial-parametric delta_shared Normal versus matched-variance Laplace
+- **observed:** {"verdict": "refine", "rationale": "The code change is minimal, reversible, spec/ledger-consistent and structurally well-tested (180 structural tests pass; transfer branches, likelihood and operator formulas untouched). It also passes the mechanical gate (M2-PARTIAL 24/24 metrics improved; no guardrail regression >5%). But it does not settle H-003 and the evidence is a weak, confounded, single-unit MAP artifact. (1) Hypothesis mismatch: H-003 is about partial-pooling *parametric delta_shared* (transfer branch with Laplace scale=std/sqrt(2)); that branch is untouched, and 2 of 3 target cases (M2-RADTKE-HIER, M3-RADTKE) are FlatTrend-based and cannot instantiate the changed code -> bit-identical metrics. Only M2-PARTIAL moves. (2) One statistical unit: M2-PARTIAL is an in-sample (horizon=0) MAP fit on the single 6-series D-TIMESEERS fixture; the M2-UNIFORM/NORMAL/BETA/TREND 'guardrail improvements' are the same model/data re-run (`without_constant` and `arms.linear` are bit-identical to M2-PARTIAL), so cross-case replication is illusory. (3) Magnitude is tiny: all_year MAE -0.17%, MSE -0.27%, only 4/24 metrics >1% (best summer_2.mse -2.53%). (4) Mechanistic evidence points to MAP optimizer smoothing rather than a better prior: baseline M2-PARTIAL L-BFGS-B stalled at jac_l2=144.35 on the kinked Laplace(delta_shared); candidate reaches jac_l2=33.9, and in local_screen every variant that removes the shared-Laplace kink improves all 24 metrics (nm jac 29.5 best -2.12%; no_ou jac 33.9 best -2.53%; no_on jac 5.4 best -3.38%) while every variant that keeps Laplace shared (ou, on, beta01) improves nothing (worst +0.77% to +1.27%). (5) The candidate is not variance-matched as framed: Normal(sigma=delta_sd) halves the shared variance vs Laplace(scale=delta_sd) (2*delta_sd^2 -> delta_sd^2) and Laplace offset scale 1/sqrt(2) halves the offset variance, so shape and 2x prior tightening are completely confounded. (6) It introduces a new non-converged guardrail MAP: M2-NORMAL `parti
+- **decision:** reject candidate
+- **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/components/linear-trend-partial-parametric-delta-prior.md`, modified `loop/dev/challenge/specs/components/linear-trend.md`, modified `loop/dev/challenge/specs/matrices/transfer-matrix.md`, modified `src/vangja/components/linear_trend.py`, modified `tests/test_components_audit_fixes.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts

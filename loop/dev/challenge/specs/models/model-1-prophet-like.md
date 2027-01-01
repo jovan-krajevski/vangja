@@ -2,8 +2,8 @@
 spec_id: models/model-1-prophet-like
 title: Model 1 — Prophet-like basis gate
 status: verified
-revision: 7
-last_updated: "2026-12-30T16:37:24+00:00"
+revision: 8
+last_updated: "2026-12-30T21:41:14+00:00"
 current_code_refs:
   - README.md
   - loop/dev/challenge/looplib/models.py
@@ -22,6 +22,7 @@ ledger_ids:
   - CORE-18
   - CORE-19
   - CORE-20
+  - CORE-21
   - M1-AIR-ADD
   - M1-AIR-MULT
   - M1-AIR-INFER
@@ -53,7 +54,7 @@ Metric definitions MSE/RMSE/MAE/MAPE via vangja.utils.metrics on matching test d
 
 ## 4. Assumptions, identifiability, and justification
 
-Interval diagnostics: M1-AIR-ADD, M1-AIR-MULT and M1-AIR-INFER arms record `interval_midpoint_mae`, `interval_coverage_error_95`, and `interval_score_95` from `predict_uncertainty` (95% central interval, 200 samples/VB draws, horizon 365, seed 42); raw coverage/width are informational. All three scored keys are lower-is-better.
+Interval diagnostics: M1-AIR-ADD, M1-AIR-MULT and M1-AIR-INFER arms record `interval_midpoint_mae`, `interval_coverage_error_95`, and `interval_score_95` from `predict_uncertainty` (95% central interval, 200 samples/VB draws, horizon 365, seed 42); raw coverage/width are informational. All three scored keys are lower-is-better. MAP/MAPX intervals use residual degrees of freedom `nu_g = max(n_g - p_g, 1)` and residual-standard-error scale `sqrt(n_g/nu_g)` with the model's free mean-parameter count allocated per group (CORE-21).
 
 Basis gate: if Model 1 fails beyond tolerance after a package change, the automatic candidate-revert procedure via ledger/spec reversal instructions must be invoked before accepting further changes. Do not compare numbers across fixture hash changes.
 
@@ -94,6 +95,11 @@ Development campaign model runs required (baseline, targeted experiments, four-f
 - **Official target result (development only, relative to CORE-19 baseline):** M1-AIR-ADD MSE `2058.781 -> 2022.369` (-1.77%), RMSE `45.374 -> 44.971` (-0.89%), MAE `34.469 -> 33.873` (-1.73%), MAPE `0.067317 -> 0.065835` (-2.20%), status passed; M1-AIR-MULT MSE `636.681 -> 653.556` (+2.65%), RMSE `25.233 -> 25.565` (+1.32%), MAE `20.549 -> 20.455` (-0.46%), MAPE `0.040895 -> 0.040609` (-0.70%), status passed; M1-PEYTON unchanged/passed; M2-PARTIAL bit-identical (horizon=0). D-TIMESEERS out-of-sample diagnostics show residual autocorrelation near zero (rho mostly <=0.09 or non-positive), so M2-PARTIAL/M2-INDIVIDUAL out-of-sample effects are `<0.01%`. Guardrail subset M1-CAVEAT, M1-MULTI-SEQ, M1-MULTI-SIM, M2-RADTKE-HIER passed with no regressions. Artifacts under `challenge-20261230T004647Z-97667/experiments/E-0029-h-follow-029/worker_artifacts/`.
 - **Remaining risk:** M1-AIR-MULT MAPE sits 0.18% above its two-sided reference lower tolerance bound `0.0405365`; engine must run the full 22-case guardrail matrix and revert CORE-20 if any guardrail regresses >5% or flips status.
 
+### 2026-12-30T21:41:14+00:00 — E-0008-h-008-prediction-scaling-uncertainty (CORE-21)
+
+- **Candidate:** MAP/MAPX interval width uses residual dof `n_g - p_g` and residual-standard-error scale `sqrt(n_g/(n_g-p_g))` (p_total = 53 mean parameters for D-AIR model-1; n_g=132 -> nu=79, width multiplier 1.3005), leaving point forecasts, model fit, ADVI/NUTS arms and M2-PARTIAL unchanged.
+- **Observed (development only, seed 42):** M1-AIR-ADD `interval_coverage_error_95` `0.1318 -> 0.0409`, `interval_score_95` `311.09 -> 211.70`; M1-AIR-MULT `interval_score_95` `194.53 -> 114.75` with coverage error unchanged `0.2227`; midpoint MAE `0`; M1-AIR-INFER mapx/map arms improve identically. Rolling-origin D-AIR origins 60..132 improve interval score at 13/14 model-origin checks (n=60 ADD conservative) with non-decreasing coverage. Artifacts: `loop/dev/challenge/campaigns/challenge-20261230T180824Z-206775/experiments/E-0008-h-008-prediction-scaling-uncertainty/worker_artifacts/dof_interval_calibration_diagnostics.json`.
+
 ## 9. Update and reversal instructions
 
 If failing, invoke candidate revert in reverse behaviour-change order using ledger snippets (e.g., A1/A4/A6/CORE-7/8/CORE-18) and rerun Model 1 hard gate; update spec/log/ledger status; never weaken tolerances without documented amendment.
@@ -110,6 +116,12 @@ CORE-20 reversal (bounded attenuated AR(1) point correction): follow
 `w**h >= 0.5` half-life gate and remove `_MAP_AR1_MAX_PERSISTENCE_STEPS`; restore
 thresholded tests; revert the model-1/core prediction spec text). To remove the
 whole residual-persistence feature, also apply the CORE-19 reversal.
+
+CORE-21 reversal (residual-dof MAP interval calibration): follow
+`loop/BEHAVIOR_CHANGE_LEDGER.md` CORE-21 (remove `_map_mean_parameter_count`
+and `_map_residual_dof_scale`; restore `dof = max(n_train_group - 2, 1)` and
+`half_width = z * noise_scaled * distance_scaling * scale`; restore the old
+uncertainty tests/spec text).
 
 Every reversal must leave the package importable and the test suite runnable,
 must update this spec's normative sections and challenge log in the same human
@@ -180,3 +192,18 @@ one exists. Never create a git commit or push from the loop.
 - **decision:** reject candidate
 - **files/tests changed:** modified `loop/BEHAVIOR_CHANGE_LEDGER.md`, modified `loop/dev/challenge/specs/models/model-1-prophet-like.md`, modified `src/vangja/utils.py`, modified `tests/test_challenge_loop.py`, modified `tests/test_utils.py`
 - **open risks / follow-up:** see campaign report and experiment artifacts
+### 2026-12-30T21:41:14+00:00 — E-0008-h-008-prediction-scaling-uncertainty
+
+- **actor/tool:** worker/challenge-loop candidate E-0008-h-008-prediction-scaling-uncertainty (CORE-21)
+- **working-tree hash:** `uncommitted-working-tree` (no commit/push)
+- **environment:** PyMC 6.5.1 / PyTensor 3.4.1 / ArviZ 1.4.0 / pandas 3.1.2
+- **hypothesis/probe:** H-008-prediction-scaling-uncertainty: Challenge inverse scaling, component columns and MAP uncertainty behavior
+- **observed:** MAP intervals use residual dof `nu_g = n_g - p_g` and residual-standard-error scale `sqrt(n_g/nu_g)`. M1-AIR-ADD coverage error `0.1318 -> 0.0409`, interval score `311.09 -> 211.70`; M1-AIR-MULT interval score `194.53 -> 114.75`, coverage error unchanged `0.2227`; point metrics and M2-PARTIAL unchanged; M1-AIR-INFER mapx/map arms improve, ADVI/NUTS unchanged.
+- **decision:** pending engine targeted/guardrail validation (development only)
+- **files/tests changed:** `src/vangja/time_series.py` (`_map_mean_parameter_count`, `_map_residual_dof_scale`, MAP interval calibration), `tests/test_core_audit_fixes.py::TestUncertaintyFixes`, `loop/BEHAVIOR_CHANGE_LEDGER.md` CORE-21, related specs.
+- **open risks / follow-up:** interval calibration is a finite-sample residual-dof heuristic, not posterior predictive; official evidence is one D-AIR split plus rolling-origin D-AIR checks; engine must run full 22-case guardrail and revert CORE-21 on any regression.
+
+
+### Pooled/hierarchical interval diagnostics (H-FOLLOW-022)
+
+The generic interval helper is used for multi-series and hierarchical target cases too: M1-MULTI-SIM (individual multi-store), M2-INDIVIDUAL, M2-PARTIAL, M3-RADKTE (per transfer arm) and M4-RADKTE record `uncertainty.interval_midpoint_mae`, `uncertainty.interval_coverage_error_95`, and `uncertainty.interval_score_95` (plus coverage/width/matched rows/series count), so MAP interval-calibration candidates can be measured on pooled and hierarchical models rather than only complete-pooling M1-AIR cases.
