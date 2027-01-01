@@ -1240,6 +1240,43 @@ development-only evidence.
 - **Guard tests:** `tests/test_challenge_loop.py::test_ledger_seeding_skips_resolved_entries_and_maps_targets`,
   `test_resolved_campaign_ledger_entries_are_not_reseeded`.
 
+## LOOP-4. Checkpoint pause/resume, stale locks and transient subagent failures
+
+**Status:** implemented working-tree hardening before the next long campaign.
+
+- **Files/functions:** `loop/dev/challenge/looplib/campaign.py`
+  (`_latest_resumable_campaign_id`, `pause_campaign`, `initialize_campaign`,
+  `campaign_step` worker/analyst response ingest and partial-edit restore);
+  `loop/dev/challenge/looplib/cli.py` (`campaign-pause`);
+  `.pi/extensions/challenge-loop.js` (transient classifier, pause hook,
+  stale-lock cleanup, cancel-on-timeout); guide/orchestrator instructions.
+- **Old:** a provider rate limit/non-completed subagent response was written as
+  a failed/blocked result and submitted, causing the experiment to be rejected
+  and rolled back; a crash between response-file write and `campaign-submit`
+  caused a redundant worker retry; a crash after partial worker edits left the
+  tree dirty; stale `.orchestrator.lock` blocked restart; if the top state
+  pointer was overwritten, `campaign-init` created a new campaign instead of
+  resuming the paused/running one.
+- **New:** transient subagent failures pause via `campaign-pause` as
+  `paused_checkpoint` without writing/submitting a failed result; the extension
+  classifies rate-limit/quota/timeout/network/cancel/detach errors, emits
+  cancel on subagent timeout, and clears dead/same-process stale locks.
+  `initialize_campaign` falls back to the newest active/paused campaign when the
+  top pointer is not a resumable campaign; resuming clears `paused_reason`,
+  extends deadline for paused campaigns and preserves checkpoints. On
+  `experiment_worker_pending`, an existing response file is auto-ingested
+  (same for analyst), otherwise partial changes since the backup are restored
+  before retrying the same prepared experiment. State remains durable in
+  `campaign.json`, `checkpoints/`, backups and `state.json`.
+- **How to resume:** switch provider and rerun `/loop/dev/challenge/run_all`
+  **without `--fresh`**; `--fresh` intentionally starts a new campaign.
+- **How to revert LOOP-4:** revert the JS transient/stale-lock branches, remove
+  `pause_campaign`/CLI command, restore old response handling and worker
+  pending branch, and remove tests/spec notes.
+- **Guard tests:** `tests/test_challenge_loop.py::test_checkpoint_pause_resumes_same_campaign_when_top_state_is_stale`,
+  `test_worker_resume_restores_partial_edits_and_ingests_response_file`,
+  extension mock covers transient 429 -> campaign-pause/no submit/lock cleanup.
+
 ---
 
 # B. Core fit / inference / prediction / uncertainty

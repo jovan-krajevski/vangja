@@ -69,7 +69,10 @@ def test_extension_registers_full_command_family():
         "campaign-init",
         "campaign-step",
         "campaign-submit",
+        "campaign-pause",
         "delegateSerialSubagent",
+        "isTransientSubagentFailure",
+        "pauseCampaignOnTransient",
         'action.action === "worker"',
         'agent = role === "worker" ? "worker" : "reviewer"',
     ):
@@ -887,3 +890,82 @@ def test_uniform_transfer_arm_keys_align_with_uniform_source():
     target._assign_model_idx({})
     target_vars = set(target._get_prior_var_names())
     assert target_vars == {"uc_0 - c", "fs_0 - beta"}
+
+
+def test_checkpoint_pause_resumes_same_campaign_when_top_state_is_stale(
+    monkeypatch, tmp_path
+):
+    _patch_campaign_for_tmp(monkeypatch, tmp_path, runner=None)
+    cid = "campaign-test-pause-resume"
+    campaign_mod.initialize_campaign(cid, fresh=True, max_experiments=2)
+    paused = campaign_mod.pause_campaign(cid, "provider rate limit")
+    assert paused["status"] == "paused_checkpoint"
+    assert paused["paused_reason"] == "provider rate limit"
+    checkpoint = tmp_path / "campaigns" / cid / "checkpoints"
+    assert (checkpoint / "paused_checkpoint.json").exists()
+    # Simulate another run overwriting the top-level pointer while paused.
+    monkeypatch.setattr(campaign_mod, "load_top_state", dict)
+    resumed = campaign_mod.initialize_campaign()
+    assert resumed["campaign_id"] == cid
+    assert resumed["status"] == "running"
+    assert resumed["resumed_count"] == 1
+    assert resumed["last_paused_reason"] == "provider rate limit"
+    assert "paused_reason" not in resumed
+
+
+def test_worker_resume_restores_partial_edits_and_ingests_response_file(
+    monkeypatch, tmp_path
+):
+    root, _ = _patch_campaign_for_tmp(monkeypatch, tmp_path, runner=None)
+    runner, _ = _fake_runner_factory(root, improvement_on_marker=True)
+    import looplib.models as models_mod
+
+    monkeypatch.setattr(models_mod, "run_model_case", runner)
+    cid = "campaign-test-worker-resume"
+    campaign_mod.initialize_campaign(cid, fresh=True, max_experiments=1)
+    action = campaign_mod.campaign_step(cid)
+    assert action["action"] == "worker"
+    marker = root / "src" / "vangja" / "candidate.py"
+    marker.write_text("PARTIAL = 1\n", encoding="utf-8")
+
+    # No response file: resume must clean partial worker edits and retry same exp.
+    retry = campaign_mod.campaign_step(cid)
+    assert retry["action"] == "worker"
+    assert retry["experiment_id"] == action["experiment_id"]
+    assert not marker.exists()
+    saved = campaign_mod.load_campaign(cid)
+    assert any(f.get("severity") == "checkpoint_recovery" for f in saved["findings"])
+    exp_dir = tmp_path / "campaigns" / cid / "experiments" / action["experiment_id"]
+    experiment = json.loads((exp_dir / "experiment.json").read_text())
+    assert experiment.get("recovered_worker_restore")
+
+    # Response file written but submit crashed: resume auto-ingests it.
+    marker.write_text("VALUE = 2\n", encoding="utf-8")
+    result_path = root / retry["result_path"]
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    result_path.write_text(
+        json.dumps({"status": "completed", "summary": "candidate added"}),
+        encoding="utf-8",
+    )
+    analyst_action = campaign_mod.campaign_step(cid)
+    assert analyst_action["action"] == "analyst"
+    assert marker.exists()
+    assert (exp_dir / "worker_result.json").exists()
+    # Analyst response file written before submit-crash is also auto-ingested.
+    analyst_path = root / analyst_action["result_path"]
+    analyst_path.parent.mkdir(parents=True, exist_ok=True)
+    analyst_path.write_text(
+        json.dumps(
+            {
+                "verdict": "accept",
+                "rationale": "development metrics improved",
+                "follow_up_hypotheses": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    done = campaign_mod.campaign_step(cid)
+    assert done["action"] == "done"
+    assert done["status"] == "paused_budget"
+    assert campaign_mod.load_campaign(cid)["accepted_experiments"] == 1
+    assert (exp_dir / "analyst_result.json").exists()

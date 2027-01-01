@@ -83,3 +83,15 @@ non-interactive serial campaign. If a worker is blocked or needs a human
 decision, it must return `{"status":"blocked","needs_human_review":true,
 "summary":"...","reason":"..."}` directly without editing files. The campaign
 records blocked outputs as `needs_human_review`, not generic worker failures.
+
+
+## Transient failure / checkpoint rule
+
+If a provider rate limit, quota, timeout, network error or cancellation
+interrupts a worker/analyst subagent, do not submit a fabricated failure result
+and do not reject/rollback the experiment. Pause the campaign
+(`campaign-pause` → `paused_checkpoint`), preserve the prepared experiment and
+backup snapshot, and tell the user to switch provider and rerun
+`/loop/dev/challenge/run_all` **without `--fresh`**. On resume, restore any
+partial worker edits from the experiment backup and retry the same experiment;
+if a response file was already written before submission, auto-ingest it.

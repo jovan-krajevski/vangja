@@ -24,6 +24,7 @@ from .artifacts import json_default, load_top_state
 from .campaign import (
     campaign_step,
     initialize_campaign,
+    pause_campaign,
     submit_campaign_result,
 )
 from .fixtures import (
@@ -225,6 +226,27 @@ def cmd_campaign_step(args: argparse.Namespace) -> int:
             )
         else:
             _emit(json.dumps(payload, indent=2, sort_keys=True))
+    return 0
+
+
+def cmd_campaign_pause(args: argparse.Namespace) -> int:
+    campaign = pause_campaign(args.run_id, args.reason)
+    payload = {
+        "campaign_id": campaign.get("campaign_id"),
+        "run_id": campaign.get("campaign_id"),
+        "status": campaign.get("status"),
+        "stage": campaign.get("stage"),
+        "paused_reason": campaign.get("paused_reason"),
+        "report_path": campaign.get("report_path"),
+        "summary_path": campaign.get("summary_path"),
+    }
+    if args.json:
+        _print_json(payload)
+    else:
+        _emit(
+            f"campaign {payload['campaign_id']}: {payload['status']} — "
+            f"{payload.get('paused_reason') or ''}"
+        )
     return 0
 
 
@@ -463,6 +485,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--run-id", required=True)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_campaign_step)
+
+    p = sub.add_parser(
+        "campaign-pause",
+        help="Persist a resumable paused_checkpoint without rejecting the current experiment",
+    )
+    p.add_argument("--run-id", required=True)
+    p.add_argument("--reason", default="checkpoint pause")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_campaign_pause)
 
     p = sub.add_parser(
         "campaign-submit",

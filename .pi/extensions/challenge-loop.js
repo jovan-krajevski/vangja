@@ -53,6 +53,26 @@ const MAX_SUBAGENT_TIMEOUT_MS = 2_147_483_647;
 const MAX_CLI_TIMEOUT_MS = 2_000_000_000;
 
 let nodeCounter = 0;
+let campaignLoopActive = false;
+
+function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+}
+
+function isTransientSubagentFailure(status, errorText) {
+  const state = String(status ?? "").toLowerCase();
+  if (["paused", "cancelled", "stopped"].includes(state)) return true;
+  const text = `${state} ${String(errorText ?? "")}`.toLowerCase();
+  return /(rate[ -]?limit|429|quota|resource[ -]?exhausted|overloaded|provider|temporar|unavailable|capacity|timeout|timed out|connection|network|econn|socket|stream|detached for intercom|interrupt|aborted|cancelled|try again|retry later|service unavailable|bad gateway|gateway timeout|upstream)/i.test(
+    text,
+  );
+}
 
 function cliPath(cwd) {
   return path.join(cwd, "loop", "dev", "challenge", "cli.py");
@@ -171,6 +191,13 @@ async function delegateSerialSubagent(pi, ctx, options) {
     };
     timer = setTimeout(() => {
       try {
+        pi.events.emit("prompt-template:subagent:cancel", {
+          requestId,
+          ownerRunId,
+          nodeId,
+        });
+      } catch {}
+      try {
         unsubscribe?.();
       } catch {}
       reject(new Error(`${role} subagent response timed out after ${boundedTimeout} ms`));
@@ -202,32 +229,105 @@ function writeResultFile(cwd, resultPath, text) {
   return target;
 }
 
+async function pauseCampaignOnTransient(
+  pi,
+  ctx,
+  campaignId,
+  role,
+  expId,
+  agent,
+  status,
+  errorText,
+) {
+  const reason = `${role} subagent ${status}: ${trimForNotify(errorText || "transient failure", 900)}`;
+  try {
+    await runCli(
+      pi,
+      ctx.cwd,
+      ["campaign-pause", "--run-id", campaignId, "--reason", reason, "--json"],
+      { timeout: 120_000 },
+    );
+  } catch {}
+  const message = [
+    `campaign ${campaignId}: paused_checkpoint at ${role} ${expId} (${agent}).`,
+    "The experiment backup and campaign checkpoint are preserved; no rejection/rollback was recorded.",
+    "Switch provider / fix the transient failure, then rerun `/loop/dev/challenge/run_all` WITHOUT --fresh to resume the same experiment.",
+    trimForNotify(reason, 1200),
+  ].join("\n");
+  ctx.ui?.setStatus?.("challenge-loop", undefined);
+  ctx.ui?.notify?.(message, "error");
+  try {
+    pi.appendEntry?.("challenge-loop", {
+      command: "run_all",
+      campaignId,
+      pausedAt: { role, experimentId: expId, agent, status, reason },
+      noGitCommitOrPush: true,
+    });
+  } catch {}
+  return { code: 2, stdout: "", stderr: message };
+}
+
 async function runAllCampaign(pi, args, ctx) {
   const lockPath = path.join(challengeDir(ctx.cwd), ".orchestrator.lock");
   fs.mkdirSync(path.dirname(lockPath), { recursive: true });
-  let lockFd;
-  try {
-    lockFd = fs.openSync(lockPath, "wx");
-    fs.writeFileSync(
-      lockFd,
-      JSON.stringify(
-        {
-          pid: process.pid,
-          startedAt: new Date().toISOString(),
-          command: "run_all",
-          note: "single active campaign orchestrator lock",
-        },
-        null,
-        2,
-      ),
-    );
-  } catch {
+  if (campaignLoopActive) {
     ctx.ui?.notify?.(
-      "A challenge-loop run_all campaign orchestrator is already active (lock: loop/dev/challenge/.orchestrator.lock). Wait for it to finish before starting another.",
+      "A challenge-loop run_all campaign orchestrator is already active in this session.",
       "error",
     );
     return { code: 1, stdout: "", stderr: "already active" };
   }
+  let lockFd;
+  let acquired = false;
+  for (let attempt = 0; attempt < 2 && !acquired; attempt += 1) {
+    try {
+      lockFd = fs.openSync(lockPath, "wx");
+      fs.writeFileSync(
+        lockFd,
+        JSON.stringify(
+          {
+            pid: process.pid,
+            startedAt: new Date().toISOString(),
+            command: "run_all",
+            note: "single active campaign orchestrator lock",
+          },
+          null,
+          2,
+        ),
+      );
+      acquired = true;
+    } catch (error) {
+      if (error?.code !== "EEXIST") {
+        const message = error instanceof Error ? error.message : String(error);
+        ctx.ui?.notify?.(`Could not acquire orchestrator lock: ${message}`, "error");
+        return { code: 1, stdout: "", stderr: message };
+      }
+      let existing = null;
+      try {
+        existing = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+      } catch {}
+      const pid = Number(existing?.pid);
+      const alive = processAlive(pid);
+      const sameProcessStale = pid === process.pid && !campaignLoopActive;
+      if (!alive || sameProcessStale) {
+        try {
+          fs.unlinkSync(lockPath);
+        } catch {}
+        continue;
+      }
+      ctx.ui?.notify?.(
+        "A challenge-loop run_all campaign orchestrator is already active (lock: loop/dev/challenge/.orchestrator.lock). Wait for it to finish before starting another.",
+        "error",
+      );
+      return { code: 1, stdout: "", stderr: "already active" };
+    }
+  }
+  if (!acquired) {
+    const message = "Could not acquire orchestrator lock after clearing stale lock.";
+    ctx.ui?.notify?.(message, "error");
+    return { code: 1, stdout: "", stderr: message };
+  }
+  campaignLoopActive = true;
 
   const sanitizedArgs = args.filter((arg) => arg !== "--json");
   try {
@@ -324,6 +424,18 @@ async function runAllCampaign(pi, args, ctx) {
           responseStatus = String(delegated.response?.status ?? "failed");
           if (responseStatus !== "completed") {
             const errorText = String(delegated.response?.error ?? "");
+            if (isTransientSubagentFailure(responseStatus, errorText)) {
+              return await pauseCampaignOnTransient(
+                pi,
+                ctx,
+                campaignId,
+                role,
+                expId,
+                agent,
+                responseStatus,
+                errorText,
+              );
+            }
             const detached = /detached for intercom coordination/i.test(errorText);
             resultText = JSON.stringify({
               status: role === "worker"
@@ -343,6 +455,18 @@ async function runAllCampaign(pi, args, ctx) {
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           responseStatus = "failed";
+          if (isTransientSubagentFailure("failed", message)) {
+            return await pauseCampaignOnTransient(
+              pi,
+              ctx,
+              campaignId,
+              role,
+              expId,
+              agent,
+              "failed",
+              message,
+            );
+          }
           resultText = JSON.stringify({
             status: role === "worker" ? "failed" : "reject",
             verdict: role === "analyst" ? "reject" : undefined,
@@ -385,6 +509,7 @@ async function runAllCampaign(pi, args, ctx) {
     ctx.ui?.notify?.(`run_all campaign failed: ${message}`, "error");
     return { code: 2, stdout: "", stderr: message };
   } finally {
+    campaignLoopActive = false;
     ctx.ui?.setStatus?.("challenge-loop", undefined);
     try {
       if (lockFd !== undefined) fs.closeSync(lockFd);

@@ -122,6 +122,22 @@ def load_campaign(campaign_id: str) -> dict[str, Any]:
     return read_json(campaign_file(campaign_id, "campaign.json"), {}) or {}
 
 
+def _latest_resumable_campaign_id() -> str | None:
+    """Find the newest still-active/paused campaign if top state is stale."""
+    if not CAMPAIGNS.exists():
+        return None
+    candidates: list[tuple[str, str]] = []
+    for path in CAMPAIGNS.glob("*/campaign.json"):
+        data = read_json(path, {}) or {}
+        if data.get("status") in ({"running"} | CAMPAIGN_PAUSED_STATUSES):
+            campaign_id = data.get("campaign_id") or path.parent.name
+            candidates.append((str(data.get("updated_at") or ""), campaign_id))
+    if not candidates:
+        return None
+    candidates.sort()
+    return candidates[-1][1]
+
+
 def _now_utc() -> _dt.datetime:
     return _dt.datetime.now(_dt.UTC)
 
@@ -265,6 +281,11 @@ def initialize_campaign(
         campaign_id = run_id or (
             top.get("run_id") if top.get("mode") == "run_all" else None
         )
+        if (
+            not campaign_id
+            or not (campaign_dir(campaign_id) / "campaign.json").exists()
+        ):
+            campaign_id = _latest_resumable_campaign_id()
         campaign_id = campaign_id or new_run_id("challenge")
     existing = load_campaign(campaign_id) if not fresh else {}
     if existing:
@@ -276,6 +297,10 @@ def initialize_campaign(
         if status in CAMPAIGN_PAUSED_STATUSES:
             existing["status"] = "running"
             existing["finished_at"] = None
+            existing["finish_reason"] = None
+            if existing.get("paused_reason"):
+                existing["last_paused_reason"] = existing.pop("paused_reason")
+            existing["resumed_at"] = now_iso()
             if until is not None or hours is not None:
                 existing["budget"]["deadline"] = _deadline_for(hours, until)
             elif existing.get("budget", {}).get("deadline"):
@@ -359,6 +384,22 @@ def initialize_campaign(
     for child in ("experiments", "checkpoints", "artifacts"):
         (directory / child).mkdir(parents=True, exist_ok=True)
     save_campaign(campaign)
+    return campaign
+
+
+def pause_campaign(campaign_id: str, reason: str) -> dict[str, Any]:
+    """Persist a resumable checkpoint pause without rejecting the experiment."""
+    campaign = load_campaign(campaign_id)
+    if not campaign:
+        raise ValueError(f"unknown campaign {campaign_id!r}")
+    if campaign.get("status") in CAMPAIGN_TERMINAL_STATUSES:
+        return campaign
+    campaign["status"] = "paused_checkpoint"
+    campaign["paused_reason"] = str(reason)
+    campaign["finished_at"] = None
+    campaign["finish_reason"] = None
+    save_campaign(campaign)
+    _write_checkpoint(campaign, "paused_checkpoint")
     return campaign
 
 
@@ -2279,6 +2320,50 @@ def campaign_step(campaign_id: str) -> dict[str, Any]:
                 campaign["stage"] = "experiment_evaluate"
                 save_campaign(campaign)
                 continue
+            worker_resp = ROOT / str(
+                experiment.get("worker_response_path")
+                or relative_to_root(exp_dir / "worker_response.txt")
+            )
+            if worker_resp.exists() and worker_resp.is_file():
+                # The previous orchestrator may have saved the response but
+                # crashed before campaign-submit; ingest only a parseable JSON
+                # response on resume. A truncated/corrupt file is discarded and
+                # the experiment retried from its backup.
+                raw_response = worker_resp.read_text(encoding="utf-8", errors="replace")
+                if _parse_json_response(raw_response) is not None:
+                    submit_campaign_result(
+                        campaign_id,
+                        exp_id,
+                        "worker",
+                        str(experiment.get("worker_response_path") or worker_resp),
+                        status="completed",
+                    )
+                    campaign = load_campaign(campaign_id)
+                    continue
+                try:
+                    worker_resp.unlink()
+                except OSError:
+                    pass
+            # A killed worker may have left partial unbacked edits. Restore the
+            # pre-experiment snapshot before retrying the same experiment.
+            manifest = read_json(exp_dir / "backup_manifest.json", {}) or {}
+            if manifest and _changed_since_backup(manifest):
+                restored = _restore_backup(exp_dir, manifest)
+                experiment["recovered_worker_restore"] = restored
+                _write_experiment(exp_dir, experiment)
+                campaign.setdefault("findings", []).append(
+                    {
+                        "severity": "checkpoint_recovery",
+                        "spec_id": f"campaign/{campaign_id}",
+                        "message": (
+                            f"restored {len(restored)} partial worker file(s) after "
+                            f"interruption before retrying {exp_id}"
+                        ),
+                        "created_at": now_iso(),
+                    }
+                )
+                save_campaign(campaign)
+                _write_checkpoint(campaign, f"{exp_id}__worker_restore")
             prompt_path = exp_dir / "prompt_worker.md"
             return {
                 "action": "worker",
@@ -2315,6 +2400,28 @@ def campaign_step(campaign_id: str) -> dict[str, Any]:
                 campaign["stage"] = "experiment_decide"
                 save_campaign(campaign)
                 continue
+            analyst_resp = ROOT / str(
+                experiment.get("analyst_response_path")
+                or relative_to_root(exp_dir / "analyst_response.txt")
+            )
+            if analyst_resp.exists() and analyst_resp.is_file():
+                raw_response = analyst_resp.read_text(
+                    encoding="utf-8", errors="replace"
+                )
+                if _parse_json_response(raw_response) is not None:
+                    submit_campaign_result(
+                        campaign_id,
+                        exp_id,
+                        "analyst",
+                        str(experiment.get("analyst_response_path") or analyst_resp),
+                        status="completed",
+                    )
+                    campaign = load_campaign(campaign_id)
+                    continue
+                try:
+                    analyst_resp.unlink()
+                except OSError:
+                    pass
             prompt_path = exp_dir / "prompt_analyst.md"
             return {
                 "action": "analyst",
